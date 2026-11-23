@@ -1,5 +1,7 @@
 ---
-secrets_dir: "../../../secrets/openbao"
+secrets_dir: "{{ (inventory_dir ~ '/../../secrets/openbao') | realpath }}"
 cluster_url: "https://openbao.internal.jackie.gg"
+operator_url: "https://operator.openbao.internal.jackie.gg:8200"
 openbao_tls_directory: "/homelab/openbao/tls"
-ca_cert_dir: "../../../ca-cert"
+ca_cert_dir: "{{ (inventory_dir ~ '/../../ca-cert') | realpath }}"
+configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"

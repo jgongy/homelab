@@ -12,10 +12,10 @@ listener "tcp" {
   # Should match the `api_addr` field.
   address         = "{{ ansible_host }}:8200"
 
-  # To reload, run 'sudo pkill -HUP openbao'
+  # To reload, run 'sudo pkill -HUP openbao'.
   tls_cert_file = "/homelab/openbao/tls/opnsense/openbao.internal.jackie.gg/fullchain.pem"
   tls_key_file  = "/homelab/openbao/tls/opnsense/openbao.internal.jackie.gg/key.pem"
-  # tls_cipher_suites = "TLS_CHACHA20_POLY1305_SHA256"
+  # tls_cipher_suites = "TLS_CHACHA20_POLY1305_SHA256".
 }
 
 storage "raft" {
@@ -33,11 +33,17 @@ seal "transit" {
   token              = "{{ autounseal_token }}"
   disable_renewal    = "false"
 
-  # To reload, run 'sudo pkill -HUP openbao'
-  tls_ca_cert = "/usr/local/share/ca-certificates/internal-root-ca.crt"
   tls_server_name = "operator.openbao.internal.jackie.gg"
 
-  // Key configuration
+  # Key configuration.
   key_name           = "autounseal-key"
   mount_path         = "transit/"
+}
+
+# Declarative file audit backend (reopened via SIGHUP on logrotate).
+audit "file" "file" {
+  description = "File audit backend for OpenBao cluster requests and responses."
+  options = {
+    file_path = "/var/log/openbao/audit.log"
+  }
 }

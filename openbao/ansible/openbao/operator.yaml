@@ -5,19 +5,25 @@
 
   vars_files:
     - vars.yaml
+
   vars:
     env_vars:
-      VAULT_ADDR: "https://{{ ansible_host }}:8200"
+      VAULT_ADDR: "{{ operator_url }}"
+    bao_addr: "{{ operator_url }}"
 
   tasks:
     - name: Copy the config file to the remote machine
       become: true
       ansible.builtin.copy:
-        src: "../../configs/operator.hcl"
+        src: "{{ configs_dir }}/operator.hcl"
         dest: "/etc/openbao/openbao.hcl"
         owner: openbao
         group: openbao
-        mode: "0644"
+        mode: "0640"
+      notify: Restart OpenBao
+
+    - name: Flush config restart handlers
+      ansible.builtin.meta: flush_handlers
 
     - name: Start OpenBao
       become: true
@@ -25,6 +31,12 @@
         name: openbao
         state: "started"
         enabled: true
+
+    - name: Wait for OpenBao operator port to listen
+      ansible.builtin.wait_for:
+        host: "operator.openbao.internal.jackie.gg"
+        port: 8200
+        timeout: 60
 
     - name: Check if OpenBao is initialized
       ansible.builtin.command:
@@ -35,13 +47,13 @@
           - "-status"
       environment: "{{ env_vars }}"
       register: is_initialized
+      # Exit code 2 indicates uninitialized.
       failed_when: is_initialized.rc == 1
       changed_when: false
 
     - name: Initialize the OpenBao node
       ansible.builtin.import_tasks:
         file: ./init.yaml
-      # An exit code of 2 is not an error but a sign for uninitialized
       when: is_initialized.rc == 2
 
     - name: Check if OpenBao is unsealed
@@ -54,26 +66,21 @@
       failed_when: is_unsealed.rc == 1
       changed_when: false
 
-    # If missing the GPG key from keybase, need to retrieve from keybase.io
-    # and import via 'gpg --import /tmp/keybase.gpg' where the file contains
-    # private key.
-    # Need to call `export GPG_TTY=$(tty)` in the same terminal the playbook is
-    # being run in.
+    # If missing the GPG key from keybase, retrieve from keybase.io and
+    # import via 'gpg --import /tmp/keybase.gpg' containing the private key.
     - name: Decode unseal key
       delegate_to: localhost
-      # TODO: Investigate if there is a good way to provide the passphrase to
-      # 'gpg' that is not '--passphrase <pw> --batch --pinentry-mode loopback'.
-      # Although the above flags work, on error the passphrase is logged to
-      # standard output. For now, it will prompt for the passphrase
-      # interactively.
-      # Explicitly piping to 'base64' instead of using 'b64decode' because
-      # Ansible does not handle the decoded input as standard input well.
+      # Pipe decoded bytes directly to gpg because Ansible does not handle
+      # binary stdin from b64decode cleanly.
       ansible.builtin.shell: |
         set -o pipefail
-        cat "{{ vars.secrets_dir }}/{{ inventory_hostname }}_unseal_or_recovery.txt" | base64 --decode | gpg --decrypt
+        base64 --decode < "{{ secrets_dir }}/{{ inventory_hostname }}_unseal_or_recovery.txt" | gpg --decrypt
+      args:
+        executable: /bin/bash
       register: decrypted_unseal_key
       changed_when: false
-      # Exit code of 2 means the node is still sealed
+      no_log: true
+      # Exit code 2 indicates the node is sealed.
       when: is_unsealed.rc == 2
 
     - name: Unseal the node
@@ -82,75 +89,340 @@
           - "bao"
           - "operator"
           - "unseal"
-          - "{{ decrypted_unseal_key.stdout }}"
+          - "{{ decrypted_unseal_key.stdout | trim }}"
       environment: "{{ env_vars }}"
       register: unseal_status
       when: is_unsealed.rc == 2
       changed_when: unseal_status.rc == 0
+      no_log: true
 
-    - name: Copy the transit autounseal policy to remote machine
-      ansible.builtin.copy:
-        src: "../../configs/transit-autounseal-policy.hcl"
-        dest: "/tmp/transit-autounseal-policy.hcl"
-        mode: "0644"
+    - name: Check if operator root token file exists locally
+      delegate_to: localhost
+      ansible.builtin.stat:
+        path: "{{ secrets_dir }}/{{ inventory_hostname }}_root_token.txt"
+      register: operator_root_token_file
 
-    - name: Retrieve the root token
+    - name: Load operator root token when present
       ansible.builtin.set_fact:
-        vault_token: "{{ lookup('file', '{{ vars.secrets_dir }}/{{ inventory_hostname }}_root_token.txt') }}"
-      when: is_unsealed.rc == 2
+        operator_root_token: "{{ lookup('file', secrets_dir ~ '/' ~ inventory_hostname ~ '_root_token.txt') | trim }}"
+      when: operator_root_token_file.stat.exists
+      no_log: true
 
-    - name: Enable Transit secrets engine
-      ansible.builtin.shell: |
-        set -o pipefail
-        bao secrets enable transit
-        bao write -f transit/keys/autounseal-key
-        bao policy write autounseal /tmp/transit-autounseal-policy.hcl
-      environment:
-        VAULT_ADDR: "https://operator.openbao.internal.jackie.gg:8200"
-        VAULT_TOKEN: "{{ vault_token }}"
-      register: transit_engine_enabled
-      when: is_unsealed.rc == 2
-      changed_when: is_unsealed.rc == 2
-      notify:
-        - Create the Transit autounseal token
-        - Unwrap the Transit autounseal token
-        - Store the autounseal token for the cluster nodes later
-
-  handlers:
-    - name: Create the Transit autounseal token
+    - name: Check whether operator root token is still valid
       ansible.builtin.command:
         argv:
           - "bao"
           - "token"
-          - "create"
-          - "-orphan"
-          - "-policy=autounseal"
-          - "-wrap-ttl=120"
-          - "-period=24h"
-          - "-field=wrapping_token"
-      environment:
-        VAULT_ADDR: "https://operator.openbao.internal.jackie.gg:8200"
-        VAULT_TOKEN: "{{ vault_token }}"
-      register: wrapped_autounseal_token
-      changed_when: transit_engine_enabled.changed
+          - "lookup"
+      environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+      register: operator_root_token_lookup
+      when: operator_root_token_file.stat.exists
+      failed_when: false
+      changed_when: false
+      no_log: true
 
-    - name: Unwrap the Transit autounseal token
-      ansible.builtin.command:
-        argv:
-          - "bao"
-          - "unwrap"
-          - "-field=token"
-          - "{{ wrapped_autounseal_token.stdout }}"
-      environment:
-        VAULT_ADDR: "https://operator.openbao.internal.jackie.gg:8200"
-        VAULT_TOKEN: "{{ vault_token }}"
-      register: autounseal_token
-      changed_when: transit_engine_enabled.changed
+    - name: Bootstrap operator Transit, AppRole, and revoke root token
+      when: operator_root_token_file.stat.exists and (operator_root_token_lookup.rc | default(1)) == 0
+      block:
+        - name: Read mounted secrets engines on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "read"
+              - "-format=json"
+              - "sys/mounts"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          register: operator_mounts
+          changed_when: false
 
-    - name: Store the autounseal token for the cluster nodes later
-      delegate_to: localhost
-      ansible.builtin.copy:
-        content: "{{ autounseal_token.stdout }}"
-        dest: "{{ vars.secrets_dir }}/cluster_autounseal.txt"
-        mode: "0644"
-      changed_when: transit_engine_enabled.changed
+        - name: Enable Transit secrets engine
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "secrets"
+              - "enable"
+              - "transit"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          when: "'transit/' not in (operator_mounts.stdout | from_json).data.keys()"
+          changed_when: true
+
+        - name: Check if autounseal Transit key exists
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "read"
+              - "transit/keys/autounseal-key"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          register: transit_key_check
+          failed_when: false
+          changed_when: false
+
+        - name: Create autounseal Transit key
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "write"
+              - "-f"
+              - "transit/keys/autounseal-key"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          when: transit_key_check.rc != 0
+          changed_when: true
+
+        - name: Write Transit autounseal policy
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "policy"
+              - "write"
+              - "autounseal"
+              - "-"
+            stdin: "{{ lookup('file', configs_dir ~ '/transit-autounseal-policy.hcl') }}"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          changed_when: true
+
+        - name: Write operator-admin policy
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "policy"
+              - "write"
+              - "operator-admin"
+              - "-"
+            stdin: "{{ lookup('file', configs_dir ~ '/policies/operator-admin.hcl') }}"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          changed_when: true
+
+        - name: Read enabled auth methods on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "read"
+              - "-format=json"
+              - "sys/auth"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          register: operator_auths
+          changed_when: false
+
+        - name: Enable AppRole auth method on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "auth"
+              - "enable"
+              - "approle"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          when: "'approle/' not in (operator_auths.stdout | from_json).data.keys()"
+          changed_when: true
+
+        - name: Configure opentofu-admin AppRole on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "write"
+              - "auth/approle/role/opentofu-admin"
+              - "token_policies=operator-admin"
+              - "token_ttl=1h"
+              - "token_max_ttl=4h"
+              - "secret_id_ttl=0"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          changed_when: true
+
+        - name: Read opentofu-admin role_id on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "read"
+              - "-field=role_id"
+              - "auth/approle/role/opentofu-admin/role-id"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          register: operator_role_id
+          changed_when: false
+          no_log: true
+
+        - name: Generate opentofu-admin secret_id on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "write"
+              - "-f"
+              - "-field=secret_id"
+              - "auth/approle/role/opentofu-admin/secret-id"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          register: operator_secret_id
+          changed_when: true
+          no_log: true
+
+        - name: Save operator AppRole credentials locally
+          delegate_to: localhost
+          ansible.builtin.copy:
+            content: "{{ {'role_id': operator_role_id.stdout | trim, 'secret_id': operator_secret_id.stdout | trim} | to_nice_json }}\n"
+            dest: "{{ secrets_dir }}/operator_approle.json"
+            mode: "0600"
+          no_log: true
+
+        - name: Verify AppRole login on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "write"
+              - "-format=json"
+              - "auth/approle/login"
+              - "role_id={{ operator_role_id.stdout | trim }}"
+              - "secret_id={{ operator_secret_id.stdout | trim }}"
+          environment: "{{ env_vars }}"
+          register: operator_approle_verify
+          changed_when: false
+          no_log: true
+
+        - name: Assert AppRole token carries operator-admin policy
+          ansible.builtin.assert:
+            that:
+              - "'operator-admin' in (operator_approle_verify.stdout | from_json).auth.policies"
+            fail_msg: "AppRole verification on operator did not grant the operator-admin policy."
+
+        - name: Revoke temporary AppRole verification token on operator
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "token"
+              - "revoke"
+              - "-self"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': (operator_approle_verify.stdout | from_json).auth.client_token}) }}"
+          changed_when: false
+          no_log: true
+
+        - name: Revoke operator root token
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "token"
+              - "revoke"
+              - "-self"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          changed_when: true
+          no_log: true
+
+        - name: Remove local operator root token file
+          delegate_to: localhost
+          ansible.builtin.file:
+            path: "{{ secrets_dir }}/{{ inventory_hostname }}_root_token.txt"
+            state: absent
+
+        - name: Scrub root token from local operator initialization output
+          delegate_to: localhost
+          ansible.builtin.copy:
+            content: "{{ (lookup('file', secrets_dir ~ '/' ~ inventory_hostname ~ '_init_output.txt') | from_json | dict2items | rejectattr('key', 'equalto', 'root_token') | items2dict | to_nice_json) }}\n"
+            dest: "{{ secrets_dir }}/{{ inventory_hostname }}_init_output.txt"
+            mode: "0600"
+          no_log: true
+
+    - name: Ensure valid Transit autounseal token exists via AppRole
+      block:
+        - name: Load operator AppRole credentials
+          ansible.builtin.set_fact:
+            operator_approle: "{{ lookup('file', secrets_dir ~ '/operator_approle.json') | from_json }}"
+          no_log: true
+
+        - name: Authenticate to operator via AppRole
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "write"
+              - "-field=token"
+              - "auth/approle/login"
+              - "role_id={{ operator_approle.role_id }}"
+              - "secret_id={{ operator_approle.secret_id }}"
+          environment: "{{ env_vars }}"
+          register: operator_approle_login
+          changed_when: false
+          no_log: true
+
+        - name: Store temporary operator admin token
+          ansible.builtin.set_fact:
+            operator_admin_token: "{{ operator_approle_login.stdout | trim }}"
+          no_log: true
+
+        - name: Check if cluster autounseal token file exists locally
+          delegate_to: localhost
+          ansible.builtin.stat:
+            path: "{{ secrets_dir }}/cluster_autounseal.txt"
+          register: autounseal_token_file
+
+        - name: Load existing cluster autounseal token when present
+          ansible.builtin.set_fact:
+            existing_autounseal_token: "{{ lookup('file', secrets_dir ~ '/cluster_autounseal.txt') | trim }}"
+          when: autounseal_token_file.stat.exists
+          no_log: true
+
+        - name: Check whether existing cluster autounseal token is still valid
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "token"
+              - "lookup"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': existing_autounseal_token}) }}"
+          register: autounseal_token_lookup
+          when: autounseal_token_file.stat.exists
+          failed_when: false
+          changed_when: false
+          no_log: true
+
+        - name: Mint and store new 720h Transit autounseal token
+          when: not autounseal_token_file.stat.exists or (autounseal_token_lookup.rc | default(1)) != 0
+          block:
+            - name: Create wrapped Transit autounseal token
+              ansible.builtin.command:
+                argv:
+                  - "bao"
+                  - "token"
+                  - "create"
+                  - "-orphan"
+                  - "-policy=autounseal"
+                  - "-wrap-ttl=120"
+                  - "-period=720h"
+                  - "-field=wrapping_token"
+              environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_admin_token}) }}"
+              register: wrapped_autounseal_token
+              changed_when: true
+              no_log: true
+
+            - name: Unwrap Transit autounseal token
+              ansible.builtin.command:
+                argv:
+                  - "bao"
+                  - "unwrap"
+                  - "-field=token"
+                  - "{{ wrapped_autounseal_token.stdout | trim }}"
+              environment: "{{ env_vars }}"
+              register: unwrapped_autounseal_token
+              changed_when: true
+              no_log: true
+
+            - name: Store Transit autounseal token for cluster nodes
+              delegate_to: localhost
+              ansible.builtin.copy:
+                content: "{{ unwrapped_autounseal_token.stdout | trim }}"
+                dest: "{{ secrets_dir }}/cluster_autounseal.txt"
+                mode: "0600"
+              no_log: true
+
+      always:
+        - name: Revoke temporary operator AppRole token
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "token"
+              - "revoke"
+              - "-self"
+          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_admin_token}) }}"
+          when: operator_admin_token is defined
+          failed_when: false
+          changed_when: false
+          no_log: true
+
+  handlers:
+    - name: Restart OpenBao
+      become: true
+      ansible.builtin.service:
+        name: openbao
+        state: restarted

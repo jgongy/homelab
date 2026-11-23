@@ -1,4 +1,11 @@
 ---
+- name: Ensure local secrets directory exists
+  delegate_to: localhost
+  ansible.builtin.file:
+    path: "{{ secrets_dir }}"
+    state: directory
+    mode: "0700"
+
 - name: Initialize OpenBao
   ansible.builtin.command:
     argv:
@@ -10,43 +17,40 @@
       - "-{{ 'key' if 'operators' in group_names else 'recovery' }}-threshold=1"
       - "-{{ '' if 'operators' in group_names else 'recovery-' }}pgp-keys=keybase:jcgong"
   environment:
-    VAULT_ADDR: "https://{{ ansible_host }}:8200"
+    VAULT_ADDR: "{{ bao_addr | default('https://' ~ ansible_host ~ ':8200') }}"
   register: init_output
   changed_when: init_output.rc == 0
+  no_log: true
 
-- name: Retrieve the initalization output
+- name: Parse the initialization output
   ansible.builtin.set_fact:
-    bao_init: "{{ init_output.stdout }}"
-
-- name: Retrieve the unseal or recovery token from initialization
-  ansible.builtin.set_fact:
-    unseal_or_recovery_token: "{{ bao_init | community.general.json_query(query) }}"
+    bao_init: "{{ init_output.stdout | from_json }}"
+    unseal_or_recovery_token: "{{ (init_output.stdout | from_json)[key_field][0] }}"
+    root_token: "{{ (init_output.stdout | from_json).root_token }}"
   vars:
-    query: "{{ 'unseal_keys_b64' if 'operators' in group_names else 'recovery_keys_b64' }}[0]"
+    key_field: "{{ 'unseal_keys_b64' if 'operators' in group_names else 'recovery_keys_b64' }}"
+  no_log: true
 
-- name: Retrieve the root token from initialization
-  ansible.builtin.set_fact:
-    root_token: "{{ bao_init | community.general.json_query(root_query) }}"
-  vars:
-    root_query: "root_token"
-
-- name: Store initalization output
+- name: Store initialization output
   delegate_to: localhost
   ansible.builtin.copy:
-    content: "{{ bao_init }}"
-    dest: "{{ vars.secrets_dir }}/{{ inventory_hostname }}_init_output.txt"
-    mode: "0644"
+    content: "{{ bao_init | to_nice_json }}\n"
+    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_init_output.txt"
+    mode: "0600"
+  no_log: true
 
 - name: Store unseal or recovery token
   delegate_to: localhost
   ansible.builtin.copy:
     content: "{{ unseal_or_recovery_token }}"
-    dest: "{{ vars.secrets_dir }}/{{ inventory_hostname }}_unseal_or_recovery.txt"
-    mode: "0644"
+    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_unseal_or_recovery.txt"
+    mode: "0600"
+  no_log: true
 
 - name: Store initial root token
   delegate_to: localhost
   ansible.builtin.copy:
     content: "{{ root_token }}"
-    dest: "{{ vars.secrets_dir }}/{{ inventory_hostname }}_root_token.txt"
-    mode: "0644"
+    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_root_token.txt"
+    mode: "0600"
+  no_log: true

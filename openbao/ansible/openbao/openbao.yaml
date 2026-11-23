@@ -8,7 +8,7 @@
 
   vars:
     opnsense_tls_directory: "/homelab/openbao/tls/opnsense"
-    openbao_version: "2.4.1"
+    openbao_version: "2.7.3"
 
   tasks:
     - name: Install packages needed for OpenBao
@@ -19,25 +19,33 @@
         update_cache: true
       vars:
         packages:
-          - xz-utils # Needed for unpacking the .deb package
+          - xz-utils # Needed for unpacking the .deb package.
           - jq
+          - logrotate
 
-    - name: Check if OpenBao binary exists
-      ansible.builtin.stat:
-        path: "/usr/bin/bao"
-      register: openbao_binary
-
-    - name: Retrieve OpenBao binary version
-      ansible.builtin.command: "bao version | grep 'OpenBao' | head -n 1 | awk '{print $2}'"
+    - name: Check installed OpenBao package version
+      ansible.builtin.command:
+        argv:
+          - "dpkg-query"
+          - "-W"
+          - "-f=${Version}"
+          - "openbao"
+      register: installed_openbao_version
+      failed_when: false
       changed_when: false
-      when: openbao_binary.stat.exists
-      register: current_openbao_version
+
+    - name: Remove legacy bao Debian package if present
+      become: true
+      ansible.builtin.apt:
+        name: "bao"
+        state: absent
+      when: installed_openbao_version.rc != 0
 
     - name: Install OpenBao
       become: true
       ansible.builtin.apt:
-        deb: "https://github.com/openbao/openbao/releases/download/v{{ vars.openbao_version }}/bao_{{ vars.openbao_version }}_linux_amd64.deb"
-      when: not openbao_binary.stat.exists or current_openbao_version.stdout != "v" ~ vars.openbao_version
+        deb: "https://github.com/openbao/openbao/releases/download/v{{ openbao_version }}/openbao_{{ openbao_version }}_linux_amd64.deb"
+      when: installed_openbao_version.rc != 0 or installed_openbao_version.stdout != openbao_version
 
     # TODO: Automate the version upgrade by restarting each machine in the
     # cluster starting with the standby nodes and then the active.
@@ -58,17 +66,35 @@
         state: directory
         mode: "0755"
 
+    - name: Create audit log directory
+      become: true
+      ansible.builtin.file:
+        path: "/var/log/openbao/"
+        state: directory
+        owner: openbao
+        group: openbao
+        mode: "0750"
+
+    - name: Configure logrotate for OpenBao audit logs
+      become: true
+      ansible.builtin.copy:
+        src: "{{ configs_dir }}/logrotate-openbao"
+        dest: "/etc/logrotate.d/openbao"
+        owner: root
+        group: root
+        mode: "0644"
+
     - name: Set authorized key for OPNSense to upload TLS certificate
       become: true
       ansible.posix.authorized_key:
         user: admin
         state: present
-        key: "{{ lookup('file', '../../configs/opnsense_authorized_key.pub') }}"
+        key: "{{ lookup('file', configs_dir ~ '/opnsense_authorized_key.pub') }}"
 
     - name: Create TLS directory for OpenBao
       become: true
       ansible.builtin.file:
-        path: "{{ vars.openbao_tls_directory }}"
+        path: "{{ openbao_tls_directory }}"
         state: directory
         owner: openbao
         group: admin
@@ -77,11 +103,11 @@
     - name: Create TLS directory for OPNSense certificates
       become: true
       ansible.builtin.file:
-        path: "{{ vars.opnsense_tls_directory }}"
+        path: "{{ opnsense_tls_directory }}"
         state: directory
         owner: admin
         group: openbao
-        mode: "02750" # New files created in this directory will have group set
+        mode: "02750" # New files created in this directory will have group set.
 
     - name: Set cert_type based on group membership
       ansible.builtin.set_fact:
@@ -90,25 +116,38 @@
     - name: Lookup the certificate file
       become: true
       ansible.builtin.stat:
-        path: "{{ vars.opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/fullchain.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/fullchain.pem"
       register: certificate_file_status
 
     - name: Lookup the certificate key
       become: true
       ansible.builtin.stat:
-        path: "{{ vars.opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/key.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/key.pem"
       register: certificate_key_status
+
+    - name: Remind operator to trigger OPNSense ACME certificate upload
+      ansible.builtin.debug:
+        msg: >-
+          TLS certificate or key is missing under {{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/.
+          Please trigger the OPNSense ACME client plugin to push certificates to the OpenBao hosts.
+      when: not certificate_file_status.stat.exists or not certificate_key_status.stat.exists
+      tags:
+        - wait_tls
 
     - name: Wait for the TLS certificate to exist
       ansible.builtin.wait_for:
-        path: "{{ vars.opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/fullchain.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/fullchain.pem"
         state: present
-        timeout: 300 # Maximum number of seconds to wait
+        timeout: 600 # Maximum number of seconds to wait.
       when: not certificate_file_status.stat.exists
+      tags:
+        - wait_tls
 
     - name: Wait for the TLS certificate key to exist
       ansible.builtin.wait_for:
-        path: "{{ vars.opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/key.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/key.pem"
         state: present
-        timeout: 300 # Maximum number of seconds to wait
+        timeout: 600 # Maximum number of seconds to wait.
       when: not certificate_key_status.stat.exists
+      tags:
+        - wait_tls

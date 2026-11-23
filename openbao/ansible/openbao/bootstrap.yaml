@@ -1,12 +1,20 @@
 ---
 - name: Install OpenBao
   import_playbook: openbao.yaml
+  tags:
+    - install
 
 - name: Initialize the operator OpenBao node(s)
   import_playbook: operator.yaml
+  tags:
+    - operator
 
 - name: Initialize the OpenBao cluster
   import_playbook: nodes.yaml
+  tags:
+    - nodes
 
 - name: Set up the OpenBao cluster
   import_playbook: setup.yaml
+  tags:
+    - setup

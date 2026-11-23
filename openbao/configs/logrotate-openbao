@@ -1,0 +1,13 @@
+# Rotate OpenBao audit logs daily and signal OpenBao to reopen the file handle.
+/var/log/openbao/audit.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 openbao openbao
+    postrotate
+        systemctl reload openbao.service >/dev/null 2>&1 || true
+    endscript
+}
