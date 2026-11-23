@@ -1,0 +1,106 @@
+# OpenBao Homelab Deployment
+
+Two-tier OpenBao setup on Proxmox VE:
+
+- **Operator (`operator-00`)**: Standalone Raft node providing the `transit` auto-unseal engine at `https://operator.openbao.internal.jackie.gg:8200`.
+- **Cluster (`node-00..02`)**: 3-node Raft HA cluster fronted by HAProxy at `https://openbao.internal.jackie.gg`.
+
+Root tokens on both tiers are **permanently revoked** during Day-0 bootstrap after configuring `approle` (`opentofu-admin`). Ongoing configuration is managed declaratively by OpenTofu under `openbao/configuration/`.
+
+---
+
+## 1. Provision VMs (OpenTofu)
+
+```bash
+tofu -chdir=openbao/opentofu init
+tofu -chdir=openbao/opentofu apply
+```
+
+---
+
+## 2. Day-0 Bootstrap (Ansible)
+
+Ansible installs OpenBao `v2.7.3`, configures declarative HCL file audit logging (`/var/log/openbao/audit.log`) + `logrotate`, waits for OPNSense ACME TLS certificates, initializes/unseals `operator-00`, creates AppRole credentials, revokes both root tokens, mints a `720h` transit auto-unseal token, joins the 3 Raft nodes, and generates/signs the cluster's ECDSA P-256 Intermediate CA **locally in memory** via `community.crypto` + SOPS before importing the PEM bundle into `pki/issuers/import/bundle`.
+
+```bash
+/Users/jackie/.venv/ansible/bin/ansible-playbook \
+  -i openbao/ansible/hosts.yaml \
+  openbao/ansible/bootstrap.yaml
+```
+
+*(When `openbao.yaml` pauses at `wait_for`, trigger OPNSense ACME to upload certs to all 4 hosts. Unlock GPG via `pinentry-mac` when prompted.)*
+
+---
+
+## 3. Day-1 Configuration & Web UI TOTP Self-Enrollment (OpenTofu)
+
+Step 1 applies policies, KV v2 (`kube-dmz/`, `kube-internal/`), PKI CRL/URL config + roles (`openbao-self`, `cert-manager`), Userpass mounts + `admin` users (from SOPS-encrypted `openbao/secrets.sops.yaml`), Identity groups, login rate limits, and the TOTP MFA method:
+
+```bash
+tofu -chdir=openbao/configuration init
+tofu -chdir=openbao/configuration apply
+```
+
+Self-enroll the `admin` user in TOTP via the Web UI **before** enforcing MFA:
+
+1. Retrieve the cluster `admin` password from `sops -d openbao/secrets.sops.yaml`.
+2. Log into `https://openbao.internal.jackie.gg/ui/` using **Username** (`admin`).
+3. Open **Access** → **Multi-factor authentication** → select the TOTP method (or use your user profile / MFA enrollment flow to generate your TOTP QR code) and scan the QR code into your authenticator app.
+
+Step 2 enforces TOTP MFA on cluster Userpass logins:
+
+```bash
+tofu -chdir=openbao/configuration apply -var="enable_userpass_mfa=true"
+```
+
+---
+
+## 4. Day-2 Operations
+
+### Logging In as Admin
+
+- **Web UI**:
+  - Cluster: `https://openbao.internal.jackie.gg/ui/` (`Username` method, password from `sops -d openbao/secrets.sops.yaml`, plus 6-digit TOTP code)
+  - Operator: `https://operator.openbao.internal.jackie.gg:8200/ui/` (`Username` method)
+- **CLI (Cluster with TOTP via two-phase or single-phase MFA)**:
+  ```bash
+  export BAO_ADDR="https://openbao.internal.jackie.gg"
+  bao login -method=userpass username=admin
+  # Or single-phase login with the X-Vault-MFA header.
+  TOTP_ID="$(tofu -chdir=openbao/configuration output -raw cluster_totp_method_id)"
+  curl -fsS -H "X-Vault-MFA: {\"${TOTP_ID}\": \"123456\"}" \
+    -d '{"password": "<cluster_admin_password>"}' \
+    "${BAO_ADDR}/v1/auth/userpass/login/admin" | jq -r '.auth.client_token'
+  ```
+
+### Rotating Admin Passwords
+
+Admin passwords live PGP-encrypted in `openbao/secrets.sops.yaml`:
+
+```bash
+sops openbao/secrets.sops.yaml
+tofu -chdir=openbao/configuration apply -var="enable_userpass_mfa=true"
+```
+
+### Post-Reboot Recovery (Operator + Cluster)
+
+Because `operator-00` uses Shamir/PGP sealing (one unseal key), re-running `openbao/ansible/openbao/bootstrap.yaml` after a power outage or reboot will:
+1. Unseal `operator-00` using your GPG key.
+2. Check whether `secrets/openbao/cluster_autounseal.txt` is still valid via AppRole, and mint a fresh `720h` token if expired (updating `nodes.hcl.j2` and restarting the cluster nodes if needed).
+
+---
+
+## 5. Break-Glass Root Token Generation
+
+If an operation ever requires a root token (which `admin` / `operator-admin` deny, such as `sys/raw/*` or `sys/rekey*`), generate a temporary root token using your PGP recovery/unseal key and revoke it immediately afterward:
+
+```bash
+# Main cluster example (requires VAULT_ADDR / BAO_ADDR set).
+bao operator generate-root -init -pgp-key="keybase:jcgong"
+# Enter the decrypted recovery/unseal key when prompted.
+base64 --decode < secrets/openbao/node-00_unseal_or_recovery.txt | gpg --decrypt
+bao operator generate-root -nonce="<NONCE>"
+bao operator generate-root -decode="<ENCODED_TOKEN>" -otp="<OTP>"
+# Revoke when finished.
+BAO_TOKEN="<ROOT_TOKEN>" bao token revoke -self
+```
