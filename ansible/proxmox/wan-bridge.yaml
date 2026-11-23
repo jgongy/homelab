@@ -1,0 +1,38 @@
+---
+- name: "Disable host IPv6 on Proxmox WAN pass-through bridge"
+  hosts: "wan_bridge"
+  serial: 1
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Persist udev rule to disable host IPv6 on vmbr1
+      ansible.builtin.copy:
+        dest: "/etc/udev/rules.d/99-vmbr1-no-ipv6.rules"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Disable host IPv6 on the WAN bridge so Proxmox does not accept ISP Router Advertisements.
+          ACTION=="add", SUBSYSTEM=="net", KERNEL=="vmbr1", RUN+="/usr/sbin/sysctl -w net.ipv6.conf.vmbr1.disable_ipv6=1"
+      when: "'vmbr1' in ansible_facts['interfaces']"
+      notify: Reload udev rules
+
+    - name: Disable host IPv6 on vmbr1 immediately and via sysctl.d
+      ansible.posix.sysctl:
+        name: "net.ipv6.conf.vmbr1.disable_ipv6"
+        value: "1"
+        state: present
+        sysctl_file: "/etc/sysctl.d/99-vmbr1-no-ipv6.conf"
+        sysctl_set: true
+        reload: true
+      when: "'vmbr1' in ansible_facts['interfaces']"
+
+  handlers:
+    - name: Reload udev rules
+      ansible.builtin.command:
+        argv:
+          - "udevadm"
+          - "control"
+          - "--reload-rules"
+      changed_when: true

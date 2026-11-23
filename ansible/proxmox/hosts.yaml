@@ -20,3 +20,8 @@ laptops:
   hosts:
     laptop1:
       ansible_host: 10.0.1.206
+
+wan_bridge:
+  hosts:
+    beelink-eq14-2:
+    beelink-eq14-1:

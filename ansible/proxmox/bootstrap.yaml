@@ -11,3 +11,6 @@
 
 - name: Run changes specifically for laptops
   import_playbook: laptops.yaml
+
+- name: Disable host IPv6 on WAN bridge hosts
+  import_playbook: wan-bridge.yaml
