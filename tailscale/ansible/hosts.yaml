@@ -1,5 +1,11 @@
 ---
 tailscale:
+  vars:
+    tailscale_advertise_routes: []
+    tailscale_advertise_exit_node: false
   hosts:
-    node1:
+    tailscale-00:
       ansible_host: 10.0.2.150
+      tailscale_advertise_routes:
+        - 10.0.0.0/8
+      tailscale_advertise_exit_node: true

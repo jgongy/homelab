@@ -1,10 +1,20 @@
 ---
-- name: "Install Tailscale repositories and package"
+- name: "Install and configure Tailscale"
   hosts: tailscale
   gather_facts: true
 
   vars_files:
     - vars.yaml
+
+  handlers:
+    - name: Reload Tailscale sysctl
+      become: true
+      ansible.builtin.command:
+        argv:
+          - sysctl
+          - -p
+          - /etc/sysctl.d/99-tailscale.conf
+      changed_when: true
 
   tasks:
     - name: Add Tailscale package repository
@@ -31,24 +41,93 @@
         packages:
           - tailscale
 
-    - name: Open firewall for exit nodes
+    - name: Enable IP forwarding for subnet router and exit node
       become: true
-      ansible.builtin.shell:
-        cmd: |
-          set -o pipefail
-          echo 'net.ipv4.ip_forward = 1' | tee -a /etc/sysctl.d/99-tailscale.conf
-          echo 'net.ipv6.conf.all.forwarding = 1' | tee -a /etc/sysctl.d/99-tailscale.conf
-          sysctl -p /etc/sysctl.d/99-tailscale.conf
-        executable: /bin/bash
-      changed_when: true
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-tailscale.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          net.ipv4.ip_forward = 1
+          net.ipv6.conf.all.forwarding = 1
+      when: >-
+        (tailscale_advertise_routes | default([]) | length > 0)
+        or (tailscale_advertise_exit_node | default(false) | bool)
+      notify: Reload Tailscale sysctl
 
-    - name: Run Tailscale
+    - name: Apply pending sysctl changes before configuring Tailscale
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure tailscaled service is enabled and running
+      become: true
+      ansible.builtin.service:
+        name: tailscaled
+        state: started
+        enabled: true
+
+    - name: Check current Tailscale status
       become: true
       ansible.builtin.command:
         argv:
-          - "tailscale"
-          - "up"
-          - "--auth-key={{ auth_key }}"
-          - "--advertise-routes=10.0.0.0/23"
-          - "--advertise-exit-node"
+          - tailscale
+          - status
+          - --json
+      register: tailscale_status_raw
+      changed_when: false
+      failed_when: false
+
+    - name: Parse Tailscale backend state
+      ansible.builtin.set_fact:
+        tailscale_backend_state: >-
+          {{
+            (tailscale_status_raw.stdout | from_json).BackendState
+            if (tailscale_status_raw.stdout | default('') | trim).startswith('{')
+            else 'Unknown'
+          }}
+
+    - name: Fail if Tailscale node is awaiting machine approval
+      ansible.builtin.fail:
+        msg: >-
+          Tailscale node {{ inventory_hostname }} is in state 'NeedsMachineAuth'.
+          Approve the machine in the Tailscale Admin Console and re-run.
+      when: tailscale_backend_state == 'NeedsMachineAuth'
+
+    - name: Ensure auth_key is provided when Tailscale needs login
+      ansible.builtin.assert:
+        that:
+          - auth_key | default('') | length > 0
+        fail_msg: >-
+          Tailscale node {{ inventory_hostname }} is in state '{{ tailscale_backend_state }}'
+          and requires authentication. Re-run with `-e auth_key=tskey-auth-...`.
+      when: tailscale_backend_state in ['NeedsLogin', 'NoState', 'Unknown']
+
+    - name: Bring up Tailscale on unauthenticated or stopped node
+      become: true
+      ansible.builtin.command:
+        argv: "{{ tailscale_up_argv }}"
+      vars:
+        tailscale_exit_node_flag: "{{ 'true' if (tailscale_advertise_exit_node | default(false) | bool) else 'false' }}"
+        tailscale_up_argv: >-
+          {{
+            ['tailscale', 'up']
+            + (['--auth-key=' ~ auth_key] if (auth_key | default('') | length > 0) else [])
+            + [
+                '--advertise-routes=' ~ (tailscale_advertise_routes | default([]) | join(',')),
+                '--advertise-exit-node=' ~ tailscale_exit_node_flag,
+              ]
+          }}
+      no_log: "{{ auth_key | default('') | length > 0 }}"
+      when: tailscale_backend_state != 'Running'
+      changed_when: true
+
+    - name: Update Tailscale routing and exit node preferences on running node
+      become: true
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - set
+          - "--advertise-routes={{ tailscale_advertise_routes | default([]) | join(',') }}"
+          - "--advertise-exit-node={{ 'true' if (tailscale_advertise_exit_node | default(false) | bool) else 'false' }}"
+      when: tailscale_backend_state == 'Running'
       changed_when: true
