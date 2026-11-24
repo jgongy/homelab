@@ -1,5 +1,7 @@
 ---
-secrets_dir: "{{ (inventory_dir ~ '/../../secrets/openbao') | realpath }}"
+secrets_dir: "{{ (inventory_dir ~ '/../secrets') | realpath }}"
+ephemeral_secrets_dir: "{{ (inventory_dir ~ '/../../secrets/openbao') | realpath }}"
+sops_config: "{{ (inventory_dir ~ '/../../.sops.yaml') | realpath }}"
 cluster_url: "https://openbao.internal.jackie.gg"
 operator_url: "https://operator.openbao.internal.jackie.gg:8200"
 openbao_tls_directory: "/homelab/openbao/tls"

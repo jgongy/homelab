@@ -28,12 +28,12 @@
     - name: Check if cluster root token file exists locally
       delegate_to: localhost
       ansible.builtin.stat:
-        path: "{{ secrets_dir }}/node-00_root_token.txt"
+        path: "{{ ephemeral_secrets_dir }}/node-00_root_token.sops.yaml"
       register: cluster_root_token_file
 
     - name: Load cluster root token when present
       ansible.builtin.set_fact:
-        cluster_root_token: "{{ lookup('file', secrets_dir ~ '/node-00_root_token.txt') | trim }}"
+        cluster_root_token: "{{ lookup('community.sops.sops', ephemeral_secrets_dir ~ '/node-00_root_token.sops.yaml', extract='[\"root_token\"]') | trim }}"
       when: cluster_root_token_file.stat.exists
       no_log: true
 
@@ -125,12 +125,15 @@
           changed_when: true
           no_log: true
 
-        - name: Save cluster AppRole credentials locally
+        - name: Save cluster AppRole credentials encrypted via SOPS
           delegate_to: localhost
-          ansible.builtin.copy:
-            content: "{{ {'role_id': cluster_role_id.stdout | trim, 'secret_id': cluster_secret_id.stdout | trim} | to_nice_json }}\n"
-            dest: "{{ secrets_dir }}/cluster_approle.json"
-            mode: "0600"
+          community.sops.sops_encrypt:
+            path: "{{ secrets_dir }}/cluster_approle.sops.yaml"
+            config_path: "{{ sops_config }}"
+            content_yaml:
+              role_id: "{{ cluster_role_id.stdout | trim }}"
+              secret_id: "{{ cluster_secret_id.stdout | trim }}"
+            mode: "0644"
           no_log: true
 
         - name: Verify AppRole login on cluster
@@ -178,22 +181,14 @@
         - name: Remove local cluster root token file
           delegate_to: localhost
           ansible.builtin.file:
-            path: "{{ secrets_dir }}/node-00_root_token.txt"
+            path: "{{ ephemeral_secrets_dir }}/node-00_root_token.sops.yaml"
             state: absent
-
-        - name: Scrub root token from local cluster initialization output
-          delegate_to: localhost
-          ansible.builtin.copy:
-            content: "{{ (lookup('file', secrets_dir ~ '/node-00_init_output.txt') | from_json | dict2items | rejectattr('key', 'equalto', 'root_token') | items2dict | to_nice_json) }}\n"
-            dest: "{{ secrets_dir }}/node-00_init_output.txt"
-            mode: "0600"
-          no_log: true
 
     - name: Configure OpenBao cluster as an intermediate CA via AppRole
       block:
         - name: Load cluster AppRole credentials
           ansible.builtin.set_fact:
-            cluster_approle: "{{ lookup('file', secrets_dir ~ '/cluster_approle.json') | from_json }}"
+            cluster_approle: "{{ lookup('community.sops.sops', secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
           no_log: true
 
         - name: Authenticate to cluster via AppRole

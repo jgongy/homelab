@@ -14,14 +14,17 @@ terraform {
 
 provider "sops" {}
 
-# Decrypt SOPS-encrypted admin passwords via local gpg-agent and pinentry-mac.
+# Decrypt SOPS-encrypted admin passwords and AppRole credentials via local gpg-agent and pinentry-mac.
 data "sops_file" "openbao" {
   source_file = "${path.module}/../secrets.sops.yaml"
 }
 
-locals {
-  cluster_approle  = jsondecode(file("${var.secrets_dir}/cluster_approle.json"))
-  operator_approle = jsondecode(file("${var.secrets_dir}/operator_approle.json"))
+data "sops_file" "cluster_approle" {
+  source_file = "${var.secrets_dir}/cluster_approle.sops.yaml"
+}
+
+data "sops_file" "operator_approle" {
+  source_file = "${var.secrets_dir}/operator_approle.sops.yaml"
 }
 
 provider "vault" {
@@ -31,8 +34,8 @@ provider "vault" {
     path = "auth/approle/login"
 
     parameters = {
-      role_id   = local.cluster_approle.role_id
-      secret_id = local.cluster_approle.secret_id
+      role_id   = data.sops_file.cluster_approle.data["role_id"]
+      secret_id = data.sops_file.cluster_approle.data["secret_id"]
     }
   }
 }
@@ -45,8 +48,8 @@ provider "vault" {
     path = "auth/approle/login"
 
     parameters = {
-      role_id   = local.operator_approle.role_id
-      secret_id = local.operator_approle.secret_id
+      role_id   = data.sops_file.operator_approle.data["role_id"]
+      secret_id = data.sops_file.operator_approle.data["secret_id"]
     }
   }
 }

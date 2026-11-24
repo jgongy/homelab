@@ -74,7 +74,7 @@
       # binary stdin from b64decode cleanly.
       ansible.builtin.shell: |
         set -o pipefail
-        base64 --decode < "{{ secrets_dir }}/{{ inventory_hostname }}_unseal_or_recovery.txt" | gpg --decrypt
+        base64 --decode < "{{ secrets_dir }}/{{ inventory_hostname }}_unseal.pgp.b64" | gpg --decrypt
       args:
         executable: /bin/bash
       register: decrypted_unseal_key
@@ -99,12 +99,12 @@
     - name: Check if operator root token file exists locally
       delegate_to: localhost
       ansible.builtin.stat:
-        path: "{{ secrets_dir }}/{{ inventory_hostname }}_root_token.txt"
+        path: "{{ ephemeral_secrets_dir }}/{{ inventory_hostname }}_root_token.sops.yaml"
       register: operator_root_token_file
 
     - name: Load operator root token when present
       ansible.builtin.set_fact:
-        operator_root_token: "{{ lookup('file', secrets_dir ~ '/' ~ inventory_hostname ~ '_root_token.txt') | trim }}"
+        operator_root_token: "{{ lookup('community.sops.sops', ephemeral_secrets_dir ~ '/' ~ inventory_hostname ~ '_root_token.sops.yaml', extract='[\"root_token\"]') | trim }}"
       when: operator_root_token_file.stat.exists
       no_log: true
 
@@ -252,12 +252,15 @@
           changed_when: true
           no_log: true
 
-        - name: Save operator AppRole credentials locally
+        - name: Save operator AppRole credentials encrypted via SOPS
           delegate_to: localhost
-          ansible.builtin.copy:
-            content: "{{ {'role_id': operator_role_id.stdout | trim, 'secret_id': operator_secret_id.stdout | trim} | to_nice_json }}\n"
-            dest: "{{ secrets_dir }}/operator_approle.json"
-            mode: "0600"
+          community.sops.sops_encrypt:
+            path: "{{ secrets_dir }}/operator_approle.sops.yaml"
+            config_path: "{{ sops_config }}"
+            content_yaml:
+              role_id: "{{ operator_role_id.stdout | trim }}"
+              secret_id: "{{ operator_secret_id.stdout | trim }}"
+            mode: "0644"
           no_log: true
 
         - name: Verify AppRole login on operator
@@ -305,22 +308,14 @@
         - name: Remove local operator root token file
           delegate_to: localhost
           ansible.builtin.file:
-            path: "{{ secrets_dir }}/{{ inventory_hostname }}_root_token.txt"
+            path: "{{ ephemeral_secrets_dir }}/{{ inventory_hostname }}_root_token.sops.yaml"
             state: absent
-
-        - name: Scrub root token from local operator initialization output
-          delegate_to: localhost
-          ansible.builtin.copy:
-            content: "{{ (lookup('file', secrets_dir ~ '/' ~ inventory_hostname ~ '_init_output.txt') | from_json | dict2items | rejectattr('key', 'equalto', 'root_token') | items2dict | to_nice_json) }}\n"
-            dest: "{{ secrets_dir }}/{{ inventory_hostname }}_init_output.txt"
-            mode: "0600"
-          no_log: true
 
     - name: Ensure valid Transit autounseal token exists via AppRole
       block:
         - name: Load operator AppRole credentials
           ansible.builtin.set_fact:
-            operator_approle: "{{ lookup('file', secrets_dir ~ '/operator_approle.json') | from_json }}"
+            operator_approle: "{{ lookup('community.sops.sops', secrets_dir ~ '/operator_approle.sops.yaml') | from_yaml }}"
           no_log: true
 
         - name: Authenticate to operator via AppRole
@@ -345,12 +340,12 @@
         - name: Check if cluster autounseal token file exists locally
           delegate_to: localhost
           ansible.builtin.stat:
-            path: "{{ secrets_dir }}/cluster_autounseal.txt"
+            path: "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
           register: autounseal_token_file
 
         - name: Load existing cluster autounseal token when present
           ansible.builtin.set_fact:
-            existing_autounseal_token: "{{ lookup('file', secrets_dir ~ '/cluster_autounseal.txt') | trim }}"
+            existing_autounseal_token: "{{ lookup('community.sops.sops', ephemeral_secrets_dir ~ '/cluster_autounseal.sops.yaml', extract='[\"token\"]') | trim }}"
           when: autounseal_token_file.stat.exists
           no_log: true
 
@@ -370,6 +365,13 @@
         - name: Mint and store new 720h Transit autounseal token
           when: not autounseal_token_file.stat.exists or (autounseal_token_lookup.rc | default(1)) != 0
           block:
+            - name: Ensure local ephemeral secrets directory exists
+              delegate_to: localhost
+              ansible.builtin.file:
+                path: "{{ ephemeral_secrets_dir }}"
+                state: directory
+                mode: "0700"
+
             - name: Create wrapped Transit autounseal token
               ansible.builtin.command:
                 argv:
@@ -398,11 +400,13 @@
               changed_when: true
               no_log: true
 
-            - name: Store Transit autounseal token for cluster nodes
+            - name: Store Transit autounseal token encrypted via SOPS
               delegate_to: localhost
-              ansible.builtin.copy:
-                content: "{{ unwrapped_autounseal_token.stdout | trim }}"
-                dest: "{{ secrets_dir }}/cluster_autounseal.txt"
+              community.sops.sops_encrypt:
+                path: "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
+                config_path: "{{ sops_config }}"
+                content_yaml:
+                  token: "{{ unwrapped_autounseal_token.stdout | trim }}"
                 mode: "0600"
               no_log: true
 

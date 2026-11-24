@@ -5,7 +5,7 @@ Two-tier OpenBao setup on Proxmox VE:
 - **Operator (`operator-00`)**: Standalone Raft node providing the `transit` auto-unseal engine at `https://operator.openbao.internal.jackie.gg:8200`.
 - **Cluster (`node-00..02`)**: 3-node Raft HA cluster fronted by HAProxy at `https://openbao.internal.jackie.gg`.
 
-Root tokens on both tiers are **permanently revoked** during Day-0 bootstrap after configuring `approle` (`opentofu-admin`). Ongoing configuration is managed declaratively by OpenTofu under `openbao/configuration/`.
+Root tokens on both tiers are **permanently revoked** during Day-0 bootstrap after configuring `approle` (`opentofu-admin`, SOPS-encrypted in `openbao/secrets/`). Ongoing configuration is managed declaratively by OpenTofu under `openbao/configuration/`.
 
 ---
 
@@ -84,9 +84,9 @@ tofu -chdir=openbao/configuration apply -var="enable_userpass_mfa=true"
 
 ### Post-Reboot Recovery (Operator + Cluster)
 
-Because `operator-00` uses Shamir/PGP sealing (one unseal key), re-running `openbao/ansible/openbao/bootstrap.yaml` after a power outage or reboot will:
+Because `operator-00` uses Shamir/PGP sealing (one unseal key in `openbao/secrets/operator-00_unseal.pgp.b64`), re-running `openbao/ansible/openbao/bootstrap.yaml` after a power outage or reboot will:
 1. Unseal `operator-00` using your GPG key.
-2. Check whether `secrets/openbao/cluster_autounseal.txt` is still valid via AppRole, and mint a fresh `720h` token if expired (updating `nodes.hcl.j2` and restarting the cluster nodes if needed).
+2. Check whether `secrets/openbao/cluster_autounseal.sops.yaml` is still valid via AppRole, and mint a fresh `720h` SOPS-encrypted token if expired (updating `nodes.hcl.j2` and restarting the cluster nodes if needed).
 
 ---
 
@@ -97,8 +97,8 @@ If an operation ever requires a root token (which `admin` / `operator-admin` den
 ```bash
 # Main cluster example (requires VAULT_ADDR / BAO_ADDR set).
 bao operator generate-root -init -pgp-key="keybase:jcgong"
-# Enter the decrypted recovery/unseal key when prompted.
-base64 --decode < secrets/openbao/node-00_unseal_or_recovery.txt | gpg --decrypt
+# Enter the decrypted recovery key when prompted.
+base64 --decode < openbao/secrets/node-00_recovery.pgp.b64 | gpg --decrypt
 bao operator generate-root -nonce="<NONCE>"
 bao operator generate-root -decode="<ENCODED_TOKEN>" -otp="<OTP>"
 # Revoke when finished.

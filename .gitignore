@@ -14,7 +14,7 @@ terraform.tfstate.backup
 .terraform.tfstate.lock.info
 
 output/
-secrets/
+/secrets/
 
 *.swp
 ca.key

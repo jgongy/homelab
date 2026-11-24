@@ -1,8 +1,15 @@
 ---
-- name: Ensure local secrets directory exists
+- name: Ensure local durable secrets directory exists
   delegate_to: localhost
   ansible.builtin.file:
     path: "{{ secrets_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Ensure local ephemeral secrets directory exists
+  delegate_to: localhost
+  ansible.builtin.file:
+    path: "{{ ephemeral_secrets_dir }}"
     state: directory
     mode: "0700"
 
@@ -24,33 +31,26 @@
 
 - name: Parse the initialization output
   ansible.builtin.set_fact:
-    bao_init: "{{ init_output.stdout | from_json }}"
     unseal_or_recovery_token: "{{ (init_output.stdout | from_json)[key_field][0] }}"
     root_token: "{{ (init_output.stdout | from_json).root_token }}"
   vars:
     key_field: "{{ 'unseal_keys_b64' if 'operators' in group_names else 'recovery_keys_b64' }}"
   no_log: true
 
-- name: Store initialization output
-  delegate_to: localhost
-  ansible.builtin.copy:
-    content: "{{ bao_init | to_nice_json }}\n"
-    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_init_output.txt"
-    mode: "0600"
-  no_log: true
-
-- name: Store unseal or recovery token
+- name: Store OpenPGP-encrypted unseal or recovery key
   delegate_to: localhost
   ansible.builtin.copy:
     content: "{{ unseal_or_recovery_token }}"
-    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_unseal_or_recovery.txt"
-    mode: "0600"
+    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_{{ 'unseal' if 'operators' in group_names else 'recovery' }}.pgp.b64"
+    mode: "0644"
   no_log: true
 
-- name: Store initial root token
+- name: Store transient initial root token encrypted via SOPS
   delegate_to: localhost
-  ansible.builtin.copy:
-    content: "{{ root_token }}"
-    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_root_token.txt"
+  community.sops.sops_encrypt:
+    path: "{{ ephemeral_secrets_dir }}/{{ inventory_hostname }}_root_token.sops.yaml"
+    config_path: "{{ sops_config }}"
+    content_yaml:
+      root_token: "{{ root_token }}"
     mode: "0600"
   no_log: true

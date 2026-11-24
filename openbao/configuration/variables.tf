@@ -11,9 +11,9 @@ variable "operator_address" {
 }
 
 variable "secrets_dir" {
-  description = "Directory containing Day-0 bootstrap AppRole credentials."
+  description = "Directory containing SOPS-encrypted Day-0 bootstrap AppRole credentials."
   type        = string
-  default     = "../../secrets/openbao"
+  default     = "../secrets"
 }
 
 variable "admin_username" {
