@@ -1,0 +1,267 @@
+---
+- name: Install bare-metal CertMate, Caddy, and Ansible deploy hooks
+  hosts: certmate
+  gather_facts: true
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt CertMate SOPS secrets locally
+      ansible.builtin.set_fact:
+        certmate_secrets: "{{ lookup('community.sops.sops', certmate_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Install CertMate, Caddy, and hook runtime packages
+      become: true
+      ansible.builtin.apt:
+        name:
+          - ansible-core
+          - caddy
+          - ca-certificates
+          - curl
+          - gzip
+          - openssh-client
+          - openssl
+          - python3
+          - tar
+        state: present
+        update_cache: true
+
+    - name: Ensure certmate system user exists with caddy group membership
+      become: true
+      ansible.builtin.user:
+        name: certmate
+        system: true
+        home: /opt/certmate
+        create_home: false
+        shell: /usr/sbin/nologin
+        groups:
+          - caddy
+        append: true
+      notify: Restart CertMate
+
+    - name: Create CertMate and Caddy configuration directories
+      become: true
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "/etc/certmate", owner: "root", group: "certmate", mode: "0750" }
+        - { path: "/etc/certmate/ssh", owner: "certmate", group: "certmate", mode: "0700" }
+        - { path: "/etc/systemd/system/certmate.service.d", owner: "root", group: "root", mode: "0755" }
+        - { path: "{{ certmate_deploy_dir }}", owner: "root", group: "root", mode: "0755" }
+        - { path: "{{ certmate_tls_dir }}", owner: "certmate", group: "caddy", mode: "02750" }
+
+    - name: Generate temporary self-signed TLS certificate for Caddy bootstrap
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "openssl"
+          - "req"
+          - "-x509"
+          - "-newkey"
+          - "ec"
+          - "-pkeyopt"
+          - "ec_paramgen_curve:prime256v1"
+          - "-nodes"
+          - "-days"
+          - "7"
+          - "-subj"
+          - "/CN={{ certmate_domain }}"
+          - "-addext"
+          - "subjectAltName=DNS:{{ certmate_domain }},DNS:{{ certmate_node_fqdn }}"
+          - "-keyout"
+          - "{{ certmate_tls_dir }}/privkey.pem"
+          - "-out"
+          - "{{ certmate_tls_dir }}/fullchain.pem"
+        creates: "{{ certmate_tls_dir }}/fullchain.pem"
+      notify: Reload Caddy
+
+    - name: Ensure Caddy TLS certificate file permissions
+      become: true
+      ansible.builtin.file:
+        path: "{{ certmate_tls_dir }}/{{ item.name }}"
+        owner: certmate
+        group: caddy
+        mode: "{{ item.mode }}"
+      loop:
+        - { name: "fullchain.pem", mode: "0644" }
+        - { name: "privkey.pem", mode: "0640" }
+
+    - name: Write CertMate environment file
+      become: true
+      ansible.builtin.copy:
+        dest: "/etc/certmate/certmate.env"
+        owner: root
+        group: certmate
+        mode: "0640"
+        content: |
+          API_BEARER_TOKEN={{ certmate_secrets.certmate_api_bearer_token }}
+          SECRET_KEY={{ certmate_secrets.certmate_flask_secret_key }}
+          CERTMATE_BACKUP_PASSPHRASE={{ certmate_secrets.certmate_backup_passphrase }}
+          CERTMATE_BIND=127.0.0.1:8000
+          BEHIND_PROXY=true
+          PREFERRED_URL_SCHEME=https
+          LETSENCRYPT_EMAIL={{ certmate_acme_email }}
+      no_log: true
+      notify: Restart CertMate
+
+    - name: Remove legacy token files and deferred downstream deploy hooks
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/certmate/proxmox-token.yaml"
+        - "/etc/certmate/opnsense-token.yaml"
+        - "{{ certmate_deploy_dir }}/deploy-proxmox.yaml"
+        - "{{ certmate_deploy_dir }}/deploy-openbao.yaml"
+        - "{{ certmate_deploy_dir }}/deploy-opnsense.yaml"
+
+    - name: Write OpenBao SSH deploy private key
+      become: true
+      ansible.builtin.copy:
+        dest: "/etc/certmate/ssh/id_ed25519"
+        owner: certmate
+        group: certmate
+        mode: "0600"
+        content: "{{ certmate_secrets.openbao_deploy_ssh_private_key }}\n"
+      no_log: true
+
+    - name: Scan Ed25519 SSH host keys for OpenBao targets
+      become: true
+      ansible.builtin.command:
+        argv: "{{ ['ssh-keyscan', '-t', 'ed25519'] + certmate_ssh_targets }}"
+      register: scanned_host_keys
+      changed_when: false
+
+    - name: Write pinned SSH known_hosts file for deploy hooks
+      become: true
+      ansible.builtin.copy:
+        dest: "/etc/certmate/ssh/known_hosts"
+        owner: certmate
+        group: certmate
+        mode: "0644"
+        content: "{{ (scanned_host_keys.stdout_lines | sort | join('\n')) ~ '\n' }}"
+
+    - name: Copy systemd drop-in override for CertMate sandbox
+      become: true
+      ansible.builtin.copy:
+        src: "{{ certmate_configs_dir }}/certmate-override.conf"
+        dest: "/etc/systemd/system/certmate.service.d/override.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      notify:
+        - Reload systemd
+        - Restart CertMate
+
+    - name: Copy Ansible deploy hook files to CertMate host
+      become: true
+      ansible.builtin.copy:
+        src: "{{ certmate_configs_dir }}/deploy/{{ item }}"
+        dest: "{{ certmate_deploy_dir }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - ansible.cfg
+        - hosts.yaml
+        - deploy-caddy.yaml
+
+    - name: Copy Caddyfile reverse proxy configuration
+      become: true
+      ansible.builtin.copy:
+        src: "{{ certmate_configs_dir }}/Caddyfile"
+        dest: "/etc/caddy/Caddyfile"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload Caddy
+
+    - name: Check currently installed CertMate version
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "python3"
+          - "-c"
+          - |
+            import pathlib, re
+            p = pathlib.Path('/opt/certmate/modules/__init__.py')
+            m = re.search(r"__version__\s*=\s*['\"]([^'\"]+)['\"]", p.read_text()) if p.exists() else None
+            print(m.group(1) if m else '')
+      register: installed_certmate_version
+      changed_when: false
+
+    - name: Install or upgrade CertMate bare-metal release
+      when: installed_certmate_version.stdout | trim != certmate_version
+      block:
+        - name: Download pinned CertMate bare-metal installer script
+          become: true
+          ansible.builtin.get_url:
+            url: "https://raw.githubusercontent.com/fabriziosalmi/certmate/v{{ certmate_version }}/deploy/install.sh"
+            dest: "/tmp/certmate-install.sh"
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: Run pinned CertMate installer script
+          become: true
+          ansible.builtin.command:
+            argv:
+              - "/bin/sh"
+              - "/tmp/certmate-install.sh"
+              - "--version"
+              - "{{ certmate_version }}"
+          changed_when: true
+      always:
+        - name: Remove temporary CertMate installer script
+          become: true
+          ansible.builtin.file:
+            path: "/tmp/certmate-install.sh"
+            state: absent
+
+    - name: Flush pending systemd and TLS handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure CertMate and Caddy services are started and enabled
+      become: true
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - certmate
+        - caddy
+
+    - name: Wait for CertMate health endpoint to respond
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8000/health"
+        method: GET
+        status_code: 200
+      register: certmate_health
+      until: certmate_health.status == 200
+      retries: 30
+      delay: 2
+
+  handlers:
+    - name: Reload systemd
+      become: true
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart CertMate
+      become: true
+      ansible.builtin.service:
+        name: certmate
+        state: restarted
+
+    - name: Reload Caddy
+      become: true
+      ansible.builtin.service:
+        name: caddy
+        state: reloaded

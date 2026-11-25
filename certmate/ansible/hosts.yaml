@@ -1,0 +1,8 @@
+---
+certmate:
+  children:
+    nodes:
+nodes:
+  hosts:
+    node-00:
+      ansible_host: node-00.certmate.internal.jackie.gg

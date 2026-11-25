@@ -1,0 +1,9 @@
+{
+	admin localhost:2019
+	auto_https off
+}
+
+:443 {
+	tls /var/lib/certmate/caddy-tls/fullchain.pem /var/lib/certmate/caddy-tls/privkey.pem
+	reverse_proxy 127.0.0.1:8000
+}

@@ -1,0 +1,10 @@
+---
+- name: Install CertMate and Caddy TLS proxy
+  ansible.builtin.import_playbook: install.yaml
+  tags:
+    - install
+
+- name: Configure CertMate DNS provider, hooks, and managed certificates
+  ansible.builtin.import_playbook: configure.yaml
+  tags:
+    - configure

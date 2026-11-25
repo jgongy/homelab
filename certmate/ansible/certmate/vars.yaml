@@ -1,0 +1,37 @@
+---
+certmate_version: "2.58.0"
+certmate_domain: "certmate.internal.jackie.gg"
+certmate_node_fqdn: "node-00.certmate.internal.jackie.gg"
+certmate_acme_email: "gongjackiegong@gmail.com"
+certmate_secrets_file: "{{ (inventory_dir ~ '/../secrets/certmate.sops.yaml') | realpath }}"
+certmate_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
+certmate_deploy_dir: "/usr/local/lib/certmate/deploy"
+certmate_tls_dir: "/var/lib/certmate/caddy-tls"
+certmate_ssh_targets:
+  - node-00.openbao.internal.jackie.gg
+  - node-01.openbao.internal.jackie.gg
+  - node-02.openbao.internal.jackie.gg
+  - operator-00.operator.openbao.internal.jackie.gg
+
+certmate_managed_certs:
+  - domain: "certmate.internal.jackie.gg"
+    san_domains:
+      - "node-00.certmate.internal.jackie.gg"
+  - domain: "openbao.internal.jackie.gg"
+    san_domains:
+      - "node-00.openbao.internal.jackie.gg"
+      - "node-01.openbao.internal.jackie.gg"
+      - "node-02.openbao.internal.jackie.gg"
+  - domain: "operator.openbao.internal.jackie.gg"
+    san_domains:
+      - "operator-00.operator.openbao.internal.jackie.gg"
+  - domain: "proxmox.internal.jackie.gg"
+    san_domains:
+      - "beelink-eq14-1.proxmox.internal.jackie.gg"
+      - "beelink-eq14-2.proxmox.internal.jackie.gg"
+      - "hp-prodesk-600-1.proxmox.internal.jackie.gg"
+      - "hp-prodesk-600-2.proxmox.internal.jackie.gg"
+      - "hp-prodesk-600-3.proxmox.internal.jackie.gg"
+      - "hp-envy.proxmox.internal.jackie.gg"
+  - domain: "router.internal.jackie.gg"
+    san_domains: []

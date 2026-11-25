@@ -1,0 +1,27 @@
+name: ENC[AES256_GCM,data:/rV7PBClFu3K1leqo1o=,iv:sZ0RhdPOWrjzSrlnOXMj6Yq4EMSxdcJbOYGhoirpmFo=,tag:roYPmfP3zMMReps/36Bkfw==,type:str]
+cluster_name: ENC[AES256_GCM,data:t+VdF4ntPQ==,iv:msB2cBVd0q+FLvSHCjUWYh1J3zwOtAhqAzldJ3Od6Nw=,tag:Mgq/WacEcYn2hmcNgJ7R2A==,type:str]
+endpoint: ENC[AES256_GCM,data:uCn3BdERvW5WzifTKcxqKEjvUvxbGbDNit4qn6Y/vOA5ttI=,iv:+NlkBpqgE5mIG2eN5XPkKWSpSikgUPd12l5sdeRUu/A=,tag:V3/C6sJfjsPK4eVSUNOuCQ==,type:str]
+username: ENC[AES256_GCM,data:s+OCEg==,iv:m+4Vzvk4KkMvCW0xhiPjpXwpFip1jXr+qfrVqCaeM1Y=,tag:06ruHybAssQ71sr/0Sib8g==,type:str]
+api_token: ENC[AES256_GCM,data:cI7HhICq55Ed9muTYTC9QrXdbkDtXKMnjDCU8EkJFR3hhkO9P5YsO1mmbpA8uwzNR8w0CMMBcbDWt24=,iv:Ilea2sKSN0cFygsDJLGTxq/yxssJ2m1MsgdoyAQxcgk=,tag:iRmXSUp516gH+02FjlyU4w==,type:str]
+insecure: ENC[AES256_GCM,data:x/QfXw==,iv:dhWv8CG2rGlo5KkD4Em28mlU2QfhISyaQutgyZr/YWg=,tag:tsaY0nNoWGv6c3UdYUhw9g==,type:bool]
+sops:
+    lastmodified: "2026-11-25T04:44:30Z"
+    mac: ENC[AES256_GCM,data:sHiV2UTG5kyw6OCmecbxaYtn5En9vablsWHOXWGn8JeUxkl74QyzmF4me9s7GZ1xoBuROxqXYlXuIsDOA1KeUUj0iw0gHjqOPVYFmeZATX/BAqECyWIiZN0eWAZf2jrHfUx4a+uPiDc1pfxRRdxldI4pXuamlE6Mes4EU3scv/g=,iv:SRTbVTpgAPhuLoOWQB2Be93L/BmvmetyOsBtqvwqLWg=,tag:JakKU1PEOuawfF6IwQTSSg==,type:str]
+    pgp:
+        - created_at: "2026-11-25T04:44:30Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQEMA67qFQF/BfRuAQf/QIgGKxjcRoFDFj20fODKMcP08gzUfjd+kXeCailoEmyj
+            TpBId8X6i1eneABgYEWGSmqeuUK0v9wJqOzU8NIYxNJp8D6aXCHlZFYRqz5Vz9p0
+            g1hJFlW1BabiW65vHARMuaBJ4YOHv8Cb9D2/9Y03oO1CccPPvy4kRBLHXiwFpaTF
+            EXpFW6J0ip/2GFgbgTzLaY+uIQSYk2FjGnY17azT9HwPAB6hyfBJVX9D7w5QcncF
+            U2Q0khmXbpi2dGdxATe8yzRkizyqxpmaINizsrvl1+4phwpRDMb8TgMokYfIqadW
+            qDmNNi44xc8BndKdgqS6QE2YM+KP+PKrbqkg7JdZgNJeARk5DUg5Vvp8HguxXoob
+            1x/ljg50N6EqQvPq3EBPXo6ybLWF3o+Ral1VjI+JD2WzX33SST6UgHaHPYhltLL2
+            tEJdGCFYHT3D3CQVCzxlCS3Omfdh6MT331PZu0p07A==
+            =AIDo
+            -----END PGP MESSAGE-----
+          fp: 08FE428A3BA8C45A997A77253D861883E09A208E
+    unencrypted_suffix: _unencrypted
+    version: 3.13.3
