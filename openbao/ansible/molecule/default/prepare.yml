@@ -1,0 +1,335 @@
+---
+- name: Prepare isolated GPG, SOPS, CA, and TLS fixtures on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-openbao"
+    int_passphrase: "molecule-test-passphrase"
+
+  tasks:
+    - name: Reset Molecule temporary fixture directory
+      ansible.builtin.file:
+        path: "{{ test_root }}"
+        state: absent
+
+    - name: Create Molecule fixture subdirectories
+      ansible.builtin.file:
+        path: "{{ test_root }}/{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "gnupg", mode: "0700" }
+        - { path: "secrets", mode: "0755" }
+        - { path: "ephemeral-secrets", mode: "0700" }
+        - { path: "ca-cert/root", mode: "0755" }
+        - { path: "ca-cert/intermediate", mode: "0755" }
+        - { path: "tls/operator", mode: "0755" }
+        - { path: "tls/cluster", mode: "0755" }
+
+    - name: Generate passphraseless throwaway GPG key for Molecule tests
+      ansible.builtin.command:
+        argv:
+          - "gpg"
+          - "--batch"
+          - "--gen-key"
+        stdin: |
+          %echo Generating throwaway Molecule PGP key
+          %no-protection
+          Key-Type: RSA
+          Key-Length: 2048
+          Key-Usage: cert,sign
+          Subkey-Type: RSA
+          Subkey-Length: 2048
+          Subkey-Usage: encrypt
+          Name-Real: OpenBao Molecule Test
+          Name-Email: molecule@openbao.test
+          Expire-Date: 7d
+          %commit
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      changed_when: true
+
+    - name: Read throwaway GPG primary fingerprint
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }'
+      args:
+        executable: /bin/bash
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      register: test_gpg_fpr
+      changed_when: false
+
+    - name: Write isolated .sops.yaml for Molecule tests
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/.sops.yaml"
+        content: |
+          creation_rules:
+            - pgp: "{{ test_gpg_fpr.stdout | trim }}"
+        mode: "0644"
+
+    - name: Export base64-encoded public PGP key for OpenBao init
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --export "{{ test_gpg_fpr.stdout | trim }}" | base64 | tr -d '\n'
+      args:
+        executable: /bin/bash
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      register: test_gpg_pub_b64
+      changed_when: false
+
+    - name: Save base64 public PGP key fixture
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/test-pgp.pub.b64"
+        content: "{{ test_gpg_pub_b64.stdout | trim }}\n"
+        mode: "0644"
+
+    - name: Generate test Root CA key in memory
+      community.crypto.openssl_privatekey_pipe:
+        type: RSA
+        size: 2048
+      register: test_root_key
+
+    - name: Generate test Root CA CSR in memory
+      community.crypto.openssl_csr_pipe:
+        privatekey_content: "{{ test_root_key.privatekey }}"
+        common_name: "Molecule Test Root CA"
+        country_name: "US"
+        state_or_province_name: "NY"
+        locality_name: "NY"
+        organization_name: "Homelab"
+        organizational_unit_name: "Homelab CA"
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+        basic_constraints_critical: true
+        key_usage:
+          - "digitalSignature"
+          - "keyCertSign"
+          - "cRLSign"
+        key_usage_critical: true
+      register: test_root_csr
+
+    - name: Self-sign test Root CA certificate
+      community.crypto.x509_certificate_pipe:
+        provider: selfsigned
+        csr_content: "{{ test_root_csr.csr }}"
+        privatekey_content: "{{ test_root_key.privatekey }}"
+        selfsigned_not_after: "+30d"
+        selfsigned_create_subject_key_identifier: create_if_not_provided
+      register: test_root_cert
+
+    - name: Write test Root CA certificate to fixture directory
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/ca-cert/root/ca.crt"
+        content: "{{ test_root_cert.certificate }}"
+        mode: "0644"
+
+    - name: Generate passphrase-protected test Intermediate CA key in memory
+      community.crypto.openssl_privatekey_pipe:
+        type: RSA
+        size: 2048
+        passphrase: "{{ int_passphrase }}"
+        cipher: auto
+      register: test_int_key
+      no_log: true
+
+    - name: Generate test Intermediate CA CSR in memory
+      community.crypto.openssl_csr_pipe:
+        privatekey_content: "{{ test_int_key.privatekey }}"
+        privatekey_passphrase: "{{ int_passphrase }}"
+        common_name: "Molecule Test Intermediate CA"
+        country_name: "US"
+        state_or_province_name: "NY"
+        locality_name: "NY"
+        organization_name: "Homelab"
+        organizational_unit_name: "Homelab CA"
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+          - "pathlen:1"
+        basic_constraints_critical: true
+        key_usage:
+          - "digitalSignature"
+          - "keyCertSign"
+          - "cRLSign"
+        key_usage_critical: true
+      register: test_int_csr
+      no_log: true
+
+    - name: Sign test Intermediate CA certificate
+      community.crypto.x509_certificate_pipe:
+        provider: ownca
+        csr_content: "{{ test_int_csr.csr }}"
+        ownca_content: "{{ test_root_cert.certificate }}"
+        ownca_privatekey_content: "{{ test_root_key.privatekey }}"
+        ownca_not_after: "+30d"
+        ownca_create_subject_key_identifier: always_create
+        ownca_create_authority_key_identifier: true
+      register: test_int_cert
+
+    - name: Write test Intermediate CA certificate to fixture directory
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/ca-cert/intermediate/ca.crt"
+        content: "{{ test_int_cert.certificate }}"
+        mode: "0644"
+
+    - name: Encrypt test Intermediate CA private key with SOPS
+      community.sops.sops_encrypt:
+        path: "{{ test_root }}/ca-cert/intermediate/ca.sops.key"
+        config_path: "{{ test_root }}/.sops.yaml"
+        content_json:
+          data: "{{ test_int_key.privatekey }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Encrypt test Intermediate CA passphrase with SOPS
+      community.sops.sops_encrypt:
+        path: "{{ test_root }}/ca-cert/secrets.sops.yaml"
+        config_path: "{{ test_root }}/.sops.yaml"
+        content_yaml:
+          internal_intermediate_ca_key_passphrase: "{{ int_passphrase }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Generate TLS server keys and certificates for operator and cluster
+      block:
+        - name: Generate operator TLS key
+          community.crypto.openssl_privatekey:
+            path: "{{ test_root }}/tls/operator/key.pem"
+            type: ECC
+            curve: secp256r1
+            mode: "0644"
+
+        - name: Generate operator TLS CSR
+          community.crypto.openssl_csr_pipe:
+            privatekey_path: "{{ test_root }}/tls/operator/key.pem"
+            common_name: "operator.openbao.test"
+            subject_alt_name:
+              - "DNS:operator.openbao.test"
+              - "DNS:operator-00"
+          register: op_tls_csr
+
+        - name: Sign operator TLS certificate with test Root CA
+          community.crypto.x509_certificate:
+            path: "{{ test_root }}/tls/operator/fullchain.pem"
+            provider: ownca
+            csr_content: "{{ op_tls_csr.csr }}"
+            ownca_content: "{{ test_root_cert.certificate }}"
+            ownca_privatekey_content: "{{ test_root_key.privatekey }}"
+            ownca_not_after: "+30d"
+            mode: "0644"
+
+        - name: Generate cluster TLS key
+          community.crypto.openssl_privatekey:
+            path: "{{ test_root }}/tls/cluster/key.pem"
+            type: ECC
+            curve: secp256r1
+            mode: "0644"
+
+        - name: Generate cluster TLS CSR
+          community.crypto.openssl_csr_pipe:
+            privatekey_path: "{{ test_root }}/tls/cluster/key.pem"
+            common_name: "openbao.test"
+            subject_alt_name:
+              - "DNS:openbao.test"
+              - "DNS:node-00.openbao.test"
+              - "DNS:node-01.openbao.test"
+              - "DNS:node-02.openbao.test"
+          register: cl_tls_csr
+
+        - name: Sign cluster TLS certificate with test Root CA
+          community.crypto.x509_certificate:
+            path: "{{ test_root }}/tls/cluster/fullchain.pem"
+            provider: ownca
+            csr_content: "{{ cl_tls_csr.csr }}"
+            ownca_content: "{{ test_root_cert.certificate }}"
+            ownca_privatekey_content: "{{ test_root_key.privatekey }}"
+            ownca_not_after: "+30d"
+            mode: "0644"
+
+- name: Configure container DNS, trusted Root CA, and mock OPNSense TLS certs
+  hosts: openbao
+  gather_facts: true
+
+  vars:
+    test_root: "/tmp/molecule-openbao"
+    tls_type: "{{ 'operator' if 'operators' in group_names else 'cluster' }}"
+    tls_subdir: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+
+  tasks:
+    - name: Populate /etc/hosts across all OpenBao containers
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        # Write in place because /etc/hosts is a bind mount inside containers.
+        unsafe_writes: true
+        marker: "# {mark} MOLECULE OPENBAO HOSTS."
+        block: |
+          {{ hostvars['operator-00']['ansible_facts']['default_ipv4']['address'] }} operator.openbao.test operator-00
+          {{ hostvars['node-00']['ansible_facts']['default_ipv4']['address'] }} node-00.openbao.test openbao.test node-00
+          {{ hostvars['node-01']['ansible_facts']['default_ipv4']['address'] }} node-01.openbao.test node-01
+          {{ hostvars['node-02']['ansible_facts']['default_ipv4']['address'] }} node-02.openbao.test node-02
+
+    - name: Install Molecule test Root CA into container trust store
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/ca-cert/root/ca.crt"
+        dest: "/usr/local/share/ca-certificates/molecule-test-root.crt"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update container CA trust bundle
+
+    - name: Flush CA trust handler
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure OpenBao directory exists for test PGP public key
+      become: true
+      ansible.builtin.file:
+        path: "/etc/openbao"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copy Molecule public PGP key file into containers
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/test-pgp.pub.b64"
+        dest: "/etc/openbao/molecule-pgp.pub.b64"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Ensure mock OPNSense TLS certificate directory exists
+      become: true
+      ansible.builtin.file:
+        path: "/homelab/openbao/tls/opnsense/{{ tls_subdir }}"
+        state: directory
+        owner: admin
+        group: admin
+        mode: "0755"
+
+    - name: Copy mock OPNSense TLS certificate and key into container
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/tls/{{ tls_type }}/{{ item }}"
+        dest: "/homelab/openbao/tls/opnsense/{{ tls_subdir }}/{{ item }}"
+        owner: admin
+        group: admin
+        mode: "0644"
+      loop:
+        - fullchain.pem
+        - key.pem
+
+  handlers:
+    - name: Update container CA trust bundle
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "update-ca-certificates"
+      changed_when: true

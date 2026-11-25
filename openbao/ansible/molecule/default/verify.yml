@@ -1,0 +1,330 @@
+---
+- name: Verify OpenBao version, seal status, audit logs, and logrotate on all nodes
+  hosts: openbao
+  gather_facts: false
+
+  vars:
+    node_url: "https://{{ molecule_node_fqdn }}:8200"
+
+  tasks:
+    - name: Check installed OpenBao version
+      ansible.builtin.command:
+        argv:
+          - "bao"
+          - "version"
+      register: bao_version_out
+      changed_when: false
+
+    - name: Assert OpenBao v2.7.3 is installed
+      ansible.builtin.assert:
+        that:
+          - "'v2.7.3' in bao_version_out.stdout"
+
+    - name: Check OpenBao seal status
+      ansible.builtin.command:
+        argv:
+          - "bao"
+          - "status"
+          - "-format=json"
+      environment:
+        VAULT_ADDR: "{{ node_url }}"
+      register: bao_status_out
+      changed_when: false
+
+    - name: Assert node is initialized and unsealed
+      ansible.builtin.assert:
+        that:
+          - "(bao_status_out.stdout | from_json).initialized | bool"
+          - "not ((bao_status_out.stdout | from_json).sealed | bool)"
+
+    - name: Dry-run logrotate configuration for OpenBao
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "logrotate"
+          - "-d"
+          - "/etc/logrotate.d/openbao"
+      register: logrotate_out
+      changed_when: false
+
+- name: Verify Raft quorum, PKI CA, CRL rotation, audit logs, and secret hygiene
+  hosts: node-00
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-openbao"
+    cluster_approle: "{{ lookup('community.sops.sops', molecule_secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
+
+  tasks:
+    - name: Verify Raft, PKI, and audit logs using temporary AppRole token
+      block:
+        - name: Discover active Raft leader URL
+          ansible.builtin.uri:
+            url: "https://{{ molecule_node_fqdn }}:8200/v1/sys/leader"
+            method: GET
+            status_code: 200
+          register: leader_resp
+
+        - name: Set active leader URL
+          ansible.builtin.set_fact:
+            leader_url: "{{ leader_resp.json.leader_address }}"
+
+        - name: Authenticate via cluster AppRole
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "write"
+              - "-field=token"
+              - "auth/approle/login"
+              - "role_id={{ cluster_approle.role_id }}"
+              - "secret_id={{ cluster_approle.secret_id }}"
+          environment:
+            VAULT_ADDR: "{{ leader_url }}"
+          register: verify_login
+          changed_when: false
+          no_log: true
+
+        - name: Store temporary verification token
+          ansible.builtin.set_fact:
+            verify_token: "{{ verify_login.stdout | trim }}"
+          no_log: true
+
+        - name: List Raft peers
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "operator"
+              - "raft"
+              - "list-peers"
+              - "-format=json"
+          environment:
+            VAULT_ADDR: "{{ leader_url }}"
+            VAULT_TOKEN: "{{ verify_token }}"
+          register: raft_peers
+          changed_when: false
+
+        - name: Assert 3 Raft voters with 1 leader
+          ansible.builtin.assert:
+            that:
+              - "(raft_peers.stdout | from_json).data.config.servers | length == 3"
+              - "(raft_peers.stdout | from_json).data.config.servers | selectattr('voter', 'equalto', true) | list | length == 3"
+
+        - name: Fetch OpenBao PKI CA certificate PEM
+          ansible.builtin.uri:
+            url: "{{ leader_url }}/v1/pki/ca/pem"
+            return_content: true
+          register: pki_ca_pem
+
+        - name: Inspect OpenBao PKI CA extensions locally
+          delegate_to: localhost
+          ansible.builtin.command:
+            argv:
+              - "openssl"
+              - "x509"
+              - "-noout"
+              - "-text"
+            stdin: "{{ pki_ca_pem.content }}"
+          register: pki_ca_text
+          changed_when: false
+
+        - name: Assert PKI CA key type, BasicConstraints pathlen:0, and KeyUsage
+          ansible.builtin.assert:
+            that:
+              - "'prime256v1' in pki_ca_text.stdout"
+              - "'CA:TRUE, pathlen:0' in pki_ca_text.stdout"
+              - "'Digital Signature, Certificate Sign, CRL Sign' in pki_ca_text.stdout"
+              - "'Subject Alternative Name' not in pki_ca_text.stdout"
+
+        - name: Verify OpenBao PKI CA against test Root and Intermediate CA
+          delegate_to: localhost
+          ansible.builtin.command:
+            argv:
+              - "openssl"
+              - "verify"
+              - "-CAfile"
+              - "{{ molecule_ca_cert_dir }}/root/ca.crt"
+              - "-untrusted"
+              - "{{ molecule_ca_cert_dir }}/intermediate/ca.crt"
+            stdin: "{{ pki_ca_pem.content }}"
+          register: verify_chain
+          changed_when: false
+
+        - name: Fetch OpenBao PKI ca_chain bundle
+          ansible.builtin.uri:
+            url: "{{ leader_url }}/v1/pki/ca_chain"
+            return_content: true
+          register: pki_ca_chain
+
+        - name: Assert ca_chain contains 3 certificates
+          ansible.builtin.assert:
+            that:
+              - "(pki_ca_chain.content | regex_findall('BEGIN CERTIFICATE')) | length == 3"
+
+        - name: Rotate CRL on PKI mount
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "read"
+              - "-format=json"
+              - "pki/crl/rotate"
+          environment:
+            VAULT_ADDR: "{{ leader_url }}"
+            VAULT_TOKEN: "{{ verify_token }}"
+          register: crl_rotate
+          changed_when: false
+
+        - name: Assert CRL rotation succeeded without warnings
+          ansible.builtin.assert:
+            that:
+              - "(crl_rotate.stdout | from_json).data.success | bool"
+              - "(crl_rotate.stdout | from_json).warnings is none"
+
+      always:
+        - name: Revoke temporary verification AppRole token
+          ansible.builtin.command:
+            argv:
+              - "bao"
+              - "token"
+              - "revoke"
+              - "-self"
+          environment:
+            VAULT_ADDR: "{{ leader_url }}"
+            VAULT_TOKEN: "{{ verify_token }}"
+          when: verify_token is defined
+          failed_when: false
+          changed_when: false
+          no_log: true
+
+    - name: Verify audit logs are non-empty on operator-00 and active cluster leader
+      become: true
+      ansible.builtin.stat:
+        path: "/var/log/openbao/audit.log"
+      delegate_to: "{{ item }}"
+      loop: "{{ ['operator-00'] + groups['nodes'] }}"
+      register: audit_stats
+
+    - name: Assert audit logs exist on operator and at least one cluster node
+      ansible.builtin.assert:
+        that:
+          - "(audit_stats.results | selectattr('item', 'equalto', 'operator-00') | first).stat.exists"
+          - "(audit_stats.results | selectattr('item', 'equalto', 'operator-00') | first).stat.size > 0"
+          - >-
+            (
+              audit_stats.results
+              | rejectattr('item', 'equalto', 'operator-00')
+              | selectattr('stat.exists')
+              | selectattr('stat.size', 'gt', 0)
+              | list
+              | length
+            ) > 0
+
+    - name: List durable secret artifacts on localhost
+      delegate_to: localhost
+      ansible.builtin.find:
+        paths: "{{ molecule_secrets_dir }}"
+        file_type: file
+      register: durable_secret_files
+
+    - name: List ephemeral secret artifacts on localhost
+      delegate_to: localhost
+      ansible.builtin.find:
+        paths: "{{ molecule_ephemeral_secrets_dir }}"
+        file_type: file
+      register: ephemeral_secret_files
+
+    - name: Assert exact expected secret filenames and zero plaintext files
+      ansible.builtin.assert:
+        that:
+          - >-
+            (durable_secret_files.files | map(attribute='path') | map('basename') | sort) == [
+              'cluster_approle.sops.yaml',
+              'node-00_recovery.pgp.b64',
+              'operator-00_unseal.pgp.b64',
+              'operator_approle.sops.yaml',
+            ]
+          - "(ephemeral_secret_files.files | map(attribute='path') | map('basename') | sort) == ['cluster_autounseal.sops.yaml']"
+
+    - name: Assert SOPS ciphertext marker in all generated .sops.yaml files
+      delegate_to: localhost
+      ansible.builtin.assert:
+        that:
+          - "'ENC[AES256_GCM,' in lookup('file', item)"
+      loop:
+        - "{{ molecule_secrets_dir }}/cluster_approle.sops.yaml"
+        - "{{ molecule_secrets_dir }}/operator_approle.sops.yaml"
+        - "{{ molecule_ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
+
+- name: Verify sealed operator reboot recovery from PGP-encrypted unseal key
+  hosts: operator-00
+  gather_facts: false
+
+  vars:
+    op_url: "{{ molecule_operator_url }}"
+
+  tasks:
+    - name: Restart OpenBao operator service so it boots sealed
+      become: true
+      ansible.builtin.service:
+        name: openbao
+        state: restarted
+
+    - name: Wait for OpenBao operator port after restart
+      ansible.builtin.wait_for:
+        host: "{{ molecule_operator_fqdn }}"
+        port: 8200
+        timeout: 60
+
+    - name: Confirm operator boots sealed after restart
+      ansible.builtin.command:
+        argv:
+          - "bao"
+          - "status"
+      environment:
+        VAULT_ADDR: "{{ op_url }}"
+      register: sealed_status
+      failed_when: sealed_status.rc not in [0, 2]
+      changed_when: false
+
+    - name: Assert operator is sealed before running unseal
+      ansible.builtin.assert:
+        that:
+          - "sealed_status.rc == 2"
+
+    - name: Decrypt operator unseal key from PGP ciphertext in memory
+      delegate_to: localhost
+      ansible.builtin.shell: |
+        set -o pipefail
+        base64 --decode < "{{ molecule_secrets_dir }}/operator-00_unseal.pgp.b64" | gpg --decrypt
+      args:
+        executable: /bin/bash
+      register: test_unseal_key
+      changed_when: false
+      no_log: true
+
+    - name: Unseal operator node
+      ansible.builtin.command:
+        argv:
+          - "bao"
+          - "operator"
+          - "unseal"
+          - "{{ test_unseal_key.stdout | trim }}"
+      environment:
+        VAULT_ADDR: "{{ op_url }}"
+      changed_when: true
+      no_log: true
+
+    - name: Verify operator is unsealed after recovery
+      ansible.builtin.command:
+        argv:
+          - "bao"
+          - "status"
+          - "-format=json"
+      environment:
+        VAULT_ADDR: "{{ op_url }}"
+      register: recovered_status
+      changed_when: false
+
+    - name: Assert operator unsealed cleanly
+      ansible.builtin.assert:
+        that:
+          - "not ((recovered_status.stdout | from_json).sealed | bool)"

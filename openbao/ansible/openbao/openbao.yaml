@@ -44,7 +44,11 @@
     - name: Install OpenBao
       become: true
       ansible.builtin.apt:
-        deb: "https://github.com/openbao/openbao/releases/download/v{{ openbao_version }}/openbao_{{ openbao_version }}_linux_amd64.deb"
+        deb: "{{ openbao_deb_url }}"
+      vars:
+        openbao_deb_arch: "{{ openbao_arch_map[ansible_architecture] | default('amd64') }}"
+        openbao_deb_url: >-
+          https://github.com/openbao/openbao/releases/download/v{{ openbao_version }}/openbao_{{ openbao_version }}_linux_{{ openbao_deb_arch }}.deb
       when: installed_openbao_version.rc != 0 or installed_openbao_version.stdout != openbao_version
 
     # TODO: Automate the version upgrade by restarting each machine in the
@@ -116,19 +120,19 @@
     - name: Lookup the certificate file
       become: true
       ansible.builtin.stat:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/fullchain.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/fullchain.pem"
       register: certificate_file_status
 
     - name: Lookup the certificate key
       become: true
       ansible.builtin.stat:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/key.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/key.pem"
       register: certificate_key_status
 
     - name: Remind operator to trigger OPNSense ACME certificate upload
       ansible.builtin.debug:
         msg: >-
-          TLS certificate or key is missing under {{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/.
+          TLS certificate or key is missing under {{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/.
           Please trigger the OPNSense ACME client plugin to push certificates to the OpenBao hosts.
       when: not certificate_file_status.stat.exists or not certificate_key_status.stat.exists
       tags:
@@ -136,7 +140,7 @@
 
     - name: Wait for the TLS certificate to exist
       ansible.builtin.wait_for:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/fullchain.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/fullchain.pem"
         state: present
         timeout: 600 # Maximum number of seconds to wait.
       when: not certificate_file_status.stat.exists
@@ -145,7 +149,7 @@
 
     - name: Wait for the TLS certificate key to exist
       ansible.builtin.wait_for:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}openbao.internal.jackie.gg/key.pem"
+        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/key.pem"
         state: present
         timeout: 600 # Maximum number of seconds to wait.
       when: not certificate_key_status.stat.exists

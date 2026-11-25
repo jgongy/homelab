@@ -14,7 +14,7 @@
   tasks:
     - name: Query active Raft leader address from cluster node
       ansible.builtin.uri:
-        url: "https://{{ ansible_host }}:8200/v1/sys/leader"
+        url: "https://{{ node_fqdn }}:8200/v1/sys/leader"
         method: GET
         status_code: 200
       register: leader_status
@@ -297,18 +297,32 @@
                 provider: ownca
                 csr_content: "{{ openbao_intermediate_csr.csr }}"
                 ownca_content: "{{ lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') }}"
-                ownca_privatekey_content: "{{ lookup('community.sops.sops', ca_cert_dir ~ '/intermediate/ca.sops.key', extract='[\"data\"]') }}"
-                ownca_privatekey_passphrase: "{{ lookup('community.sops.sops', ca_cert_dir ~ '/secrets.sops.yaml', extract='[\"internal_intermediate_ca_key_passphrase\"]') }}"
+                ownca_privatekey_content: "{{ lookup('community.sops.sops', ca_key_sops_path, extract='[\"data\"]') }}"
+                ownca_privatekey_passphrase: >-
+                  {{
+                    lookup(
+                      'community.sops.sops',
+                      ca_passphrase_sops_path,
+                      extract='["internal_intermediate_ca_key_passphrase"]',
+                    )
+                  }}
                 ownca_digest: sha512
                 ownca_not_after: "+1095d"
                 ownca_create_subject_key_identifier: always_create
                 ownca_create_authority_key_identifier: true
+              vars:
+                ca_key_sops_path: "{{ ca_cert_dir }}/intermediate/ca.sops.key"
+                ca_passphrase_sops_path: "{{ ca_cert_dir }}/secrets.sops.yaml"
               register: signed_intermediate_cert
               no_log: true
 
             - name: Build full intermediate CA PEM bundle
               ansible.builtin.set_fact:
-                openbao_ca_bundle: "{{ [openbao_intermediate_key.privatekey | trim, signed_intermediate_cert.certificate | trim, lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') | trim, lookup('file', ca_cert_dir ~ '/root/ca.crt') | trim] | join('\n') ~ '\n' }}"
+                openbao_ca_bundle: |
+                  {{ openbao_intermediate_key.privatekey | trim }}
+                  {{ signed_intermediate_cert.certificate | trim }}
+                  {{ lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') | trim }}
+                  {{ lookup('file', ca_cert_dir ~ '/root/ca.crt') | trim }}
               no_log: true
 
             - name: Import the signed intermediate CA bundle into OpenBao
@@ -322,8 +336,15 @@
                 stdin: "{{ openbao_ca_bundle }}"
               environment: "{{ env_vars | combine({'VAULT_TOKEN': cluster_admin_token}) }}"
               register: imported_bundle
-              changed_when: true
+              failed_when: false
+              changed_when: imported_bundle.rc == 0
               no_log: true
+
+            - name: Assert intermediate CA bundle import succeeded
+              ansible.builtin.assert:
+                that:
+                  - "imported_bundle.rc == 0"
+                fail_msg: "PKI bundle import failed (rc={{ imported_bundle.rc }}): {{ imported_bundle.stderr }}"
 
             - name: Set the imported intermediate CA as the default PKI issuer
               ansible.builtin.command:
@@ -331,7 +352,16 @@
                   - "bao"
                   - "write"
                   - "{{ pki_path }}/config/issuers"
-                  - "default={{ (imported_bundle.stdout | from_json).data.mapping | dict2items | selectattr('value', 'ne', '') | map(attribute='key') | first }}"
+                  - "default={{ default_issuer_id }}"
+              vars:
+                default_issuer_id: >-
+                  {{
+                    (imported_bundle.stdout | from_json).data.mapping
+                    | dict2items
+                    | selectattr('value', 'ne', '')
+                    | map(attribute='key')
+                    | first
+                  }}
               environment: "{{ env_vars | combine({'VAULT_TOKEN': cluster_admin_token}) }}"
               changed_when: true
 

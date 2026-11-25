@@ -35,7 +35,7 @@
 
     - name: Wait for OpenBao node port to listen
       ansible.builtin.wait_for:
-        host: "{{ ansible_host }}"
+        host: "{{ node_fqdn }}"
         port: 8200
         timeout: 60
 
@@ -47,7 +47,7 @@
           - "init"
           - "-status"
       environment:
-        VAULT_ADDR: "https://{{ ansible_host }}:8200"
+        VAULT_ADDR: "https://{{ node_fqdn }}:8200"
       register: is_initialized
       # Exit code 2 indicates uninitialized.
       failed_when: is_initialized.rc == 1
@@ -58,7 +58,7 @@
       ansible.builtin.import_tasks:
         file: ./init.yaml
       vars:
-        bao_addr: "https://{{ ansible_host }}:8200"
+        bao_addr: "https://{{ node_fqdn }}:8200"
       when:
         - groups['nodes'].index(inventory_hostname) == 0
         - is_initialized.rc == 2
@@ -70,7 +70,7 @@
           - "bao"
           - "status"
       environment:
-        VAULT_ADDR: "https://{{ ansible_host }}:8200"
+        VAULT_ADDR: "https://{{ node_fqdn }}:8200"
       register: node_status
       until: node_status.rc == 0
       retries: 20
@@ -89,16 +89,16 @@
           - "operator"
           - "raft"
           - "join"
-          - "https://{{ hostvars[initial_node]['ansible_host'] }}:8200"
+          - "https://{{ hostvars[initial_node]['molecule_node_fqdn'] | default(hostvars[initial_node]['ansible_host']) }}:8200"
       environment:
-        VAULT_ADDR: "https://{{ ansible_host }}:8200"
+        VAULT_ADDR: "https://{{ node_fqdn }}:8200"
       when:
         - groups['nodes'].index(inventory_hostname) != 0
         - is_initialized.rc == 2
       changed_when: is_initialized.rc == 2
 
     - name: Wait for the OpenBao cluster endpoint to become healthy
-      delegate_to: localhost
+      delegate_to: "{{ cluster_health_delegate }}"
       ansible.builtin.uri:
         url: "{{ cluster_url }}/v1/sys/health?standbyok=true"
         method: GET
@@ -107,7 +107,7 @@
       until: cluster_health.status == 200
       retries: 25
       delay: 3
-      run_once: true
+      when: inventory_hostname == groups['nodes'][0]
 
   handlers:
     - name: Restart OpenBao

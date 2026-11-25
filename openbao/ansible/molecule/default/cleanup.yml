@@ -1,0 +1,11 @@
+---
+- name: Clean up isolated Molecule test artifacts
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Remove temporary Molecule GPG, SOPS, CA, and TLS fixtures
+      ansible.builtin.file:
+        path: "/tmp/molecule-openbao"
+        state: absent

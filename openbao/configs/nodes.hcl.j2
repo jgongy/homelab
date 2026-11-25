@@ -2,19 +2,19 @@ ui            = true
 
 # The address for this node to receive intra-cluster traffic from other nodes.
 # The TLS certificate is managed internally.
-cluster_addr  = "https://{{ ansible_host }}:8201"
+cluster_addr  = "https://{{ node_fqdn }}:8201"
 
 # The address for this node to receive external traffic should other nodes
 # be unable to internally forward requests.
-api_addr      = "https://{{ ansible_host }}:8200"
+api_addr      = "https://{{ node_fqdn }}:8200"
 
 listener "tcp" {
   # Should match the `api_addr` field.
-  address         = "{{ ansible_host }}:8200"
+  address         = "{{ node_fqdn }}:8200"
 
   # To reload, run 'sudo pkill -HUP openbao'.
-  tls_cert_file = "/homelab/openbao/tls/opnsense/openbao.internal.jackie.gg/fullchain.pem"
-  tls_key_file  = "/homelab/openbao/tls/opnsense/openbao.internal.jackie.gg/key.pem"
+  tls_cert_file = "/homelab/openbao/tls/opnsense/{{ openbao_domain }}/fullchain.pem"
+  tls_key_file  = "/homelab/openbao/tls/opnsense/{{ openbao_domain }}/key.pem"
   # tls_cipher_suites = "TLS_CHACHA20_POLY1305_SHA256".
 }
 
@@ -29,11 +29,11 @@ storage "raft" {
 # }
 
 seal "transit" {
-  address            = "https://operator.openbao.internal.jackie.gg:8200"
+  address            = "{{ operator_url }}"
   token              = "{{ autounseal_token }}"
   disable_renewal    = "false"
 
-  tls_server_name = "operator.openbao.internal.jackie.gg"
+  tls_server_name = "{{ operator_fqdn }}"
 
   # Key configuration.
   key_name           = "autounseal-key"

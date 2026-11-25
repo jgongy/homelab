@@ -22,9 +22,9 @@
       - "-format=json"
       - "-{{ 'key' if 'operators' in group_names else 'recovery' }}-shares=1"
       - "-{{ 'key' if 'operators' in group_names else 'recovery' }}-threshold=1"
-      - "-{{ '' if 'operators' in group_names else 'recovery-' }}pgp-keys=keybase:jcgong"
+      - "-{{ '' if 'operators' in group_names else 'recovery-' }}pgp-keys={{ openbao_pgp_key }}"
   environment:
-    VAULT_ADDR: "{{ bao_addr | default('https://' ~ ansible_host ~ ':8200') }}"
+    VAULT_ADDR: "{{ bao_addr | default('https://' ~ node_fqdn ~ ':8200') }}"
   register: init_output
   changed_when: init_output.rc == 0
   no_log: true

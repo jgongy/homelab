@@ -104,3 +104,18 @@ bao operator generate-root -decode="<ENCODED_TOKEN>" -otp="<OTP>"
 # Revoke when finished.
 BAO_TOKEN="<ROOT_TOKEN>" bao token revoke -self
 ```
+
+---
+
+## 6. Testing (`molecule` + Podman & `ansible-lint`)
+
+The Day-0 Ansible playbooks include a greenfield Podman integration test suite under `openbao/ansible/molecule/default/` using 4 systemd-enabled Debian Trixie containers and completely isolated throwaway GPG/SOPS/CA/TLS fixtures:
+
+```bash
+# Lint playbooks and Molecule scenario at the production profile.
+PATH="/Users/jackie/.venv/ansible/bin:$PATH" ansible-lint \
+  openbao/ansible/openbao/ openbao/ansible/molecule/default/
+
+# Run full greenfield test (syntax -> create -> prepare -> converge -> idempotence -> verify -> destroy).
+cd openbao/ansible && PATH="/Users/jackie/.venv/ansible/bin:$PATH" molecule test
+```

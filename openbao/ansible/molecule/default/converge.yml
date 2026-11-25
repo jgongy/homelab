@@ -1,0 +1,3 @@
+---
+- name: Converge OpenBao Day-0 bootstrap playbooks
+  ansible.builtin.import_playbook: ../../openbao/bootstrap.yaml

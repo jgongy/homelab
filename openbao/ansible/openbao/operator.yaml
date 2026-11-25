@@ -14,8 +14,8 @@
   tasks:
     - name: Copy the config file to the remote machine
       become: true
-      ansible.builtin.copy:
-        src: "{{ configs_dir }}/operator.hcl"
+      ansible.builtin.template:
+        src: "{{ configs_dir }}/operator.hcl.j2"
         dest: "/etc/openbao/openbao.hcl"
         owner: openbao
         group: openbao
@@ -34,7 +34,7 @@
 
     - name: Wait for OpenBao operator port to listen
       ansible.builtin.wait_for:
-        host: "operator.openbao.internal.jackie.gg"
+        host: "{{ operator_fqdn }}"
         port: 8200
         timeout: 60
 
@@ -104,7 +104,10 @@
 
     - name: Load operator root token when present
       ansible.builtin.set_fact:
-        operator_root_token: "{{ lookup('community.sops.sops', ephemeral_secrets_dir ~ '/' ~ inventory_hostname ~ '_root_token.sops.yaml', extract='[\"root_token\"]') | trim }}"
+        operator_root_token: >-
+          {{ lookup('community.sops.sops', root_token_path, extract='["root_token"]') | trim }}
+      vars:
+        root_token_path: "{{ ephemeral_secrets_dir }}/{{ inventory_hostname }}_root_token.sops.yaml"
       when: operator_root_token_file.stat.exists
       no_log: true
 
@@ -345,7 +348,10 @@
 
         - name: Load existing cluster autounseal token when present
           ansible.builtin.set_fact:
-            existing_autounseal_token: "{{ lookup('community.sops.sops', ephemeral_secrets_dir ~ '/cluster_autounseal.sops.yaml', extract='[\"token\"]') | trim }}"
+            existing_autounseal_token: >-
+              {{ lookup('community.sops.sops', autounseal_token_path, extract='["token"]') | trim }}
+          vars:
+            autounseal_token_path: "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
           when: autounseal_token_file.stat.exists
           no_log: true
 

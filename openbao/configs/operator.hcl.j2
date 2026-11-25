@@ -6,14 +6,14 @@ cluster_addr  = "https://127.0.0.1:8201"
 
 # The address for this node to receive external traffic should other nodes
 # be unable to internally forward requests.
-api_addr      = "https://operator.openbao.internal.jackie.gg:8200"
+api_addr      = "https://{{ operator_fqdn }}:8200"
 
 listener "tcp" {
-  address         = "operator.openbao.internal.jackie.gg:8200"
+  address         = "{{ operator_fqdn }}:8200"
 
   # To reload, run 'sudo pkill -HUP openbao'.
-  tls_cert_file = "/homelab/openbao/tls/opnsense/operator.openbao.internal.jackie.gg/fullchain.pem"
-  tls_key_file  = "/homelab/openbao/tls/opnsense/operator.openbao.internal.jackie.gg/key.pem"
+  tls_cert_file = "/homelab/openbao/tls/opnsense/{{ operator_fqdn }}/fullchain.pem"
+  tls_key_file  = "/homelab/openbao/tls/opnsense/{{ operator_fqdn }}/key.pem"
   # tls_cipher_suites = "TLS_CHACHA20_POLY1305_SHA256".
 }
 
@@ -37,4 +37,3 @@ audit "file" "file" {
     file_path = "/var/log/openbao/audit.log"
   }
 }
-

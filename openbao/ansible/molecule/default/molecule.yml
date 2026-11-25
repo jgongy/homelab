@@ -1,0 +1,106 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: podman
+
+platforms:
+  - name: operator-00
+    hostname: operator.openbao.test
+    image: openbao-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: openbao-molecule
+    groups:
+      - openbao
+      - operators
+
+  - name: node-00
+    hostname: node-00.openbao.test
+    image: openbao-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: openbao-molecule
+    groups:
+      - openbao
+      - nodes
+
+  - name: node-01
+    hostname: node-01.openbao.test
+    image: openbao-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: openbao-molecule
+    groups:
+      - openbao
+      - nodes
+
+  - name: node-02
+    hostname: node-02.openbao.test
+    image: openbao-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: openbao-molecule
+    groups:
+      - openbao
+      - nodes
+
+provisioner:
+  name: ansible
+  env:
+    # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
+    GNUPGHOME: /tmp/molecule-openbao/gnupg
+  inventory:
+    group_vars:
+      all:
+        ansible_user: admin
+        molecule_openbao_domain: openbao.test
+        molecule_operator_fqdn: operator.openbao.test
+        molecule_cluster_url: https://node-00.openbao.test:8200
+        molecule_operator_url: https://operator.openbao.test:8200
+        molecule_cluster_health_delegate: node-00
+        molecule_secrets_dir: /tmp/molecule-openbao/secrets
+        molecule_ephemeral_secrets_dir: /tmp/molecule-openbao/ephemeral-secrets
+        molecule_sops_config: /tmp/molecule-openbao/.sops.yaml
+        molecule_ca_cert_dir: /tmp/molecule-openbao/ca-cert
+        molecule_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
+        molecule_openbao_pgp_key: /etc/openbao/molecule-pgp.pub.b64
+    host_vars:
+      operator-00:
+        molecule_node_fqdn: operator.openbao.test
+      node-00:
+        molecule_node_fqdn: node-00.openbao.test
+      node-01:
+        molecule_node_fqdn: node-01.openbao.test
+      node-02:
+        molecule_node_fqdn: node-02.openbao.test
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - cleanup
+    - destroy
