@@ -1,0 +1,10 @@
+---
+? ''
+: type: ALIAS
+  value: ruckus.ap.internal.jackie.gg.
+ruckus:
+  type: A
+  value: 10.0.0.15
+ruckus-r550-1:
+  type: A
+  value: 10.0.0.16

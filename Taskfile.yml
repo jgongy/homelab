@@ -1,0 +1,10 @@
+---
+version: "3"
+
+includes:
+  dns:
+    taskfile: ./technitium/dns/Taskfile.yml
+    dir: ./technitium/dns
+  technitium:
+    taskfile: ./technitium/ansible/Taskfile.yml
+    dir: ./technitium/ansible

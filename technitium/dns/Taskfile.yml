@@ -1,0 +1,53 @@
+---
+version: "3"
+
+vars:
+  CONFIG: config.yaml
+  SECRETS: secrets.sops.yaml
+  UV: uv
+
+tasks:
+  deps:
+    desc: Install or update octoDNS Python dependencies via uv
+    cmds:
+      - "{{.UV}} sync"
+
+  validate:
+    desc: Offline YAML validation of all configured octoDNS zones
+    preconditions:
+      - sh: command -v {{.UV}}
+        msg: uv must be installed
+    cmds:
+      - "{{.UV}} run octodns-validate --config-file={{.CONFIG}}"
+
+  plan:
+    desc: Dry-run DNS sync against technitium-00 and technitium-01
+    preconditions:
+      - sh: command -v sops
+        msg: sops must be installed
+      - sh: command -v {{.UV}}
+        msg: uv must be installed
+    cmds:
+      - sops exec-env {{.SECRETS}} '{{.UV}} run octodns-sync --config-file={{.CONFIG}} {{.CLI_ARGS}}'
+
+  apply:
+    desc: Apply DNS changes to technitium-00 and technitium-01
+    prompt: Apply DNS changes to technitium-00 and technitium-01?
+    preconditions:
+      - sh: command -v sops
+        msg: sops must be installed
+      - sh: command -v {{.UV}}
+        msg: uv must be installed
+    cmds:
+      - sops exec-env {{.SECRETS}} '{{.UV}} run octodns-sync --config-file={{.CONFIG}} --doit {{.CLI_ARGS}}'
+
+  dump:
+    desc: Dump live zones from technitium-00 into ./zones (overwrites existing files)
+    prompt: Dump live zones from technitium-00 into ./zones?
+    preconditions:
+      - sh: command -v sops
+        msg: sops must be installed
+      - sh: command -v {{.UV}}
+        msg: uv must be installed
+    cmds:
+      - sops exec-env {{.SECRETS}} '{{.UV}} run octodns-dump --config-file={{.CONFIG}} --output-dir=./zones --lenient "*" technitium-00'

@@ -1,3 +1,28 @@
+---
 python_version: "3.13"
 venv_path: "/home/admin/.venvs/technitium"
 pymysql_version: "1.1.2"
+
+technitium_api_base: "http://127.0.0.1:5380"
+technitium_secrets_file: "{{ molecule_technitium_secrets_file | default((playbook_dir ~ '/../../secrets.sops.yaml') | realpath) }}"
+technitium_octodns_secrets_file: "{{ molecule_technitium_octodns_secrets_file | default((playbook_dir ~ '/../../dns/secrets.sops.yaml') | realpath) }}"
+technitium_sops_config: "{{ molecule_sops_config | default((playbook_dir ~ '/../../../.sops.yaml') | realpath) }}"
+
+technitium_octodns_user: "octodns"
+technitium_octodns_display_name: "octoDNS"
+technitium_octodns_token_name: "octodns"
+
+technitium_blocklist_urls:
+  - "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt"
+
+technitium_forwarders: "{{ molecule_technitium_forwarders | default([]) }}"
+technitium_forwarder_protocol: "{{ molecule_technitium_forwarder_protocol | default('Udp') }}"
+
+technitium_query_logs_app_name: "Query Logs (MySQL)"
+technitium_query_logs_config:
+  enableLogging: true
+  maxQueueSize: 1000000
+  maxLogDays: 14
+  maxLogRecords: 10000
+  databaseName: "DnsQueryLogs"
+  connectionString: "Server=127.0.0.1; Port=3306; Uid=technitium; Pwd=technitium-password;"

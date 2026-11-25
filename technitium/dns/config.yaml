@@ -1,0 +1,67 @@
+---
+manager:
+  processors:
+    - no-root-ns
+
+processors:
+  # TechnitiumDnsProvider sets SUPPORTS_ROOT_NS = True and stores per-node apex
+  # NS records (technitium-00. vs technitium-01.). Ignore root NS records so
+  # dumps and dual-target syncs never clobber node-local NS records.
+  no-root-ns:
+    class: octodns.processor.filter.IgnoreRootNsFilter
+
+providers:
+  config:
+    class: octodns.provider.yaml.YamlProvider
+    directory: ./zones
+    default_ttl: 3600
+    enforce_order: true
+    escaped_semicolons: true
+
+  technitium-00:
+    class: octodns_technitiumdns.TechnitiumDnsProvider
+    host: 10.0.0.5
+    port: 5380
+    scheme: http
+    token: env/TECHNITIUM_00_API_TOKEN/validate
+    root_ns_warnings: false
+
+  technitium-01:
+    class: octodns_technitiumdns.TechnitiumDnsProvider
+    host: 10.0.0.6
+    port: 5380
+    scheme: http
+    token: env/TECHNITIUM_01_API_TOKEN/validate
+    root_ns_warnings: false
+
+zones:
+  ap.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  certmate.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  dns.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  haproxy.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  openbao.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  proxmox.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  router.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  0.0.10.in-addr.arpa.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  1.0.10.in-addr.arpa.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  14.0.10.in-addr.arpa.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]

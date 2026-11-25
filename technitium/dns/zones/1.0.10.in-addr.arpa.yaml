@@ -1,0 +1,19 @@
+---
+'201':
+  type: PTR
+  value: beelink-eq14-1.proxmox.internal.jackie.gg.
+'202':
+  type: PTR
+  value: beelink-eq14-2.proxmox.internal.jackie.gg.
+'203':
+  type: PTR
+  value: hp-prodesk-600-1.proxmox.internal.jackie.gg.
+'204':
+  type: PTR
+  value: hp-prodesk-600-2.proxmox.internal.jackie.gg.
+'205':
+  type: PTR
+  value: hp-prodesk-600-3.proxmox.internal.jackie.gg.
+'206':
+  type: PTR
+  value: hp-envy.proxmox.internal.jackie.gg.

@@ -1,0 +1,7 @@
+---
+? ''
+: type: ALIAS
+  value: node-00.haproxy.internal.jackie.gg.
+node-00:
+  type: A
+  value: 10.0.14.2

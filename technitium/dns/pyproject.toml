@@ -1,0 +1,9 @@
+[project]
+name = "homelab-technitium-dns"
+version = "0.1.0"
+description = "Declarative Technitium DNS management via octoDNS"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "octodns>=1.11,<2",
+    "octodns-technitiumdns",
+]

@@ -1,0 +1,10 @@
+---
+? ''
+: type: ALIAS
+  value: haproxy.internal.jackie.gg.
+technitium-00:
+  type: A
+  value: 10.0.0.5
+technitium-01:
+  type: A
+  value: 10.0.0.6

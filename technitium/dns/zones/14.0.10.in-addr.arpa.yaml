@@ -1,0 +1,19 @@
+---
+'2':
+  type: PTR
+  value: node-00.haproxy.internal.jackie.gg.
+'10':
+  type: PTR
+  value: node-00.openbao.internal.jackie.gg.
+'11':
+  type: PTR
+  value: node-01.openbao.internal.jackie.gg.
+'12':
+  type: PTR
+  value: node-02.openbao.internal.jackie.gg.
+'17':
+  type: PTR
+  value: operator-00.operator.openbao.internal.jackie.gg.
+'24':
+  type: PTR
+  value: node-00.certmate.internal.jackie.gg.

@@ -1,0 +1,33 @@
+---
+version: "3"
+
+vars:
+  ANSIBLE_VENV: "{{.HOME}}/.venv/ansible/bin"
+
+tasks:
+  lint:
+    desc: Run ansible-lint on Technitium configuration and Molecule playbooks
+    cmds:
+      - >-
+        PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint
+        technitium/install.yaml
+        technitium/vars.yaml
+        technitium/configure.yaml
+        molecule/default/prepare.yml
+        molecule/default/verify.yml
+        molecule/default/cleanup.yml
+
+  configure:
+    desc: Run Technitium API configuration play (octodns user/tokens, blocklist, Query Logs app)
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml technitium/configure.yaml {{.CLI_ARGS}}
+
+  bootstrap:
+    desc: Run full Technitium Ansible bootstrap playbook
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
+
+  test:
+    desc: Run Podman Molecule integration test suite for Technitium Ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" molecule test {{.CLI_ARGS}}

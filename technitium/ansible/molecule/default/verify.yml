@@ -1,0 +1,336 @@
+---
+- name: Verify Technitium services, API config, permissions, and DNS resolution
+  hosts: technitium
+  gather_facts: false
+
+  vars_files:
+    - ../../technitium/vars.yaml
+
+  vars:
+    api_base: "http://127.0.0.1:5380"
+    test_admin_pass: "molecule-admin-password"
+
+  tasks:
+    - name: Check systemd service status for dns and mariadb
+      ansible.builtin.command:
+        argv:
+          - "systemctl"
+          - "is-active"
+          - "{{ item }}"
+      loop:
+        - "dns"
+        - "mariadb"
+      changed_when: false
+
+    - name: Confirm factory default admin password is rejected after rotation
+      ansible.builtin.uri:
+        url: "{{ api_base }}/api/user/login"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          user: "admin"
+          pass: "admin"
+        status_code: 200
+      register: default_pass_check
+      no_log: true
+
+    - name: Assert factory default password login fails
+      ansible.builtin.assert:
+        that:
+          - (default_pass_check.json.status | default('')) != 'ok'
+
+    - name: Verify admin-visible state via Technitium Admin API
+      block:
+        - name: Authenticate with configured Molecule admin password
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/user/login"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              user: "admin"
+              pass: "{{ test_admin_pass }}"
+            status_code: 200
+          register: verify_login_resp
+          no_log: true
+
+        - name: Capture admin verification session token
+          ansible.builtin.set_fact:
+            verify_admin_token: "{{ verify_login_resp.json.token | default('') }}"
+          no_log: true
+
+        - name: Assert configured admin password login succeeded
+          ansible.builtin.assert:
+            that:
+              - (verify_login_resp.json.status | default('')) == 'ok'
+              - verify_admin_token | length > 0
+
+        - name: Read users list
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/admin/users/list?token={{ verify_admin_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: verify_users_resp
+          no_log: true
+
+        - name: Assert octodns user exists
+          ansible.builtin.assert:
+            that:
+              - >-
+                'octodns' in (
+                  verify_users_resp.json.response.users
+                  | default([])
+                  | map(attribute='username')
+                  | list
+                )
+
+        - name: Read Zones section permissions
+          ansible.builtin.uri:
+            url: >-
+              {{ api_base }}/api/admin/permissions/get?token={{
+                verify_admin_token | urlencode
+              }}&section=Zones&includeUsersAndGroups=true
+            method: GET
+            status_code: 200
+          register: verify_perms_resp
+          no_log: true
+
+        - name: Assert octodns Zones permissions and preserved Administrators group
+          vars:
+            octodns_perm: >-
+              {{
+                verify_perms_resp.json.response.userPermissions
+                | default([])
+                | selectattr('username', 'equalto', 'octodns')
+                | list
+              }}
+            admins_group_perm: >-
+              {{
+                verify_perms_resp.json.response.groupPermissions
+                | default([])
+                | selectattr('name', 'equalto', 'Administrators')
+                | list
+              }}
+          ansible.builtin.assert:
+            that:
+              - octodns_perm | length == 1
+              - octodns_perm[0].canView | bool
+              - octodns_perm[0].canModify | bool
+              - octodns_perm[0].canDelete | bool
+              - admins_group_perm | length == 1
+              - admins_group_perm[0].canModify | bool
+
+        - name: Read active sessions and API tokens
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/admin/sessions/list?token={{ verify_admin_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: verify_sessions_resp
+          no_log: true
+
+        - name: Assert exactly one ApiToken session exists for octodns after idempotence
+          vars:
+            octodns_tokens: >-
+              {{
+                verify_sessions_resp.json.response.sessions
+                | default([])
+                | selectattr('username', 'equalto', 'octodns')
+                | selectattr('type', 'equalto', 'ApiToken')
+                | selectattr('tokenName', 'equalto', 'octodns')
+                | list
+              }}
+          ansible.builtin.assert:
+            that:
+              - octodns_tokens | length == 1
+
+        - name: Read Technitium DNS server settings
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/settings/get?token={{ verify_admin_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: verify_settings_resp
+          no_log: true
+
+        - name: Assert DNS blocking and Hagezi PRO blocklist are active
+          ansible.builtin.assert:
+            that:
+              - verify_settings_resp.json.response.enableBlocking | bool
+              - >-
+                'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt'
+                in (verify_settings_resp.json.response.blockListUrls | default([], true))
+
+        - name: Read installed Technitium DNS apps
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/apps/list?token={{ verify_admin_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: verify_apps_resp
+          no_log: true
+
+        - name: Read Query Logs (MySQL) app configuration
+          ansible.builtin.uri:
+            url: >-
+              {{ api_base }}/api/apps/config/get?token={{
+                verify_admin_token | urlencode
+              }}&name={{ technitium_query_logs_app_name | urlencode }}
+            method: GET
+            status_code: 200
+          register: verify_app_cfg_resp
+          no_log: true
+
+        - name: Assert Query Logs (MySQL) app is installed and configured identically
+          vars:
+            parsed_cfg: "{{ verify_app_cfg_resp.json.response.config | trim | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - >-
+                technitium_query_logs_app_name in (
+                  verify_apps_resp.json.response.apps
+                  | default([])
+                  | map(attribute='name')
+                  | list
+                )
+              - parsed_cfg == technitium_query_logs_config
+          no_log: true
+
+      always:
+        - name: Log out temporary admin verification session
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/user/logout?token={{ verify_admin_token | urlencode }}"
+            method: GET
+            status_code: 200
+          when:
+            - verify_admin_token is defined
+            - verify_admin_token | length > 0
+          failed_when: false
+          changed_when: false
+          no_log: true
+
+    - name: Decrypt generated octoDNS SOPS secrets on localhost for token test
+      ansible.builtin.set_fact:
+        verify_dns_secrets: "{{ lookup('community.sops.sops', molecule_technitium_octodns_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Extract minted octodns token for this node
+      ansible.builtin.set_fact:
+        verify_octodns_token: "{{ verify_dns_secrets[octodns_token_key] | default('') }}"
+      no_log: true
+
+    - name: Confirm least-privilege octodns token is denied admin users listing
+      ansible.builtin.uri:
+        url: "{{ api_base }}/api/admin/users/list?token={{ verify_octodns_token | urlencode }}"
+        method: GET
+        status_code: 200
+      register: least_priv_check
+      no_log: true
+
+    - name: Assert admin API access is denied to octodns token
+      ansible.builtin.assert:
+        that:
+          - (least_priv_check.json.status | default('')) == 'error'
+
+    - name: Create Primary zones using least-privilege octodns token
+      ansible.builtin.uri:
+        url: "{{ api_base }}/api/zones/create"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          token: "{{ verify_octodns_token }}"
+          domain: "{{ item }}"
+          type: "Primary"
+        status_code: 200
+      loop:
+        - "haproxy.internal.jackie.gg"
+        - "certmate.internal.jackie.gg"
+        - "14.0.10.in-addr.arpa"
+      register: create_zones_resp
+      failed_when: (create_zones_resp.json.status | default('')) != 'ok'
+      no_log: true
+
+    - name: Create A, ANAME, and PTR records using least-privilege octodns token
+      ansible.builtin.uri:
+        url: "{{ api_base }}/api/zones/records/add"
+        method: POST
+        body_format: form-urlencoded
+        body: "{{ {'token': verify_octodns_token} | combine(item) }}"
+        status_code: 200
+      loop:
+        - domain: "haproxy.internal.jackie.gg"
+          zone: "haproxy.internal.jackie.gg"
+          type: "A"
+          ttl: 3600
+          ipAddress: "10.0.14.2"
+        - domain: "certmate.internal.jackie.gg"
+          zone: "certmate.internal.jackie.gg"
+          type: "ANAME"
+          ttl: 3600
+          aname: "haproxy.internal.jackie.gg"
+        - domain: "node-00.certmate.internal.jackie.gg"
+          zone: "certmate.internal.jackie.gg"
+          type: "A"
+          ttl: 3600
+          ipAddress: "10.0.14.24"
+        - domain: "24.14.0.10.in-addr.arpa"
+          zone: "14.0.10.in-addr.arpa"
+          type: "PTR"
+          ttl: 3600
+          ptrName: "node-00.certmate.internal.jackie.gg"
+      register: add_records_resp
+      failed_when: (add_records_resp.json.status | default('')) != 'ok'
+      no_log: true
+
+    - name: Resolve certmate apex ANAME, node-00 A, and PTR via local dig
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop:
+        - name: apex_aname
+          argv: ["dig", "+short", "@127.0.0.1", "certmate.internal.jackie.gg", "A"]
+        - name: node_a
+          argv: ["dig", "+short", "@127.0.0.1", "node-00.certmate.internal.jackie.gg", "A"]
+        - name: node_ptr
+          argv: ["dig", "+short", "@127.0.0.1", "-x", "10.0.14.24"]
+      register: dig_results
+      changed_when: false
+
+    - name: Assert expected DNS answers from live Technitium resolver
+      ansible.builtin.assert:
+        that:
+          - "'10.0.14.2' in (dig_results.results[0].stdout_lines)"
+          - "'10.0.14.24' in (dig_results.results[1].stdout_lines)"
+          - "'node-00.certmate.internal.jackie.gg.' in (dig_results.results[2].stdout_lines)"
+
+- name: Verify SOPS ciphertext hygiene and sops exec-env integration on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Read encrypted octoDNS SOPS file text on disk
+      ansible.builtin.set_fact:
+        encrypted_file_text: "{{ lookup('ansible.builtin.file', molecule_technitium_octodns_secrets_file) }}"
+
+    - name: Assert SOPS ciphertext marker and zero placeholders remain on disk
+      ansible.builtin.assert:
+        that:
+          - "'ENC[AES256_GCM,' in encrypted_file_text"
+          - "'REPLACE_ME' not in encrypted_file_text"
+
+    - name: Verify sops exec-env injects valid tokens into octoDNS virtualenv Python
+      vars:
+        py_bin: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../dns/.venv/bin/python' }}"
+        py_check: >-
+          import os;
+          t0 = os.environ['TECHNITIUM_00_API_TOKEN'];
+          t1 = os.environ['TECHNITIUM_01_API_TOKEN'];
+          assert len(t0) > 10 and len(t1) > 10;
+          assert t0 not in ('REPLACE_ME', 'validate') and t1 not in ('REPLACE_ME', 'validate');
+          assert t0 != t1
+      ansible.builtin.command:
+        argv:
+          - "sops"
+          - "exec-env"
+          - "{{ molecule_technitium_octodns_secrets_file }}"
+          - "{{ py_bin }} -c \"{{ py_check }}\""
+      environment:
+        GNUPGHOME: "/tmp/molecule-technitium/gnupg"
+      changed_when: false
+      no_log: true

@@ -1,0 +1,69 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: podman
+
+platforms:
+  - name: node0
+    hostname: technitium-00
+    image: technitium-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: technitium-molecule
+    groups:
+      - technitium
+
+  - name: node1
+    hostname: technitium-01
+    image: technitium-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: technitium-molecule
+    groups:
+      - technitium
+
+provisioner:
+  name: ansible
+  env:
+    # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
+    GNUPGHOME: /tmp/molecule-technitium/gnupg
+  inventory:
+    group_vars:
+      all:
+        ansible_user: admin
+        molecule_technitium_secrets_file: /tmp/molecule-technitium/secrets.sops.yaml
+        molecule_technitium_octodns_secrets_file: /tmp/molecule-technitium/dns-secrets.sops.yaml
+        molecule_sops_config: /tmp/molecule-technitium/.sops.yaml
+        molecule_technitium_forwarders:
+          - https://8.8.8.8/dns-query
+        molecule_technitium_forwarder_protocol: Https
+    host_vars:
+      node0:
+        octodns_token_key: TECHNITIUM_00_API_TOKEN
+      node1:
+        octodns_token_key: TECHNITIUM_01_API_TOKEN
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - cleanup
+    - destroy

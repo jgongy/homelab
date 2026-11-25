@@ -1,5 +1,5 @@
 ---
-- name: "Install packages for Technitium"
+- name: Install packages for Technitium
   hosts: technitium
   gather_facts: true
 
@@ -17,10 +17,16 @@
         packages:
           - dnsutils
           - mariadb-server
-          # - default-mysql-client
-          - python{{ python_version }}
-          - python{{ python_version }}-venv
+          - "python{{ python_version }}"
+          - "python{{ python_version }}-venv"
           - python3-packaging
+
+    - name: Ensure MariaDB service is started and enabled
+      become: true
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
 
     - name: Create virtual environment
       ansible.builtin.command:

@@ -1,0 +1,114 @@
+---
+- name: Prepare isolated GPG and SOPS fixtures on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-technitium"
+    admin_pass: "molecule-admin-password"
+
+  tasks:
+    - name: Reset Molecule temporary fixture directory
+      ansible.builtin.file:
+        path: "{{ test_root }}"
+        state: absent
+
+    - name: Create Molecule GPG fixture directory
+      ansible.builtin.file:
+        path: "{{ test_root }}/gnupg"
+        state: directory
+        mode: "0700"
+
+    - name: Generate passphraseless throwaway GPG key for Molecule tests
+      ansible.builtin.command:
+        argv:
+          - "gpg"
+          - "--batch"
+          - "--gen-key"
+        stdin: |
+          %echo Generating throwaway Molecule PGP key
+          %no-protection
+          Key-Type: RSA
+          Key-Length: 2048
+          Key-Usage: cert,sign
+          Subkey-Type: RSA
+          Subkey-Length: 2048
+          Subkey-Usage: encrypt
+          Name-Real: Technitium Molecule Test
+          Name-Email: molecule@technitium.test
+          Expire-Date: 7d
+          %commit
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      changed_when: true
+
+    - name: Read throwaway GPG primary fingerprint
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }'
+      args:
+        executable: /bin/bash
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      register: test_gpg_fpr
+      changed_when: false
+
+    - name: Write isolated .sops.yaml for Molecule tests
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/.sops.yaml"
+        content: |
+          creation_rules:
+            - pgp: "{{ test_gpg_fpr.stdout | trim }}"
+        mode: "0644"
+
+    - name: Encrypt Molecule Technitium admin secret via SOPS
+      ansible.builtin.command:
+        argv:
+          - "sops"
+          - "--config"
+          - "{{ test_root }}/.sops.yaml"
+          - "--filename-override"
+          - "{{ test_root }}/secrets.sops.yaml"
+          - "-e"
+          - "/dev/stdin"
+        stdin: |
+          technitium_admin_password: {{ admin_pass }}
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      register: encrypted_admin_secret
+      changed_when: false
+      no_log: true
+
+    - name: Write Molecule Technitium admin SOPS file
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/secrets.sops.yaml"
+        content: "{{ encrypted_admin_secret.stdout ~ '\n' }}"
+        mode: "0644"
+      no_log: true
+
+    - name: Encrypt Molecule octoDNS placeholder secret via SOPS
+      ansible.builtin.command:
+        argv:
+          - "sops"
+          - "--config"
+          - "{{ test_root }}/.sops.yaml"
+          - "--filename-override"
+          - "{{ test_root }}/dns-secrets.sops.yaml"
+          - "-e"
+          - "/dev/stdin"
+        stdin: |
+          TECHNITIUM_00_API_TOKEN: REPLACE_ME
+          TECHNITIUM_01_API_TOKEN: REPLACE_ME
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      register: encrypted_dns_secret
+      changed_when: false
+      no_log: true
+
+    - name: Write Molecule octoDNS placeholder SOPS file
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/dns-secrets.sops.yaml"
+        content: "{{ encrypted_dns_secret.stdout ~ '\n' }}"
+        mode: "0644"
+      no_log: true

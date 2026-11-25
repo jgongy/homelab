@@ -1,0 +1,22 @@
+---
+? ''
+: type: ALIAS
+  value: haproxy.internal.jackie.gg.
+beelink-eq14-1:
+  type: A
+  value: 10.0.1.201
+beelink-eq14-2:
+  type: A
+  value: 10.0.1.202
+hp-envy:
+  type: A
+  value: 10.0.1.206
+hp-prodesk-600-1:
+  type: A
+  value: 10.0.1.203
+hp-prodesk-600-2:
+  type: A
+  value: 10.0.1.204
+hp-prodesk-600-3:
+  type: A
+  value: 10.0.1.205

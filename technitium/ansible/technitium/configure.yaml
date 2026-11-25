@@ -1,0 +1,644 @@
+---
+- name: Configure Technitium users, permissions, blocklist, and Query Logs app
+  hosts: technitium
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt Technitium and octoDNS SOPS secrets locally
+      ansible.builtin.set_fact:
+        technitium_secrets: "{{ lookup('community.sops.sops', technitium_secrets_file) | from_yaml }}"
+        existing_octodns_secrets: "{{ lookup('community.sops.sops', technitium_octodns_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Skip Technitium API configuration while admin password is placeholder
+      ansible.builtin.debug:
+        msg: >-
+          technitium_admin_password in {{ technitium_secrets_file }} is still set to REPLACE_ME.
+          Populate it via SOPS, then re-run configure.yaml.
+      when: technitium_secrets.technitium_admin_password == 'REPLACE_ME'
+
+    - name: Configure Technitium node via HTTP Admin API
+      when: technitium_secrets.technitium_admin_password != 'REPLACE_ME'
+      block:
+        - name: Wait for Technitium web API port to listen
+          ansible.builtin.wait_for:
+            host: "127.0.0.1"
+            port: 5380
+            timeout: 60
+
+        - name: Authenticate to Technitium with configured admin password
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/user/login"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              user: "admin"
+              pass: "{{ technitium_secrets.technitium_admin_password }}"
+            status_code: 200
+          register: login_resp
+          retries: 10
+          delay: 3
+          until:
+            - (login_resp.status | default(0)) == 200
+            - login_resp.json is defined
+          no_log: true
+
+        - name: Fallback login with Technitium factory default password
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/user/login"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              user: "admin"
+              pass: "admin"
+            status_code: 200
+          register: default_login_resp
+          when: (login_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Rotate Technitium factory default admin password to configured secret
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/user/changePassword"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ default_login_resp.json.token | default(default_login_resp.json.response.token | default('')) }}"
+              pass: "admin"
+              newPass: "{{ technitium_secrets.technitium_admin_password }}"
+            status_code: 200
+          register: change_pass_resp
+          changed_when: true
+          failed_when: (change_pass_resp.json.status | default('')) != 'ok'
+          when:
+            - not (default_login_resp is skipped | default(true))
+            - (default_login_resp.json.status | default('')) == 'ok'
+          no_log: true
+
+        - name: Re-authenticate with rotated Technitium admin password
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/user/login"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              user: "admin"
+              pass: "{{ technitium_secrets.technitium_admin_password }}"
+            status_code: 200
+          register: relogin_resp
+          when: not (change_pass_resp is skipped | default(true))
+          no_log: true
+
+        - name: Capture active Technitium admin session token
+          ansible.builtin.set_fact:
+            technitium_session_token: >-
+              {{
+                (
+                  relogin_resp.json.token
+                  | default(relogin_resp.json.response.token | default(''))
+                )
+                if not (relogin_resp is skipped | default(true))
+                else (
+                  login_resp.json.token
+                  | default(login_resp.json.response.token | default(''))
+                )
+              }}
+          no_log: true
+
+        - name: Ensure Technitium admin authentication succeeded
+          ansible.builtin.assert:
+            that:
+              - technitium_session_token | trim | length > 0
+            fail_msg: >-
+              Failed to authenticate as 'admin' against {{ technitium_api_base }}.
+              Verify technitium_admin_password in {{ technitium_secrets_file }}.
+          no_log: true
+
+        - name: List Technitium users
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/admin/users/list?token={{ technitium_session_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: users_list_resp
+          failed_when: (users_list_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Create dedicated octodns user when missing
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/admin/users/create"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              displayName: "{{ technitium_octodns_display_name }}"
+              user: "{{ technitium_octodns_user }}"
+              pass: "{{ lookup('ansible.builtin.password', '/dev/null length=32 chars=ascii_letters,digits') }}"
+            status_code: 200
+          register: create_user_resp
+          changed_when: true
+          failed_when: (create_user_resp.json.status | default('')) != 'ok'
+          when: >-
+            technitium_octodns_user not in (
+              users_list_resp.json.response.users
+              | default([])
+              | map(attribute='username')
+              | list
+            )
+          no_log: true
+
+        - name: Read current Zones section permissions
+          ansible.builtin.uri:
+            url: >-
+              {{ technitium_api_base }}/api/admin/permissions/get?token={{
+                technitium_session_token | urlencode
+              }}&section=Zones&includeUsersAndGroups=true
+            method: GET
+            status_code: 200
+          register: zones_perms_resp
+          failed_when: (zones_perms_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Evaluate whether octodns already has full Zones permissions
+          ansible.builtin.set_fact:
+            zones_octodns_perm: >-
+              {{
+                zones_perms_resp.json.response.userPermissions
+                | default([])
+                | selectattr('username', 'equalto', technitium_octodns_user)
+                | list
+              }}
+          no_log: true
+
+        - name: Grant octodns view, modify, and delete permissions on Zones
+          vars:
+            updated_user_perms: >-
+              {{
+                (
+                  zones_perms_resp.json.response.userPermissions
+                  | default([])
+                  | rejectattr('username', 'equalto', technitium_octodns_user)
+                  | list
+                )
+                + [
+                  {
+                    'username': technitium_octodns_user,
+                    'canView': true,
+                    'canModify': true,
+                    'canDelete': true,
+                  }
+                ]
+              }}
+            existing_group_perms: "{{ zones_perms_resp.json.response.groupPermissions | default([]) }}"
+            serialized_user_perms: >-
+              {%- set parts = [] -%}
+              {%- for p in updated_user_perms -%}
+              {%-   set _ = parts.append(
+                      p.username ~ '|'
+                      ~ (p.canView | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canModify | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canDelete | bool | ternary('true', 'false'))
+                    ) -%}
+              {%- endfor -%}
+              {{- parts | join('|') -}}
+            serialized_group_perms: >-
+              {%- set parts = [] -%}
+              {%- for p in existing_group_perms -%}
+              {%-   set _ = parts.append(
+                      p.name ~ '|'
+                      ~ (p.canView | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canModify | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canDelete | bool | ternary('true', 'false'))
+                    ) -%}
+              {%- endfor -%}
+              {{- parts | join('|') -}}
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/admin/permissions/set"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              section: "Zones"
+              userPermissions: "{{ serialized_user_perms }}"
+              groupPermissions: "{{ serialized_group_perms }}"
+            status_code: 200
+          register: set_perms_resp
+          changed_when: true
+          failed_when: (set_perms_resp.json.status | default('')) != 'ok'
+          when: >-
+            (zones_octodns_perm | length != 1)
+            or not (zones_octodns_perm[0].canView | bool)
+            or not (zones_octodns_perm[0].canModify | bool)
+            or not (zones_octodns_perm[0].canDelete | bool)
+          no_log: true
+
+        - name: List existing Technitium zones as admin
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/zones/list?token={{ technitium_session_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: admin_zones_list_resp
+          failed_when: (admin_zones_list_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Identify non-internal Technitium zones
+          ansible.builtin.set_fact:
+            managed_existing_zones: >-
+              {{
+                admin_zones_list_resp.json.response.zones
+                | default([])
+                | rejectattr('internal', 'equalto', true)
+                | map(attribute='name')
+                | list
+              }}
+
+        - name: Read per-zone permissions for existing non-internal zones
+          ansible.builtin.uri:
+            url: >-
+              {{ technitium_api_base }}/api/zones/permissions/get?token={{
+                technitium_session_token | urlencode
+              }}&zone={{ item | urlencode }}&includeUsersAndGroups=true
+            method: GET
+            status_code: 200
+          loop: "{{ managed_existing_zones }}"
+          register: per_zone_perms_resp
+          failed_when: (per_zone_perms_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Grant octodns view, modify, and delete permissions on each existing zone
+          vars:
+            zone_octodns_perm: >-
+              {{
+                item.json.response.userPermissions
+                | default([])
+                | selectattr('username', 'equalto', technitium_octodns_user)
+                | list
+              }}
+            updated_zone_user_perms: >-
+              {{
+                (
+                  item.json.response.userPermissions
+                  | default([])
+                  | rejectattr('username', 'in', [technitium_octodns_user, 'admin'])
+                  | list
+                )
+                + [
+                  {
+                    'username': technitium_octodns_user,
+                    'canView': true,
+                    'canModify': true,
+                    'canDelete': true,
+                  }
+                ]
+              }}
+            existing_zone_group_perms: "{{ item.json.response.groupPermissions | default([]) }}"
+            serialized_zone_user_perms: >-
+              {%- set parts = [] -%}
+              {%- for p in updated_zone_user_perms -%}
+              {%-   set _ = parts.append(
+                      p.username ~ '|'
+                      ~ (p.canView | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canModify | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canDelete | bool | ternary('true', 'false'))
+                    ) -%}
+              {%- endfor -%}
+              {{- parts | join('|') -}}
+            serialized_zone_group_perms: >-
+              {%- set parts = [] -%}
+              {%- for p in existing_zone_group_perms -%}
+              {%-   set _ = parts.append(
+                      p.name ~ '|'
+                      ~ (p.canView | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canModify | bool | ternary('true', 'false')) ~ '|'
+                      ~ (p.canDelete | bool | ternary('true', 'false'))
+                    ) -%}
+              {%- endfor -%}
+              {{- parts | join('|') -}}
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/zones/permissions/set"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              zone: "{{ item.item }}"
+              userPermissions: "{{ serialized_zone_user_perms }}"
+              groupPermissions: "{{ serialized_zone_group_perms }}"
+            status_code: 200
+          loop: "{{ per_zone_perms_resp.results | default([]) }}"
+          register: set_zone_perms_resp
+          changed_when: true
+          failed_when: (set_zone_perms_resp.json.status | default('')) != 'ok'
+          when: >-
+            (zone_octodns_perm | length != 1)
+            or not (zone_octodns_perm[0].canView | bool)
+            or not (zone_octodns_perm[0].canModify | bool)
+            or not (zone_octodns_perm[0].canDelete | bool)
+            or ('admin' in (item.json.response.userPermissions | default([]) | map(attribute='username') | list))
+          no_log: true
+
+        - name: List Technitium active sessions and API tokens
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/admin/sessions/list?token={{ technitium_session_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: sessions_resp
+          failed_when: (sessions_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Determine whether octodns API token must be minted
+          ansible.builtin.set_fact:
+            existing_octodns_sessions: >-
+              {{
+                sessions_resp.json.response.sessions
+                | default([])
+                | selectattr('username', 'equalto', technitium_octodns_user)
+                | selectattr('type', 'equalto', 'ApiToken')
+                | selectattr('tokenName', 'equalto', technitium_octodns_token_name)
+                | list
+              }}
+          no_log: true
+
+        - name: Evaluate token minting requirement
+          ansible.builtin.set_fact:
+            needs_octodns_token: >-
+              {{
+                (existing_octodns_secrets[octodns_token_key] | default('REPLACE_ME')) == 'REPLACE_ME'
+                or (existing_octodns_sessions | length == 0)
+              }}
+          no_log: true
+
+        - name: Revoke stale octodns API token sessions before minting replacement
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/admin/sessions/delete"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              partialToken: "{{ item.partialToken }}"
+            status_code: 200
+          loop: "{{ existing_octodns_sessions }}"
+          register: delete_sessions_resp
+          changed_when: true
+          failed_when: (delete_sessions_resp.json.status | default('')) != 'ok'
+          when:
+            - needs_octodns_token | bool
+            - existing_octodns_sessions | length > 0
+          no_log: true
+
+        - name: Mint non-expiring API token for octodns
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/admin/sessions/createToken"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              user: "{{ technitium_octodns_user }}"
+              tokenName: "{{ technitium_octodns_token_name }}"
+            status_code: 200
+          register: create_token_resp
+          changed_when: true
+          failed_when: (create_token_resp.json.status | default('')) != 'ok'
+          when: needs_octodns_token | bool
+          no_log: true
+
+        - name: Store newly minted octodns API token fact for persistence
+          ansible.builtin.set_fact:
+            minted_octodns_token: "{{ create_token_resp.json.response.token }}"
+          when: not (create_token_resp is skipped | default(true))
+          no_log: true
+
+        - name: Read current Technitium DNS server settings
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/settings/get?token={{ technitium_session_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: settings_resp
+          failed_when: (settings_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Evaluate desired DNS blocking and forwarder settings
+          ansible.builtin.set_fact:
+            current_blocking_enabled: "{{ settings_resp.json.response.enableBlocking | default(false) | bool }}"
+            current_blocklist_urls: "{{ settings_resp.json.response.blockListUrls | default([], true) }}"
+            current_forwarders: "{{ settings_resp.json.response.forwarders | default([], true) }}"
+            current_forwarder_protocol: "{{ settings_resp.json.response.forwarderProtocol | default('Udp', true) }}"
+          no_log: true
+
+        - name: Configure optional upstream DNS forwarders
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/settings/set"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              forwarders: "{{ technitium_forwarders | join(',') }}"
+              forwarderProtocol: "{{ technitium_forwarder_protocol }}"
+            status_code: 200
+          register: set_forwarders_resp
+          changed_when: true
+          failed_when: (set_forwarders_resp.json.status | default('')) != 'ok'
+          when:
+            - technitium_forwarders | length > 0
+            - >-
+              (current_forwarders | sort) != (technitium_forwarders | sort)
+              or (current_forwarder_protocol | lower) != (technitium_forwarder_protocol | lower)
+          no_log: true
+
+        - name: Configure DNS blocking and Hagezi PRO blocklist
+          vars:
+            missing_blocklist_urls: "{{ technitium_blocklist_urls | reject('in', current_blocklist_urls) | list }}"
+            desired_blocklist_urls: "{{ (current_blocklist_urls + technitium_blocklist_urls) | unique | list }}"
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/settings/set"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              enableBlocking: "true"
+              blockListUrls: "{{ desired_blocklist_urls | join(',') }}"
+            status_code: 200
+          register: set_settings_resp
+          changed_when: true
+          failed_when: (set_settings_resp.json.status | default('')) != 'ok'
+          when: >-
+            not (current_blocking_enabled | bool)
+            or (missing_blocklist_urls | length > 0)
+          no_log: true
+
+        - name: List installed Technitium DNS apps
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/apps/list?token={{ technitium_session_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: apps_list_resp
+          failed_when: (apps_list_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: List Technitium DNS App Store catalog when Query Logs app is missing
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/apps/listStoreApps?token={{ technitium_session_token | urlencode }}"
+            method: GET
+            timeout: 60
+            status_code: 200
+          register: store_apps_resp
+          when: >-
+            technitium_query_logs_app_name not in (
+              apps_list_resp.json.response.apps
+              | default([])
+              | map(attribute='name')
+              | list
+            )
+          no_log: true
+
+        - name: Assert Technitium App Store catalog request succeeded
+          ansible.builtin.assert:
+            that:
+              - (store_apps_resp.json.status | default('')) == 'ok'
+            fail_msg: "{{ store_apps_resp.json.errorMessage | default(store_apps_resp.msg | default('listStoreApps failed')) }}"
+          when: not (store_apps_resp is skipped | default(true))
+
+        - name: Install Query Logs (MySQL) app from Technitium App Store
+          vars:
+            matching_store_apps: >-
+              {{
+                store_apps_resp.json.response.storeApps
+                | default([])
+                | selectattr('name', 'equalto', technitium_query_logs_app_name)
+                | list
+              }}
+          ansible.builtin.uri:
+            url: >-
+              {{ technitium_api_base }}/api/apps/downloadAndInstall?token={{
+                technitium_session_token | urlencode
+              }}&name={{ technitium_query_logs_app_name | urlencode }}&url={{
+                (matching_store_apps[0].url | default('')) | urlencode
+              }}
+            method: GET
+            timeout: 60
+            status_code: 200
+          register: install_app_resp
+          changed_when: true
+          when:
+            - not (store_apps_resp is skipped | default(true))
+            - matching_store_apps | length > 0
+          no_log: true
+
+        - name: Assert Query Logs (MySQL) app download and install succeeded
+          ansible.builtin.assert:
+            that:
+              - not (install_app_resp is skipped | default(true))
+              - (install_app_resp.json.status | default('')) == 'ok'
+            fail_msg: "{{ install_app_resp.json.errorMessage | default(install_app_resp.msg | default('downloadAndInstall failed')) }}"
+          when: not (store_apps_resp is skipped | default(true))
+
+        - name: Read current Query Logs (MySQL) app configuration
+          ansible.builtin.uri:
+            url: >-
+              {{ technitium_api_base }}/api/apps/config/get?token={{
+                technitium_session_token | urlencode
+              }}&name={{ technitium_query_logs_app_name | urlencode }}
+            method: GET
+            status_code: 200
+          register: app_cfg_resp
+          failed_when: (app_cfg_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Parse current Query Logs (MySQL) app JSON configuration
+          ansible.builtin.set_fact:
+            current_query_logs_config: >-
+              {{
+                (app_cfg_resp.json.response.config | default('{}', true) | trim | from_json)
+                if (app_cfg_resp.json.response.config | default('', true) | trim | length > 0)
+                else {}
+              }}
+          no_log: true
+
+        - name: Configure Query Logs (MySQL) DNS app
+          ansible.builtin.uri:
+            url: >-
+              {{ technitium_api_base }}/api/apps/config/set?token={{
+                technitium_session_token | urlencode
+              }}&name={{ technitium_query_logs_app_name | urlencode }}
+            method: POST
+            body_format: form-urlencoded
+            body:
+              config: "{{ technitium_query_logs_config | to_nice_json }}"
+            status_code: 200
+          register: set_app_cfg_resp
+          changed_when: true
+          failed_when: (set_app_cfg_resp.json.status | default('')) != 'ok'
+          when: current_query_logs_config != technitium_query_logs_config
+          no_log: true
+
+      always:
+        - name: Log out temporary Technitium admin session
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/user/logout?token={{ technitium_session_token | urlencode }}"
+            method: GET
+            status_code: 200
+          when:
+            - technitium_session_token is defined
+            - technitium_session_token | trim | length > 0
+          failed_when: false
+          changed_when: false
+          no_log: true
+
+- name: Persist newly minted octoDNS API tokens to SOPS
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Collect Technitium hosts that minted a new octoDNS API token
+      ansible.builtin.set_fact:
+        minted_token_hosts: >-
+          {{
+            groups['technitium']
+            | map('extract', hostvars)
+            | selectattr('minted_octodns_token', 'defined')
+            | list
+          }}
+      no_log: true
+
+    - name: Encrypt updated octoDNS API tokens into SOPS file
+      when: minted_token_hosts | length > 0
+      block:
+        - name: Decrypt existing octoDNS SOPS secrets
+          ansible.builtin.set_fact:
+            merged_octodns_secrets: "{{ lookup('community.sops.sops', technitium_octodns_secrets_file) | from_yaml }}"
+          no_log: true
+
+        - name: Merge newly minted octoDNS API tokens
+          ansible.builtin.set_fact:
+            merged_octodns_secrets: >-
+              {{
+                merged_octodns_secrets
+                | combine({item.octodns_token_key: item.minted_octodns_token})
+              }}
+          loop: "{{ minted_token_hosts }}"
+          no_log: true
+
+        - name: Encrypt merged octoDNS secrets via SOPS in memory
+          ansible.builtin.command:
+            argv:
+              - "sops"
+              - "--config"
+              - "{{ technitium_sops_config }}"
+              - "--filename-override"
+              - "{{ technitium_octodns_secrets_file }}"
+              - "-e"
+              - "/dev/stdin"
+            stdin: "{{ merged_octodns_secrets | to_nice_yaml }}"
+          register: encrypted_octodns_secrets
+          changed_when: false
+          no_log: true
+
+        - name: Write SOPS-encrypted octoDNS secrets file
+          ansible.builtin.copy:
+            content: "{{ encrypted_octodns_secrets.stdout ~ '\n' }}"
+            dest: "{{ technitium_octodns_secrets_file }}"
+            mode: "0644"
+          no_log: true

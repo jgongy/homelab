@@ -3,5 +3,7 @@ technitium:
   hosts:
     node0:
       ansible_host: 10.0.0.5
+      octodns_token_key: TECHNITIUM_00_API_TOKEN
     node1:
       ansible_host: 10.0.0.6
+      octodns_token_key: TECHNITIUM_01_API_TOKEN
