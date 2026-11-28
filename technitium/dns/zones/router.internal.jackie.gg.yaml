@@ -4,7 +4,4 @@
   value: opnsense-00.router.internal.jackie.gg.
 opnsense-00:
   type: A
-  values:
-  - 10.0.0.1
-  - 10.0.4.1
-  - 10.0.8.1
+  value: 10.0.0.1

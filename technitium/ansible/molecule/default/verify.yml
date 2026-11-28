@@ -166,30 +166,36 @@
           register: verify_apps_resp
           no_log: true
 
-        - name: Read Query Logs (MySQL) app configuration
+        - name: Read configuration for managed Technitium DNS apps
           ansible.builtin.uri:
             url: >-
               {{ api_base }}/api/apps/config/get?token={{
                 verify_admin_token | urlencode
-              }}&name={{ technitium_query_logs_app_name | urlencode }}
+              }}&name={{ item.name | urlencode }}
             method: GET
             status_code: 200
-          register: verify_app_cfg_resp
+          loop: "{{ technitium_apps }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: verify_app_cfgs_resp
           no_log: true
 
-        - name: Assert Query Logs (MySQL) app is installed and configured identically
+        - name: Assert all managed Technitium DNS apps are installed and configured identically
           vars:
-            parsed_cfg: "{{ verify_app_cfg_resp.json.response.config | trim | from_json }}"
+            parsed_cfg: "{{ item.json.response.config | trim | from_json }}"
           ansible.builtin.assert:
             that:
               - >-
-                technitium_query_logs_app_name in (
+                item.item.name in (
                   verify_apps_resp.json.response.apps
                   | default([])
                   | map(attribute='name')
                   | list
                 )
-              - parsed_cfg == technitium_query_logs_config
+              - parsed_cfg == item.item.config
+          loop: "{{ verify_app_cfgs_resp.results | default([]) }}"
+          loop_control:
+            label: "{{ item.item.name }}"
           no_log: true
 
       always:
@@ -241,6 +247,7 @@
       loop:
         - "haproxy.internal.jackie.gg"
         - "certmate.internal.jackie.gg"
+        - "router.internal.jackie.gg"
         - "14.0.10.in-addr.arpa"
       register: create_zones_resp
       failed_when: (create_zones_resp.json.status | default('')) != 'ok'
@@ -269,6 +276,16 @@
           type: "A"
           ttl: 3600
           ipAddress: "10.0.14.24"
+        - domain: "opnsense-00.router.internal.jackie.gg"
+          zone: "router.internal.jackie.gg"
+          type: "A"
+          ttl: 3600
+          ipAddress: "10.0.0.1"
+        - domain: "router.internal.jackie.gg"
+          zone: "router.internal.jackie.gg"
+          type: "ANAME"
+          ttl: 3600
+          aname: "opnsense-00.router.internal.jackie.gg"
         - domain: "24.14.0.10.in-addr.arpa"
           zone: "14.0.10.in-addr.arpa"
           type: "PTR"
@@ -278,7 +295,7 @@
       failed_when: (add_records_resp.json.status | default('')) != 'ok'
       no_log: true
 
-    - name: Resolve certmate apex ANAME, node-00 A, and PTR via local dig
+    - name: Resolve certmate and Split Horizon router records via local dig
       ansible.builtin.command:
         argv: "{{ item.argv }}"
       loop:
@@ -288,15 +305,23 @@
           argv: ["dig", "+short", "@127.0.0.1", "node-00.certmate.internal.jackie.gg", "A"]
         - name: node_ptr
           argv: ["dig", "+short", "@127.0.0.1", "-x", "10.0.14.24"]
+        - name: split_router_a
+          argv: ["dig", "+short", "@127.0.0.1", "opnsense-00.router.internal.jackie.gg", "A"]
+        - name: split_router_aname
+          argv: ["dig", "+short", "@127.0.0.1", "router.internal.jackie.gg", "A"]
       register: dig_results
       changed_when: false
 
-    - name: Assert expected DNS answers from live Technitium resolver
+    - name: Assert expected DNS and Split Horizon answers from live Technitium resolver
       ansible.builtin.assert:
         that:
           - "'10.0.14.2' in (dig_results.results[0].stdout_lines)"
           - "'10.0.14.24' in (dig_results.results[1].stdout_lines)"
           - "'node-00.certmate.internal.jackie.gg.' in (dig_results.results[2].stdout_lines)"
+          - "'10.0.14.1' in (dig_results.results[3].stdout_lines)"
+          - "'10.0.0.1' not in (dig_results.results[3].stdout_lines)"
+          - "'10.0.14.1' in (dig_results.results[4].stdout_lines)"
+          - "'10.0.0.1' not in (dig_results.results[4].stdout_lines)"
 
 - name: Verify SOPS ciphertext hygiene and sops exec-env integration on localhost
   hosts: localhost

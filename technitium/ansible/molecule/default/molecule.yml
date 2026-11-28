@@ -45,6 +45,14 @@ provisioner:
         molecule_technitium_forwarders:
           - https://8.8.8.8/dns-query
         molecule_technitium_forwarder_protocol: Https
+        molecule_technitium_split_horizon_extra_network_group_map:
+          "127.0.0.1/32": "molecule-vlan14"
+        molecule_technitium_split_horizon_extra_groups:
+          - name: "molecule-vlan14"
+            enabled: true
+            translateReverseLookups: true
+            externalToInternalTranslation:
+              "10.0.0.1": "10.0.14.1"
     host_vars:
       node0:
         octodns_token_key: TECHNITIUM_00_API_TOKEN

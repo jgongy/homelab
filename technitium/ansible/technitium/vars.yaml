@@ -26,3 +26,38 @@ technitium_query_logs_config:
   maxLogRecords: 10000
   databaseName: "DnsQueryLogs"
   connectionString: "Server=127.0.0.1; Port=3306; Uid=technitium; Pwd=technitium-password;"
+
+technitium_split_horizon_app_name: "Split Horizon"
+technitium_split_horizon_network_group_map:
+  "10.0.4.0/24": "vlan4"
+  "10.0.8.0/24": "vlan8"
+  "10.0.14.0/24": "vlan14"
+technitium_split_horizon_groups:
+  - name: "vlan4"
+    enabled: true
+    translateReverseLookups: true
+    externalToInternalTranslation:
+      "10.0.0.1": "10.0.4.1"
+  - name: "vlan8"
+    enabled: true
+    translateReverseLookups: true
+    externalToInternalTranslation:
+      "10.0.0.1": "10.0.8.1"
+  - name: "vlan14"
+    enabled: true
+    translateReverseLookups: true
+    externalToInternalTranslation:
+      "10.0.0.1": "10.0.14.1"
+technitium_split_horizon_config:
+  appPreference: 40
+  networks: {}
+  enableAddressTranslation: true
+  domainGroupMap: {}
+  networkGroupMap: "{{ technitium_split_horizon_network_group_map | combine(molecule_technitium_split_horizon_extra_network_group_map | default({})) }}"
+  groups: "{{ technitium_split_horizon_groups + (molecule_technitium_split_horizon_extra_groups | default([])) }}"
+
+technitium_apps:
+  - name: "{{ technitium_query_logs_app_name }}"
+    config: "{{ technitium_query_logs_config }}"
+  - name: "{{ technitium_split_horizon_app_name }}"
+    config: "{{ technitium_split_horizon_config }}"
