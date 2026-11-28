@@ -78,6 +78,9 @@ provisioner:
         molecule_ca_cert_dir: /tmp/molecule-openbao/ca-cert
         molecule_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
         molecule_openbao_pgp_key: /etc/openbao/molecule-pgp.pub.b64
+        molecule_certmate_enabled: false
+        molecule_certmate_secrets_file: /tmp/molecule-openbao/unused-certmate.sops.yaml
+        molecule_certmate_deploy_pubkey: "{{ (lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../../certmate/configs/certmate_deploy_key.pub') | realpath }}"
     host_vars:
       operator-00:
         molecule_node_fqdn: operator.openbao.test

@@ -47,6 +47,81 @@
       register: logrotate_out
       changed_when: false
 
+    - name: Check certmate and openbao group memberships
+      ansible.builtin.command:
+        argv:
+          - "id"
+          - "-nG"
+          - "{{ item }}"
+      loop:
+        - certmate
+        - openbao
+      register: user_groups_out
+      changed_when: false
+
+    - name: Assert certmate is in openbao-tls only and openbao is in openbao-tls
+      ansible.builtin.assert:
+        that:
+          - "'openbao-tls' in (user_groups_out.results[0].stdout.split())"
+          - "'openbao' not in (user_groups_out.results[0].stdout.split())"
+          - "'openbao-tls' in (user_groups_out.results[1].stdout.split())"
+
+    - name: Read certmate SSH authorized_keys
+      become: true
+      ansible.builtin.slurp:
+        path: "/home/certmate/.ssh/authorized_keys"
+      register: certmate_auth_keys
+
+    - name: Assert certmate authorized_keys restricts source IP and forwarding
+      ansible.builtin.assert:
+        that:
+          - "'restrict,from=\"10.0.14.24\"' in (certmate_auth_keys.content | b64decode)"
+
+    - name: Verify certmate cannot read openbao.hcl
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "runuser"
+          - "-u"
+          - "certmate"
+          - "--"
+          - "test"
+          - "-r"
+          - "/etc/openbao/openbao.hcl"
+      register: certmate_hcl_read
+      failed_when: certmate_hcl_read.rc == 0
+      changed_when: false
+
+    - name: Check for certmate sudoers files
+      become: true
+      ansible.builtin.find:
+        paths: "/etc/sudoers.d"
+        patterns: "certmate*"
+      register: certmate_sudoers_files
+
+    - name: Assert zero certmate sudoers rules exist
+      ansible.builtin.assert:
+        that:
+          - "certmate_sudoers_files.matched == 0"
+
+    - name: Read rendered openbao.hcl configuration
+      become: true
+      ansible.builtin.slurp:
+        path: "/etc/openbao/openbao.hcl"
+      register: openbao_hcl_raw
+      no_log: true
+
+    - name: Assert openbao.hcl configures flattened TLS paths and tls_auto_reload
+      vars:
+        expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+        expected_cert_path: "/homelab/openbao/tls/{{ expected_cert_domain }}/fullchain.pem"
+      ansible.builtin.assert:
+        that:
+          - "'tls_auto_reload' in (openbao_hcl_raw.content | b64decode)"
+          - "expected_cert_path in (openbao_hcl_raw.content | b64decode)"
+          - "'/homelab/openbao/tls/live/' not in (openbao_hcl_raw.content | b64decode)"
+          - "'/homelab/openbao/tls/opnsense/' not in (openbao_hcl_raw.content | b64decode)"
+
 - name: Verify Raft quorum, PKI CA, CRL rotation, audit logs, and secret hygiene
   hosts: node-00
   gather_facts: false

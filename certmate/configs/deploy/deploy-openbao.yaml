@@ -1,0 +1,42 @@
+---
+- name: Deploy renewed TLS certificates to OpenBao hosts
+  hosts: openbao_nodes:openbao_operators
+  gather_facts: false
+
+  vars:
+    dry_run: "{{ lookup('env', 'CERTMATE_DRY_RUN') | default('') }}"
+    cert_domain: "{{ lookup('env', 'CERTMATE_DOMAIN') | default('') }}"
+    fullchain_src: "{{ lookup('env', 'CERTMATE_FULLCHAIN_PATH') | default('') }}"
+    privkey_src: "{{ lookup('env', 'CERTMATE_KEY_PATH') | default('') }}"
+    tls_dir: "/homelab/openbao/tls"
+
+  tasks:
+    - name: Skip deployment during CertMate dry-run hook test
+      ansible.builtin.debug:
+        msg: "dry run, skipping openbao deploy"
+      when: dry_run != ""
+
+    - name: Assert certificate inputs are set for OpenBao deployment
+      ansible.builtin.assert:
+        that:
+          - cert_domain in ['openbao.internal.jackie.gg', 'operator.openbao.internal.jackie.gg']
+          - fullchain_src | length > 0
+          - privkey_src | length > 0
+      when: dry_run == ""
+
+    - name: Install fullchain certificate on OpenBao host
+      ansible.builtin.copy:
+        src: "{{ fullchain_src }}"
+        dest: "{{ tls_dir }}/{{ cert_domain }}/fullchain.pem"
+        group: openbao-tls
+        mode: "0640"
+      when: dry_run == ""
+
+    - name: Install private key on OpenBao host
+      ansible.builtin.copy:
+        src: "{{ privkey_src }}"
+        dest: "{{ tls_dir }}/{{ cert_domain }}/key.pem"
+        group: openbao-tls
+        mode: "0640"
+      no_log: true
+      when: dry_run == ""

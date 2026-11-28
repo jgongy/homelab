@@ -251,7 +251,7 @@
             ownca_not_after: "+30d"
             mode: "0644"
 
-- name: Configure container DNS, trusted Root CA, and mock OPNSense TLS certs
+- name: Configure container DNS, trusted Root CA, and mock TLS certs
   hosts: openbao
   gather_facts: true
 
@@ -305,20 +305,20 @@
         group: root
         mode: "0644"
 
-    - name: Ensure mock OPNSense TLS certificate directory exists
+    - name: Ensure mock TLS certificate directory exists
       become: true
       ansible.builtin.file:
-        path: "/homelab/openbao/tls/opnsense/{{ tls_subdir }}"
+        path: "/homelab/openbao/tls/{{ tls_subdir }}"
         state: directory
         owner: admin
         group: admin
         mode: "0755"
 
-    - name: Copy mock OPNSense TLS certificate and key into container
+    - name: Copy mock TLS certificate and key into container
       become: true
       ansible.builtin.copy:
         src: "{{ test_root }}/tls/{{ tls_type }}/{{ item }}"
-        dest: "/homelab/openbao/tls/opnsense/{{ tls_subdir }}/{{ item }}"
+        dest: "/homelab/openbao/tls/{{ tls_subdir }}/{{ item }}"
         owner: admin
         group: admin
         mode: "0644"

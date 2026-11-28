@@ -119,7 +119,6 @@
         - "/etc/certmate/proxmox-token.yaml"
         - "/etc/certmate/opnsense-token.yaml"
         - "{{ certmate_deploy_dir }}/deploy-proxmox.yaml"
-        - "{{ certmate_deploy_dir }}/deploy-openbao.yaml"
         - "{{ certmate_deploy_dir }}/deploy-opnsense.yaml"
 
     - name: Write OpenBao SSH deploy private key
@@ -172,6 +171,7 @@
         - ansible.cfg
         - hosts.yaml
         - deploy-caddy.yaml
+        - deploy-openbao.yaml
 
     - name: Copy Caddyfile reverse proxy configuration
       become: true

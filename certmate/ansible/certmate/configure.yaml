@@ -39,6 +39,24 @@
               on_events:
                 - created
                 - renewed
+          openbao.internal.jackie.gg:
+            - id: "hook-openbao-cluster"
+              name: "Deploy OpenBao cluster TLS certificates"
+              command: "/usr/bin/ansible-playbook -i {{ certmate_deploy_dir }}/hosts.yaml -l openbao_nodes {{ certmate_deploy_dir }}/deploy-openbao.yaml"
+              enabled: true
+              timeout: 120
+              on_events:
+                - created
+                - renewed
+          operator.openbao.internal.jackie.gg:
+            - id: "hook-openbao-operator"
+              name: "Deploy OpenBao operator TLS certificate"
+              command: "/usr/bin/ansible-playbook -i {{ certmate_deploy_dir }}/hosts.yaml -l openbao_operators {{ certmate_deploy_dir }}/deploy-openbao.yaml"
+              enabled: true
+              timeout: 120
+              on_events:
+                - created
+                - renewed
       block:
         - name: Read configured CertMate DNS accounts
           ansible.builtin.uri:

@@ -11,9 +11,10 @@ api_addr      = "https://{{ operator_fqdn }}:8200"
 listener "tcp" {
   address         = "{{ operator_fqdn }}:8200"
 
-  # To reload, run 'sudo pkill -HUP openbao'.
-  tls_cert_file = "/homelab/openbao/tls/opnsense/{{ operator_fqdn }}/fullchain.pem"
-  tls_key_file  = "/homelab/openbao/tls/opnsense/{{ operator_fqdn }}/key.pem"
+  tls_cert_file            = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/fullchain.pem"
+  tls_key_file             = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/key.pem"
+  tls_auto_reload          = true
+  tls_auto_reload_interval = "30s"
   # tls_cipher_suites = "TLS_CHACHA20_POLY1305_SHA256".
 }
 

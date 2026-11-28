@@ -7,7 +7,6 @@
     - vars.yaml
 
   vars:
-    opnsense_tls_directory: "/homelab/openbao/tls/opnsense"
     openbao_version: "2.7.3"
 
   tasks:
@@ -88,12 +87,60 @@
         group: root
         mode: "0644"
 
-    - name: Set authorized key for OPNSense to upload TLS certificate
+    - name: Ensure openbao-tls group exists
+      become: true
+      ansible.builtin.group:
+        name: openbao-tls
+        system: true
+        state: present
+
+    - name: Add openbao user to openbao-tls group
+      become: true
+      ansible.builtin.user:
+        name: openbao
+        groups:
+          - openbao-tls
+        append: true
+
+    - name: Ensure unprivileged certmate user exists for TLS deployment
+      become: true
+      ansible.builtin.user:
+        name: certmate
+        shell: /bin/sh
+        groups:
+          - openbao-tls
+        append: true
+        create_home: true
+        password_lock: true
+
+    - name: Install restricted SSH deploy public key for certmate user
+      become: true
+      ansible.posix.authorized_key:
+        user: certmate
+        state: present
+        exclusive: true
+        key_options: 'restrict,from="10.0.14.24"'
+        key: "{{ lookup('file', certmate_deploy_pubkey) }}"
+
+    - name: Remove legacy OPNsense SSH authorized key from admin user
       become: true
       ansible.posix.authorized_key:
         user: admin
-        state: present
+        state: absent
         key: "{{ lookup('file', configs_dir ~ '/opnsense_authorized_key.pub') }}"
+
+    - name: Ensure no certmate sudoers rules exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/sudoers.d/certmate"
+        - "/etc/sudoers.d/certmate-deploy"
+
+    - name: Set certificate domain based on group membership
+      ansible.builtin.set_fact:
+        cert_domain: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
 
     - name: Create TLS directory for OpenBao
       become: true
@@ -101,57 +148,65 @@
         path: "{{ openbao_tls_directory }}"
         state: directory
         owner: openbao
-        group: admin
-        mode: "0775"
+        group: openbao-tls
+        mode: "0750"
 
-    - name: Create TLS directory for OPNSense certificates
+    - name: Create TLS certificate directory for OpenBao domain
       become: true
       ansible.builtin.file:
-        path: "{{ opnsense_tls_directory }}"
+        path: "{{ openbao_tls_directory }}/{{ cert_domain }}"
         state: directory
-        owner: admin
-        group: openbao
-        mode: "02750" # New files created in this directory will have group set.
+        owner: certmate
+        group: openbao-tls
+        mode: "02750"
 
-    - name: Set cert_type based on group membership
-      ansible.builtin.set_fact:
-        cert_type: "{{ 'operator.' if 'operators' in group_names else '' }}"
+    - name: Pull TLS certificates from CertMate REST API
+      when: certmate_enabled | bool
+      block:
+        - name: Load CertMate API bearer token from SOPS
+          ansible.builtin.set_fact:
+            certmate_api_token: "{{ lookup('community.sops.sops', certmate_secrets_file, extract='[\"certmate_api_bearer_token\"]') | trim }}"
+          no_log: true
 
-    - name: Lookup the certificate file
-      become: true
-      ansible.builtin.stat:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/fullchain.pem"
-      register: certificate_file_status
+        - name: Download fullchain certificate from CertMate
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ certmate_url }}/api/certificates/{{ cert_domain }}/download/fullchain"
+            method: GET
+            headers:
+              Authorization: "Bearer {{ certmate_api_token }}"
+            return_content: true
+            status_code: 200
+          register: certmate_fullchain_resp
+          no_log: true
 
-    - name: Lookup the certificate key
-      become: true
-      ansible.builtin.stat:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/key.pem"
-      register: certificate_key_status
+        - name: Download private key from CertMate
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ certmate_url }}/api/certificates/{{ cert_domain }}/download/privkey"
+            method: GET
+            headers:
+              Authorization: "Bearer {{ certmate_api_token }}"
+            return_content: true
+            status_code: 200
+          register: certmate_privkey_resp
+          no_log: true
 
-    - name: Remind operator to trigger OPNSense ACME certificate upload
-      ansible.builtin.debug:
-        msg: >-
-          TLS certificate or key is missing under {{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/.
-          Please trigger the OPNSense ACME client plugin to push certificates to the OpenBao hosts.
-      when: not certificate_file_status.stat.exists or not certificate_key_status.stat.exists
-      tags:
-        - wait_tls
+        - name: Write OpenBao fullchain certificate to host
+          become: true
+          ansible.builtin.copy:
+            dest: "{{ openbao_tls_directory }}/{{ cert_domain }}/fullchain.pem"
+            content: "{{ certmate_fullchain_resp.content }}"
+            owner: certmate
+            group: openbao-tls
+            mode: "0640"
 
-    - name: Wait for the TLS certificate to exist
-      ansible.builtin.wait_for:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/fullchain.pem"
-        state: present
-        timeout: 600 # Maximum number of seconds to wait.
-      when: not certificate_file_status.stat.exists
-      tags:
-        - wait_tls
-
-    - name: Wait for the TLS certificate key to exist
-      ansible.builtin.wait_for:
-        path: "{{ opnsense_tls_directory }}/{{ cert_type }}{{ openbao_domain }}/key.pem"
-        state: present
-        timeout: 600 # Maximum number of seconds to wait.
-      when: not certificate_key_status.stat.exists
-      tags:
-        - wait_tls
+        - name: Write OpenBao private key to host
+          become: true
+          ansible.builtin.copy:
+            dest: "{{ openbao_tls_directory }}/{{ cert_domain }}/key.pem"
+            content: "{{ certmate_privkey_resp.content }}"
+            owner: certmate
+            group: openbao-tls
+            mode: "0640"
+          no_log: true
