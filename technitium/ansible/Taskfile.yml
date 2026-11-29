@@ -10,7 +10,10 @@ tasks:
     cmds:
       - >-
         PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint
+        bootstrap.yaml
+        technitium/bootstrap.yaml
         technitium/install.yaml
+        technitium/technitium.yaml
         technitium/vars.yaml
         technitium/configure.yaml
         molecule/default/prepare.yml

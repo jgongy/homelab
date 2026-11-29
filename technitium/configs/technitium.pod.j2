@@ -1,0 +1,14 @@
+[Unit]
+Description=Technitium DNS Server and MariaDB Pod (rootless Podman)
+After=network-online.target
+Wants=network-online.target
+
+[Pod]
+PodName=technitium
+Network=pasta
+PublishPort=53:53/udp
+PublishPort=53:53/tcp
+PublishPort=5380:5380/tcp
+
+[Install]
+WantedBy=default.target

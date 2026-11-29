@@ -1,5 +1,5 @@
 ---
-- name: Install packages for Technitium
+- name: Install host packages and rootless Podman environment for Technitium
   hosts: technitium
   gather_facts: true
 
@@ -7,37 +7,17 @@
     - vars.yaml
 
   tasks:
-    - name: Install packages
+    - name: Install DNS diagnostic packages
       become: true
       ansible.builtin.apt:
-        name: "{{ packages }}"
+        name:
+          - dnsutils
         state: present
         update_cache: true
+
+    - name: Set up rootless Podman host environment for Technitium
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-rootless.yaml
       vars:
-        packages:
-          - dnsutils
-          - mariadb-server
-          - "python{{ python_version }}"
-          - "python{{ python_version }}-venv"
-          - python3-packaging
-
-    - name: Ensure MariaDB service is started and enabled
-      become: true
-      ansible.builtin.service:
-        name: mariadb
-        state: started
-        enabled: true
-
-    - name: Create virtual environment
-      ansible.builtin.command:
-        cmd: "python{{ python_version }} -m venv {{ venv_path }}"
-        creates: "{{ venv_path }}/bin/activate"
-
-    - name: Install packages into the virtual environment
-      ansible.builtin.pip:
-        name: "{{ packages }}"
-        virtualenv: "{{ venv_path }}"
-        state: present
-      vars:
-        packages:
-          - "PyMySQL=={{ pymysql_version }}"
+        podman_user: "{{ technitium_user }}"
+        podman_unprivileged_port_start: 53

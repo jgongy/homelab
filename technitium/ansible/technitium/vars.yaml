@@ -1,7 +1,11 @@
 ---
-python_version: "3.13"
-venv_path: "/home/admin/.venvs/technitium"
-pymysql_version: "1.1.2"
+technitium_user: "technitium"
+technitium_image: "docker.io/technitium/dns-server:15.6.2"
+technitium_mariadb_image: "docker.io/library/mariadb:11.8.9"
+technitium_configs_dir: "{{ (playbook_dir ~ '/../../configs') | realpath }}"
+technitium_data_dir: "/var/lib/technitium/dns"
+technitium_log_dir: "/var/lib/technitium/logs"
+technitium_mariadb_data_dir: "/var/lib/technitium/mysql"
 
 technitium_api_base: "http://127.0.0.1:5380"
 technitium_secrets_file: "{{ molecule_technitium_secrets_file | default((playbook_dir ~ '/../../secrets.sops.yaml') | realpath) }}"

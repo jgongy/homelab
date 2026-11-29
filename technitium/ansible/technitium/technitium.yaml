@@ -1,5 +1,5 @@
 ---
-- name: Install Technitium
+- name: Deploy Technitium DNS and MariaDB as a rootless Podman Quadlet pod
   hosts: technitium
   gather_facts: true
 
@@ -7,44 +7,230 @@
     - vars.yaml
 
   tasks:
-    - name: Check whether Technitium DNS Server is already installed
+    - name: Look up dedicated rootless Technitium user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ technitium_user }}"
+
+    - name: Derive rootless Podman paths and environment facts
+      vars:
+        passwd_entry: "{{ ansible_facts.getent_passwd[technitium_user] }}"
+      ansible.builtin.set_fact:
+        podman_user_uid: "{{ passwd_entry[1] }}"
+        podman_user_home: "{{ passwd_entry[4] }}"
+        podman_quadlet_dir: "{{ passwd_entry[4] }}/.config/containers/systemd"
+        podman_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
+    - name: Ensure Technitium persistent storage directories exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ technitium_user }}"
+        group: "{{ technitium_user }}"
+        mode: "0750"
+      loop:
+        - "/var/lib/technitium"
+        - "{{ technitium_data_dir }}"
+        - "{{ technitium_log_dir }}"
+
+    - name: Check whether MariaDB storage directory exists
+      become: true
       ansible.builtin.stat:
-        path: /opt/technitium/dns/DnsServerApp.dll
-      register: technitium_installed
+        path: "{{ technitium_mariadb_data_dir }}"
+      register: mariadb_data_dir_stat
 
-    - name: Download Technitium install script
-      ansible.builtin.get_url:
-        url: https://download.technitium.com/dns/install.sh
-        dest: /tmp/technitium-install.sh
-        mode: "0755"
-      when: not technitium_installed.stat.exists
+    - name: Create MariaDB storage directory when missing
+      become: true
+      ansible.builtin.file:
+        path: "{{ technitium_mariadb_data_dir }}"
+        state: directory
+        owner: "{{ technitium_user }}"
+        group: "{{ technitium_user }}"
+        mode: "0750"
+      when: not mariadb_data_dir_stat.stat.exists
 
-    - name: Install Technitium via the shell script
+    - name: Check whether pinned Technitium and MariaDB images are present locally
+      become: true
+      become_user: "{{ technitium_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - image
+          - exists
+          - "{{ item }}"
+      environment: "{{ podman_user_env }}"
+      loop:
+        - "{{ technitium_mariadb_image }}"
+        - "{{ technitium_image }}"
+      register: technitium_images_exists
+      changed_when: false
+      failed_when: false
+
+    - name: Pre-pull missing Technitium and MariaDB container images
+      become: true
+      become_user: "{{ technitium_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - pull
+          - "{{ item.item }}"
+      environment: "{{ podman_user_env }}"
+      loop: "{{ technitium_images_exists.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc != 0
+      changed_when: true
+
+    - name: Inspect MariaDB storage directory ownership inside rootless user namespace
+      become: true
+      become_user: "{{ technitium_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - unshare
+          - stat
+          - -c
+          - "%u:%g"
+          - "{{ technitium_mariadb_data_dir }}"
+      environment: "{{ podman_user_env }}"
+      register: mariadb_data_owner
+      changed_when: false
+
+    - name: Set MariaDB storage directory ownership to container mysql user
+      become: true
+      become_user: "{{ technitium_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - unshare
+          - chown
+          - -R
+          - "999:999"
+          - "{{ technitium_mariadb_data_dir }}"
+      environment: "{{ podman_user_env }}"
+      when: (mariadb_data_owner.stdout | trim) != "999:999"
+      changed_when: true
+
+    - name: Install Technitium rootless Podman Quadlet units
+      become: true
+      ansible.builtin.template:
+        src: "{{ technitium_configs_dir }}/{{ item.src }}"
+        dest: "{{ podman_quadlet_dir }}/{{ item.dest }}"
+        owner: "{{ technitium_user }}"
+        group: "{{ technitium_user }}"
+        mode: "0644"
+      loop:
+        - { src: "technitium.pod.j2", dest: "technitium.pod" }
+        - { src: "technitium-mariadb.container.j2", dest: "technitium-mariadb.container" }
+        - { src: "technitium-dns.container.j2", dest: "technitium-dns.container" }
+      register: technitium_quadlets
+      notify: Reload Technitium user systemd
+
+    - name: Flush user systemd reload handler before managing pod service
+      ansible.builtin.meta: flush_handlers
+
+    - name: Manage Technitium rootless Quadlet pod service
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
+      block:
+        - name: Check whether Technitium pod and container user services are active
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - --user
+              - is-active
+              - technitium-pod.service
+              - technitium-mariadb.service
+              - technitium-dns.service
+          register: technitium_services_active
+          changed_when: false
+          failed_when: false
+
+        - name: Start Technitium pod service when any unit is not running
+          ansible.builtin.systemd_service:
+            scope: user
+            name: technitium-pod.service
+            state: started
+          when: technitium_services_active.rc != 0
+
+        - name: Restart Technitium pod service when Quadlet definitions changed
+          ansible.builtin.systemd_service:
+            scope: user
+            name: technitium-pod.service
+            state: restarted
+          when:
+            - technitium_services_active.rc == 0
+            - technitium_quadlets.changed
+
+    - name: Wait for MariaDB container healthcheck to pass
+      become: true
+      become_user: "{{ technitium_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - technitium-mariadb
+      environment: "{{ podman_user_env }}"
+      register: mariadb_healthcheck
+      until: mariadb_healthcheck.rc == 0
+      retries: 30
+      delay: 3
+      changed_when: false
+
+    - name: Wait for Technitium DNS container healthcheck to pass
+      become: true
+      become_user: "{{ technitium_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - technitium-dns
+      environment: "{{ podman_user_env }}"
+      register: technitium_healthcheck
+      until: technitium_healthcheck.rc == 0
+      retries: 20
+      delay: 3
+      changed_when: false
+
+    - name: Wait for Technitium web console port to listen
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: 5380
+        timeout: 30
+
+    - name: Check whether temporary bootstrap DNS fallback is still active
+      ansible.builtin.command:
+        argv:
+          - resolvectl
+          - dns
+          - "{{ ansible_facts['default_ipv4']['interface'] }}"
+      register: technitium_current_dns
+      changed_when: false
+      failed_when: false
+
+    - name: Revert temporary bootstrap DNS fallback once Technitium is healthy
       become: true
       ansible.builtin.command:
-        cmd: /tmp/technitium-install.sh
-        creates: /opt/technitium/dns/DnsServerApp.dll
-      when: not technitium_installed.stat.exists
+        argv:
+          - resolvectl
+          - revert
+          - "{{ ansible_facts['default_ipv4']['interface'] }}"
+      when:
+        - technitium_current_dns.rc == 0
+        - "'1.1.1.1' in technitium_current_dns.stdout"
+      changed_when: true
 
-    - name: Ensure Technitium DNS service is started and enabled
+  handlers:
+    - name: Reload Technitium user systemd
       become: true
-      ansible.builtin.service:
-        name: dns
-        state: started
-        enabled: true
-
-    - name: Create user for MySQL query Logs
-      become: true
-      community.mysql.mysql_user:
-        name: "technitium"
-        host: "%"
-        password: "technitium-password"
-        priv: "DnsQueryLogs.*:ALL"
-        state: present
-        login_unix_socket: /run/mysqld/mysqld.sock
-        column_case_sensitive: true
-      vars:
-        ansible_python_interpreter: "{{ venv_path }}/bin/python{{ python_version }}"
-
-    # The `octodns` user/token, Hagezi PRO blocklist, and `Query Logs (MySQL)`
-    # app configuration are managed declaratively in configure.yaml.
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        daemon_reload: true

@@ -11,15 +11,46 @@
     test_admin_pass: "molecule-admin-password"
 
   tasks:
-    - name: Check systemd service status for dns and mariadb
+    - name: Look up dedicated rootless Technitium user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ technitium_user }}"
+
+    - name: Derive rootless Podman environment facts
+      vars:
+        passwd_entry: "{{ ansible_facts.getent_passwd[technitium_user] }}"
+      ansible.builtin.set_fact:
+        podman_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
+    - name: Check user systemd service status for Technitium pod and containers
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - "systemctl"
+          - "--user"
           - "is-active"
+          - "technitium-pod.service"
+          - "technitium-mariadb.service"
+          - "technitium-dns.service"
+      changed_when: false
+
+    - name: Verify Podman healthchecks for Technitium containers
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - "podman"
+          - "healthcheck"
+          - "run"
           - "{{ item }}"
       loop:
-        - "dns"
-        - "mariadb"
+        - "technitium-mariadb"
+        - "technitium-dns"
       changed_when: false
 
     - name: Confirm factory default admin password is rejected after rotation

@@ -1,0 +1,31 @@
+[Unit]
+Description=MariaDB for Technitium DNS Query Logs (rootless Podman)
+After=technitium-pod.service
+
+[Container]
+ContainerName=technitium-mariadb
+Pod=technitium.pod
+Image={{ technitium_mariadb_image }}
+User=999:999
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+Environment=MARIADB_RANDOM_ROOT_PASSWORD=yes
+Environment=MARIADB_DATABASE=DnsQueryLogs
+Environment=MARIADB_USER=technitium
+Environment=MARIADB_PASSWORD=technitium-password
+Exec=--bind-address=127.0.0.1
+Volume={{ technitium_mariadb_data_dir }}:/var/lib/mysql:rw
+Mount=type=tmpfs,dst=/run/mysqld,tmpfs-size=4194304,tmpfs-mode=0750,U=true
+Mount=type=tmpfs,dst=/tmp,tmpfs-size=16777216,tmpfs-mode=1777
+HealthCmd=healthcheck.sh --connect --innodb_initialized
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=5
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
