@@ -2,6 +2,9 @@
 ? ''
 : type: ALIAS
   value: haproxy.internal.jackie.gg.
+mtls:
+  type: CNAME
+  value: haproxy.internal.jackie.gg.
 node-00:
   type: A
   value: 10.0.14.10

@@ -1,0 +1,78 @@
+---
+- name: "Fetch OpenBao PKI CA certificate PEM for {{ pki_verify.path }}"
+  ansible.builtin.uri:
+    url: "{{ leader_url }}/v1/{{ pki_verify.path }}/ca/pem"
+    return_content: true
+  register: pki_ca_pem
+
+- name: "Inspect OpenBao PKI CA extensions locally for {{ pki_verify.path }}"
+  delegate_to: localhost
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -noout
+      - -text
+    stdin: "{{ pki_ca_pem.content }}"
+  register: pki_ca_text
+  changed_when: false
+
+- name: "Assert PKI CA key type, BasicConstraints pathlen:0, KeyUsage, and EKU for {{ pki_verify.path }}"
+  ansible.builtin.assert:
+    that:
+      - "'prime256v1' in pki_ca_text.stdout"
+      - "'CA:TRUE, pathlen:0' in pki_ca_text.stdout"
+      - "'Digital Signature, Certificate Sign, CRL Sign' in pki_ca_text.stdout"
+      - "'Subject Alternative Name' not in pki_ca_text.stdout"
+      - "pki_verify.expected_eku in pki_ca_text.stdout"
+      - "pki_verify.forbidden_eku not in pki_ca_text.stdout"
+
+- name: "Verify OpenBao PKI CA against test Root and Intermediate CA for {{ pki_verify.path }}"
+  delegate_to: localhost
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - verify
+      - -CAfile
+      - "{{ molecule_ca_cert_dir }}/root/ca.crt"
+      - -untrusted
+      - "{{ molecule_ca_cert_dir }}/intermediate/ca.crt"
+    stdin: "{{ pki_ca_pem.content }}"
+  changed_when: false
+
+- name: "Fetch OpenBao PKI ca_chain bundle for {{ pki_verify.path }}"
+  ansible.builtin.uri:
+    url: "{{ leader_url }}/v1/{{ pki_verify.path }}/ca_chain"
+    return_content: true
+  register: pki_ca_chain
+
+- name: "Assert ca_chain contains 3 certificates for {{ pki_verify.path }}"
+  ansible.builtin.assert:
+    that:
+      - "(pki_ca_chain.content | regex_findall('BEGIN CERTIFICATE')) | length == 3"
+
+- name: "Rotate CRL on PKI mount {{ pki_verify.path }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - read
+      - -format=json
+      - "{{ pki_verify.path }}/crl/rotate"
+  environment: "{{ podman_user_env | combine({'VAULT_ADDR': leader_url, 'VAULT_TOKEN': verify_token}) }}"
+  register: crl_rotate
+  changed_when: false
+
+- name: "Assert CRL rotation succeeded without warnings for {{ pki_verify.path }}"
+  ansible.builtin.assert:
+    that:
+      - "(crl_rotate.stdout | from_json).data.success | bool"
+      - "(crl_rotate.stdout | from_json).warnings is none"

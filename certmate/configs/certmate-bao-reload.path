@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch CertMate OpenBao mTLS client certificate for changes
+
+[Path]
+PathChanged=/etc/certmate/bao/client.pem
+Unit=certmate-bao-reload.service
+
+[Install]
+WantedBy=default.target

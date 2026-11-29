@@ -39,6 +39,9 @@
         mode: "{{ item.mode }}"
       loop:
         - { path: "/etc/certmate", owner: "root", group: "{{ certmate_user }}", mode: "0750" }
+        - { path: "{{ certmate_bao_state_dir }}", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0700" }
+        - { path: "{{ podman_user_home }}/.config/systemd", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0700" }
+        - { path: "{{ podman_user_home }}/.config/systemd/user", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0700" }
         - { path: "/etc/caddy", owner: "root", group: "root", mode: "0755" }
         - { path: "{{ certmate_deploy_dir }}", owner: "root", group: "root", mode: "0755" }
         - { path: "{{ certmate_data_root }}", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0750" }
@@ -101,22 +104,6 @@
       no_log: true
       register: certmate_env_file
 
-    - name: Remove legacy SSH, token, and Ansible deploy hook files
-      become: true
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "/etc/certmate/ssh"
-        - "/etc/certmate/proxmox-token.yaml"
-        - "/etc/certmate/opnsense-token.yaml"
-        - "{{ certmate_deploy_dir }}/ansible.cfg"
-        - "{{ certmate_deploy_dir }}/hosts.yaml"
-        - "{{ certmate_deploy_dir }}/deploy-caddy.yaml"
-        - "{{ certmate_deploy_dir }}/deploy-openbao.yaml"
-        - "{{ certmate_deploy_dir }}/deploy-proxmox.yaml"
-        - "{{ certmate_deploy_dir }}/deploy-opnsense.yaml"
-
     - name: Install Caddy TLS deploy hook script
       become: true
       ansible.builtin.copy:
@@ -136,7 +123,7 @@
         mode: "0644"
       register: caddyfile_config
 
-    - name: Check whether pinned CertMate and Caddy images are present locally
+    - name: Check whether pinned CertMate, Caddy, and OpenBao images are present locally
       become: true
       become_user: "{{ certmate_user }}"
       ansible.builtin.command:
@@ -149,11 +136,12 @@
       loop:
         - "{{ certmate_image }}"
         - "{{ certmate_caddy_image }}"
+        - "{{ certmate_openbao_image }}"
       register: certmate_images_exists
       changed_when: false
       failed_when: false
 
-    - name: Pre-pull missing CertMate and Caddy container images
+    - name: Pre-pull missing CertMate, Caddy, and OpenBao container images
       become: true
       become_user: "{{ certmate_user }}"
       ansible.builtin.command:
@@ -167,6 +155,112 @@
         label: "{{ item.item }}"
       when: item.rc != 0
       changed_when: true
+
+    - name: Template OpenBao Proxy and Agent configurations for CertMate
+      become: true
+      ansible.builtin.template:
+        src: "{{ certmate_configs_dir }}/{{ item.src }}"
+        dest: "{{ certmate_bao_state_dir }}/{{ item.dest }}"
+        owner: "{{ certmate_user }}"
+        group: "{{ certmate_user }}"
+        mode: "0600"
+      loop:
+        - { src: "bao-proxy-certmate.hcl.j2", dest: "bao-proxy.hcl" }
+        - { src: "bao-agent-certmate.hcl.j2", dest: "bao-agent.hcl" }
+      register: certmate_bao_configs
+
+    - name: Check existing CertMate OpenBao mTLS client certificate bundle
+      become: true
+      ansible.builtin.stat:
+        path: "{{ certmate_bao_state_dir }}/client.pem"
+      register: certmate_bao_mtls_stat
+
+    - name: Initialize CertMate mTLS enrollment change flag
+      ansible.builtin.set_fact:
+        certmate_mtls_enrolled: false
+
+    - name: Enroll initial CertMate mTLS client certificate via OpenBao AppRole
+      when: not certmate_bao_mtls_stat.stat.exists or certmate_bao_mtls_stat.stat.size == 0
+      block:
+        - name: Stop CertMate OpenBao sidecar reload watcher and agent before enrollment
+          become: true
+          become_user: "{{ certmate_user }}"
+          environment: "{{ podman_user_env }}"
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - --user
+              - stop
+              - certmate-bao-reload.path
+              - certmate-bao-agent.service
+          failed_when: false
+          changed_when: false
+
+        - name: Load OpenBao AppRole credentials for CertMate mTLS enrollment
+          ansible.builtin.set_fact:
+            certmate_openbao_approle: "{{ lookup('community.sops.sops', certmate_openbao_secrets_file) | from_yaml }}"
+          no_log: true
+
+        - name: Authenticate to OpenBao cluster via AppRole for CertMate mTLS enrollment
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ certmate_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ certmate_openbao_approle.role_id }}"
+              secret_id: "{{ certmate_openbao_approle.secret_id }}"
+            status_code: 200
+          register: certmate_bao_approle_login
+          no_log: true
+
+        - name: Issue initial CertMate mTLS client certificate
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ certmate_openbao_url }}/v1/pki-mtls/issue/bao-client-certmate"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ certmate_bao_approle_login.json.auth.client_token }}"
+            body_format: json
+            body:
+              common_name: "{{ certmate_node_fqdn }}"
+              ttl: "720h"
+            status_code: 200
+          register: certmate_bao_issued_cert
+          no_log: true
+
+        - name: Write initial CertMate mTLS client bundle
+          become: true
+          ansible.builtin.copy:
+            dest: "{{ certmate_bao_state_dir }}/client.pem"
+            content: |
+              {{ certmate_bao_issued_cert.json.data.certificate | trim }}
+              {{ certmate_bao_issued_cert.json.data.issuing_ca | trim }}
+              {{ certmate_bao_issued_cert.json.data.private_key | trim }}
+            owner: "{{ certmate_user }}"
+            group: "{{ certmate_user }}"
+            mode: "0600"
+          no_log: true
+
+        - name: Record CertMate mTLS client certificate enrollment
+          ansible.builtin.set_fact:
+            certmate_mtls_enrolled: true
+      always:
+        - name: Revoke temporary AppRole token used for CertMate mTLS enrollment
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ certmate_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ certmate_bao_approle_login.json.auth.client_token }}"
+            status_code:
+              - 200
+              - 204
+          when:
+            - certmate_bao_approle_login is defined
+            - (certmate_bao_approle_login.status | default(0)) == 200
+          failed_when: false
+          no_log: true
 
     - name: Validate Caddyfile inside Caddy container image
       become: true
@@ -206,9 +300,25 @@
         mode: "0644"
       loop:
         - { src: "certmate.pod.j2", dest: "certmate.pod" }
+        - { src: "certmate-bao-proxy.container.j2", dest: "certmate-bao-proxy.container" }
+        - { src: "certmate-bao-agent.container.j2", dest: "certmate-bao-agent.container" }
         - { src: "certmate.container.j2", dest: "certmate.container" }
         - { src: "certmate-caddy.container.j2", dest: "certmate-caddy.container" }
       register: certmate_quadlets
+      notify: Reload CertMate user systemd
+
+    - name: Install CertMate OpenBao client cert reload path and service units
+      become: true
+      ansible.builtin.copy:
+        src: "{{ certmate_configs_dir }}/{{ item }}"
+        dest: "{{ podman_user_home }}/.config/systemd/user/{{ item }}"
+        owner: "{{ certmate_user }}"
+        group: "{{ certmate_user }}"
+        mode: "0644"
+      loop:
+        - "certmate-bao-reload.path"
+        - "certmate-bao-reload.service"
+      register: certmate_bao_reload_units
       notify: Reload CertMate user systemd
 
     - name: Flush user systemd reload handler before managing pod service
@@ -218,6 +328,14 @@
       become: true
       become_user: "{{ certmate_user }}"
       environment: "{{ podman_user_env }}"
+      vars:
+        certmate_needs_restart: >-
+          {{
+            certmate_quadlets.changed
+            or certmate_env_file.changed
+            or certmate_bao_configs.changed
+            or certmate_mtls_enrolled
+          }}
       block:
         - name: Check whether CertMate pod and container user services are active
           ansible.builtin.command:
@@ -226,27 +344,47 @@
               - --user
               - is-active
               - certmate-pod.service
+              - certmate-bao-proxy.service
+              - certmate-bao-agent.service
               - certmate.service
               - certmate-caddy.service
           register: certmate_services_active
           changed_when: false
           failed_when: false
 
+        - name: Restart CertMate pod service when Quadlets, env, or OpenBao configs changed
+          ansible.builtin.systemd_service:
+            scope: user
+            name: certmate-pod.service
+            state: restarted
+          when: certmate_needs_restart | bool
+
         - name: Start CertMate pod service when any unit is not running
           ansible.builtin.systemd_service:
             scope: user
             name: certmate-pod.service
             state: started
-          when: certmate_services_active.rc != 0
+          when:
+            - not (certmate_needs_restart | bool)
+            - certmate_services_active.rc != 0
 
-        - name: Restart CertMate pod service when Quadlets or env changed
+        - name: Ensure all CertMate pod member services are active
           ansible.builtin.systemd_service:
             scope: user
-            name: certmate-pod.service
-            state: restarted
-          when:
-            - certmate_services_active.rc == 0
-            - certmate_quadlets.changed or certmate_env_file.changed
+            name: "{{ item }}"
+            state: started
+          loop:
+            - certmate-bao-proxy.service
+            - certmate-bao-agent.service
+            - certmate.service
+            - certmate-caddy.service
+
+        - name: Enable and start CertMate OpenBao reload path watcher
+          ansible.builtin.systemd_service:
+            scope: user
+            name: certmate-bao-reload.path
+            enabled: true
+            state: "{{ 'restarted' if certmate_bao_reload_units.changed else 'started' }}"
 
         - name: Live-reload Caddy when Caddyfile or bootstrap TLS changed
           ansible.builtin.command:
@@ -266,10 +404,35 @@
               - "@/etc/caddy/Caddyfile"
               - http://127.0.0.1:2019/load
           when:
+            - not (certmate_needs_restart | bool)
             - certmate_services_active.rc == 0
-            - not (certmate_quadlets.changed or certmate_env_file.changed)
             - caddyfile_config.changed or bootstrap_tls_cert.changed
           changed_when: true
+
+    - name: Wait for OpenBao Proxy container healthcheck to pass
+      become: true
+      become_user: "{{ certmate_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - certmate-bao-proxy
+      environment: "{{ podman_user_env }}"
+      register: bao_proxy_healthcheck
+      until: bao_proxy_healthcheck.rc == 0
+      retries: 20
+      delay: 3
+      changed_when: false
+
+    - name: Wait for OpenBao Proxy runtime token file to be populated
+      become: true
+      ansible.builtin.stat:
+        path: "{{ podman_user_env.XDG_RUNTIME_DIR }}/certmate-bao-proxy/token"
+      register: bao_proxy_token_stat
+      until: bao_proxy_token_stat.stat.exists and bao_proxy_token_stat.stat.size > 0
+      retries: 20
+      delay: 2
 
     - name: Wait for CertMate container healthcheck to pass
       become: true

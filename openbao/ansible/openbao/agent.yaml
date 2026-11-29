@@ -1,0 +1,244 @@
+---
+- name: Configure and run containerized OpenBao Agent for TLS certificate sync
+  hosts: openbao
+  gather_facts: true
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Manage OpenBao Agent when enabled
+      when: openbao_agent_enabled | bool
+      vars:
+        cert_domain: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
+        openbao_agent_pki_role: "{{ 'bao-client-openbao-operator' if 'operators' in group_names else 'bao-client-openbao-cluster' }}"
+        openbao_agent_auth_role: "{{ 'openbao-operator-cert-reader' if 'operators' in group_names else 'openbao-cluster-cert-reader' }}"
+      block:
+        - name: Look up dedicated rootless OpenBao user account
+          ansible.builtin.getent:
+            database: passwd
+            key: "{{ openbao_user }}"
+
+        - name: Derive rootless Podman paths and environment facts
+          vars:
+            passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
+          ansible.builtin.set_fact:
+            podman_user_home: "{{ passwd_entry[4] }}"
+            podman_quadlet_dir: "{{ passwd_entry[4] }}/.config/containers/systemd"
+            podman_user_env:
+              XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+              DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
+        - name: Ensure OpenBao Agent state directory exists
+          become: true
+          ansible.builtin.file:
+            path: "{{ openbao_agent_state_dir }}"
+            state: directory
+            owner: "{{ openbao_user }}"
+            group: "{{ openbao_tls_group }}"
+            mode: "0700"
+
+        - name: Template OpenBao Agent configuration file
+          become: true
+          ansible.builtin.template:
+            src: "{{ configs_dir }}/openbao-agent.hcl.j2"
+            dest: "{{ openbao_agent_state_dir }}/agent.hcl"
+            owner: "{{ openbao_user }}"
+            group: "{{ openbao_tls_group }}"
+            mode: "0600"
+          register: agent_config_file
+
+        - name: Check existing OpenBao Agent mTLS client certificate bundle
+          become: true
+          ansible.builtin.stat:
+            path: "{{ openbao_agent_state_dir }}/client.pem"
+          register: agent_mtls_stat
+
+        - name: Initialize agent client cert change flag
+          ansible.builtin.set_fact:
+            agent_mtls_enrolled: false
+
+        - name: Enroll initial mTLS client certificate via OpenBao AppRole
+          when: not agent_mtls_stat.stat.exists or agent_mtls_stat.stat.size == 0
+          block:
+            - name: Stop OpenBao Agent reload watcher and service before enrollment
+              become: true
+              become_user: "{{ openbao_user }}"
+              environment: "{{ podman_user_env }}"
+              ansible.builtin.command:
+                argv:
+                  - systemctl
+                  - --user
+                  - stop
+                  - openbao-agent-reload.path
+                  - openbao-agent.service
+              failed_when: false
+              changed_when: false
+
+            - name: Load cluster AppRole credentials for agent enrollment
+              ansible.builtin.set_fact:
+                agent_cluster_approle: "{{ lookup('community.sops.sops', secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
+              no_log: true
+
+            - name: Authenticate to OpenBao cluster via AppRole for agent enrollment
+              delegate_to: localhost
+              ansible.builtin.uri:
+                url: "{{ cluster_url }}/v1/auth/approle/login"
+                method: POST
+                body_format: json
+                body:
+                  role_id: "{{ agent_cluster_approle.role_id }}"
+                  secret_id: "{{ agent_cluster_approle.secret_id }}"
+                status_code: 200
+              register: agent_approle_login
+              no_log: true
+
+            - name: Issue initial mTLS client certificate for OpenBao Agent
+              delegate_to: localhost
+              ansible.builtin.uri:
+                url: "{{ cluster_url }}/v1/pki-mtls/issue/{{ openbao_agent_pki_role }}"
+                method: POST
+                headers:
+                  X-Vault-Token: "{{ agent_approle_login.json.auth.client_token }}"
+                body_format: json
+                body:
+                  common_name: "{{ node_fqdn }}"
+                  ttl: "720h"
+                status_code: 200
+              register: agent_issued_cert
+              no_log: true
+
+            - name: Write initial OpenBao Agent mTLS client bundle
+              become: true
+              ansible.builtin.copy:
+                dest: "{{ openbao_agent_state_dir }}/client.pem"
+                content: |
+                  {{ agent_issued_cert.json.data.certificate | trim }}
+                  {{ agent_issued_cert.json.data.issuing_ca | trim }}
+                  {{ agent_issued_cert.json.data.private_key | trim }}
+                owner: "{{ openbao_user }}"
+                group: "{{ openbao_tls_group }}"
+                mode: "0600"
+              no_log: true
+
+            - name: Record mTLS client certificate enrollment
+              ansible.builtin.set_fact:
+                agent_mtls_enrolled: true
+          always:
+            - name: Revoke temporary AppRole token used for agent enrollment
+              delegate_to: localhost
+              ansible.builtin.uri:
+                url: "{{ cluster_url }}/v1/auth/token/revoke-self"
+                method: POST
+                headers:
+                  X-Vault-Token: "{{ agent_approle_login.json.auth.client_token }}"
+                status_code:
+                  - 200
+                  - 204
+              when:
+                - agent_approle_login is defined
+                - (agent_approle_login.status | default(0)) == 200
+              failed_when: false
+              no_log: true
+
+        - name: Install OpenBao Agent rootless Podman Quadlet unit
+          become: true
+          ansible.builtin.template:
+            src: "{{ configs_dir }}/openbao-agent.container.j2"
+            dest: "{{ podman_quadlet_dir }}/openbao-agent.container"
+            owner: "{{ openbao_user }}"
+            group: "{{ openbao_tls_group }}"
+            mode: "0644"
+          register: agent_quadlet_file
+          notify: Reload OpenBao agent user systemd
+
+        - name: Install OpenBao Agent client cert reload path and service units
+          become: true
+          ansible.builtin.copy:
+            src: "{{ configs_dir }}/{{ item }}"
+            dest: "{{ podman_user_home }}/.config/systemd/user/{{ item }}"
+            owner: "{{ openbao_user }}"
+            group: "{{ openbao_tls_group }}"
+            mode: "0644"
+          loop:
+            - "openbao-agent-reload.path"
+            - "openbao-agent-reload.service"
+          register: agent_reload_units
+          notify: Reload OpenBao agent user systemd
+
+        - name: Flush user systemd reload handler before managing OpenBao Agent service
+          ansible.builtin.meta: flush_handlers
+
+        - name: Manage OpenBao Agent rootless Quadlet service
+          become: true
+          become_user: "{{ openbao_user }}"
+          environment: "{{ podman_user_env }}"
+          block:
+            - name: Check whether OpenBao Agent user service is active
+              ansible.builtin.command:
+                argv:
+                  - systemctl
+                  - --user
+                  - is-active
+                  - openbao-agent.service
+              register: agent_service_active
+              changed_when: false
+              failed_when: false
+
+            - name: Start OpenBao Agent service when inactive
+              ansible.builtin.systemd_service:
+                scope: user
+                name: openbao-agent.service
+                state: started
+              when: agent_service_active.rc != 0
+
+            - name: Restart OpenBao Agent service when config, Quadlet, or client cert changed
+              ansible.builtin.systemd_service:
+                scope: user
+                name: openbao-agent.service
+                state: restarted
+              when:
+                - agent_service_active.rc == 0
+                - agent_config_file.changed or agent_quadlet_file.changed or agent_mtls_enrolled
+
+            - name: Enable and start OpenBao Agent reload path watcher
+              ansible.builtin.systemd_service:
+                scope: user
+                name: openbao-agent-reload.path
+                enabled: true
+                state: "{{ 'restarted' if agent_reload_units.changed else 'started' }}"
+
+            - name: Verify OpenBao Agent user service remains active
+              ansible.builtin.command:
+                argv:
+                  - systemctl
+                  - --user
+                  - is-active
+                  - openbao-agent.service
+              register: agent_active_verify
+              until: agent_active_verify.rc == 0
+              retries: 10
+              delay: 2
+              changed_when: false
+
+        - name: Verify OpenBao TLS fullchain certificate and private key exist
+          become: true
+          ansible.builtin.stat:
+            path: "{{ openbao_tls_directory }}/{{ cert_domain }}/{{ item }}"
+          loop:
+            - "fullchain.pem"
+            - "key.pem"
+          register: agent_tls_stats
+          until: agent_tls_stats.stat.exists and agent_tls_stats.stat.size > 0
+          retries: 15
+          delay: 2
+          failed_when: not agent_tls_stats.stat.exists or agent_tls_stats.stat.size == 0
+
+  handlers:
+    - name: Reload OpenBao agent user systemd
+      become: true
+      become_user: "{{ openbao_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        daemon_reload: true

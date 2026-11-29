@@ -11,6 +11,15 @@ certmate_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
 certmate_data_root: "/var/lib/certmate"
 certmate_deploy_dir: "/usr/local/lib/certmate/deploy"
 certmate_tls_dir: "/var/lib/certmate/caddy-tls"
+certmate_openbao_version: "2.7.3"
+certmate_openbao_image: "ghcr.io/openbao/openbao-distroless:{{ certmate_openbao_version }}"
+certmate_openbao_url: "https://openbao.internal.jackie.gg"
+certmate_openbao_mtls_url: "https://mtls.openbao.internal.jackie.gg"
+certmate_openbao_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath }}"
+certmate_bao_state_dir: "/etc/certmate/bao"
+certmate_bao_proxy_url: "http://127.0.0.1:8100"
+certmate_bao_mount_point: "certmate"
+certmate_bao_token_file: "/run/bao-proxy-certmate/token"
 
 certmate_managed_certs:
   - domain: "certmate.internal.jackie.gg"
@@ -21,6 +30,7 @@ certmate_managed_certs:
       - "node-00.openbao.internal.jackie.gg"
       - "node-01.openbao.internal.jackie.gg"
       - "node-02.openbao.internal.jackie.gg"
+      - "mtls.openbao.internal.jackie.gg"
   - domain: "operator.openbao.internal.jackie.gg"
     san_domains:
       - "node-00.operator.openbao.internal.jackie.gg"

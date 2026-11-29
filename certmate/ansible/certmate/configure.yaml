@@ -150,6 +150,93 @@
           failed_when: (job_poll_results.json.status | default('')) != 'succeeded'
           no_log: true
 
+        - name: Look up dedicated CertMate user UID
+          ansible.builtin.getent:
+            database: passwd
+            key: "{{ certmate_user }}"
+
+        - name: Read current CertMate storage backend status
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/storage/info"
+            method: GET
+            headers: "{{ auth_headers }}"
+            status_code: 200
+          register: storage_info_resp
+          no_log: true
+
+        - name: Migrate certificates and switch storage backend to OpenBao
+          when: (storage_info_resp.json.current_backend | default('')) != 'hashicorp_vault'
+          block:
+            - name: Read all managed certificates before OpenBao migration
+              ansible.builtin.uri:
+                url: "{{ api_base }}/api/certificates"
+                method: GET
+                headers: "{{ auth_headers }}"
+                status_code: 200
+              register: certs_to_migrate_resp
+              no_log: true
+
+            - name: Read live OpenBao Proxy token from runtime sink
+              become: true
+              ansible.builtin.slurp:
+                path: "/run/user/{{ ansible_facts.getent_passwd[certmate_user][1] }}/certmate-bao-proxy/token"
+              register: live_proxy_token_slurp
+              no_log: true
+
+            - name: Migrate existing certificates to OpenBao KV v2 backend
+              ansible.builtin.uri:
+                url: "{{ api_base }}/api/storage/migrate"
+                method: POST
+                headers: "{{ auth_headers }}"
+                body_format: json
+                body:
+                  source_backend: "local_filesystem"
+                  target_backend: "hashicorp_vault"
+                  target_config:
+                    vault_url: "{{ certmate_bao_proxy_url }}"
+                    vault_token: "{{ live_proxy_token_slurp.content | b64decode | trim }}"
+                    mount_point: "{{ certmate_bao_mount_point }}"
+                    engine_version: "v2"
+                status_code: 200
+              when: (certs_to_migrate_resp.json | default([]) | length) > 0
+              register: storage_migrate_resp
+              failed_when: >-
+                not (storage_migrate_resp.json.success | default(false) | bool)
+                or (storage_migrate_resp.json.failed_count | default(1) | int) != 0
+              changed_when: (storage_migrate_resp.json.migrated_count | default(0) | int) > 0
+              no_log: true
+
+            - name: Configure CertMate storage backend to use OpenBao Proxy token file
+              ansible.builtin.uri:
+                url: "{{ api_base }}/api/storage/config"
+                method: POST
+                headers: "{{ auth_headers }}"
+                body_format: json
+                body:
+                  backend: "hashicorp_vault"
+                  hashicorp_vault:
+                    vault_url: "{{ certmate_bao_proxy_url }}"
+                    vault_token_file: "{{ certmate_bao_token_file }}"
+                    mount_point: "{{ certmate_bao_mount_point }}"
+                    engine_version: "v2"
+                status_code: 200
+              register: storage_config_resp
+              failed_when: not (storage_config_resp.json.success | default(false) | bool)
+              changed_when: true
+              no_log: true
+
+            - name: Verify CertMate active storage backend switched to hashicorp_vault
+              ansible.builtin.uri:
+                url: "{{ api_base }}/api/storage/info"
+                method: GET
+                headers: "{{ auth_headers }}"
+                status_code: 200
+              register: storage_info_verify
+              until: (storage_info_verify.json.current_backend | default('')) == 'hashicorp_vault'
+              retries: 5
+              delay: 2
+              no_log: true
+
         - name: Read current CertMate deploy hook configuration
           ansible.builtin.uri:
             url: "{{ api_base }}/api/deploy/config"

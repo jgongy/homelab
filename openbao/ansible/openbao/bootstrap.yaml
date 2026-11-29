@@ -18,3 +18,8 @@
   import_playbook: setup.yaml
   tags:
     - setup
+
+- name: Configure and run containerized OpenBao Agent
+  import_playbook: agent.yaml
+  tags:
+    - agent

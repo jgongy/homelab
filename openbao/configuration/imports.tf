@@ -5,8 +5,13 @@ import {
 }
 
 import {
-  to = vault_mount.cluster_pki
-  id = "pki"
+  to = vault_mount.pki_tls
+  id = "pki-tls"
+}
+
+import {
+  to = vault_mount.pki_mtls
+  id = "pki-mtls"
 }
 
 import {

@@ -1,0 +1,27 @@
+[Unit]
+Description=OpenBao Agent TLS sync rootless container
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ openbao_image }}
+ContainerName=openbao-agent
+Exec=agent -config={{ openbao_agent_state_dir }}/agent.hcl
+Network=pasta
+User=65532:65532
+UserNS=keep-id:uid=65532,gid=65532
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Volume={{ openbao_agent_state_dir }}:{{ openbao_agent_state_dir }}:rw
+Volume={{ openbao_tls_directory }}/{{ cert_domain }}:{{ openbao_tls_directory }}/{{ cert_domain }}:rw
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Mount=type=tmpfs,dst=/tmp,tmpfs-size=16777216,tmpfs-mode=1777
+
+[Service]
+Restart=always
+RestartSec=5s
+TimeoutStartSec=60
+
+[Install]
+WantedBy=default.target

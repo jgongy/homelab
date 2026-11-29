@@ -1,0 +1,34 @@
+pid_file = "/tmp/bao-proxy-certmate.pid"
+
+vault {
+  address     = "{{ certmate_openbao_mtls_url }}"
+  ca_cert     = "/etc/ssl/certs/ca-certificates.crt"
+  client_cert = "{{ certmate_bao_state_dir }}/client.pem"
+  client_key  = "{{ certmate_bao_state_dir }}/client.pem"
+}
+
+auto_auth {
+  method "cert" {
+    mount_path = "auth/cert"
+    config = {
+      name   = "certmate-cert-writer"
+      reload = true
+    }
+  }
+
+  sink "file" {
+    config = {
+      path = "{{ certmate_bao_token_file }}"
+      mode = 0640
+    }
+  }
+}
+
+api_proxy {
+  use_auto_auth_token = "force"
+}
+
+listener "tcp" {
+  address     = "127.0.0.1:8100"
+  tls_disable = true
+}

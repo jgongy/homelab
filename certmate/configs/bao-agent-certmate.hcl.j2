@@ -1,0 +1,24 @@
+pid_file = "/tmp/bao-agent-certmate.pid"
+
+vault {
+  address     = "{{ certmate_openbao_mtls_url }}"
+  ca_cert     = "/etc/ssl/certs/ca-certificates.crt"
+  client_cert = "{{ certmate_bao_state_dir }}/client.pem"
+  client_key  = "{{ certmate_bao_state_dir }}/client.pem"
+}
+
+auto_auth {
+  method "cert" {
+    mount_path = "auth/cert"
+    config = {
+      name   = "certmate-cert-writer"
+      reload = true
+    }
+  }
+}
+
+template {
+  destination = "{{ certmate_bao_state_dir }}/client.pem"
+  perms       = "0600"
+  contents    = "{{ '{{' }} with pkiCert \"pki-mtls/issue/bao-client-certmate\" \"common_name={{ certmate_node_fqdn }}\" \"ttl=720h\" {{ '}}' }}{{ '{{' }} .Cert | trimSpace {{ '}}' }}\n{{ '{{' }} .CA | trimSpace {{ '}}' }}\n{{ '{{' }} .Key | trimSpace {{ '}}' }}\n{{ '{{' }} end {{ '}}' }}"
+}

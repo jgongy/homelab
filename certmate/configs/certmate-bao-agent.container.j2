@@ -1,0 +1,24 @@
+[Unit]
+Description=OpenBao Agent mTLS Cert Rotator for CertMate (rootless Podman)
+After=certmate-pod.service
+
+[Container]
+ContainerName=certmate-bao-agent
+Pod=certmate.pod
+Image={{ certmate_openbao_image }}
+User=1000:1000
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+Exec=agent -config={{ certmate_bao_state_dir }}/bao-agent.hcl
+Volume={{ certmate_bao_state_dir }}:{{ certmate_bao_state_dir }}:rw
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Mount=type=tmpfs,dst=/tmp,tmpfs-size=16777216,tmpfs-mode=1777
+Mount=type=tmpfs,dst=/home/nonroot,tmpfs-size=4194304,tmpfs-mode=0700,U=true
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

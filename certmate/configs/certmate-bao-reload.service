@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart CertMate OpenBao sidecars after mTLS client certificate rotation
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --user restart certmate-bao-proxy.service certmate-bao-agent.service

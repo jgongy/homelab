@@ -86,32 +86,35 @@ resource "vault_mount" "kube_internal" {
   }
 }
 
-# PKI intermediate CA mount and issuance roles.
-resource "vault_mount" "cluster_pki" {
-  path                  = "pki"
+# Server TLS PKI intermediate CA mount and issuance roles.
+resource "vault_mount" "pki_tls" {
+  path                  = "pki-tls"
   type                  = "pki"
-  description           = "Internal intermediate certificate authority"
+  description           = "Internal server TLS intermediate certificate authority"
   max_lease_ttl_seconds = 94608000
 }
 
-resource "vault_pki_secret_backend_config_urls" "cluster_pki" {
-  backend                 = vault_mount.cluster_pki.path
-  issuing_certificates    = ["${var.cluster_address}/v1/pki/ca"]
-  crl_distribution_points = ["${var.cluster_address}/v1/pki/crl"]
+resource "vault_pki_secret_backend_config_urls" "pki_tls" {
+  backend                 = vault_mount.pki_tls.path
+  issuing_certificates    = ["${var.cluster_address}/v1/pki-tls/ca"]
+  crl_distribution_points = ["${var.cluster_address}/v1/pki-tls/crl"]
 }
 
-resource "vault_pki_secret_backend_crl_config" "cluster_pki" {
-  backend      = vault_mount.cluster_pki.path
+resource "vault_pki_secret_backend_crl_config" "pki_tls" {
+  backend      = vault_mount.pki_tls.path
   expiry       = "72h"
   auto_rebuild = true
+  ocsp_disable = true
 }
 
 resource "vault_pki_secret_backend_role" "openbao_self" {
-  backend            = vault_mount.cluster_pki.path
+  backend            = vault_mount.pki_tls.path
   name               = "openbao-self"
   allowed_domains    = ["openbao.internal.jackie.gg"]
   allow_subdomains   = true
   allow_bare_domains = true
+  server_flag        = true
+  client_flag        = false
   max_ttl            = "7776000"
   ttl                = "2592000"
   key_type           = "ec"
@@ -124,11 +127,13 @@ resource "vault_pki_secret_backend_role" "openbao_self" {
 }
 
 resource "vault_pki_secret_backend_role" "cert_manager" {
-  backend            = vault_mount.cluster_pki.path
+  backend            = vault_mount.pki_tls.path
   name               = "cert-manager"
   allowed_domains    = ["internal.jackie.gg"]
   allow_subdomains   = true
   allow_bare_domains = true
+  server_flag        = true
+  client_flag        = false
   max_ttl            = "7776000"
   ttl                = "2592000"
   key_type           = "ec"
@@ -138,4 +143,298 @@ resource "vault_pki_secret_backend_role" "cert_manager" {
   locality           = ["NY"]
   organization       = ["Homelab"]
   ou                 = ["Homelab CA"]
+}
+
+# Client mTLS PKI intermediate CA mount and issuance roles.
+resource "vault_mount" "pki_mtls" {
+  path                  = "pki-mtls"
+  type                  = "pki"
+  description           = "Internal client mTLS intermediate certificate authority"
+  max_lease_ttl_seconds = 94608000
+}
+
+resource "vault_pki_secret_backend_config_urls" "pki_mtls" {
+  backend                 = vault_mount.pki_mtls.path
+  issuing_certificates    = ["${var.cluster_address}/v1/pki-mtls/ca"]
+  crl_distribution_points = ["${var.cluster_address}/v1/pki-mtls/crl"]
+  ocsp_servers            = ["${var.cluster_address}/v1/pki-mtls/ocsp"]
+}
+
+resource "vault_pki_secret_backend_crl_config" "pki_mtls" {
+  backend      = vault_mount.pki_mtls.path
+  expiry       = "72h"
+  auto_rebuild = true
+  ocsp_disable = false
+}
+
+resource "vault_pki_secret_backend_role" "bao_client_certmate" {
+  backend            = vault_mount.pki_mtls.path
+  name               = "bao-client-certmate"
+  allowed_domains    = ["node-00.certmate.internal.jackie.gg"]
+  allow_subdomains   = false
+  allow_bare_domains = true
+  server_flag        = false
+  client_flag        = true
+  max_ttl            = "2592000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab mTLS"]
+}
+
+resource "vault_pki_secret_backend_role" "bao_client_openbao_cluster" {
+  backend = vault_mount.pki_mtls.path
+  name    = "bao-client-openbao-cluster"
+  allowed_domains = [
+    "node-00.openbao.internal.jackie.gg",
+    "node-01.openbao.internal.jackie.gg",
+    "node-02.openbao.internal.jackie.gg",
+  ]
+  allow_subdomains   = false
+  allow_bare_domains = true
+  server_flag        = false
+  client_flag        = true
+  max_ttl            = "2592000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab mTLS"]
+}
+
+resource "vault_pki_secret_backend_role" "bao_client_openbao_operator" {
+  backend            = vault_mount.pki_mtls.path
+  name               = "bao-client-openbao-operator"
+  allowed_domains    = ["node-00.operator.openbao.internal.jackie.gg"]
+  allow_subdomains   = false
+  allow_bare_domains = true
+  server_flag        = false
+  client_flag        = true
+  max_ttl            = "2592000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab mTLS"]
+}
+
+resource "vault_pki_secret_backend_role" "bao_client_proxmox" {
+  backend = vault_mount.pki_mtls.path
+  name    = "bao-client-proxmox"
+  allowed_domains = [
+    "beelink-eq14-1.proxmox.internal.jackie.gg",
+    "beelink-eq14-2.proxmox.internal.jackie.gg",
+    "hp-prodesk-600-1.proxmox.internal.jackie.gg",
+    "hp-prodesk-600-2.proxmox.internal.jackie.gg",
+    "hp-prodesk-600-3.proxmox.internal.jackie.gg",
+    "hp-envy.proxmox.internal.jackie.gg",
+  ]
+  allow_subdomains   = false
+  allow_bare_domains = true
+  server_flag        = false
+  client_flag        = true
+  max_ttl            = "2592000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab mTLS"]
+}
+
+# Dedicated KV v2 secrets engine for CertMate storage backend.
+resource "vault_mount" "certmate" {
+  path        = "certmate"
+  type        = "kv"
+  description = "Dedicated KV v2 secrets engine for CertMate certificate storage."
+
+  options = {
+    version = "2"
+  }
+}
+
+# Client mTLS auth backend and scoped policies.
+resource "vault_auth_backend" "cert" {
+  type        = "cert"
+  description = "Internal mTLS client certificate authentication."
+
+  tune {
+    max_lease_ttl = "1152h"
+  }
+}
+
+data "vault_generic_secret" "pki_mtls_ca" {
+  depends_on = [vault_mount.pki_mtls]
+  path       = "${vault_mount.pki_mtls.path}/cert/ca"
+}
+
+resource "vault_policy" "certmate_storage" {
+  name = "certmate-storage"
+
+  policy = <<-EOT
+    path "certmate/data/certmate/certificates/*" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "certmate/metadata/certmate/certificates" {
+      capabilities = ["list"]
+    }
+
+    path "certmate/metadata/certmate/certificates/*" {
+      capabilities = ["read", "list", "delete"]
+    }
+
+    path "auth/token/renew-self" {
+      capabilities = ["update"]
+    }
+  EOT
+}
+
+resource "vault_policy" "cert_reader_openbao_cluster" {
+  name = "cert-reader-openbao-cluster"
+
+  policy = <<-EOT
+    path "certmate/data/certmate/certificates/openbao.internal.jackie.gg" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_policy" "cert_reader_openbao_operator" {
+  name = "cert-reader-openbao-operator"
+
+  policy = <<-EOT
+    path "certmate/data/certmate/certificates/operator.openbao.internal.jackie.gg" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_policy" "cert_reader_proxmox" {
+  name = "cert-reader-proxmox"
+
+  policy = <<-EOT
+    path "certmate/data/certmate/certificates/proxmox.internal.jackie.gg" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_policy" "pki_mtls_renew_certmate" {
+  name = "pki-mtls-renew-certmate"
+
+  policy = <<-EOT
+    path "pki-mtls/issue/bao-client-certmate" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+resource "vault_policy" "pki_mtls_renew_openbao_cluster" {
+  name = "pki-mtls-renew-openbao-cluster"
+
+  policy = <<-EOT
+    path "pki-mtls/issue/bao-client-openbao-cluster" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+resource "vault_policy" "pki_mtls_renew_openbao_operator" {
+  name = "pki-mtls-renew-openbao-operator"
+
+  policy = <<-EOT
+    path "pki-mtls/issue/bao-client-openbao-operator" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+resource "vault_policy" "pki_mtls_renew_proxmox" {
+  name = "pki-mtls-renew-proxmox"
+
+  policy = <<-EOT
+    path "pki-mtls/issue/bao-client-proxmox" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+resource "vault_cert_auth_backend_role" "certmate_cert_writer" {
+  backend               = vault_auth_backend.cert.path
+  name                  = "certmate-cert-writer"
+  certificate           = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names  = ["node-00.certmate.internal.jackie.gg"]
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_policies        = [vault_policy.certmate_storage.name, vault_policy.pki_mtls_renew_certmate.name]
+  token_ttl             = 43200
+  token_max_ttl         = 4147200
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
+}
+
+resource "vault_cert_auth_backend_role" "openbao_cluster_cert_reader" {
+  backend     = vault_auth_backend.cert.path
+  name        = "openbao-cluster-cert-reader"
+  certificate = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names = [
+    "node-00.openbao.internal.jackie.gg",
+    "node-01.openbao.internal.jackie.gg",
+    "node-02.openbao.internal.jackie.gg",
+  ]
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_policies        = [vault_policy.cert_reader_openbao_cluster.name, vault_policy.pki_mtls_renew_openbao_cluster.name]
+  token_ttl             = 3600
+  token_max_ttl         = 14400
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
+}
+
+resource "vault_cert_auth_backend_role" "openbao_operator_cert_reader" {
+  backend               = vault_auth_backend.cert.path
+  name                  = "openbao-operator-cert-reader"
+  certificate           = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names  = ["node-00.operator.openbao.internal.jackie.gg"]
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_policies        = [vault_policy.cert_reader_openbao_operator.name, vault_policy.pki_mtls_renew_openbao_operator.name]
+  token_ttl             = 3600
+  token_max_ttl         = 14400
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
+}
+
+resource "vault_cert_auth_backend_role" "proxmox_cert_reader" {
+  backend     = vault_auth_backend.cert.path
+  name        = "proxmox-cert-reader"
+  certificate = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names = [
+    "beelink-eq14-1.proxmox.internal.jackie.gg",
+    "beelink-eq14-2.proxmox.internal.jackie.gg",
+    "hp-prodesk-600-1.proxmox.internal.jackie.gg",
+    "hp-prodesk-600-2.proxmox.internal.jackie.gg",
+    "hp-prodesk-600-3.proxmox.internal.jackie.gg",
+    "hp-envy.proxmox.internal.jackie.gg",
+  ]
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_policies        = [vault_policy.cert_reader_proxmox.name, vault_policy.pki_mtls_renew_proxmox.name]
+  token_ttl             = 3600
+  token_max_ttl         = 14400
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
 }

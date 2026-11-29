@@ -7,7 +7,17 @@
     - vars.yaml
 
   vars:
-    pki_path: "pki"
+    openbao_pki_mounts:
+      - path: "pki-tls"
+        description: "Internal server TLS intermediate certificate authority"
+        common_name: "OpenBao Cluster Server TLS Intermediate CA"
+        extended_key_usage:
+          - "serverAuth"
+      - path: "pki-mtls"
+        description: "Internal client mTLS intermediate certificate authority"
+        common_name: "OpenBao Cluster Client mTLS Intermediate CA"
+        extended_key_usage:
+          - "clientAuth"
     env_vars:
       VAULT_ADDR: "{{ cluster_url }}"
 
@@ -286,7 +296,7 @@
             path: "{{ ephemeral_secrets_dir }}/node-00_root_token.sops.yaml"
             state: absent
 
-    - name: Configure OpenBao cluster as an intermediate CA via AppRole
+    - name: Configure OpenBao cluster PKI intermediate CAs via AppRole
       block:
         - name: Load cluster AppRole credentials
           ansible.builtin.set_fact:
@@ -319,6 +329,51 @@
             cluster_admin_token: "{{ cluster_approle_login.stdout | trim }}"
           no_log: true
 
+        - name: Read current admin policy on cluster
+          become: true
+          become_user: "{{ openbao_user }}"
+          ansible.builtin.command:
+            argv:
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - policy
+              - read
+              - admin
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+          register: current_admin_policy
+          changed_when: false
+
+        - name: Update admin policy on cluster when changed
+          become: true
+          become_user: "{{ openbao_user }}"
+          ansible.builtin.command:
+            argv:
+              - podman
+              - exec
+              - -i
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - policy
+              - write
+              - admin
+              - "-"
+            stdin: "{{ lookup('file', configs_dir ~ '/policies/cluster-admin.hcl') }}"
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+          when: >-
+            (current_admin_policy.stdout | trim)
+            != (lookup('file', configs_dir ~ '/policies/cluster-admin.hcl') | trim)
+          changed_when: true
+
         - name: Retrieve mounted secrets engines on cluster
           become: true
           become_user: "{{ openbao_user }}"
@@ -339,195 +394,12 @@
           register: cluster_mounts
           changed_when: false
 
-        - name: Enable the PKI secrets engine
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - secrets
-              - enable
-              - "-path={{ pki_path }}"
-              - "-description=Internal intermediate certificate authority"
-              - pki
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
-          when: "(pki_path ~ '/') not in (cluster_mounts.stdout | from_json).data.keys()"
-          changed_when: true
-
-        - name: Tune the PKI secrets engine max lease TTL
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - secrets
-              - tune
-              - "-max-lease-ttl=26280h"
-              - "{{ pki_path }}"
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
-          changed_when: false
-
-        - name: Check existing PKI issuers
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - list
-              - -format=json
-              - "{{ pki_path }}/issuers"
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
-          register: pki_issuers
-          failed_when: false
-          changed_when: false
-
-        - name: Generate and sign the intermediate CA certificate locally via SOPS
-          when: pki_issuers.rc != 0 or (pki_issuers.stdout | from_json | length) == 0
-          block:
-            - name: Generate intermediate CA private key in memory
-              delegate_to: localhost
-              community.crypto.openssl_privatekey_pipe:
-                type: ECC
-                curve: secp256r1
-              register: openbao_intermediate_key
-              no_log: true
-
-            - name: Generate intermediate CA CSR in memory
-              delegate_to: localhost
-              community.crypto.openssl_csr_pipe:
-                privatekey_content: "{{ openbao_intermediate_key.privatekey }}"
-                common_name: "OpenBao Cluster Intermediate Certificate Authority"
-                country_name: "US"
-                state_or_province_name: "NY"
-                locality_name: "NY"
-                organization_name: "Homelab"
-                organizational_unit_name: "Homelab CA"
-                use_common_name_for_san: false
-                basic_constraints:
-                  - "CA:TRUE"
-                  - "pathlen:0"
-                basic_constraints_critical: true
-                key_usage:
-                  - "digitalSignature"
-                  - "keyCertSign"
-                  - "cRLSign"
-                key_usage_critical: true
-              register: openbao_intermediate_csr
-              no_log: true
-
-            - name: Sign the intermediate CSR locally without writing CA keys to remote hosts
-              delegate_to: localhost
-              community.crypto.x509_certificate_pipe:
-                provider: ownca
-                csr_content: "{{ openbao_intermediate_csr.csr }}"
-                ownca_content: "{{ lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') }}"
-                ownca_privatekey_content: "{{ lookup('community.sops.sops', ca_key_sops_path, extract='[\"data\"]') }}"
-                ownca_privatekey_passphrase: >-
-                  {{
-                    lookup(
-                      'community.sops.sops',
-                      ca_passphrase_sops_path,
-                      extract='["internal_intermediate_ca_key_passphrase"]',
-                    )
-                  }}
-                ownca_digest: sha512
-                ownca_not_after: "+1095d"
-                ownca_create_subject_key_identifier: always_create
-                ownca_create_authority_key_identifier: true
-              vars:
-                ca_key_sops_path: "{{ ca_cert_dir }}/intermediate/ca.sops.key"
-                ca_passphrase_sops_path: "{{ ca_cert_dir }}/secrets.sops.yaml"
-              register: signed_intermediate_cert
-              no_log: true
-
-            - name: Build full intermediate CA PEM bundle
-              ansible.builtin.set_fact:
-                openbao_ca_bundle: |
-                  {{ openbao_intermediate_key.privatekey | trim }}
-                  {{ signed_intermediate_cert.certificate | trim }}
-                  {{ lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') | trim }}
-                  {{ lookup('file', ca_cert_dir ~ '/root/ca.crt') | trim }}
-              no_log: true
-
-            - name: Import the signed intermediate CA bundle into OpenBao
-              become: true
-              become_user: "{{ openbao_user }}"
-              ansible.builtin.command:
-                argv:
-                  - podman
-                  - exec
-                  - -i
-                  - -e
-                  - VAULT_ADDR
-                  - -e
-                  - VAULT_TOKEN
-                  - openbao
-                  - /usr/bin/bao
-                  - write
-                  - -format=json
-                  - "{{ pki_path }}/issuers/import/bundle"
-                  - "pem_bundle=-"
-                stdin: "{{ openbao_ca_bundle }}"
-              environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
-              register: imported_bundle
-              failed_when: false
-              changed_when: imported_bundle.rc == 0
-              no_log: true
-
-            - name: Assert intermediate CA bundle import succeeded
-              ansible.builtin.assert:
-                that:
-                  - "imported_bundle.rc == 0"
-                fail_msg: "PKI bundle import failed (rc={{ imported_bundle.rc }}): {{ imported_bundle.stderr }}"
-
-            - name: Set the imported intermediate CA as the default PKI issuer
-              become: true
-              become_user: "{{ openbao_user }}"
-              ansible.builtin.command:
-                argv:
-                  - podman
-                  - exec
-                  - -e
-                  - VAULT_ADDR
-                  - -e
-                  - VAULT_TOKEN
-                  - openbao
-                  - /usr/bin/bao
-                  - write
-                  - "{{ pki_path }}/config/issuers"
-                  - "default={{ default_issuer_id }}"
-              vars:
-                default_issuer_id: >-
-                  {{
-                    (imported_bundle.stdout | from_json).data.mapping
-                    | dict2items
-                    | selectattr('value', 'ne', '')
-                    | map(attribute='key')
-                    | first
-                  }}
-              environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
-              changed_when: true
+        - name: Configure split PKI intermediate CA mounts
+          ansible.builtin.include_tasks: setup-pki-mount.yaml
+          loop: "{{ openbao_pki_mounts }}"
+          loop_control:
+            loop_var: pki_mount
+            label: "{{ pki_mount.path }}"
 
       always:
         - name: Revoke temporary cluster AppRole token

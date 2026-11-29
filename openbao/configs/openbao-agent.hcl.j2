@@ -1,0 +1,41 @@
+pid_file = "/tmp/openbao-agent.pid"
+
+vault {
+  address     = "{{ openbao_mtls_url }}"
+  ca_cert     = "/etc/ssl/certs/ca-certificates.crt"
+  client_cert = "{{ openbao_agent_state_dir }}/client.pem"
+  client_key  = "{{ openbao_agent_state_dir }}/client.pem"
+}
+
+auto_auth {
+  method "cert" {
+    mount_path = "auth/cert"
+    config = {
+      name = "{{ openbao_agent_auth_role }}"
+    }
+  }
+}
+
+template_config {
+  static_secret_render_interval = "5m"
+}
+
+template {
+  destination = "{{ openbao_agent_state_dir }}/client.pem"
+  perms       = "0600"
+  contents    = "{{ '{{' }} with pkiCert \"pki-mtls/issue/{{ openbao_agent_pki_role }}\" \"common_name={{ node_fqdn }}\" \"ttl=720h\" {{ '}}' }}{{ '{{' }} .Cert | trimSpace {{ '}}' }}\n{{ '{{' }} .CA | trimSpace {{ '}}' }}\n{{ '{{' }} .Key | trimSpace {{ '}}' }}\n{{ '{{' }} end {{ '}}' }}"
+}
+
+template {
+  destination          = "{{ openbao_tls_directory }}/{{ cert_domain }}/fullchain.pem"
+  perms                = "0640"
+  error_on_missing_key = true
+  contents             = "{{ '{{' }} with secret \"certmate/data/certmate/certificates/{{ cert_domain }}\" {{ '}}' }}{{ '{{' }} index .Data.data.files \"fullchain.pem\" {{ '}}' }}{{ '{{' }} end {{ '}}' }}"
+}
+
+template {
+  destination          = "{{ openbao_tls_directory }}/{{ cert_domain }}/key.pem"
+  perms                = "0640"
+  error_on_missing_key = true
+  contents             = "{{ '{{' }} with secret \"certmate/data/certmate/certificates/{{ cert_domain }}\" {{ '}}' }}{{ '{{' }} index .Data.data.files \"privkey.pem\" {{ '}}' }}{{ '{{' }} end {{ '}}' }}"
+}

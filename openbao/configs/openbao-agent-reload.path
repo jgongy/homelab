@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch OpenBao Agent mTLS client certificate for changes
+
+[Path]
+PathChanged=/etc/openbao/agent/client.pem
+Unit=openbao-agent-reload.service
+
+[Install]
+WantedBy=default.target

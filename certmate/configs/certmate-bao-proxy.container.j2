@@ -1,0 +1,31 @@
+[Unit]
+Description=OpenBao Proxy Sidecar for CertMate (rootless Podman)
+After=certmate-pod.service
+
+[Container]
+ContainerName=certmate-bao-proxy
+Pod=certmate.pod
+Image={{ certmate_openbao_image }}
+User=1000:1000
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+Exec=proxy -config={{ certmate_bao_state_dir }}/bao-proxy.hcl
+Volume={{ certmate_bao_state_dir }}:{{ certmate_bao_state_dir }}:ro
+Volume=%t/certmate-bao-proxy:/run/bao-proxy-certmate:rw
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Mount=type=tmpfs,dst=/tmp,tmpfs-size=16777216,tmpfs-mode=1777
+Mount=type=tmpfs,dst=/home/nonroot,tmpfs-size=4194304,tmpfs-mode=0700,U=true
+HealthCmd=["/usr/bin/bao", "status", "-address=http://127.0.0.1:8100"]
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=15s
+HealthRetries=3
+
+[Service]
+ExecStartPost=/bin/sh -c 'i=0; while [ ! -s "%t/certmate-bao-proxy/token" ] && [ "$i" -lt 30 ]; do sleep 0.5; i=$((i+1)); done; true'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

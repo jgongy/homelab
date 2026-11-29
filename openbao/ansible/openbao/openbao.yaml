@@ -93,11 +93,16 @@
         - "{{ podman_user_home }}/.local"
         - "{{ podman_user_home }}/.local/state"
 
-    - name: Remove legacy system logrotate config for OpenBao
+    - name: Install internal CA chain for mTLS client verification
       become: true
-      ansible.builtin.file:
-        path: "/etc/logrotate.d/openbao"
-        state: absent
+      ansible.builtin.copy:
+        dest: "/etc/openbao/internal-ca-chain.pem"
+        content: |
+          {{ lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') | trim }}
+          {{ lookup('file', ca_cert_dir ~ '/root/ca.crt') | trim }}
+        owner: "{{ openbao_user }}"
+        group: "{{ openbao_tls_group }}"
+        mode: "0640"
 
     - name: Configure rootless user logrotate config for OpenBao audit logs
       become: true
@@ -134,42 +139,6 @@
         enabled: true
         state: started
 
-    - name: Ensure unprivileged certmate user exists for TLS deployment
-      become: true
-      ansible.builtin.user:
-        name: certmate
-        shell: /bin/sh
-        groups:
-          - "{{ openbao_tls_group }}"
-        append: true
-        create_home: true
-        password_lock: true
-
-    - name: Install restricted SSH deploy public key for certmate user
-      become: true
-      ansible.posix.authorized_key:
-        user: certmate
-        state: present
-        exclusive: true
-        key_options: 'restrict,from="10.0.14.24"'
-        key: "{{ lookup('file', certmate_deploy_pubkey) }}"
-
-    - name: Remove legacy OPNsense SSH authorized key from admin user
-      become: true
-      ansible.posix.authorized_key:
-        user: admin
-        state: absent
-        key: "{{ lookup('file', configs_dir ~ '/opnsense_authorized_key.pub') }}"
-
-    - name: Ensure no certmate sudoers rules exist
-      become: true
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "/etc/sudoers.d/certmate"
-        - "/etc/sudoers.d/certmate-deploy"
-
     - name: Set certificate domain based on group membership
       ansible.builtin.set_fact:
         cert_domain: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
@@ -188,9 +157,9 @@
       ansible.builtin.file:
         path: "{{ openbao_tls_directory }}/{{ cert_domain }}"
         state: directory
-        owner: certmate
+        owner: "{{ openbao_user }}"
         group: "{{ openbao_tls_group }}"
-        mode: "02750"
+        mode: "0750"
 
     - name: Pull TLS certificates from CertMate REST API
       when: certmate_enabled | bool
@@ -229,7 +198,7 @@
           ansible.builtin.copy:
             dest: "{{ openbao_tls_directory }}/{{ cert_domain }}/fullchain.pem"
             content: "{{ certmate_fullchain_resp.content }}"
-            owner: certmate
+            owner: "{{ openbao_user }}"
             group: "{{ openbao_tls_group }}"
             mode: "0640"
 
@@ -238,7 +207,7 @@
           ansible.builtin.copy:
             dest: "{{ openbao_tls_directory }}/{{ cert_domain }}/key.pem"
             content: "{{ certmate_privkey_resp.content }}"
-            owner: certmate
+            owner: "{{ openbao_user }}"
             group: "{{ openbao_tls_group }}"
             mode: "0640"
           no_log: true

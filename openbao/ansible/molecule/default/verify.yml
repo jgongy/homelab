@@ -49,17 +49,6 @@
           - openbao-logrotate.timer
       changed_when: false
 
-    - name: Check that legacy system logrotate config does not exist
-      become: true
-      ansible.builtin.stat:
-        path: "/etc/logrotate.d/openbao"
-      register: legacy_logrotate_stat
-
-    - name: Assert legacy system logrotate config is absent
-      ansible.builtin.assert:
-        that:
-          - "not legacy_logrotate_stat.stat.exists"
-
     - name: Check OpenBao version inside rootless container
       become: true
       become_user: "{{ openbao_user }}"
@@ -122,56 +111,35 @@
           - "logrotate_out.rc == 0"
           - "'error:' not in (logrotate_out.stderr | lower)"
 
-    - name: Check certmate and openbao group memberships
+    - name: Check openbao group memberships
       ansible.builtin.command:
         argv:
           - id
           - -nG
-          - "{{ item }}"
-      loop:
-        - certmate
-        - "{{ openbao_user }}"
+          - "{{ openbao_user }}"
       register: user_groups_out
       changed_when: false
 
-    - name: Assert certmate is in openbao-tls only and openbao is in openbao-tls
+    - name: Assert openbao belongs to openbao-tls group
       ansible.builtin.assert:
         that:
-          - "'openbao-tls' in (user_groups_out.results[0].stdout.split())"
-          - "'openbao' not in (user_groups_out.results[0].stdout.split())"
-          - "'openbao-tls' in (user_groups_out.results[1].stdout.split())"
+          - "'openbao-tls' in (user_groups_out.stdout.split())"
 
-    - name: Read certmate SSH authorized_keys
+    - name: Inspect OpenBao internal CA chain file for mTLS
       become: true
-      ansible.builtin.slurp:
-        path: "/home/certmate/.ssh/authorized_keys"
-      register: certmate_auth_keys
+      ansible.builtin.stat:
+        path: "/etc/openbao/internal-ca-chain.pem"
+      register: internal_ca_chain_stat
 
-    - name: Assert certmate authorized_keys restricts source IP and forwarding
+    - name: Assert internal CA chain file exists with expected ownership and mode
       ansible.builtin.assert:
         that:
-          - "'restrict,from=\"10.0.14.24\"' in (certmate_auth_keys.content | b64decode)"
+          - "internal_ca_chain_stat.stat.exists"
+          - "internal_ca_chain_stat.stat.mode == '0640'"
+          - "internal_ca_chain_stat.stat.pw_name == openbao_user"
+          - "internal_ca_chain_stat.stat.gr_name == openbao_tls_group"
 
-    - name: Verify certmate cannot read sensitive OpenBao paths
-      become: true
-      ansible.builtin.command:
-        argv:
-          - runuser
-          - -u
-          - certmate
-          - --
-          - test
-          - -r
-          - "{{ item }}"
-      loop:
-        - "/etc/openbao/openbao.hcl"
-        - "/var/log/openbao/audit.log"
-        - "/homelab/storage/openbao/data"
-      register: certmate_sensitive_read
-      failed_when: certmate_sensitive_read.rc == 0
-      changed_when: false
-
-    - name: Verify certmate can traverse and write OpenBao TLS directory
+    - name: Verify openbao user can traverse and write OpenBao TLS directory
       become: true
       vars:
         expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
@@ -179,24 +147,29 @@
         argv:
           - runuser
           - -u
-          - certmate
+          - "{{ openbao_user }}"
           - --
           - test
           - -w
           - "/homelab/openbao/tls/{{ expected_cert_domain }}"
       changed_when: false
 
-    - name: Check for certmate sudoers files
+    - name: Inspect OpenBao TLS certificate directory metadata
       become: true
-      ansible.builtin.find:
-        paths: "/etc/sudoers.d"
-        patterns: "certmate*"
-      register: certmate_sudoers_files
+      vars:
+        expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+      ansible.builtin.stat:
+        path: "/homelab/openbao/tls/{{ expected_cert_domain }}"
+      register: tls_dir_stat
 
-    - name: Assert zero certmate sudoers rules exist
+    - name: Assert OpenBao TLS certificate directory permissions and ownership
       ansible.builtin.assert:
         that:
-          - "certmate_sudoers_files.matched == 0"
+          - "tls_dir_stat.stat.exists"
+          - "tls_dir_stat.stat.isdir"
+          - "tls_dir_stat.stat.mode == '0750'"
+          - "tls_dir_stat.stat.pw_name == openbao_user"
+          - "tls_dir_stat.stat.gr_name == openbao_tls_group"
 
     - name: Read rendered openbao.hcl configuration
       become: true
@@ -205,16 +178,35 @@
       register: openbao_hcl_raw
       no_log: true
 
-    - name: Assert openbao.hcl configures flattened TLS paths and tls_auto_reload
+    - name: Assert openbao.hcl configures dual-listener mTLS and flattened TLS paths
       vars:
         expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
         expected_cert_path: "/homelab/openbao/tls/{{ expected_cert_domain }}/fullchain.pem"
+        hcl_text: "{{ openbao_hcl_raw.content | b64decode }}"
       ansible.builtin.assert:
         that:
-          - "'tls_auto_reload' in (openbao_hcl_raw.content | b64decode)"
-          - "expected_cert_path in (openbao_hcl_raw.content | b64decode)"
-          - "'/homelab/openbao/tls/live/' not in (openbao_hcl_raw.content | b64decode)"
-          - "'/homelab/openbao/tls/opnsense/' not in (openbao_hcl_raw.content | b64decode)"
+          - "'tls_auto_reload' in hcl_text"
+          - "'tls_disable_client_certs = true' in hcl_text"
+          - "expected_cert_path in hcl_text"
+          - >-
+            ('nodes' not in group_names) or (
+              '[::]:8202' in hcl_text
+              and 'tls_require_and_verify_client_cert = true' in hcl_text
+              and '/etc/openbao/internal-ca-chain.pem' in hcl_text
+            )
+
+    - name: Verify strict :8202 mTLS listener rejects handshake without client certificate
+      when: "'nodes' in group_names"
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -fsS
+          - --max-time
+          - "5"
+          - "https://{{ molecule_node_fqdn }}:8202/v1/sys/health"
+      register: mtls_no_cert_resp
+      failed_when: mtls_no_cert_resp.rc == 0
+      changed_when: false
 
 - name: Verify Raft quorum, PKI CA, CRL rotation, audit logs, and secret hygiene
   hosts: node-00
@@ -307,58 +299,7 @@
               - "(raft_peers.stdout | from_json).data.config.servers | length == 3"
               - "(raft_peers.stdout | from_json).data.config.servers | selectattr('voter', 'equalto', true) | list | length == 3"
 
-        - name: Fetch OpenBao PKI CA certificate PEM
-          ansible.builtin.uri:
-            url: "{{ leader_url }}/v1/pki/ca/pem"
-            return_content: true
-          register: pki_ca_pem
-
-        - name: Inspect OpenBao PKI CA extensions locally
-          delegate_to: localhost
-          ansible.builtin.command:
-            argv:
-              - openssl
-              - x509
-              - -noout
-              - -text
-            stdin: "{{ pki_ca_pem.content }}"
-          register: pki_ca_text
-          changed_when: false
-
-        - name: Assert PKI CA key type, BasicConstraints pathlen:0, and KeyUsage
-          ansible.builtin.assert:
-            that:
-              - "'prime256v1' in pki_ca_text.stdout"
-              - "'CA:TRUE, pathlen:0' in pki_ca_text.stdout"
-              - "'Digital Signature, Certificate Sign, CRL Sign' in pki_ca_text.stdout"
-              - "'Subject Alternative Name' not in pki_ca_text.stdout"
-
-        - name: Verify OpenBao PKI CA against test Root and Intermediate CA
-          delegate_to: localhost
-          ansible.builtin.command:
-            argv:
-              - openssl
-              - verify
-              - -CAfile
-              - "{{ molecule_ca_cert_dir }}/root/ca.crt"
-              - -untrusted
-              - "{{ molecule_ca_cert_dir }}/intermediate/ca.crt"
-            stdin: "{{ pki_ca_pem.content }}"
-          register: verify_chain
-          changed_when: false
-
-        - name: Fetch OpenBao PKI ca_chain bundle
-          ansible.builtin.uri:
-            url: "{{ leader_url }}/v1/pki/ca_chain"
-            return_content: true
-          register: pki_ca_chain
-
-        - name: Assert ca_chain contains 3 certificates
-          ansible.builtin.assert:
-            that:
-              - "(pki_ca_chain.content | regex_findall('BEGIN CERTIFICATE')) | length == 3"
-
-        - name: Rotate CRL on PKI mount
+        - name: Read mounted secrets engines for split PKI assertions
           become: true
           become_user: "{{ openbao_user }}"
           ansible.builtin.command:
@@ -373,16 +314,31 @@
               - /usr/bin/bao
               - read
               - -format=json
-              - pki/crl/rotate
+              - sys/mounts
           environment: "{{ podman_user_env | combine({'VAULT_ADDR': leader_url, 'VAULT_TOKEN': verify_token}) }}"
-          register: crl_rotate
+          register: verify_mounts
           changed_when: false
 
-        - name: Assert CRL rotation succeeded without warnings
+        - name: Assert split PKI mounts exist
+          vars:
+            mount_keys: "{{ (verify_mounts.stdout | from_json).data.keys() | list }}"
           ansible.builtin.assert:
             that:
-              - "(crl_rotate.stdout | from_json).data.success | bool"
-              - "(crl_rotate.stdout | from_json).warnings is none"
+              - "'pki-tls/' in mount_keys"
+              - "'pki-mtls/' in mount_keys"
+
+        - name: Verify split PKI CA certificates, extensions, chain, and CRL rotation
+          ansible.builtin.include_tasks: tasks/verify-pki-mount.yaml
+          loop:
+            - path: "pki-tls"
+              expected_eku: "TLS Web Server Authentication"
+              forbidden_eku: "TLS Web Client Authentication"
+            - path: "pki-mtls"
+              expected_eku: "TLS Web Client Authentication"
+              forbidden_eku: "TLS Web Server Authentication"
+          loop_control:
+            loop_var: pki_verify
+            label: "{{ pki_verify.path }}"
 
       always:
         - name: Revoke temporary verification AppRole token

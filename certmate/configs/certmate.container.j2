@@ -1,6 +1,6 @@
 [Unit]
 Description=CertMate ACME Certificate Manager (rootless Podman)
-After=certmate-pod.service
+After=certmate-pod.service certmate-bao-proxy.service
 
 [Container]
 ContainerName=certmate
@@ -19,6 +19,7 @@ Volume={{ certmate_data_root }}/logs:/app/logs:rw
 Volume={{ certmate_tls_dir }}:/var/lib/certmate/caddy-tls:rw
 Volume={{ certmate_deploy_dir }}:{{ certmate_deploy_dir }}:ro
 Volume=/etc/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+Volume=%t/certmate-bao-proxy:/run/bao-proxy-certmate:ro
 Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
 Mount=type=tmpfs,dst=/app/letsencrypt,tmpfs-size=16777216,tmpfs-mode=0700,U=true
 Mount=type=tmpfs,dst=/tmp,tmpfs-size=67108864,tmpfs-mode=1777

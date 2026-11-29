@@ -18,5 +18,14 @@ output "pki_roles" {
   value = [
     vault_pki_secret_backend_role.openbao_self.name,
     vault_pki_secret_backend_role.cert_manager.name,
+    vault_pki_secret_backend_role.bao_client_certmate.name,
+    vault_pki_secret_backend_role.bao_client_openbao_cluster.name,
+    vault_pki_secret_backend_role.bao_client_openbao_operator.name,
+    vault_pki_secret_backend_role.bao_client_proxmox.name,
   ]
+}
+
+output "cert_auth_accessor" {
+  description = "Auth mount accessor for the internal mTLS cert backend."
+  value       = vault_auth_backend.cert.accessor
 }

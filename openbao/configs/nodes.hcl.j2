@@ -10,14 +10,25 @@ api_addr      = "https://{{ node_fqdn }}:8200"
 
 listener "tcp" {
   # Should match the `api_addr` field.
-  address         = "[::]:8200"
-  cluster_address = "[::]:8201"
+  address                  = "[::]:8200"
+  cluster_address          = "[::]:8201"
+  tls_disable_client_certs = true
 
   tls_cert_file            = "{{ openbao_tls_directory }}/{{ openbao_domain }}/fullchain.pem"
   tls_key_file             = "{{ openbao_tls_directory }}/{{ openbao_domain }}/key.pem"
   tls_auto_reload          = true
   tls_auto_reload_interval = "30s"
   # tls_cipher_suites = "TLS_CHACHA20_POLY1305_SHA256".
+}
+
+listener "tcp" {
+  address                            = "[::]:8202"
+  tls_cert_file                      = "{{ openbao_tls_directory }}/{{ openbao_domain }}/fullchain.pem"
+  tls_key_file                       = "{{ openbao_tls_directory }}/{{ openbao_domain }}/key.pem"
+  tls_auto_reload                    = true
+  tls_auto_reload_interval           = "30s"
+  tls_client_ca_file                 = "/etc/openbao/internal-ca-chain.pem"
+  tls_require_and_verify_client_cert = true
 }
 
 storage "raft" {
