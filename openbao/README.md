@@ -1,6 +1,6 @@
 # OpenBao Homelab Deployment
 
-Two-tier OpenBao setup on Proxmox VE:
+Two-tier OpenBao setup on Proxmox VE running as rootless Podman Quadlets (`ghcr.io/openbao/openbao-distroless:2.7.3`) on Debian 13 with `pasta` networking:
 
 - **Operator (`operator-00`)**: Standalone Raft node providing the `transit` auto-unseal engine at `https://operator.openbao.internal.jackie.gg:8200`.
 - **Cluster (`node-00..02`)**: 3-node Raft HA cluster fronted by HAProxy at `https://openbao.internal.jackie.gg`.
@@ -20,7 +20,7 @@ tofu -chdir=openbao/opentofu apply
 
 ## 2. Day-0 Bootstrap (Ansible)
 
-Ansible installs OpenBao `v2.7.3`, configures declarative HCL file audit logging (`/var/log/openbao/audit.log`) + `logrotate`, waits for OPNSense ACME TLS certificates, initializes/unseals `operator-00`, creates AppRole credentials, revokes both root tokens, mints a `720h` transit auto-unseal token, joins the 3 Raft nodes, and generates/signs the cluster's ECDSA P-256 Intermediate CA **locally in memory** via `community.crypto` + SOPS before importing the PEM bundle into `pki/issuers/import/bundle`.
+Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openbao/openbao-distroless:2.7.3`, configures a rootless user systemd `logrotate` timer (`openbao-logrotate.timer`) for declarative HCL file audit logging (`/var/log/openbao/audit.log`), pulls initial TLS certificates via the CertMate REST API into `/homelab/openbao/tls` (owned by `certmate:openbao-tls` for `tls_auto_reload`), deploys `openbao.container` Quadlets under the `openbao` user, initializes/unseals `operator-00`, creates AppRole credentials, revokes both root tokens, mints a `720h` transit auto-unseal token, joins the 3 Raft nodes, and generates/signs the cluster's ECDSA P-256 Intermediate CA **locally in memory** via `community.crypto` + SOPS before importing the PEM bundle into `pki/issuers/import/bundle`.
 
 ```bash
 /Users/jackie/.venv/ansible/bin/ansible-playbook \
@@ -28,7 +28,7 @@ Ansible installs OpenBao `v2.7.3`, configures declarative HCL file audit logging
   openbao/ansible/bootstrap.yaml
 ```
 
-*(When `openbao.yaml` pauses at `wait_for`, trigger OPNSense ACME to upload certs to all 4 hosts. Unlock GPG via `pinentry-mac` when prompted.)*
+*(Ensure CertMate is healthy before running on fresh VMs, and unlock GPG via `pinentry-mac` when prompted.)*
 
 ---
 
@@ -73,6 +73,15 @@ tofu -chdir=openbao/configuration apply -var="enable_userpass_mfa=true"
     "${BAO_ADDR}/v1/auth/userpass/login/admin" | jq -r '.auth.client_token'
   ```
 
+### Inspecting Rootless Containers Over SSH
+
+Invoke rootless `podman` and `systemctl --user` as the `openbao` user with its user runtime directory:
+
+```bash
+sudo -iu openbao sh -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) podman ps'
+sudo -iu openbao sh -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user status openbao.service openbao-logrotate.timer'
+```
+
 ### Rotating Admin Passwords
 
 Admin passwords live PGP-encrypted in `openbao/secrets.sops.yaml`:
@@ -109,11 +118,11 @@ BAO_TOKEN="<ROOT_TOKEN>" bao token revoke -self
 
 ## 6. Testing (`molecule` + Podman & `ansible-lint`)
 
-The Day-0 Ansible playbooks include a greenfield Podman integration test suite under `openbao/ansible/molecule/default/` using 4 systemd-enabled Debian Trixie containers and completely isolated throwaway GPG/SOPS/CA/TLS fixtures:
+The Day-0 Ansible playbooks include a greenfield Podman integration test suite under `openbao/ansible/molecule/default/` using 4 systemd-enabled Debian Trixie containers running nested rootless OpenBao Podman Quadlets and completely isolated throwaway GPG/SOPS/CA/TLS fixtures:
 
 ```bash
 # Lint playbooks and Molecule scenario at the production profile.
-PATH="/Users/jackie/.venv/ansible/bin:$PATH" ansible-lint \
+PATH="/Users/jackie/.venv/ansible/bin:$PATH" ansible-lint --profile production \
   openbao/ansible/openbao/ openbao/ansible/molecule/default/
 
 # Run full greenfield test (syntax -> create -> prepare -> converge -> idempotence -> verify -> destroy).

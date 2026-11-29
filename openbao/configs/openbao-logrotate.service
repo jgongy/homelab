@@ -1,0 +1,6 @@
+[Unit]
+Description=Rotate OpenBao audit logs (rootless)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate -s %h/.local/state/logrotate.status %h/.config/openbao/logrotate.conf

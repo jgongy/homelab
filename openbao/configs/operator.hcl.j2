@@ -9,7 +9,8 @@ cluster_addr  = "https://127.0.0.1:8201"
 api_addr      = "https://{{ operator_fqdn }}:8200"
 
 listener "tcp" {
-  address         = "{{ operator_fqdn }}:8200"
+  address         = "[::]:8200"
+  cluster_address = "127.0.0.1:8201"
 
   tls_cert_file            = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/fullchain.pem"
   tls_key_file             = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/key.pem"

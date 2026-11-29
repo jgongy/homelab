@@ -1,4 +1,5 @@
-# Rotate OpenBao audit logs daily and signal OpenBao to reopen the file handle.
+# Rotate OpenBao audit logs daily as the unprivileged openbao user and
+# signal the container to reopen the audit log file handle.
 /var/log/openbao/audit.log {
     daily
     rotate 14
@@ -6,8 +7,8 @@
     delaycompress
     missingok
     notifempty
-    create 0640 openbao openbao
+    create 0600
     postrotate
-        systemctl reload openbao.service >/dev/null 2>&1 || true
+        /usr/bin/systemctl --user reload openbao.service >/dev/null 2>&1 || true
     endscript
 }

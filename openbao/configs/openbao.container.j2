@@ -1,0 +1,38 @@
+[Unit]
+Description=OpenBao {{ 'operator' if 'operators' in group_names else 'cluster' }} rootless container
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ openbao_image }}
+ContainerName=openbao
+Exec=server -config=/etc/openbao/openbao.hcl
+Network=pasta
+PublishPort=8200:8200
+{% if 'nodes' in group_names %}
+PublishPort=8201:8201
+{% endif %}
+User=65532:65532
+UserNS=keep-id:uid=65532,gid=65532
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Volume=/etc/openbao:/etc/openbao:ro
+Volume={{ openbao_tls_directory }}:{{ openbao_tls_directory }}:ro
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Volume=/homelab/storage/openbao/data:/homelab/storage/openbao/data
+Volume=/var/log/openbao:/var/log/openbao
+HealthCmd=["/usr/bin/bao", "status", "-address=https://127.0.0.1:8200", "-tls-skip-verify"]
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=15s
+
+[Service]
+ExecReload=/usr/bin/podman kill --signal HUP openbao
+Restart=always
+RestartSec=5s
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

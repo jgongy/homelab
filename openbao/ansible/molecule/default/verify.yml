@@ -1,33 +1,98 @@
 ---
-- name: Verify OpenBao version, seal status, audit logs, and logrotate on all nodes
+- name: Verify OpenBao container, version, seal status, audit logs, and rootless logrotate on all nodes
   hosts: openbao
   gather_facts: false
+
+  vars_files:
+    - ../../openbao/vars.yaml
 
   vars:
     node_url: "https://{{ molecule_node_fqdn }}:8200"
 
   tasks:
-    - name: Check installed OpenBao version
+    - name: Look up dedicated rootless OpenBao user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ openbao_user }}"
+
+    - name: Derive rootless Podman environment facts
+      vars:
+        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
+      ansible.builtin.set_fact:
+        podman_user_home: "{{ passwd_entry[4] }}"
+        podman_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
+    - name: Check user systemd service and timer status for OpenBao
+      become: true
+      become_user: "{{ openbao_user }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "version"
+          - systemctl
+          - --user
+          - is-active
+          - openbao.service
+          - openbao-logrotate.timer
+      changed_when: false
+
+    - name: Check that rootless OpenBao logrotate timer is enabled
+      become: true
+      become_user: "{{ openbao_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-enabled
+          - openbao-logrotate.timer
+      changed_when: false
+
+    - name: Check that legacy system logrotate config does not exist
+      become: true
+      ansible.builtin.stat:
+        path: "/etc/logrotate.d/openbao"
+      register: legacy_logrotate_stat
+
+    - name: Assert legacy system logrotate config is absent
+      ansible.builtin.assert:
+        that:
+          - "not legacy_logrotate_stat.stat.exists"
+
+    - name: Check OpenBao version inside rootless container
+      become: true
+      become_user: "{{ openbao_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - openbao
+          - /usr/bin/bao
+          - version
+      environment: "{{ podman_user_env }}"
       register: bao_version_out
       changed_when: false
 
-    - name: Assert OpenBao v2.7.3 is installed
+    - name: Assert OpenBao v2.7.3 is running
       ansible.builtin.assert:
         that:
           - "'v2.7.3' in bao_version_out.stdout"
 
     - name: Check OpenBao seal status
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "status"
-          - "-format=json"
-      environment:
-        VAULT_ADDR: "{{ node_url }}"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - status
+          - -format=json
+      environment: "{{ podman_user_env | combine({'VAULT_ADDR': node_url}) }}"
       register: bao_status_out
       changed_when: false
 
@@ -37,25 +102,35 @@
           - "(bao_status_out.stdout | from_json).initialized | bool"
           - "not ((bao_status_out.stdout | from_json).sealed | bool)"
 
-    - name: Dry-run logrotate configuration for OpenBao
+    - name: Dry-run rootless logrotate configuration for OpenBao
       become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "logrotate"
-          - "-d"
-          - "/etc/logrotate.d/openbao"
+          - /usr/sbin/logrotate
+          - -d
+          - -s
+          - "{{ podman_user_home }}/.local/state/logrotate.status"
+          - "{{ podman_user_home }}/.config/openbao/logrotate.conf"
+      environment: "{{ podman_user_env }}"
       register: logrotate_out
       changed_when: false
+
+    - name: Assert rootless logrotate dry-run produced zero errors
+      ansible.builtin.assert:
+        that:
+          - "logrotate_out.rc == 0"
+          - "'error:' not in (logrotate_out.stderr | lower)"
 
     - name: Check certmate and openbao group memberships
       ansible.builtin.command:
         argv:
-          - "id"
-          - "-nG"
+          - id
+          - -nG
           - "{{ item }}"
       loop:
         - certmate
-        - openbao
+        - "{{ openbao_user }}"
       register: user_groups_out
       changed_when: false
 
@@ -77,19 +152,38 @@
         that:
           - "'restrict,from=\"10.0.14.24\"' in (certmate_auth_keys.content | b64decode)"
 
-    - name: Verify certmate cannot read openbao.hcl
+    - name: Verify certmate cannot read sensitive OpenBao paths
       become: true
       ansible.builtin.command:
         argv:
-          - "runuser"
-          - "-u"
-          - "certmate"
-          - "--"
-          - "test"
-          - "-r"
-          - "/etc/openbao/openbao.hcl"
-      register: certmate_hcl_read
-      failed_when: certmate_hcl_read.rc == 0
+          - runuser
+          - -u
+          - certmate
+          - --
+          - test
+          - -r
+          - "{{ item }}"
+      loop:
+        - "/etc/openbao/openbao.hcl"
+        - "/var/log/openbao/audit.log"
+        - "/homelab/storage/openbao/data"
+      register: certmate_sensitive_read
+      failed_when: certmate_sensitive_read.rc == 0
+      changed_when: false
+
+    - name: Verify certmate can traverse and write OpenBao TLS directory
+      become: true
+      vars:
+        expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - certmate
+          - --
+          - test
+          - -w
+          - "/homelab/openbao/tls/{{ expected_cert_domain }}"
       changed_when: false
 
     - name: Check for certmate sudoers files
@@ -126,11 +220,27 @@
   hosts: node-00
   gather_facts: false
 
+  vars_files:
+    - ../../openbao/vars.yaml
+
   vars:
     test_root: "/tmp/molecule-openbao"
     cluster_approle: "{{ lookup('community.sops.sops', molecule_secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
 
   tasks:
+    - name: Look up dedicated rootless OpenBao user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ openbao_user }}"
+
+    - name: Derive rootless Podman environment facts
+      vars:
+        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
+      ansible.builtin.set_fact:
+        podman_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
     - name: Verify Raft, PKI, and audit logs using temporary AppRole token
       block:
         - name: Discover active Raft leader URL
@@ -145,16 +255,22 @@
             leader_url: "{{ leader_resp.json.leader_address }}"
 
         - name: Authenticate via cluster AppRole
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "write"
-              - "-field=token"
-              - "auth/approle/login"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - openbao
+              - /usr/bin/bao
+              - write
+              - -field=token
+              - auth/approle/login
               - "role_id={{ cluster_approle.role_id }}"
               - "secret_id={{ cluster_approle.secret_id }}"
-          environment:
-            VAULT_ADDR: "{{ leader_url }}"
+          environment: "{{ podman_user_env | combine({'VAULT_ADDR': leader_url}) }}"
           register: verify_login
           changed_when: false
           no_log: true
@@ -165,16 +281,23 @@
           no_log: true
 
         - name: List Raft peers
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "operator"
-              - "raft"
-              - "list-peers"
-              - "-format=json"
-          environment:
-            VAULT_ADDR: "{{ leader_url }}"
-            VAULT_TOKEN: "{{ verify_token }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - operator
+              - raft
+              - list-peers
+              - -format=json
+          environment: "{{ podman_user_env | combine({'VAULT_ADDR': leader_url, 'VAULT_TOKEN': verify_token}) }}"
           register: raft_peers
           changed_when: false
 
@@ -194,10 +317,10 @@
           delegate_to: localhost
           ansible.builtin.command:
             argv:
-              - "openssl"
-              - "x509"
-              - "-noout"
-              - "-text"
+              - openssl
+              - x509
+              - -noout
+              - -text
             stdin: "{{ pki_ca_pem.content }}"
           register: pki_ca_text
           changed_when: false
@@ -214,11 +337,11 @@
           delegate_to: localhost
           ansible.builtin.command:
             argv:
-              - "openssl"
-              - "verify"
-              - "-CAfile"
+              - openssl
+              - verify
+              - -CAfile
               - "{{ molecule_ca_cert_dir }}/root/ca.crt"
-              - "-untrusted"
+              - -untrusted
               - "{{ molecule_ca_cert_dir }}/intermediate/ca.crt"
             stdin: "{{ pki_ca_pem.content }}"
           register: verify_chain
@@ -236,15 +359,22 @@
               - "(pki_ca_chain.content | regex_findall('BEGIN CERTIFICATE')) | length == 3"
 
         - name: Rotate CRL on PKI mount
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "read"
-              - "-format=json"
-              - "pki/crl/rotate"
-          environment:
-            VAULT_ADDR: "{{ leader_url }}"
-            VAULT_TOKEN: "{{ verify_token }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - read
+              - -format=json
+              - pki/crl/rotate
+          environment: "{{ podman_user_env | combine({'VAULT_ADDR': leader_url, 'VAULT_TOKEN': verify_token}) }}"
           register: crl_rotate
           changed_when: false
 
@@ -256,15 +386,22 @@
 
       always:
         - name: Revoke temporary verification AppRole token
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "token"
-              - "revoke"
-              - "-self"
-          environment:
-            VAULT_ADDR: "{{ leader_url }}"
-            VAULT_TOKEN: "{{ verify_token }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - token
+              - revoke
+              - -self
+          environment: "{{ podman_user_env | combine({'VAULT_ADDR': leader_url, 'VAULT_TOKEN': verify_token}) }}"
           when: verify_token is defined
           failed_when: false
           changed_when: false
@@ -333,14 +470,33 @@
   hosts: operator-00
   gather_facts: false
 
+  vars_files:
+    - ../../openbao/vars.yaml
+
   vars:
     op_url: "{{ molecule_operator_url }}"
 
   tasks:
-    - name: Restart OpenBao operator service so it boots sealed
+    - name: Look up dedicated rootless OpenBao user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ openbao_user }}"
+
+    - name: Derive rootless Podman environment facts
+      vars:
+        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
+      ansible.builtin.set_fact:
+        podman_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
+    - name: Restart OpenBao operator user service so it boots sealed
       become: true
-      ansible.builtin.service:
-        name: openbao
+      become_user: "{{ openbao_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        name: openbao.service
         state: restarted
 
     - name: Wait for OpenBao operator port after restart
@@ -350,12 +506,18 @@
         timeout: 60
 
     - name: Confirm operator boots sealed after restart
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "status"
-      environment:
-        VAULT_ADDR: "{{ op_url }}"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - status
+      environment: "{{ podman_user_env | combine({'VAULT_ADDR': op_url}) }}"
       register: sealed_status
       failed_when: sealed_status.rc not in [0, 2]
       changed_when: false
@@ -377,25 +539,37 @@
       no_log: true
 
     - name: Unseal operator node
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "operator"
-          - "unseal"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - operator
+          - unseal
           - "{{ test_unseal_key.stdout | trim }}"
-      environment:
-        VAULT_ADDR: "{{ op_url }}"
+      environment: "{{ podman_user_env | combine({'VAULT_ADDR': op_url}) }}"
       changed_when: true
       no_log: true
 
     - name: Verify operator is unsealed after recovery
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "status"
-          - "-format=json"
-      environment:
-        VAULT_ADDR: "{{ op_url }}"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - status
+          - -format=json
+      environment: "{{ podman_user_env | combine({'VAULT_ADDR': op_url}) }}"
       register: recovered_status
       changed_when: false
 

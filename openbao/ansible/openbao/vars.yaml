@@ -1,4 +1,8 @@
 ---
+openbao_user: "openbao"
+openbao_tls_group: "openbao-tls"
+openbao_version: "2.7.3"
+openbao_image: "ghcr.io/openbao/openbao-distroless:{{ openbao_version }}"
 openbao_domain: "{{ molecule_openbao_domain | default('openbao.internal.jackie.gg') }}"
 operator_fqdn: "{{ molecule_operator_fqdn | default('operator.' ~ openbao_domain) }}"
 cluster_url: "{{ molecule_cluster_url | default('https://' ~ openbao_domain) }}"
@@ -16,6 +20,3 @@ sops_config: "{{ molecule_sops_config | default((inventory_dir ~ '/../../.sops.y
 ca_cert_dir: "{{ molecule_ca_cert_dir | default((inventory_dir ~ '/../../ca-cert') | realpath) }}"
 configs_dir: "{{ molecule_configs_dir | default((inventory_dir ~ '/../configs') | realpath) }}"
 node_fqdn: "{{ molecule_node_fqdn | default(ansible_host) }}"
-openbao_arch_map:
-  x86_64: amd64
-  aarch64: arm64

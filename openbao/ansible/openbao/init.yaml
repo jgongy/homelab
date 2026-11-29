@@ -14,17 +14,23 @@
     mode: "0700"
 
 - name: Initialize OpenBao
+  become: true
+  become_user: "{{ openbao_user }}"
   ansible.builtin.command:
     argv:
-      - "bao"
-      - "operator"
-      - "init"
-      - "-format=json"
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - openbao
+      - /usr/bin/bao
+      - operator
+      - init
+      - -format=json
       - "-{{ 'key' if 'operators' in group_names else 'recovery' }}-shares=1"
       - "-{{ 'key' if 'operators' in group_names else 'recovery' }}-threshold=1"
       - "-{{ '' if 'operators' in group_names else 'recovery-' }}pgp-keys={{ openbao_pgp_key }}"
-  environment:
-    VAULT_ADDR: "{{ bao_addr | default('https://' ~ node_fqdn ~ ':8200') }}"
+  environment: "{{ podman_user_env | combine({'VAULT_ADDR': bao_addr | default('https://' ~ node_fqdn ~ ':8200')}) }}"
   register: init_output
   changed_when: init_output.rc == 0
   no_log: true

@@ -5,6 +5,9 @@
 node-00:
   type: A
   value: 10.0.14.10
+node-00.operator:
+  type: A
+  value: 10.0.14.17
 node-01:
   type: A
   value: 10.0.14.11
@@ -13,7 +16,4 @@ node-02:
   value: 10.0.14.12
 operator:
   type: CNAME
-  value: operator-00.operator.openbao.internal.jackie.gg.
-operator-00.operator:
-  type: A
-  value: 10.0.14.17
+  value: node-00.operator.openbao.internal.jackie.gg.

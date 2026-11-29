@@ -12,4 +12,4 @@ all:
     openbao_operators:
       hosts:
         operator-00:
-          ansible_host: operator-00.operator.openbao.internal.jackie.gg
+          ansible_host: node-00.operator.openbao.internal.jackie.gg

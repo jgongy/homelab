@@ -11,7 +11,7 @@ certmate_ssh_targets:
   - node-00.openbao.internal.jackie.gg
   - node-01.openbao.internal.jackie.gg
   - node-02.openbao.internal.jackie.gg
-  - operator-00.operator.openbao.internal.jackie.gg
+  - node-00.operator.openbao.internal.jackie.gg
 
 certmate_managed_certs:
   - domain: "certmate.internal.jackie.gg"
@@ -24,7 +24,7 @@ certmate_managed_certs:
       - "node-02.openbao.internal.jackie.gg"
   - domain: "operator.openbao.internal.jackie.gg"
     san_domains:
-      - "operator-00.operator.openbao.internal.jackie.gg"
+      - "node-00.operator.openbao.internal.jackie.gg"
   - domain: "proxmox.internal.jackie.gg"
     san_domains:
       - "beelink-eq14-1.proxmox.internal.jackie.gg"

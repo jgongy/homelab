@@ -12,25 +12,76 @@
     bao_addr: "{{ operator_url }}"
 
   tasks:
-    - name: Copy the config file to the remote machine
+    - name: Look up dedicated rootless OpenBao user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ openbao_user }}"
+
+    - name: Derive rootless Podman paths and environment facts
+      vars:
+        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
+      ansible.builtin.set_fact:
+        podman_user_home: "{{ passwd_entry[4] }}"
+        podman_quadlet_dir: "{{ passwd_entry[4] }}/.config/containers/systemd"
+        podman_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
+    - name: Template OpenBao operator configuration file
       become: true
       ansible.builtin.template:
         src: "{{ configs_dir }}/operator.hcl.j2"
         dest: "/etc/openbao/openbao.hcl"
-        owner: openbao
-        group: openbao
-        mode: "0640"
-      notify: Restart OpenBao
+        owner: "{{ openbao_user }}"
+        group: "{{ openbao_tls_group }}"
+        mode: "0600"
+      register: openbao_config
 
-    - name: Flush config restart handlers
+    - name: Install OpenBao operator rootless Podman Quadlet unit
+      become: true
+      ansible.builtin.template:
+        src: "{{ configs_dir }}/openbao.container.j2"
+        dest: "{{ podman_quadlet_dir }}/openbao.container"
+        owner: "{{ openbao_user }}"
+        group: "{{ openbao_tls_group }}"
+        mode: "0644"
+      register: openbao_quadlet
+      notify: Reload OpenBao user systemd
+
+    - name: Flush user systemd reload handler before managing OpenBao operator service
       ansible.builtin.meta: flush_handlers
 
-    - name: Start OpenBao
+    - name: Manage OpenBao operator rootless Quadlet service
       become: true
-      ansible.builtin.service:
-        name: openbao
-        state: "started"
-        enabled: true
+      become_user: "{{ openbao_user }}"
+      environment: "{{ podman_user_env }}"
+      block:
+        - name: Check whether OpenBao operator user service is active
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - --user
+              - is-active
+              - openbao.service
+          register: openbao_service_active
+          changed_when: false
+          failed_when: false
+
+        - name: Start OpenBao operator service when inactive
+          ansible.builtin.systemd_service:
+            scope: user
+            name: openbao.service
+            state: started
+          when: openbao_service_active.rc != 0
+
+        - name: Restart OpenBao operator service when config or Quadlet changed
+          ansible.builtin.systemd_service:
+            scope: user
+            name: openbao.service
+            state: restarted
+          when:
+            - openbao_service_active.rc == 0
+            - openbao_config.changed or openbao_quadlet.changed
 
     - name: Wait for OpenBao operator port to listen
       ansible.builtin.wait_for:
@@ -39,13 +90,20 @@
         timeout: 60
 
     - name: Check if OpenBao is initialized
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "operator"
-          - "init"
-          - "-status"
-      environment: "{{ env_vars }}"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - operator
+          - init
+          - -status
+      environment: "{{ podman_user_env | combine(env_vars) }}"
       register: is_initialized
       # Exit code 2 indicates uninitialized.
       failed_when: is_initialized.rc == 1
@@ -57,11 +115,18 @@
       when: is_initialized.rc == 2
 
     - name: Check if OpenBao is unsealed
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "status"
-      environment: "{{ env_vars }}"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - status
+      environment: "{{ podman_user_env | combine(env_vars) }}"
       register: is_unsealed
       failed_when: is_unsealed.rc == 1
       changed_when: false
@@ -84,13 +149,20 @@
       when: is_unsealed.rc == 2
 
     - name: Unseal the node
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "operator"
-          - "unseal"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - operator
+          - unseal
           - "{{ decrypted_unseal_key.stdout | trim }}"
-      environment: "{{ env_vars }}"
+      environment: "{{ podman_user_env | combine(env_vars) }}"
       register: unseal_status
       when: is_unsealed.rc == 2
       changed_when: unseal_status.rc == 0
@@ -112,12 +184,21 @@
       no_log: true
 
     - name: Check whether operator root token is still valid
+      become: true
+      become_user: "{{ openbao_user }}"
       ansible.builtin.command:
         argv:
-          - "bao"
-          - "token"
-          - "lookup"
-      environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - -e
+          - VAULT_TOKEN
+          - openbao
+          - /usr/bin/bao
+          - token
+          - lookup
+      environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
       register: operator_root_token_lookup
       when: operator_root_token_file.stat.exists
       failed_when: false
@@ -128,129 +209,230 @@
       when: operator_root_token_file.stat.exists and (operator_root_token_lookup.rc | default(1)) == 0
       block:
         - name: Read mounted secrets engines on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "read"
-              - "-format=json"
-              - "sys/mounts"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - read
+              - -format=json
+              - sys/mounts
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           register: operator_mounts
           changed_when: false
 
         - name: Enable Transit secrets engine
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "secrets"
-              - "enable"
-              - "transit"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - secrets
+              - enable
+              - transit
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           when: "'transit/' not in (operator_mounts.stdout | from_json).data.keys()"
           changed_when: true
 
         - name: Check if autounseal Transit key exists
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "read"
-              - "transit/keys/autounseal-key"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - read
+              - transit/keys/autounseal-key
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           register: transit_key_check
           failed_when: false
           changed_when: false
 
         - name: Create autounseal Transit key
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "write"
-              - "-f"
-              - "transit/keys/autounseal-key"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - write
+              - -f
+              - transit/keys/autounseal-key
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           when: transit_key_check.rc != 0
           changed_when: true
 
         - name: Write Transit autounseal policy
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "policy"
-              - "write"
-              - "autounseal"
+              - podman
+              - exec
+              - -i
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - policy
+              - write
+              - autounseal
               - "-"
             stdin: "{{ lookup('file', configs_dir ~ '/transit-autounseal-policy.hcl') }}"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           changed_when: true
 
         - name: Write operator-admin policy
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "policy"
-              - "write"
-              - "operator-admin"
+              - podman
+              - exec
+              - -i
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - policy
+              - write
+              - operator-admin
               - "-"
             stdin: "{{ lookup('file', configs_dir ~ '/policies/operator-admin.hcl') }}"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           changed_when: true
 
         - name: Read enabled auth methods on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "read"
-              - "-format=json"
-              - "sys/auth"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - read
+              - -format=json
+              - sys/auth
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           register: operator_auths
           changed_when: false
 
         - name: Enable AppRole auth method on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "auth"
-              - "enable"
-              - "approle"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - auth
+              - enable
+              - approle
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           when: "'approle/' not in (operator_auths.stdout | from_json).data.keys()"
           changed_when: true
 
         - name: Configure opentofu-admin AppRole on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "write"
-              - "auth/approle/role/opentofu-admin"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - write
+              - auth/approle/role/opentofu-admin
               - "token_policies=operator-admin"
               - "token_ttl=1h"
               - "token_max_ttl=4h"
               - "secret_id_ttl=0"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           changed_when: true
 
         - name: Read opentofu-admin role_id on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "read"
-              - "-field=role_id"
-              - "auth/approle/role/opentofu-admin/role-id"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - read
+              - -field=role_id
+              - auth/approle/role/opentofu-admin/role-id
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           register: operator_role_id
           changed_when: false
           no_log: true
 
         - name: Generate opentofu-admin secret_id on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "write"
-              - "-f"
-              - "-field=secret_id"
-              - "auth/approle/role/opentofu-admin/secret-id"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - write
+              - -f
+              - -field=secret_id
+              - auth/approle/role/opentofu-admin/secret-id
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           register: operator_secret_id
           changed_when: true
           no_log: true
@@ -267,15 +449,22 @@
           no_log: true
 
         - name: Verify AppRole login on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "write"
-              - "-format=json"
-              - "auth/approle/login"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - openbao
+              - /usr/bin/bao
+              - write
+              - -format=json
+              - auth/approle/login
               - "role_id={{ operator_role_id.stdout | trim }}"
               - "secret_id={{ operator_secret_id.stdout | trim }}"
-          environment: "{{ env_vars }}"
+          environment: "{{ podman_user_env | combine(env_vars) }}"
           register: operator_approle_verify
           changed_when: false
           no_log: true
@@ -287,24 +476,42 @@
             fail_msg: "AppRole verification on operator did not grant the operator-admin policy."
 
         - name: Revoke temporary AppRole verification token on operator
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "token"
-              - "revoke"
-              - "-self"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': (operator_approle_verify.stdout | from_json).auth.client_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - token
+              - revoke
+              - -self
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': (operator_approle_verify.stdout | from_json).auth.client_token}) }}"
           changed_when: false
           no_log: true
 
         - name: Revoke operator root token
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "token"
-              - "revoke"
-              - "-self"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_root_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - token
+              - revoke
+              - -self
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_root_token}) }}"
           changed_when: true
           no_log: true
 
@@ -322,15 +529,22 @@
           no_log: true
 
         - name: Authenticate to operator via AppRole
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "write"
-              - "-field=token"
-              - "auth/approle/login"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - openbao
+              - /usr/bin/bao
+              - write
+              - -field=token
+              - auth/approle/login
               - "role_id={{ operator_approle.role_id }}"
               - "secret_id={{ operator_approle.secret_id }}"
-          environment: "{{ env_vars }}"
+          environment: "{{ podman_user_env | combine(env_vars) }}"
           register: operator_approle_login
           changed_when: false
           no_log: true
@@ -356,12 +570,21 @@
           no_log: true
 
         - name: Check whether existing cluster autounseal token is still valid
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "token"
-              - "lookup"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': existing_autounseal_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - token
+              - lookup
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': existing_autounseal_token}) }}"
           register: autounseal_token_lookup
           when: autounseal_token_file.stat.exists
           failed_when: false
@@ -379,29 +602,45 @@
                 mode: "0700"
 
             - name: Create wrapped Transit autounseal token
+              become: true
+              become_user: "{{ openbao_user }}"
               ansible.builtin.command:
                 argv:
-                  - "bao"
-                  - "token"
-                  - "create"
-                  - "-orphan"
+                  - podman
+                  - exec
+                  - -e
+                  - VAULT_ADDR
+                  - -e
+                  - VAULT_TOKEN
+                  - openbao
+                  - /usr/bin/bao
+                  - token
+                  - create
+                  - -orphan
                   - "-policy=autounseal"
                   - "-wrap-ttl=120"
                   - "-period=720h"
                   - "-field=wrapping_token"
-              environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_admin_token}) }}"
+              environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_admin_token}) }}"
               register: wrapped_autounseal_token
               changed_when: true
               no_log: true
 
             - name: Unwrap Transit autounseal token
+              become: true
+              become_user: "{{ openbao_user }}"
               ansible.builtin.command:
                 argv:
-                  - "bao"
-                  - "unwrap"
+                  - podman
+                  - exec
+                  - -e
+                  - VAULT_ADDR
+                  - openbao
+                  - /usr/bin/bao
+                  - unwrap
                   - "-field=token"
                   - "{{ wrapped_autounseal_token.stdout | trim }}"
-              environment: "{{ env_vars }}"
+              environment: "{{ podman_user_env | combine(env_vars) }}"
               register: unwrapped_autounseal_token
               changed_when: true
               no_log: true
@@ -418,21 +657,32 @@
 
       always:
         - name: Revoke temporary operator AppRole token
+          become: true
+          become_user: "{{ openbao_user }}"
           ansible.builtin.command:
             argv:
-              - "bao"
-              - "token"
-              - "revoke"
-              - "-self"
-          environment: "{{ env_vars | combine({'VAULT_TOKEN': operator_admin_token}) }}"
+              - podman
+              - exec
+              - -e
+              - VAULT_ADDR
+              - -e
+              - VAULT_TOKEN
+              - openbao
+              - /usr/bin/bao
+              - token
+              - revoke
+              - -self
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': operator_admin_token}) }}"
           when: operator_admin_token is defined
           failed_when: false
           changed_when: false
           no_log: true
 
   handlers:
-    - name: Restart OpenBao
+    - name: Reload OpenBao user systemd
       become: true
-      ansible.builtin.service:
-        name: openbao
-        state: restarted
+      become_user: "{{ openbao_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        daemon_reload: true

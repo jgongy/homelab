@@ -10,7 +10,8 @@ api_addr      = "https://{{ node_fqdn }}:8200"
 
 listener "tcp" {
   # Should match the `api_addr` field.
-  address         = "{{ node_fqdn }}:8200"
+  address         = "[::]:8200"
+  cluster_address = "[::]:8201"
 
   tls_cert_file            = "{{ openbao_tls_directory }}/{{ openbao_domain }}/fullchain.pem"
   tls_key_file             = "{{ openbao_tls_directory }}/{{ openbao_domain }}/key.pem"
