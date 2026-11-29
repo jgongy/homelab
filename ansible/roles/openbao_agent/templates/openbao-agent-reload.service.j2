@@ -3,4 +3,4 @@ Description=Restart OpenBao Agent after mTLS client certificate rotation
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/systemctl --user restart openbao-agent.service
+ExecStart=/usr/bin/systemctl --user restart {{ openbao_agent_service_name }}.service

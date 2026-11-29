@@ -1,0 +1,159 @@
+---
+- name: Look up dedicated rootless OpenBao Agent user account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ openbao_agent_user }}"
+
+- name: Derive rootless Podman paths and environment facts for OpenBao Agent
+  vars:
+    openbao_agent_passwd_entry: "{{ ansible_facts.getent_passwd[openbao_agent_user] }}"
+  ansible.builtin.set_fact:
+    openbao_agent_user_home: "{{ openbao_agent_passwd_entry[4] }}"
+    openbao_agent_quadlet_dir: "{{ openbao_agent_passwd_entry[4] }}/.config/containers/systemd"
+    openbao_agent_user_env:
+      XDG_RUNTIME_DIR: "/run/user/{{ openbao_agent_passwd_entry[1] }}"
+      DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ openbao_agent_passwd_entry[1] }}/bus"
+
+- name: Ensure OpenBao Agent state and systemd directories exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ openbao_agent_user }}"
+    group: "{{ openbao_agent_group }}"
+    mode: "0700"
+  loop:
+    - "{{ openbao_agent_state_dir }}"
+    - "{{ openbao_agent_user_home }}/.config/systemd"
+    - "{{ openbao_agent_user_home }}/.config/systemd/user"
+
+- name: Check whether pinned OpenBao Agent container image is present locally
+  become: true
+  become_user: "{{ openbao_agent_user }}"
+  environment: "{{ openbao_agent_user_env }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - image
+      - exists
+      - "{{ openbao_agent_image }}"
+  register: openbao_agent_image_exists
+  changed_when: false
+  failed_when: false
+
+- name: Pre-pull missing OpenBao Agent container image
+  become: true
+  become_user: "{{ openbao_agent_user }}"
+  environment: "{{ openbao_agent_user_env }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - pull
+      - "{{ openbao_agent_image }}"
+  when: openbao_agent_image_exists.rc != 0
+  changed_when: true
+
+- name: Template OpenBao Agent configuration file
+  become: true
+  ansible.builtin.template:
+    src: "openbao-agent.hcl.j2"
+    dest: "{{ openbao_agent_state_dir }}/agent.hcl"
+    owner: "{{ openbao_agent_user }}"
+    group: "{{ openbao_agent_group }}"
+    mode: "0600"
+  register: openbao_agent_config_file
+
+- name: Enroll initial OpenBao Agent mTLS client bundle
+  ansible.builtin.import_tasks: enroll.yaml
+
+- name: Install OpenBao Agent rootless Podman Quadlet unit
+  become: true
+  ansible.builtin.template:
+    src: "openbao-agent.container.j2"
+    dest: "{{ openbao_agent_quadlet_dir }}/{{ openbao_agent_service_name }}.container"
+    owner: "{{ openbao_agent_user }}"
+    group: "{{ openbao_agent_group }}"
+    mode: "0644"
+  register: openbao_agent_quadlet_file
+  notify: Reload OpenBao agent user systemd
+
+- name: Install OpenBao Agent client cert reload path and service units
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ openbao_agent_user_home }}/.config/systemd/user/{{ item.dest }}"
+    owner: "{{ openbao_agent_user }}"
+    group: "{{ openbao_agent_group }}"
+    mode: "0644"
+  loop:
+    - { src: "openbao-agent-reload.path.j2", dest: "{{ openbao_agent_service_name }}-reload.path" }
+    - { src: "openbao-agent-reload.service.j2", dest: "{{ openbao_agent_service_name }}-reload.service" }
+  register: openbao_agent_reload_units
+  notify: Reload OpenBao agent user systemd
+
+- name: Flush user systemd reload handler before managing OpenBao Agent service
+  ansible.builtin.meta: flush_handlers
+
+- name: Manage OpenBao Agent rootless Quadlet service
+  become: true
+  become_user: "{{ openbao_agent_user }}"
+  environment: "{{ openbao_agent_user_env }}"
+  block:
+    - name: Check whether OpenBao Agent user service is active
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - "{{ openbao_agent_service_name }}.service"
+      register: openbao_agent_service_active
+      changed_when: false
+      failed_when: false
+
+    - name: Start OpenBao Agent service when inactive
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ openbao_agent_service_name }}.service"
+        state: started
+      when: openbao_agent_service_active.rc != 0
+
+    - name: Restart OpenBao Agent service when config, Quadlet, or client cert changed
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ openbao_agent_service_name }}.service"
+        state: restarted
+      when:
+        - openbao_agent_service_active.rc == 0
+        - openbao_agent_config_file.changed or openbao_agent_quadlet_file.changed or openbao_agent_mtls_enrolled
+
+    - name: Enable and start OpenBao Agent reload path watcher
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ openbao_agent_service_name }}-reload.path"
+        enabled: true
+        state: "{{ 'restarted' if openbao_agent_reload_units.changed else 'started' }}"
+
+    - name: Verify OpenBao Agent user service remains active
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - "{{ openbao_agent_service_name }}.service"
+      register: openbao_agent_active_verify
+      until: openbao_agent_active_verify.rc == 0
+      retries: 10
+      delay: 2
+      changed_when: false
+
+- name: Verify OpenBao Agent rendered files exist and are non-empty
+  become: true
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ openbao_agent_verify_files }}"
+  when: (openbao_agent_verify_files | length) > 0
+  register: openbao_agent_verify_stats
+  until: openbao_agent_verify_stats.stat.exists and openbao_agent_verify_stats.stat.size > 0
+  retries: 15
+  delay: 2
+  failed_when: not openbao_agent_verify_stats.stat.exists or openbao_agent_verify_stats.stat.size == 0

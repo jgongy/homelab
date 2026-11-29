@@ -1,0 +1,40 @@
+pid_file = "/tmp/{{ openbao_agent_service_name }}.pid"
+
+vault {
+  address     = "{{ openbao_agent_mtls_url }}"
+  ca_cert     = "/etc/ssl/certs/ca-certificates.crt"
+  client_cert = "{{ openbao_agent_state_dir }}/client.pem"
+  client_key  = "{{ openbao_agent_state_dir }}/client.pem"
+}
+
+auto_auth {
+  method "cert" {
+    mount_path = "auth/cert"
+    config = {
+      name = "{{ openbao_agent_auth_role }}"
+    }
+  }
+}
+
+template_config {
+  static_secret_render_interval = "{{ openbao_agent_render_interval }}"
+}
+
+template {
+  destination = "{{ openbao_agent_state_dir }}/client.pem"
+  perms       = "0600"
+  contents    = "{{ '{{' }} with pkiCert \"pki-mtls/issue/{{ openbao_agent_pki_role }}\" \"common_name={{ openbao_agent_common_name }}\" \"ttl={{ openbao_agent_cert_ttl }}\" {{ '}}' }}{{ '{{' }} .Cert | trimSpace {{ '}}' }}\n{{ '{{' }} .CA | trimSpace {{ '}}' }}\n{{ '{{' }} .Key | trimSpace {{ '}}' }}\n{{ '{{' }} end {{ '}}' }}"
+}
+{% for openbao_agent_tmpl in openbao_agent_templates %}
+
+template {
+  destination          = "{{ openbao_agent_tmpl.destination }}"
+  perms                = "{{ openbao_agent_tmpl.perms | default('0600' if (openbao_agent_tmpl.file_keys | length) > 1 else '0640') }}"
+  error_on_missing_key = true
+{% if (openbao_agent_tmpl.file_keys | length) == 1 %}
+  contents             = "{{ '{{' }} with secret \"{{ openbao_agent_tmpl.secret_path }}\" {{ '}}' }}{{ '{{' }} index .Data.data.files \"{{ openbao_agent_tmpl.file_keys[0] }}\" {{ '}}' }}{{ '{{' }} end {{ '}}' }}"
+{% else %}
+  contents             = "{{ '{{' }} with secret \"{{ openbao_agent_tmpl.secret_path }}\" {{ '}}' }}{% for openbao_agent_key in openbao_agent_tmpl.file_keys %}{{ '{{' }} index .Data.data.files \"{{ openbao_agent_key }}\" | trimSpace {{ '}}' }}\n{% endfor %}{{ '{{' }} end {{ '}}' }}"
+{% endif %}
+}
+{% endfor %}

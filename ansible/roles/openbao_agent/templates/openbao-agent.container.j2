@@ -1,0 +1,32 @@
+[Unit]
+Description={{ openbao_agent_description }}
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ openbao_agent_image }}
+ContainerName={{ openbao_agent_service_name }}
+Exec=agent -config={{ openbao_agent_state_dir }}/agent.hcl
+Network=pasta
+User={{ openbao_agent_container_uid }}:{{ openbao_agent_container_gid }}
+UserNS=keep-id:uid={{ openbao_agent_container_uid }},gid={{ openbao_agent_container_gid }}
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Volume={{ openbao_agent_state_dir }}:{{ openbao_agent_state_dir }}:rw
+{% for openbao_agent_vol in openbao_agent_volumes %}
+Volume={{ openbao_agent_vol }}
+{% endfor %}
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Mount=type=tmpfs,dst=/tmp,tmpfs-size=16777216,tmpfs-mode=1777
+{% if openbao_agent_container_uid | int != 65532 %}
+Mount=type=tmpfs,dst=/home/nonroot,tmpfs-size=4194304,tmpfs-mode=0700,U=true
+{% endif %}
+
+[Service]
+Restart=always
+RestartSec=5s
+TimeoutStartSec=60
+
+[Install]
+WantedBy=default.target

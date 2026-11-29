@@ -169,98 +169,22 @@
         - { src: "bao-agent-certmate.hcl.j2", dest: "bao-agent.hcl" }
       register: certmate_bao_configs
 
-    - name: Check existing CertMate OpenBao mTLS client certificate bundle
-      become: true
-      ansible.builtin.stat:
-        path: "{{ certmate_bao_state_dir }}/client.pem"
-      register: certmate_bao_mtls_stat
-
-    - name: Initialize CertMate mTLS enrollment change flag
-      ansible.builtin.set_fact:
-        certmate_mtls_enrolled: false
-
-    - name: Enroll initial CertMate mTLS client certificate via OpenBao AppRole
-      when: not certmate_bao_mtls_stat.stat.exists or certmate_bao_mtls_stat.stat.size == 0
-      block:
-        - name: Stop CertMate OpenBao sidecar reload watcher and agent before enrollment
-          become: true
-          become_user: "{{ certmate_user }}"
-          environment: "{{ podman_user_env }}"
-          ansible.builtin.command:
-            argv:
-              - systemctl
-              - --user
-              - stop
-              - certmate-bao-reload.path
-              - certmate-bao-agent.service
-          failed_when: false
-          changed_when: false
-
-        - name: Load OpenBao AppRole credentials for CertMate mTLS enrollment
-          ansible.builtin.set_fact:
-            certmate_openbao_approle: "{{ lookup('community.sops.sops', certmate_openbao_secrets_file) | from_yaml }}"
-          no_log: true
-
-        - name: Authenticate to OpenBao cluster via AppRole for CertMate mTLS enrollment
-          delegate_to: localhost
-          ansible.builtin.uri:
-            url: "{{ certmate_openbao_url }}/v1/auth/approle/login"
-            method: POST
-            body_format: json
-            body:
-              role_id: "{{ certmate_openbao_approle.role_id }}"
-              secret_id: "{{ certmate_openbao_approle.secret_id }}"
-            status_code: 200
-          register: certmate_bao_approle_login
-          no_log: true
-
-        - name: Issue initial CertMate mTLS client certificate
-          delegate_to: localhost
-          ansible.builtin.uri:
-            url: "{{ certmate_openbao_url }}/v1/pki-mtls/issue/bao-client-certmate"
-            method: POST
-            headers:
-              X-Vault-Token: "{{ certmate_bao_approle_login.json.auth.client_token }}"
-            body_format: json
-            body:
-              common_name: "{{ certmate_node_fqdn }}"
-              ttl: "720h"
-            status_code: 200
-          register: certmate_bao_issued_cert
-          no_log: true
-
-        - name: Write initial CertMate mTLS client bundle
-          become: true
-          ansible.builtin.copy:
-            dest: "{{ certmate_bao_state_dir }}/client.pem"
-            content: |
-              {{ certmate_bao_issued_cert.json.data.certificate | trim }}
-              {{ certmate_bao_issued_cert.json.data.issuing_ca | trim }}
-              {{ certmate_bao_issued_cert.json.data.private_key | trim }}
-            owner: "{{ certmate_user }}"
-            group: "{{ certmate_user }}"
-            mode: "0600"
-          no_log: true
-
-        - name: Record CertMate mTLS client certificate enrollment
-          ansible.builtin.set_fact:
-            certmate_mtls_enrolled: true
-      always:
-        - name: Revoke temporary AppRole token used for CertMate mTLS enrollment
-          delegate_to: localhost
-          ansible.builtin.uri:
-            url: "{{ certmate_openbao_url }}/v1/auth/token/revoke-self"
-            method: POST
-            headers:
-              X-Vault-Token: "{{ certmate_bao_approle_login.json.auth.client_token }}"
-            status_code:
-              - 200
-              - 204
-          when:
-            - certmate_bao_approle_login is defined
-            - (certmate_bao_approle_login.status | default(0)) == 200
-          failed_when: false
-          no_log: true
+    - name: Enroll initial CertMate mTLS client bundle via shared OpenBao role
+      ansible.builtin.import_role:
+        name: openbao_agent
+        tasks_from: enroll.yaml
+      vars:
+        openbao_agent_user: "{{ certmate_user }}"
+        openbao_agent_group: "{{ certmate_user }}"
+        openbao_agent_user_env: "{{ podman_user_env }}"
+        openbao_agent_state_dir: "{{ certmate_bao_state_dir }}"
+        openbao_agent_cluster_url: "{{ certmate_openbao_url }}"
+        openbao_agent_approle_secrets_file: "{{ certmate_openbao_secrets_file }}"
+        openbao_agent_pki_role: "bao-client-certmate"
+        openbao_agent_common_name: "{{ certmate_node_fqdn }}"
+        openbao_agent_stop_units:
+          - certmate-bao-reload.path
+          - certmate-bao-agent.service
 
     - name: Validate Caddyfile inside Caddy container image
       become: true
@@ -334,7 +258,7 @@
             certmate_quadlets.changed
             or certmate_env_file.changed
             or certmate_bao_configs.changed
-            or certmate_mtls_enrolled
+            or openbao_agent_mtls_enrolled
           }}
       block:
         - name: Check whether CertMate pod and container user services are active

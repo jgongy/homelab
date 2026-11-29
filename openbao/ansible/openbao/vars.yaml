@@ -11,7 +11,6 @@ operator_url: "{{ molecule_operator_url | default('https://' ~ operator_fqdn ~ '
 cluster_health_delegate: "{{ molecule_cluster_health_delegate | default('localhost') }}"
 openbao_pgp_key: "{{ molecule_openbao_pgp_key | default('keybase:jcgong') }}"
 openbao_tls_directory: "/homelab/openbao/tls"
-openbao_agent_enabled: "{{ molecule_openbao_agent_enabled | default(true) }}"
 openbao_agent_state_dir: "/etc/openbao/agent"
 certmate_enabled: "{{ molecule_certmate_enabled | default(true) }}"
 certmate_url: "{{ molecule_certmate_url | default('https://certmate.internal.jackie.gg') }}"

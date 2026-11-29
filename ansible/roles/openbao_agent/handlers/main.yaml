@@ -1,0 +1,8 @@
+---
+- name: Reload OpenBao agent user systemd
+  become: true
+  become_user: "{{ openbao_agent_user }}"
+  environment: "{{ openbao_agent_user_env }}"
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true

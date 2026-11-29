@@ -1,0 +1,22 @@
+---
+openbao_agent_version: "2.7.3"
+openbao_agent_image: "ghcr.io/openbao/openbao-distroless:{{ openbao_agent_version }}"
+openbao_agent_user: "openbao-agent"
+openbao_agent_group: "{{ openbao_agent_user }}"
+openbao_agent_service_name: "openbao-agent"
+openbao_agent_description: "OpenBao Agent TLS sync rootless container"
+openbao_agent_state_dir: "/etc/openbao/agent"
+openbao_agent_cluster_url: "https://openbao.internal.jackie.gg"
+openbao_agent_mtls_url: "https://mtls.openbao.internal.jackie.gg"
+openbao_agent_cert_ttl: "720h"
+openbao_agent_min_remaining_seconds: 3600
+openbao_agent_force_enroll: false
+openbao_agent_render_interval: "5m"
+openbao_agent_container_uid: 65532
+openbao_agent_container_gid: 65532
+openbao_agent_volumes: []
+openbao_agent_templates: []
+openbao_agent_verify_files: []
+openbao_agent_stop_units:
+  - "{{ openbao_agent_service_name }}-reload.path"
+  - "{{ openbao_agent_service_name }}.service"

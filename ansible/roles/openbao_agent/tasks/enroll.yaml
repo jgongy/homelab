@@ -1,0 +1,132 @@
+---
+- name: Check existing OpenBao mTLS client certificate bundle
+  become: true
+  ansible.builtin.stat:
+    path: "{{ openbao_agent_state_dir }}/client.pem"
+  register: openbao_agent_mtls_stat
+
+- name: Initialize OpenBao mTLS client cert change flag
+  ansible.builtin.set_fact:
+    openbao_agent_mtls_enrolled: false
+
+- name: Check whether existing OpenBao mTLS client certificate is valid and unexpired
+  become: true
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ openbao_agent_state_dir }}/client.pem"
+      - -noout
+      - -checkend
+      - "{{ openbao_agent_min_remaining_seconds | string }}"
+  when:
+    - not (openbao_agent_force_enroll | bool)
+    - openbao_agent_mtls_stat.stat.exists
+    - openbao_agent_mtls_stat.stat.size > 0
+  register: openbao_agent_mtls_cert_check
+  changed_when: false
+  failed_when: false
+
+- name: Check whether existing OpenBao mTLS client private key is valid
+  become: true
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - pkey
+      - -in
+      - "{{ openbao_agent_state_dir }}/client.pem"
+      - -passin
+      - "pass:"
+      - -noout
+  when:
+    - not (openbao_agent_force_enroll | bool)
+    - openbao_agent_mtls_stat.stat.exists
+    - openbao_agent_mtls_stat.stat.size > 0
+  register: openbao_agent_mtls_key_check
+  changed_when: false
+  failed_when: false
+
+- name: Enroll initial mTLS client certificate via OpenBao AppRole
+  when: >-
+    (openbao_agent_force_enroll | bool)
+    or not openbao_agent_mtls_stat.stat.exists
+    or openbao_agent_mtls_stat.stat.size == 0
+    or (openbao_agent_mtls_cert_check.rc | default(1)) != 0
+    or (openbao_agent_mtls_key_check.rc | default(1)) != 0
+  block:
+    - name: Stop OpenBao mTLS reload watcher and service before enrollment
+      become: true
+      become_user: "{{ openbao_agent_user }}"
+      environment: "{{ openbao_agent_user_env }}"
+      ansible.builtin.command:
+        argv: "{{ ['systemctl', '--user', 'stop'] + openbao_agent_stop_units }}"
+      when: (openbao_agent_stop_units | length) > 0
+      failed_when: false
+      changed_when: false
+
+    - name: Load AppRole credentials for OpenBao mTLS enrollment
+      ansible.builtin.set_fact:
+        openbao_agent_approle_creds: "{{ lookup('community.sops.sops', openbao_agent_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Authenticate to OpenBao cluster via AppRole for mTLS enrollment
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/approle/login"
+        method: POST
+        body_format: json
+        body:
+          role_id: "{{ openbao_agent_approle_creds.role_id }}"
+          secret_id: "{{ openbao_agent_approle_creds.secret_id }}"
+        status_code: 200
+      register: openbao_agent_approle_login
+      no_log: true
+
+    - name: Issue initial mTLS client certificate from OpenBao
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/pki-mtls/issue/{{ openbao_agent_pki_role }}"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ openbao_agent_approle_login.json.auth.client_token }}"
+        body_format: json
+        body:
+          common_name: "{{ openbao_agent_common_name }}"
+          ttl: "{{ openbao_agent_cert_ttl }}"
+        status_code: 200
+      register: openbao_agent_issued_cert
+      no_log: true
+
+    - name: Write initial OpenBao mTLS client bundle
+      become: true
+      ansible.builtin.copy:
+        dest: "{{ openbao_agent_state_dir }}/client.pem"
+        content: |
+          {{ openbao_agent_issued_cert.json.data.certificate | trim }}
+          {{ openbao_agent_issued_cert.json.data.issuing_ca | trim }}
+          {{ openbao_agent_issued_cert.json.data.private_key | trim }}
+        owner: "{{ openbao_agent_user }}"
+        group: "{{ openbao_agent_group }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Record OpenBao mTLS client certificate enrollment
+      ansible.builtin.set_fact:
+        openbao_agent_mtls_enrolled: true
+  always:
+    - name: Revoke temporary AppRole token used for OpenBao mTLS enrollment
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/token/revoke-self"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ openbao_agent_approle_login.json.auth.client_token }}"
+        status_code:
+          - 200
+          - 204
+      when:
+        - openbao_agent_approle_login is defined
+        - (openbao_agent_approle_login.status | default(0)) == 200
+      failed_when: false
+      no_log: true

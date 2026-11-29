@@ -2,8 +2,8 @@
 Description=Watch OpenBao Agent mTLS client certificate for changes
 
 [Path]
-PathChanged=/etc/openbao/agent/client.pem
-Unit=openbao-agent-reload.service
+PathChanged={{ openbao_agent_state_dir }}/client.pem
+Unit={{ openbao_agent_service_name }}-reload.service
 
 [Install]
 WantedBy=default.target
