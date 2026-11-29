@@ -1,0 +1,37 @@
+[Unit]
+Description=CertMate ACME Certificate Manager (rootless Podman)
+After=certmate-pod.service
+
+[Container]
+ContainerName=certmate
+Pod=certmate.pod
+Image={{ certmate_image }}
+User=1000:1000
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+EnvironmentFile=/etc/certmate/certmate.env
+Exec=/opt/venv/bin/gunicorn --bind 0.0.0.0:8000 --workers 1 --threads 8 --timeout 300 --no-control-socket --access-logfile - --error-logfile - --log-level info app:app
+Volume={{ certmate_data_root }}/certificates:/app/certificates:rw
+Volume={{ certmate_data_root }}/data:/app/data:rw
+Volume={{ certmate_data_root }}/backups:/app/backups:rw
+Volume={{ certmate_data_root }}/logs:/app/logs:rw
+Volume={{ certmate_tls_dir }}:/var/lib/certmate/caddy-tls:rw
+Volume={{ certmate_deploy_dir }}:{{ certmate_deploy_dir }}:ro
+Volume=/etc/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Mount=type=tmpfs,dst=/app/letsencrypt,tmpfs-size=16777216,tmpfs-mode=0700,U=true
+Mount=type=tmpfs,dst=/tmp,tmpfs-size=67108864,tmpfs-mode=1777
+Mount=type=tmpfs,dst=/home/certmate,tmpfs-size=16777216,tmpfs-mode=0700,U=true
+HealthCmd=curl -fsS http://127.0.0.1:8000/health
+HealthInterval=30s
+HealthTimeout=10s
+HealthStartPeriod=40s
+HealthRetries=3
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

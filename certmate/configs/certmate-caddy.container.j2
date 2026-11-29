@@ -1,0 +1,28 @@
+[Unit]
+Description=Caddy TLS Reverse Proxy for CertMate (rootless Podman)
+After=certmate-pod.service certmate.service
+Wants=certmate.service
+
+[Container]
+ContainerName=certmate-caddy
+Pod=certmate.pod
+Image={{ certmate_caddy_image }}
+User=1002:1000
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+Volume=/etc/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+Volume={{ certmate_tls_dir }}:/var/lib/certmate/caddy-tls:ro
+Mount=type=tmpfs,dst=/config,tmpfs-size=4194304,tmpfs-mode=0750,U=true
+Mount=type=tmpfs,dst=/data,tmpfs-size=4194304,tmpfs-mode=0750,U=true
+HealthCmd=curl -fsS http://127.0.0.1:2019/config/
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

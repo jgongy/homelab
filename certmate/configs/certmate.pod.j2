@@ -1,0 +1,14 @@
+[Unit]
+Description=CertMate and Caddy Reverse Proxy Pod (rootless Podman)
+After=network-online.target
+Wants=network-online.target
+
+[Pod]
+PodName=certmate
+Network=pasta
+UserNS=keep-id:uid=1000,gid=1000
+PublishPort=443:8443
+PublishPort=127.0.0.1:8000:8000
+
+[Install]
+WantedBy=default.target
