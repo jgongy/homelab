@@ -1,5 +1,5 @@
 ---
-- name: "Install HAProxy repositories and packages"
+- name: Deploy HAProxy as a rootless Podman Quadlet
   hosts: haproxy
   gather_facts: true
 
@@ -7,42 +7,165 @@
     - vars.yaml
 
   tasks:
-    - name: Add HAProxy package repository
-      become: true
-      ansible.builtin.deb822_repository:
-        name: haproxy
-        types: [deb]
-        architectures: [amd64]
-        uris: "http://haproxy.debian.net"
-        signed_by: "https://haproxy.debian.net/haproxy-archive-keyring.gpg"
-        suites: [bookworm-backports-3.2]
-        components:
-          - main
-        state: present
-        enabled: true
-
-    - name: Install HAProxy
-      become: true
-      ansible.builtin.apt:
-        name: "{{ packages }}"
-        state: present
-        update_cache: true
+    - name: Set up rootless Podman host environment for HAProxy
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-rootless.yaml
       vars:
-        packages:
-          - "haproxy=3.2.*"
+        podman_user: "{{ haproxy_user }}"
+        podman_unprivileged_port_start: 80
 
-    - name: Copy the config file to the remote machine
+    - name: Ensure HAProxy configuration directory exists
+      become: true
+      ansible.builtin.file:
+        path: "{{ haproxy_config_dir }}"
+        state: directory
+        owner: root
+        group: "{{ haproxy_user }}"
+        mode: "0750"
+
+    - name: Install HAProxy configuration file
       become: true
       ansible.builtin.copy:
-        src: "../../configs/haproxy.cfg"
-        dest: "/etc/haproxy/haproxy.cfg"
-        owner: haproxy
-        group: haproxy
-        mode: "0644"
+        src: "{{ haproxy_configs_dir }}/haproxy.cfg"
+        dest: "{{ haproxy_config_dir }}/haproxy.cfg"
+        owner: root
+        group: "{{ haproxy_user }}"
+        mode: "0640"
+      register: haproxy_cfg_file
 
-    - name: Start and enable HA Proxy
+    - name: Install HAProxy Podman Quadlet unit
       become: true
-      ansible.builtin.service:
-        name: haproxy
-        state: "reloaded"
-        enabled: true
+      ansible.builtin.template:
+        src: "{{ haproxy_configs_dir }}/haproxy.container.j2"
+        dest: "{{ podman_quadlet_dir }}/haproxy.container"
+        owner: "{{ haproxy_user }}"
+        group: "{{ haproxy_user }}"
+        mode: "0644"
+      register: haproxy_quadlet_file
+      notify: Reload HAProxy user systemd
+
+    - name: Check whether pinned HAProxy image is present locally
+      become: true
+      become_user: "{{ haproxy_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - image
+          - exists
+          - "{{ haproxy_image }}"
+      environment: "{{ podman_user_env }}"
+      register: haproxy_image_exists
+      changed_when: false
+      failed_when: false
+
+    - name: Pre-pull pinned HAProxy container image
+      become: true
+      become_user: "{{ haproxy_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - pull
+          - "{{ haproxy_image }}"
+      environment: "{{ podman_user_env }}"
+      when: haproxy_image_exists.rc != 0
+      changed_when: true
+
+    - name: Validate HAProxy configuration inside container image
+      become: true
+      become_user: "{{ haproxy_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - run
+          - --rm
+          - --network=none
+          - --user=99:99
+          - --userns=keep-id:uid=99,gid=99
+          - -v
+          - "{{ haproxy_config_dir }}:/usr/local/etc/haproxy:ro"
+          - "{{ haproxy_image }}"
+          - haproxy
+          - -c
+          - -f
+          - /usr/local/etc/haproxy/haproxy.cfg
+      environment: "{{ podman_user_env }}"
+      changed_when: false
+
+    - name: Flush user systemd reload handler before managing service
+      ansible.builtin.meta: flush_handlers
+
+    - name: Manage HAProxy rootless Quadlet systemd service
+      become: true
+      become_user: "{{ haproxy_user }}"
+      environment: "{{ podman_user_env }}"
+      block:
+        - name: Check whether HAProxy user service is currently active
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - --user
+              - is-active
+              - haproxy.service
+          register: haproxy_active
+          changed_when: false
+          failed_when: false
+
+        - name: Start HAProxy service when not running
+          ansible.builtin.systemd_service:
+            scope: user
+            name: haproxy.service
+            state: started
+          when: haproxy_active.rc != 0
+
+        - name: Restart HAProxy service when Quadlet definition changed
+          ansible.builtin.systemd_service:
+            scope: user
+            name: haproxy.service
+            state: restarted
+          when:
+            - haproxy_active.rc == 0
+            - haproxy_quadlet_file.changed
+
+        - name: Reload HAProxy service when configuration changed
+          ansible.builtin.systemd_service:
+            scope: user
+            name: haproxy.service
+            state: reloaded
+          when:
+            - haproxy_active.rc == 0
+            - haproxy_cfg_file.changed
+            - not haproxy_quadlet_file.changed
+
+    - name: Wait for HAProxy HTTP and HTTPS ports to listen
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: "{{ item }}"
+        timeout: 30
+      loop:
+        - 80
+        - 443
+
+    - name: Wait for HAProxy container healthcheck to pass
+      become: true
+      become_user: "{{ haproxy_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - haproxy
+      environment: "{{ podman_user_env }}"
+      register: haproxy_healthcheck
+      until: haproxy_healthcheck.rc == 0
+      retries: 10
+      delay: 3
+      changed_when: false
+
+  handlers:
+    - name: Reload HAProxy user systemd
+      become: true
+      become_user: "{{ haproxy_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        daemon_reload: true

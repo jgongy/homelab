@@ -1,0 +1,76 @@
+---
+- name: Install rootless Podman base packages
+  become: true
+  ansible.builtin.apt:
+    name:
+      - acl
+      - podman
+    state: present
+    update_cache: true
+
+- name: Allow unprivileged users to bind configured low ports
+  become: true
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_unprivileged_port_start
+    value: "{{ podman_unprivileged_port_start | string }}"
+    sysctl_file: /etc/sysctl.d/99-podman-unprivileged-ports.conf
+    state: present
+    reload: true
+  when:
+    - podman_unprivileged_port_start is defined
+    - (podman_unprivileged_port_start | string | length) > 0
+
+- name: Ensure dedicated rootless Podman user exists
+  become: true
+  ansible.builtin.user:
+    name: "{{ podman_user }}"
+    group: "{{ podman_user_group | default(omit, true) }}"
+    system: false
+    create_home: true
+    shell: /bin/bash
+    password_lock: true
+  register: podman_user_info
+
+- name: Check systemd linger status for rootless Podman user
+  become: true
+  ansible.builtin.stat:
+    path: "/var/lib/systemd/linger/{{ podman_user }}"
+  register: podman_user_linger
+
+- name: Enable systemd lingering for rootless Podman user
+  become: true
+  ansible.builtin.command:
+    argv:
+      - loginctl
+      - enable-linger
+      - "{{ podman_user }}"
+  when: not podman_user_linger.stat.exists
+  changed_when: true
+
+- name: Ensure rootless Podman user systemd instance is started
+  become: true
+  ansible.builtin.systemd_service:
+    name: "user@{{ podman_user_info.uid }}.service"
+    state: started
+
+- name: Ensure rootless Podman Quadlet directories exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ podman_user }}"
+    group: "{{ podman_user_group | default(podman_user, true) }}"
+    mode: "0700"
+  loop:
+    - "{{ podman_user_info.home }}/.config"
+    - "{{ podman_user_info.home }}/.config/containers"
+    - "{{ podman_user_info.home }}/.config/containers/systemd"
+
+- name: Expose rootless Podman user paths and environment facts
+  ansible.builtin.set_fact:
+    podman_user_uid: "{{ podman_user_info.uid }}"
+    podman_user_home: "{{ podman_user_info.home }}"
+    podman_quadlet_dir: "{{ podman_user_info.home }}/.config/containers/systemd"
+    podman_user_env:
+      XDG_RUNTIME_DIR: "/run/user/{{ podman_user_info.uid }}"
+      DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ podman_user_info.uid }}/bus"

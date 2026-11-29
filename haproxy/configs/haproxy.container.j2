@@ -1,0 +1,30 @@
+[Unit]
+Description=HAProxy Load Balancer (rootless Podman)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+ContainerName=haproxy
+Image={{ haproxy_image }}
+Network=pasta
+PublishPort=80:1080
+PublishPort=443:1443
+User=99:99
+UserNS=keep-id:uid=99,gid=99
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+Mount=type=tmpfs,dst=/run/haproxy,tmpfs-size=4194304,tmpfs-mode=0750,U=true
+Volume={{ haproxy_config_dir }}:/usr/local/etc/haproxy:ro
+HealthCmd=sh -c 'echo "show info" | socat - UNIX-CONNECT:/run/haproxy/admin.sock >/dev/null'
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+
+[Service]
+Restart=always
+RestartSec=5
+ExecReload=/usr/bin/podman kill --signal USR2 haproxy
+
+[Install]
+WantedBy=default.target
