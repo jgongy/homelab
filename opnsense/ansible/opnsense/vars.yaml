@@ -30,6 +30,11 @@ opnsense_managed_users:
           'page-firewall-rules',
         ] | join(',')
       }}
+  - name: "iac-interfaces"
+    descr: "Declarative OpenTofu VLAN and VIP management"
+    disabled: "0"
+    shell: ""
+    priv: "page-firewall-virtualipaddress-edit,page-interfaces-vlan-edit"
 opnsense_plugins:
   - "os-crowdsec"
   - "os-frr"
