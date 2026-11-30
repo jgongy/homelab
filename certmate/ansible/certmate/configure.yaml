@@ -214,6 +214,31 @@
           failed_when: (job_poll_results.json.status | default('')) != 'succeeded'
           no_log: true
 
+        - name: Build existing managed certificate metadata lookup map
+          ansible.builtin.set_fact:
+            existing_cert_map: >-
+              {{
+                dict(
+                  existing_certs_resp.json | default([]) | map(attribute='domain')
+                  | zip(existing_certs_resp.json | default([]))
+                )
+              }}
+
+        - name: Sync certificate deployment port metadata
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/certificates/{{ item.domain }}"
+            method: PATCH
+            headers: "{{ auth_headers | combine({'Content-Type': 'application/json'}) }}"
+            body_format: raw
+            body: "{{ {'deployment_port': (item.deployment_port | int)} | to_json }}"
+            status_code: 200
+          loop: "{{ certmate_managed_certs | selectattr('deployment_port', 'defined') | list }}"
+          loop_control:
+            label: "{{ item.domain }}:{{ item.deployment_port }}"
+          when: ((existing_cert_map[item.domain] | default({})).deployment_port | default(none)) != (item.deployment_port | int)
+          changed_when: true
+          no_log: true
+
         - name: Look up dedicated CertMate user UID
           ansible.builtin.getent:
             database: passwd

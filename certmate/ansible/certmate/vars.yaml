@@ -33,6 +33,7 @@ certmate_managed_certs:
       - "node-02.openbao.internal.jackie.gg"
       - "mtls.openbao.internal.jackie.gg"
   - domain: "operator.openbao.internal.jackie.gg"
+    deployment_port: 8200
     san_domains:
       - "node-00.operator.openbao.internal.jackie.gg"
   - domain: "proxmox.internal.jackie.gg"
@@ -45,3 +46,7 @@ certmate_managed_certs:
       - "hp-envy.proxmox.internal.jackie.gg"
   - domain: "router.internal.jackie.gg"
     san_domains: []
+  - domain: "dns.internal.jackie.gg"
+    san_domains:
+      - "technitium-00.dns.internal.jackie.gg"
+      - "technitium-01.dns.internal.jackie.gg"

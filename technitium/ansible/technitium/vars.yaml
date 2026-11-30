@@ -6,6 +6,11 @@ technitium_configs_dir: "{{ (playbook_dir ~ '/../../configs') | realpath }}"
 technitium_data_dir: "/var/lib/technitium/dns"
 technitium_log_dir: "/var/lib/technitium/logs"
 technitium_mariadb_data_dir: "/var/lib/technitium/mysql"
+technitium_domain: "dns.internal.jackie.gg"
+technitium_tls_port: 53443
+technitium_tls_dir: "/var/lib/technitium/tls"
+technitium_openbao_agent_state_dir: "/etc/technitium/openbao-agent"
+technitium_openbao_approle_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath }}"
 
 technitium_api_base: "http://127.0.0.1:5380"
 technitium_secrets_file: "{{ molecule_technitium_secrets_file | default((playbook_dir ~ '/../../secrets.sops.yaml') | realpath) }}"

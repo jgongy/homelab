@@ -35,6 +35,7 @@
         - "/var/lib/technitium"
         - "{{ technitium_data_dir }}"
         - "{{ technitium_log_dir }}"
+        - "{{ technitium_tls_dir }}"
 
     - name: Check whether MariaDB storage directory exists
       become: true

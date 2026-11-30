@@ -1,0 +1,232 @@
+---
+- name: Configure OpenBao TLS sync and native HTTPS for Technitium DNS
+  hosts: technitium
+  gather_facts: true
+
+  vars_files:
+    - vars.yaml
+
+  vars:
+    technitium_sops_file: "{{ (inventory_dir ~ '/../secrets.sops.yaml') | realpath }}"
+    technitium_node_fqdn: "{{ ansible_facts['hostname'] }}.{{ technitium_domain }}"
+
+  tasks:
+    - name: Look up Technitium service user entry
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ technitium_user }}"
+
+    - name: Derive Technitium user systemd environment facts
+      ansible.builtin.set_fact:
+        technitium_user_home: "{{ ansible_facts.getent_passwd[technitium_user][4] }}"
+        technitium_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.getent_passwd[technitium_user][1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ ansible_facts.getent_passwd[technitium_user][1] }}/bus"
+
+    - name: Ensure OpenBao Agent and TLS directories exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "/etc/technitium", owner: "root", group: "{{ technitium_user }}", mode: "0750" }
+        - { path: "{{ technitium_tls_dir }}", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0750" }
+        - { path: "{{ technitium_user_home }}/.config/systemd", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0700" }
+        - { path: "{{ technitium_user_home }}/.config/systemd/user", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0700" }
+
+    - name: Deploy containerized OpenBao Agent for Technitium TLS certificate sync
+      ansible.builtin.import_role:
+        name: openbao_agent
+      vars:
+        openbao_agent_user: "{{ technitium_user }}"
+        openbao_agent_group: "{{ technitium_user }}"
+        openbao_agent_state_dir: "{{ technitium_openbao_agent_state_dir }}"
+        openbao_agent_approle_secrets_file: "{{ technitium_openbao_approle_secrets_file }}"
+        openbao_agent_pki_role: "bao-client-technitium"
+        openbao_agent_auth_role: "technitium-cert-reader"
+        openbao_agent_common_name: "{{ technitium_node_fqdn }}"
+        openbao_agent_volumes:
+          - "{{ technitium_tls_dir }}:{{ technitium_tls_dir }}:rw"
+        openbao_agent_templates:
+          - destination: "{{ technitium_tls_dir }}/bundle.pem"
+            perms: "0600"
+            secret_path: "certmate/data/certmate/certificates/{{ technitium_domain }}"
+            file_keys:
+              - "fullchain.pem"
+              - "privkey.pem"
+        openbao_agent_verify_files:
+          - "{{ technitium_tls_dir }}/bundle.pem"
+
+    - name: Install Technitium PKCS#12 sync systemd user units
+      become: true
+      ansible.builtin.copy:
+        src: "{{ (playbook_dir ~ '/../../configs/' ~ item) | realpath }}"
+        dest: "{{ technitium_user_home }}/.config/systemd/user/{{ item }}"
+        owner: "{{ technitium_user }}"
+        group: "{{ technitium_user }}"
+        mode: "0644"
+      loop:
+        - "technitium-pfx-sync.path"
+        - "technitium-pfx-sync.service"
+      notify:
+        - Reload Technitium user systemd
+        - Restart Technitium PKCS#12 sync path unit
+
+    - name: Flush Technitium user systemd reload handler
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check Technitium PEM bundle status
+      become: true
+      ansible.builtin.stat:
+        path: "{{ technitium_tls_dir }}/bundle.pem"
+      register: technitium_bundle_stat
+
+    - name: Check Technitium PKCS#12 bundle status
+      become: true
+      ansible.builtin.stat:
+        path: "{{ technitium_tls_dir }}/dns.pfx"
+      register: technitium_pfx_stat
+
+    - name: Convert PEM TLS bundle into PKCS#12 dns.pfx when missing or stale
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ technitium_user_env }}"
+      ansible.builtin.systemd_service:
+        name: technitium-pfx-sync.service
+        scope: user
+        state: started
+      when: >-
+        (not technitium_pfx_stat.stat.exists)
+        or ((technitium_pfx_stat.stat.size | default(0) | int) == 0)
+        or ((technitium_bundle_stat.stat.mtime | float) > (technitium_pfx_stat.stat.mtime | float))
+
+    - name: Ensure Technitium PKCS#12 sync path unit is enabled and started
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ technitium_user_env }}"
+      ansible.builtin.systemd_service:
+        name: technitium-pfx-sync.path
+        scope: user
+        enabled: true
+        state: started
+
+    - name: Decrypt Technitium SOPS secrets locally
+      ansible.builtin.set_fact:
+        technitium_secrets: "{{ lookup('community.sops.sops', technitium_sops_file) | from_yaml }}"
+      no_log: true
+
+    - name: Configure Technitium native HTTPS settings via API
+      block:
+        - name: Log into local Technitium DNS API
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:5380/api/user/login"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              user: "admin"
+              pass: "{{ technitium_secrets.technitium_admin_password }}"
+            return_content: true
+          register: technitium_login
+          no_log: true
+          failed_when: >-
+            (technitium_login.status | default(0)) != 200
+            or (technitium_login.json.status | default('')) != 'ok'
+            or ((technitium_login.json.token | default('')) | length) == 0
+
+        - name: Read current Technitium web service settings
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:5380/api/settings/get"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_login.json.token }}"
+            return_content: true
+          register: technitium_settings_get
+          no_log: true
+          failed_when: >-
+            (technitium_settings_get.status | default(0)) != 200
+            or (technitium_settings_get.json.status | default('')) != 'ok'
+
+        - name: Determine whether Technitium HTTPS settings need updating
+          ansible.builtin.set_fact:
+            technitium_tls_needs_update: >-
+              {{
+                (not (technitium_web_settings.webServiceEnableTls | default(false) | bool))
+                or ((technitium_web_settings.webServiceTlsPort | default(0) | int) != (technitium_tls_port | int))
+                or ((technitium_web_settings.webServiceTlsCertificatePath | default('') or '') not in ['/etc/dns/tls/dns.pfx', 'tls/dns.pfx'])
+                or (technitium_web_settings.webServiceUseSelfSignedTlsCertificate | default(false) | bool)
+                or (technitium_web_settings.webServiceHttpToTlsRedirect | default(false) | bool)
+              }}
+          vars:
+            technitium_web_settings: "{{ technitium_settings_get.json.response }}"
+
+        - name: Apply Technitium native HTTPS settings via API
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:5380/api/settings/set"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_login.json.token }}"
+              webServiceEnableTls: "true"
+              webServiceTlsPort: "{{ technitium_tls_port | string }}"
+              webServiceTlsCertificatePath: "/etc/dns/tls/dns.pfx"
+              webServiceTlsCertificatePassword: ""
+              webServiceUseSelfSignedTlsCertificate: "false"
+              webServiceHttpToTlsRedirect: "false"
+            return_content: true
+          register: technitium_settings_set
+          when: technitium_tls_needs_update
+          changed_when: true
+          no_log: true
+          failed_when: >-
+            (technitium_settings_set.status | default(0)) != 200
+            or (technitium_settings_set.json.status | default('')) != 'ok'
+      always:
+        - name: Log out of local Technitium DNS API session
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:5380/api/user/logout"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_login.json.token }}"
+            return_content: true
+          register: technitium_logout
+          when:
+            - technitium_login is defined
+            - ((technitium_login.json.token | default('')) | length) > 0
+          retries: 5
+          delay: 1
+          until: >-
+            technitium_logout.status is defined
+            and technitium_logout.status == 200
+          no_log: true
+          failed_when: >-
+            (technitium_logout.status | default(0)) != 200
+            or (technitium_logout.json.status | default('')) not in ['ok', 'invalid-token']
+
+    - name: Wait for Technitium native HTTPS listener to come up
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: "{{ technitium_tls_port }}"
+        timeout: 30
+
+  handlers:
+    - name: Reload Technitium user systemd
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ technitium_user_env }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        daemon_reload: true
+
+    - name: Restart Technitium PKCS#12 sync path unit
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ technitium_user_env }}"
+      ansible.builtin.systemd_service:
+        name: technitium-pfx-sync.path
+        scope: user
+        state: restarted

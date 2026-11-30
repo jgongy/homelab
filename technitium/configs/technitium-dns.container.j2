@@ -14,6 +14,7 @@ Environment=DNS_SERVER_DOMAIN={{ ansible_facts['hostname'] }}
 Environment=DNS_SERVER_LOG_FOLDER_PATH=/var/log/technitium/dns
 Volume={{ technitium_data_dir }}:/etc/dns:rw
 Volume={{ technitium_log_dir }}:/var/log/technitium/dns:rw
+Volume={{ technitium_tls_dir }}:/etc/dns/tls:ro
 HealthCmd=sh -c 'curl -fsS http://127.0.0.1:5380/api/dnsClient/healthCheck | grep -q "\"status\":\"ok\""'
 HealthInterval=30s
 HealthTimeout=10s

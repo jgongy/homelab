@@ -254,6 +254,28 @@ resource "vault_pki_secret_backend_role" "bao_client_proxmox" {
   ou                 = ["Homelab mTLS"]
 }
 
+resource "vault_pki_secret_backend_role" "bao_client_technitium" {
+  backend = vault_mount.pki_mtls.path
+  name    = "bao-client-technitium"
+  allowed_domains = [
+    "technitium-00.dns.internal.jackie.gg",
+    "technitium-01.dns.internal.jackie.gg",
+  ]
+  allow_subdomains   = false
+  allow_bare_domains = true
+  server_flag        = false
+  client_flag        = true
+  max_ttl            = "2592000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab mTLS"]
+}
+
 # Dedicated KV v2 secrets engine for CertMate storage backend.
 resource "vault_mount" "certmate" {
   path        = "certmate"
@@ -332,6 +354,16 @@ resource "vault_policy" "cert_reader_proxmox" {
   EOT
 }
 
+resource "vault_policy" "cert_reader_technitium" {
+  name = "cert-reader-technitium"
+
+  policy = <<-EOT
+    path "certmate/data/certmate/certificates/dns.internal.jackie.gg" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
 resource "vault_policy" "pki_mtls_renew_certmate" {
   name = "pki-mtls-renew-certmate"
 
@@ -367,6 +399,16 @@ resource "vault_policy" "pki_mtls_renew_proxmox" {
 
   policy = <<-EOT
     path "pki-mtls/issue/bao-client-proxmox" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+resource "vault_policy" "pki_mtls_renew_technitium" {
+  name = "pki-mtls-renew-technitium"
+
+  policy = <<-EOT
+    path "pki-mtls/issue/bao-client-technitium" {
       capabilities = ["create", "update"]
     }
   EOT
@@ -432,6 +474,23 @@ resource "vault_cert_auth_backend_role" "proxmox_cert_reader" {
   ]
   token_bound_cidrs     = ["10.0.14.2/32"]
   token_policies        = [vault_policy.cert_reader_proxmox.name, vault_policy.pki_mtls_renew_proxmox.name]
+  token_ttl             = 3600
+  token_max_ttl         = 14400
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
+}
+
+resource "vault_cert_auth_backend_role" "technitium_cert_reader" {
+  backend     = vault_auth_backend.cert.path
+  name        = "technitium-cert-reader"
+  certificate = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names = [
+    "technitium-00.dns.internal.jackie.gg",
+    "technitium-01.dns.internal.jackie.gg",
+  ]
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_policies        = [vault_policy.cert_reader_technitium.name, vault_policy.pki_mtls_renew_technitium.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
   ocsp_enabled          = true
