@@ -1,0 +1,162 @@
+resource "opnsense_firewall_filter" "primary_to_gateway_and_net" {
+  enabled     = true
+  sequence    = 41
+  description = "Primary Network to Primary Gateway/Network"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = "${var.interfaces.primary},${var.interface_ips.primary}"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_internet" {
+  enabled     = true
+  sequence    = 46
+  description = "Primary Network to Internet"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.rfc_1918
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_guest_gateway" {
+  enabled     = true
+  sequence    = 96
+  description = "Primary Network to Guest Gateway"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interface_ips.guest
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_iot" {
+  enabled     = true
+  sequence    = 146
+  description = "Primary Network to IoT Network"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interfaces.iot
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management" {
+  enabled     = true
+  sequence    = 196
+  description = "Primary Network to Management Network"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interfaces.management
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_software" {
+  enabled     = true
+  sequence    = 246
+  description = "Primary Network to Software Network"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interfaces.software
+    }
+  }
+}

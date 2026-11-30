@@ -12,6 +12,24 @@ opnsense_managed_users:
     disabled: "0"
     shell: ""
     priv: "page-system-certmanager,page-status-services"
+  - name: "iac-firewall"
+    descr: "Declarative OpenTofu firewall management"
+    disabled: "0"
+    shell: ""
+    priv: >-
+      {{
+        [
+          'page-filter-api',
+          'page-filter-snat-api',
+          'page-firewall-alias-edit',
+          'page-firewall-aliases',
+          'page-firewall-categories',
+          'page-firewall-nat-1-1-edit',
+          'page-firewall-nat-npt',
+          'page-firewall-nat-portforward-edit',
+          'page-firewall-rules',
+        ] | join(',')
+      }}
 opnsense_plugins:
   - "os-crowdsec"
   - "os-frr"
