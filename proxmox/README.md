@@ -12,6 +12,8 @@ Declarative management for the 6-node Proxmox VE `9.1.7` cluster (`beelink-eq14-
   - `wan-bridge.yaml` disables host IPv6 on `vmbr1` for the WAN pass-through nodes (`beelink-eq14-1`, `beelink-eq14-2`).
 - **`proxmox/opentofu/cluster/`** declaratively manages Proxmox API cluster and node configuration via `bpg/proxmox` using ephemeral OpenBao KV v2 credentials (`infra/proxmox/iac-cluster`):
   - Cluster options (`cluster.tf`), storage (`local` & `local-zfs` in `storage.tf`), HA resource & PVE 9.1 affinity rules (`ha.tf`), ZFS replication (`replication.tf`), 12-hour OPNsense backup jobs (`backups.tf`), Proxmox RBAC roles/groups/users/ACLs (`rbac.tf`), and per-node DNS & timezone (`nodes.tf`).
+- **`proxmox/opentofu/network/`** manages host Linux bridges (`vmbr0` on all 6 nodes, `vmbr1` on `beelink-eq14-1` and `beelink-eq14-2` in `bridges.tf`) and management VLAN interfaces (`vmbr0.99` on VLAN 99 in `vlans.tf`) using `infra/proxmox/iac-cluster`.
+  - Kept in a separate OpenTofu state from `cluster/` with `lifecycle { prevent_destroy = true }` so day-to-day cluster changes never risk touching or reloading live management/Corosync/WAN interfaces.
 - **`cert-sync/configs/proxmox-cert-sync.service.j2`** deploys TLS certificates to all 6 Proxmox nodes at runtime using the scoped `cert-sync@pve!tls` API token.
 
 ---
@@ -26,7 +28,7 @@ Proxmox OpenTofu automation uses two separate accounts so VM provisioning never 
    - Its `OpenTofu` role omits `Sys.Modify` and `User.Modify`.
 2. **`iac-cluster@pve!provider`** (stored in OpenBao KV v2 at `infra/proxmox/iac-cluster`):
    - Created out-of-band on Proxmox with the `IacCluster` role and privilege separation (`--privsep 1`).
-   - Read at runtime via `ephemeral "vault_kv_secret_v2"` in `proxmox/opentofu/cluster/providers.tf` so the API token is never written to `terraform.tfstate`.
+   - Read at runtime via `ephemeral "vault_kv_secret_v2"` in `proxmox/opentofu/{cluster,network}/providers.tf` so the API token is never written to `terraform.tfstate`.
 
 ### Re-populating `infra/proxmox/iac-cluster` After a Rebuild
 
@@ -51,14 +53,17 @@ Proxmox OpenTofu automation uses two separate accounts so VM provisioning never 
 
 ## Usage
 
-### OpenTofu (`proxmox/opentofu/cluster/`)
+### OpenTofu (`proxmox/opentofu/{cluster,network}/`)
 
-Run from `/Users/jackie/github/homelab` (decrypts `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG to read `infra/proxmox/iac-cluster`):
+Run from `/Users/jackie/github/homelab` (decrypts `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG to read `infra/proxmox/iac-cluster`). Apply `network/` intentionally and inspect plans carefully before approving any interface reload on live cluster hosts:
 
 ```bash
 tofu -chdir=proxmox/opentofu/cluster init
 tofu -chdir=proxmox/opentofu/cluster plan
 tofu -chdir=proxmox/opentofu/cluster apply
+
+tofu -chdir=proxmox/opentofu/network init
+tofu -chdir=proxmox/opentofu/network plan
 ```
 
 ### Ansible (`proxmox/ansible/`)
