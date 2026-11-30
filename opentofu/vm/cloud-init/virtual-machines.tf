@@ -66,7 +66,7 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   disk {
     datastore_id = each.value.datastore
-    import_from  = proxmox_virtual_environment_download_file.this[each.key].id
+    import_from  = proxmox_download_file.this[each.key].id
     interface    = each.value.disk.interface
     discard      = "on"
     size         = each.value.disk.size

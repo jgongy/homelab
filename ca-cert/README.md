@@ -60,7 +60,7 @@ openssl verify -CAfile root/ca.crt intermediate/ca.crt
 ```
 ### Verify intermediate chain
 ```
-openssl verify -CAfile root/ca.crt -untrusted intermediate/ca.crt ../openbao/certificates/openbao-operator-00.crt
+openssl verify -CAfile root/ca.crt -untrusted intermediate/ca.crt <leaf-cert.pem>
 ```
 
 ### Add root certificate to Debian VM

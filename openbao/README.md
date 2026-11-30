@@ -3,7 +3,7 @@
 Two-tier OpenBao setup on Proxmox VE running as rootless Podman Quadlets (`ghcr.io/openbao/openbao-distroless:2.7.3`) on Debian 13 with `pasta` networking:
 
 - **Operator (`operator-00`)**: Standalone Raft node providing the `transit` auto-unseal engine at `https://operator.openbao.internal.jackie.gg:8200`.
-- **Cluster (`node-00..02`)**: 3-node Raft HA cluster fronted by HAProxy at `https://openbao.internal.jackie.gg`.
+- **Cluster (`node-00..02`)**: 3-node Raft HA cluster fronted by HAProxy at `https://openbao.internal.jackie.gg` (port `8200` for API/Web UI traffic) and `https://mtls.openbao.internal.jackie.gg` (port `8202` for mTLS machine clients).
 
 Root tokens on both tiers are **permanently revoked** during Day-0 bootstrap after configuring `approle` (`opentofu-admin`, SOPS-encrypted in `openbao/secrets/`). Ongoing configuration is managed declaratively by OpenTofu under `openbao/configuration/`.
 
@@ -20,7 +20,7 @@ tofu -chdir=openbao/opentofu apply
 
 ## 2. Day-0 Bootstrap (Ansible)
 
-Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openbao/openbao-distroless:2.7.3`, configures a rootless user systemd `logrotate` timer (`openbao-logrotate.timer`) for declarative HCL file audit logging (`/var/log/openbao/audit.log`), pulls initial TLS certificates via the CertMate REST API into `/homelab/openbao/tls` (owned by `certmate:openbao-tls` for `tls_auto_reload`), deploys `openbao.container` Quadlets under the `openbao` user, initializes/unseals `operator-00`, creates AppRole credentials, revokes both root tokens, mints a `720h` transit auto-unseal token, joins the 3 Raft nodes, and generates/signs the cluster's ECDSA P-256 Intermediate CA **locally in memory** via `community.crypto` + SOPS before importing the PEM bundle into `pki/issuers/import/bundle`.
+Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openbao/openbao-distroless:2.7.3`, configures a rootless user systemd `logrotate` timer (`openbao-logrotate.timer`) for declarative HCL file audit logging (`/var/log/openbao/audit.log`), pulls initial TLS certificates via the CertMate REST API into `/homelab/openbao/tls` (with `tls_auto_reload`; ongoing renewals are synced from OpenBao KV `certmate/` by containerized `openbao-agent` after configuration below), deploys `openbao.container` Quadlets under the `openbao` user, initializes/unseals `operator-00`, creates AppRole credentials, revokes both root tokens, mints a `720h` transit auto-unseal token, joins the 3 Raft nodes, and generates/signs two separate ECDSA P-256 Intermediate CAs **locally in memory** (`pki-tls/` for server TLS and `pki-mtls/` for client mTLS) via `community.crypto` + SOPS before importing each PEM bundle into `<mount>/issuers/import/bundle`.
 
 ```bash
 /Users/jackie/.venv/ansible/bin/ansible-playbook \
@@ -34,7 +34,7 @@ Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openba
 
 ## 3. Day-1 Configuration & Web UI TOTP Self-Enrollment (OpenTofu)
 
-Step 1 applies policies, KV v2 (`kube-dmz/`, `kube-internal/`), PKI CRL/URL config + role (`openbao-self`), Userpass mounts + `admin` users (from SOPS-encrypted `openbao/secrets.sops.yaml`), Identity groups, login rate limits, and the TOTP MFA method:
+Step 1 applies policies, KV v2 (`certmate/`, `infra/`, `kube-dmz/`, `kube-internal/`), split PKI CRL/URL config + roles (`pki-tls/` `openbao-self`, `pki-mtls/` per-service mTLS client roles), `cert/` mTLS auth roles, Userpass mounts + `admin` users (from SOPS-encrypted `openbao/secrets.sops.yaml`), Identity groups, login rate limits, and the TOTP MFA method:
 
 ```bash
 tofu -chdir=openbao/configuration init
@@ -53,9 +53,17 @@ Step 2 enforces TOTP MFA on cluster Userpass logins:
 tofu -chdir=openbao/configuration apply -var="enable_userpass_mfa=true"
 ```
 
+Step 3 enrolls and starts containerized `openbao-agent` on all OpenBao nodes for automated TLS certificate sync from OpenBao KV (`certmate/`):
+
+```bash
+/Users/jackie/.venv/ansible/bin/ansible-playbook \
+  -i openbao/ansible/hosts.yaml \
+  openbao/ansible/openbao/agent.yaml
+```
+
 ---
 
-## 4. Day-2 Operations
+## 4. Operations
 
 ### Logging In as Admin
 
@@ -79,7 +87,7 @@ Invoke rootless `podman` and `systemctl --user` as the `openbao` user with its u
 
 ```bash
 sudo -iu openbao sh -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) podman ps'
-sudo -iu openbao sh -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user status openbao.service openbao-logrotate.timer'
+sudo -iu openbao sh -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user status openbao.service openbao-agent.service openbao-logrotate.timer'
 ```
 
 ### Rotating Admin Passwords

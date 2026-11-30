@@ -1,4 +1,3 @@
-.DS_STORE
 .envrc
 .direnv/
 .venv/
@@ -19,5 +18,3 @@ output/
 
 *.swp
 ca.key
-cluster.key
-operator.key
