@@ -8,14 +8,68 @@
     - vars.yaml
 
   tasks:
-    - name: Ensure operator SSH public key is authorized on cluster
+    - name: Ensure root password hash matches desired state
+      ansible.builtin.user:
+        name: "root"
+        password: "{{ lookup('community.sops.sops', proxmox_secrets_file, extract='[\"root_password_hash\"]') | trim }}"
+        update_password: "always"
+      no_log: true
+      tags:
+        - "users"
+
+    - name: Ensure non-root admin user exists
+      ansible.builtin.user:
+        name: "{{ proxmox_admin_user }}"
+        comment: "Proxmox host administrator"
+        shell: "/bin/bash"
+        groups:
+          - "sudo"
+        append: true
+        create_home: true
+        password_lock: true
+        state: present
+      tags:
+        - "users"
+
+    - name: Authorize operator SSH public key for non-root admin user
       ansible.posix.authorized_key:
-        user: "root"
-        path: "/etc/pve/priv/authorized_keys"
+        user: "{{ proxmox_admin_user }}"
         key: "{{ lookup('ansible.builtin.file', proxmox_operator_ssh_pubkey_file) }}"
-        exclusive: false
-        manage_dir: false
+        exclusive: true
+        state: present
+      tags:
+        - "users"
+
+    - name: Grant passwordless sudo to non-root admin user
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/{{ proxmox_admin_user }}"
+        owner: "root"
+        group: "root"
+        mode: "0440"
+        content: |
+          {{ proxmox_admin_user }} ALL=(ALL:ALL) NOPASSWD: ALL
+        validate: "/usr/sbin/visudo -cf %s"
+      tags:
+        - "users"
+
+    - name: Read each Proxmox cluster node root SSH public key
+      ansible.builtin.slurp:
+        src: "/root/.ssh/id_rsa.pub"
+      register: proxmox_node_root_pubkey
+      when: (ansible_play_hosts | length) == (groups['nodes'] | length)
+
+    - name: Restrict cluster root authorized_keys to active Proxmox nodes only
+      ansible.builtin.copy:
+        dest: "/etc/pve/priv/authorized_keys"
+        owner: "root"
+        group: "www-data"
+        mode: "0600"
+        content: |
+          {% for proxmox_node in groups['nodes'] | sort %}
+          {{ hostvars[proxmox_node]['proxmox_node_root_pubkey']['content'] | b64decode | trim }}
+          {% endfor %}
       run_once: true
+      when: (ansible_play_hosts | length) == (groups['nodes'] | length)
 
     - name: Configure ZFS ARC max memory limit
       ansible.builtin.copy:
@@ -55,9 +109,12 @@
         group: "root"
         mode: "0644"
         content: |
-          PermitRootLogin prohibit-password
+          PermitRootLogin no
           PasswordAuthentication no
           KbdInteractiveAuthentication no
+
+          Match Address {{ (['127.0.0.1', '::1'] + (groups['nodes'] | map('extract', hostvars, 'ansible_host') | sort)) | join(',') }}
+              PermitRootLogin prohibit-password
         validate: "/usr/sbin/sshd -t -f %s"
       notify: Reload ssh
 

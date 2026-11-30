@@ -119,3 +119,16 @@ resource "proxmox_acl" "omni_token" {
   role_id   = proxmox_virtual_environment_role.omni.role_id
   propagate = true
 }
+
+resource "proxmox_virtual_environment_user" "admin" {
+  user_id = "admin@pve"
+  enabled = true
+  comment = "Proxmox cluster administrator"
+}
+
+resource "proxmox_acl" "admin_user" {
+  path      = "/"
+  user_id   = proxmox_virtual_environment_user.admin.user_id
+  role_id   = "Administrator"
+  propagate = true
+}

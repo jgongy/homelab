@@ -1,12 +1,12 @@
 name: ENC[AES256_GCM,data:/rV7PBClFu3K1leqo1o=,iv:sZ0RhdPOWrjzSrlnOXMj6Yq4EMSxdcJbOYGhoirpmFo=,tag:roYPmfP3zMMReps/36Bkfw==,type:str]
 cluster_name: ENC[AES256_GCM,data:t+VdF4ntPQ==,iv:msB2cBVd0q+FLvSHCjUWYh1J3zwOtAhqAzldJ3Od6Nw=,tag:Mgq/WacEcYn2hmcNgJ7R2A==,type:str]
 endpoint: ENC[AES256_GCM,data:uCn3BdERvW5WzifTKcxqKEjvUvxbGbDNit4qn6Y/vOA5ttI=,iv:+NlkBpqgE5mIG2eN5XPkKWSpSikgUPd12l5sdeRUu/A=,tag:V3/C6sJfjsPK4eVSUNOuCQ==,type:str]
-username: ENC[AES256_GCM,data:s+OCEg==,iv:m+4Vzvk4KkMvCW0xhiPjpXwpFip1jXr+qfrVqCaeM1Y=,tag:06ruHybAssQ71sr/0Sib8g==,type:str]
+username: ENC[AES256_GCM,data:hNa0ZJw=,iv:hQCofxzvzgOepSorbcbgxz11LnypGHvjRjm1jTBAznY=,tag:yxjX5L8bwcGYpChwgEFvcA==,type:str]
 api_token: ENC[AES256_GCM,data:oDz3OWW5Zs6tc4jYDGu0bmVB8Z2c7OG9LziozMQngpeZKi7tCmYCZqilGAovQTcxYJ8reh/YZd7pqg==,iv:fRwhZiRr2kBrxA8+/XR1lTxp7aUf97vTQ1VZGlb4cj8=,tag:m0A1dPGLEFMoy3KaTiW0pg==,type:str]
 insecure: ENC[AES256_GCM,data:UmiVFBs=,iv:2r3dFGrCLbpNj0QILVfE8TJwLVFOsk61q5k5FW4rL9g=,tag:/GWl4TlqEwYN1Xb33mnWzg==,type:bool]
 sops:
-    lastmodified: "2026-11-30T04:01:39Z"
-    mac: ENC[AES256_GCM,data:vK5Ed+jDhpYvnKRGD3CvnUYhqpa9MiuIWi7cQemLg3JdWd/Qv0EU+EnMVtfznLMySTuiyo4TggbUy6DTY/np6zEXS68sSzXggaj9du2Iy3AOVOTAySBWE4ug1Tu7BwHk/FsKvAQYSBFOHMZ0jitGMc2LNF9qSxLGu9quOvmlo54=,iv:9Ea2CBcZRwTwJJmW7CaeOUns+K3/o5jRDynGbqqTKPw=,tag:HSrTRz+cTk1zV9ct73RGMQ==,type:str]
+    lastmodified: "2026-11-30T10:21:26Z"
+    mac: ENC[AES256_GCM,data:Dp0MNHT/sqiF8DNohyDiildZPNpgShd79S8JhYqoZp5x4UO0VKe8UL8gXZjKypkWDOufPse7vikUev8uN6xLauLUHCb/DY9zKuPaFfG5DLu1zNBRxaWv5US4S9sqOx8G6newMbJXoMLN8Q72qucoblvKwY0W8kc0NbK/gRIpGTY=,iv:BIWonClmfzMJljJAqLP8GwmtBADrweYZy9XIRffWMZI=,tag:arxISRM/NmdzNEc1y1UgbA==,type:str]
     pgp:
         - created_at: "2026-11-25T04:44:30Z"
           enc: |-
