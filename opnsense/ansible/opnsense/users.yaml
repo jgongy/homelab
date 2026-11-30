@@ -1,0 +1,156 @@
+---
+- name: Declaratively manage OPNsense service users via REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt OpenBao AppRole credentials locally
+      ansible.builtin.set_fact:
+        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Synchronize managed OPNsense users
+      block:
+        - name: Authenticate to OpenBao cluster via AppRole
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ opnsense_openbao_approle.role_id }}"
+              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
+            return_content: true
+          register: opnsense_openbao_login
+          no_log: true
+
+        - name: Read OPNsense iac-admin API credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            return_content: true
+          register: opnsense_iac_secret
+          no_log: true
+
+        - name: Search existing OPNsense users
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/auth/user/search"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_user_search
+          no_log: true
+
+        - name: Index existing OPNsense users by username
+          ansible.builtin.set_fact:
+            opnsense_existing_users: >-
+              {{
+                dict(
+                  (opnsense_user_search.json.rows | default([])) | map(attribute='name')
+                  | zip(opnsense_user_search.json.rows | default([]))
+                )
+              }}
+
+        - name: Create missing managed OPNsense users
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/auth/user/add"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              user:
+                name: "{{ item.name }}"
+                descr: "{{ item.descr }}"
+                disabled: "{{ item.disabled }}"
+                scrambled_password: "1"
+                shell: "{{ item.shell }}"
+                priv: "{{ item.priv }}"
+            return_content: true
+          loop: "{{ opnsense_managed_users }}"
+          loop_control:
+            label: "{{ item.name }}"
+          when: item.name not in opnsense_existing_users
+          register: opnsense_user_add
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_user_add.json.result | default('')) != 'saved'
+
+        - name: Read current configuration for existing managed OPNsense users
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/auth/user/get/{{ opnsense_existing_users[item.name].uuid }}"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          loop: "{{ opnsense_managed_users }}"
+          loop_control:
+            label: "{{ item.name }}"
+          when: item.name in opnsense_existing_users
+          register: opnsense_user_details
+          no_log: true
+
+        - name: Update existing managed OPNsense users when configuration differs
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/auth/user/set/{{ opnsense_existing_users[item.item.name].uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              user:
+                name: "{{ item.item.name }}"
+                descr: "{{ item.item.descr }}"
+                disabled: "{{ item.item.disabled }}"
+                shell: "{{ item.item.shell }}"
+                priv: "{{ item.item.priv }}"
+            return_content: true
+          loop: "{{ opnsense_user_details.results | selectattr('json', 'defined') | list }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          vars:
+            cur_user: "{{ item.json.user }}"
+            cur_shell: >-
+              {{
+                cur_user.shell | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | first | default('')
+              }}
+            cur_privs: >-
+              {{
+                cur_user.priv | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | sort | list
+              }}
+            want_privs: "{{ item.item.priv.split(',') | reject('equalto', '') | sort | list }}"
+          when: >-
+            (cur_user.descr | default('')) != item.item.descr
+            or (cur_user.disabled | default('0') | string) != (item.item.disabled | string)
+            or cur_shell != item.item.shell
+            or cur_privs != want_privs
+          register: opnsense_user_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_user_set.json.result | default('')) != 'saved'
+      always:
+        - name: Revoke temporary OpenBao token
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 204]
+          when:
+            - opnsense_openbao_login is defined
+            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+          no_log: true

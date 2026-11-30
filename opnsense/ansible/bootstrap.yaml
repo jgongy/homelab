@@ -1,0 +1,6 @@
+---
+- name: Synchronize OPNsense managed service users
+  ansible.builtin.import_playbook: opnsense/users.yaml
+
+- name: Reconcile OPNsense plugins
+  ansible.builtin.import_playbook: opnsense/plugins.yaml

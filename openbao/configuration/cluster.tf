@@ -86,6 +86,16 @@ resource "vault_mount" "kube_internal" {
   }
 }
 
+resource "vault_mount" "infra" {
+  path        = "infra"
+  type        = "kv"
+  description = "KV v2 secrets engine for homelab infrastructure IaC credentials."
+
+  options = {
+    version = "2"
+  }
+}
+
 # Server TLS PKI intermediate CA mount and issuance roles.
 resource "vault_mount" "pki_tls" {
   path                  = "pki-tls"

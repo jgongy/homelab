@@ -1,0 +1,74 @@
+---
+- name: Wait for OPNsense firmware package manager to be ready before plugin change
+  ansible.builtin.uri:
+    url: "{{ opnsense_url }}/api/core/firmware/running"
+    method: GET
+    url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+    url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+    force_basic_auth: true
+    return_content: true
+  register: opnsense_fw_running_pre
+  until: (opnsense_fw_running_pre.json.status | default('')) == 'ready'
+  retries: 20
+  delay: 3
+  changed_when: false
+  no_log: true
+
+- name: Apply OPNsense plugin change
+  ansible.builtin.uri:
+    url: >-
+      {{ opnsense_url }}/api/core/firmware/{{ opnsense_plugin_action.action }}/{{ opnsense_plugin_action.name }}
+    method: POST
+    url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+    url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+    force_basic_auth: true
+    body_format: json
+    body: {}
+    return_content: true
+  register: opnsense_pkg_action
+  changed_when: true
+  failed_when: (opnsense_pkg_action.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Wait for OPNsense plugin state reconciliation
+  ansible.builtin.uri:
+    url: "{{ opnsense_url }}/api/core/firmware/info"
+    method: GET
+    url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+    url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+    force_basic_auth: true
+    return_content: true
+  register: opnsense_fw_poll
+  until: >-
+    (
+      opnsense_plugin_action.action == 'install'
+      and ((opnsense_fw_poll.json.plugin | default([]))
+           | selectattr('name', 'equalto', opnsense_plugin_action.name)
+           | selectattr('installed', 'equalto', '1')
+           | list | length) > 0
+    ) or (
+      opnsense_plugin_action.action == 'remove'
+      and ((opnsense_fw_poll.json.plugin | default([]))
+           | selectattr('name', 'equalto', opnsense_plugin_action.name)
+           | selectattr('installed', 'equalto', '1')
+           | list | length) == 0
+    )
+  retries: 40
+  delay: 3
+  changed_when: false
+  no_log: true
+
+- name: Wait for OPNsense firmware package manager lock to clear after plugin change
+  ansible.builtin.uri:
+    url: "{{ opnsense_url }}/api/core/firmware/running"
+    method: GET
+    url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+    url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+    force_basic_auth: true
+    return_content: true
+  register: opnsense_fw_running_post
+  until: (opnsense_fw_running_post.json.status | default('')) == 'ready'
+  retries: 20
+  delay: 3
+  changed_when: false
+  no_log: true

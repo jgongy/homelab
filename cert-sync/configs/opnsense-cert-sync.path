@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch OPNsense TLS payload.json for rotation
+
+[Path]
+PathChanged=/var/lib/cert-sync/opnsense/payload.json
+Unit=opnsense-cert-sync.service
+
+[Install]
+WantedBy=default.target

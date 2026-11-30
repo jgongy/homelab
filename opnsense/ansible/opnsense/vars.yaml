@@ -1,0 +1,20 @@
+---
+opnsense_url: "https://router.internal.jackie.gg"
+opnsense_openbao_url: "https://openbao.internal.jackie.gg"
+opnsense_repo_root: "{{ playbook_dir | regex_replace('/opnsense/ansible(/opnsense)?$', '') }}"
+opnsense_openbao_approle_secrets_file: "{{ opnsense_repo_root }}/openbao/secrets/cluster_approle.sops.yaml"
+# Manually populated out-of-band in OpenBao KV v2 (not managed by OpenTofu);
+# contains keys `api_key` and `api_secret` for the manually created OPNsense `iac-admin` user.
+opnsense_iac_secret_path: "infra/data/opnsense/iac-admin"
+opnsense_managed_users:
+  - name: "cert-sync"
+    descr: "Automated TLS certificate sync"
+    disabled: "0"
+    shell: ""
+    priv: "page-system-certmanager,page-status-services"
+opnsense_plugins:
+  - "os-crowdsec"
+  - "os-frr"
+  - "os-isc-dhcp"
+  - "os-qemu-guest-agent"
+  - "os-udpbroadcastrelay"
