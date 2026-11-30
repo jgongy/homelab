@@ -1,0 +1,162 @@
+---
+- name: Verify HAProxy rootless Quadlet service, hardening, and live endpoints
+  hosts: haproxy
+  gather_facts: false
+
+  vars_files:
+    - ../../haproxy/vars.yaml
+
+  tasks:
+    - name: Look up dedicated rootless HAProxy user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ haproxy_user }}"
+
+    - name: Derive rootless Podman environment facts
+      vars:
+        passwd_entry: "{{ ansible_facts.getent_passwd[haproxy_user] }}"
+      ansible.builtin.set_fact:
+        podman_user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+
+    - name: Verify HAProxy user systemd service is active
+      become: true
+      become_user: "{{ haproxy_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - haproxy.service
+      changed_when: false
+
+    - name: Verify HAProxy Podman container healthcheck passes
+      become: true
+      become_user: "{{ haproxy_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - haproxy
+      changed_when: false
+
+    - name: Inspect running HAProxy container security configuration
+      become: true
+      become_user: "{{ haproxy_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - inspect
+          - haproxy
+      register: haproxy_inspect_cmd
+      changed_when: false
+
+    - name: Assert HAProxy container runs read-only with dropped capabilities
+      vars:
+        haproxy_inspect: "{{ (haproxy_inspect_cmd.stdout | from_json)[0] }}"
+      ansible.builtin.assert:
+        that:
+          - haproxy_inspect.HostConfig.ReadonlyRootfs | bool
+          - not (haproxy_inspect.HostConfig.Privileged | bool)
+          - (haproxy_inspect.HostConfig.CapAdd | default([]) | length) == 0
+          - >-
+            ('ALL' in (haproxy_inspect.HostConfig.CapDrop | default([])))
+            or ('CAP_ALL' in (haproxy_inspect.HostConfig.CapDrop | default([])))
+            or ('CAP_NET_BIND_SERVICE' in (haproxy_inspect.HostConfig.CapDrop | default([])))
+          - >-
+            'no-new-privileges' in (
+              (haproxy_inspect.HostConfig.SecurityOpt | default([])) | join(' ')
+            )
+
+    - name: Stat installed HAProxy configuration file
+      become: true
+      ansible.builtin.stat:
+        path: "{{ haproxy_config_dir }}/haproxy.cfg"
+      register: haproxy_cfg_stat
+
+    - name: Assert HAProxy configuration ownership and permissions
+      ansible.builtin.assert:
+        that:
+          - haproxy_cfg_stat.stat.exists
+          - haproxy_cfg_stat.stat.mode == '0640'
+          - haproxy_cfg_stat.stat.pw_name == 'root'
+          - haproxy_cfg_stat.stat.gr_name == haproxy_user
+
+    - name: Read unprivileged port sysctl configuration
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/sysctl.d/99-podman-unprivileged-ports.conf
+      register: haproxy_sysctl_slurp
+
+    - name: Assert unprivileged port start sysctl is set to 80
+      ansible.builtin.assert:
+        that:
+          - >-
+            (haproxy_sysctl_slurp.content | b64decode)
+            is search('(?m)^net\.ipv4\.ip_unprivileged_port_start\s*=\s*80$')
+
+    - name: Query live HAProxy stats from admin socket
+      become: true
+      become_user: "{{ haproxy_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - haproxy
+          - sh
+          - -c
+          - 'echo "show stat" | socat - UNIX-CONNECT:/run/haproxy/admin.sock'
+      register: haproxy_stats_cmd
+      changed_when: false
+
+    - name: Assert all expected frontends and backends are active in HAProxy stats
+      ansible.builtin.assert:
+        that:
+          - item in haproxy_stats_cmd.stdout
+      loop:
+        - http_redirect_frontend
+        - ssl_passthrough_frontend
+        - certmate
+        - technitium
+        - openbao_cluster
+        - openbao_mtls
+        - proxmox
+        - no-match
+
+    - name: Verify HTTP port 80 issues a 301 redirect to HTTPS
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:80/healthcheck"
+        method: GET
+        follow_redirects: none
+        status_code: 301
+      register: haproxy_redirect_resp
+
+    - name: Assert HTTP redirect target uses HTTPS
+      ansible.builtin.assert:
+        that:
+          - (haproxy_redirect_resp.location | default('')) is match('^https://')
+
+    - name: Probe TLS port 443 with an unknown SNI hostname
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - "127.0.0.1:443"
+          - -servername
+          - "unknown.example.com"
+        stdin: ""
+      register: haproxy_unknown_sni_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Assert unknown SNI connection on port 443 is rejected
+      ansible.builtin.assert:
+        that:
+          - haproxy_unknown_sni_probe.rc != 0 or ('BEGIN CERTIFICATE' not in haproxy_unknown_sni_probe.stdout)

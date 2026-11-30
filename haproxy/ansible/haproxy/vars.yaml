@@ -2,4 +2,4 @@
 haproxy_image: "docker.io/library/haproxy:3.2.27-alpine"
 haproxy_user: "haproxy"
 haproxy_config_dir: "/etc/haproxy"
-haproxy_configs_dir: "{{ (playbook_dir ~ '/../../configs') | realpath }}"
+haproxy_configs_dir: "{{ molecule_haproxy_configs_dir | default((inventory_dir ~ '/../configs') | realpath) }}"

@@ -1,0 +1,41 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: podman
+
+platforms:
+  - name: haproxy-00
+    hostname: haproxy-00
+    image: haproxy-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: haproxy-molecule
+    groups:
+      - haproxy
+
+provisioner:
+  name: ansible
+  inventory:
+    group_vars:
+      all:
+        ansible_user: admin
+        molecule_haproxy_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - converge
+    - idempotence
+    - verify
+    - destroy

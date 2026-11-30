@@ -1,0 +1,3 @@
+---
+- name: Converge HAProxy Ansible playbooks
+  ansible.builtin.import_playbook: ../../haproxy/bootstrap.yaml

@@ -1,0 +1,21 @@
+---
+version: "3"
+
+vars:
+  ANSIBLE_VENV: "{{.HOME}}/.venv/ansible/bin"
+
+tasks:
+  lint:
+    desc: Run ansible-lint on HAProxy configuration and Molecule playbooks
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+
+  bootstrap:
+    desc: Run full HAProxy Ansible bootstrap playbook
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
+
+  test:
+    desc: Run Podman Molecule integration test suite for HAProxy Ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" molecule test {{.CLI_ARGS}}
