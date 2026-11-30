@@ -10,6 +10,7 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
     - `iac-firewall` (scoped to firewall rules, aliases, categories, and NAT privileges) for `opnsense/opentofu/firewall/`.
     - `iac-interfaces` (`page-firewall-virtualipaddress-edit,page-interfaces-vlan-edit`) for `opnsense/opentofu/interfaces/`.
     - `iac-dhcp` (`page-dhcp-kea-v4,page-dhcp-kea-v6`) for `opnsense/opentofu/dhcp/`.
+    - `iac-bgp` (`page-routing`) for `opnsense/opentofu/bgp/`.
     - Unlisted users such as `admin` and `iac-admin` are not modified or removed.
   - `opnsense/plugins.yaml` reconciles installed `os-*` plugins against the `opnsense_plugins` allowlist in `opnsense/vars.yaml` (`os-crowdsec`, `os-frr`, `os-qemu-guest-agent`, `os-udpbroadcastrelay`).
   - `opnsense/kea.yaml` configures Kea DHCPv4 and DHCPv6 general settings (`/api/kea/dhcpv4/*`, `/api/kea/dhcpv6/*`).
@@ -19,6 +20,7 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
 - **`opnsense/opentofu/interfaces/`** declaratively manages VLAN interfaces (`vlans.tf`) and IPv6 ULA IP alias VIPs (`vips.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-interfaces`).
 - **`opnsense/opentofu/dhcp/`** declaratively manages Kea DHCPv4 subnets (`subnets.tf`) and static reservations (`reservations.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-dhcp`).
 - **`opnsense/opentofu/firewall/`** declaratively manages firewall categories, aliases, per-interface & floating filter rules (`rules/` child module), and port-forward NAT via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-firewall`).
+- **`opnsense/opentofu/bgp/`** declaratively manages FRR BGP prefix-lists (`prefixlists.tf`) and peers (`neighbors.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-bgp`).
 - **`cert-sync/secrets/cert-sync.sops.yaml`** holds the SOPS-encrypted `opnsense_api_key` and `opnsense_api_secret` used at runtime by the `opnsense-sync` service on `cert-sync-00` for automated WebGUI TLS certificate sync.
 
 ---
@@ -33,6 +35,7 @@ The OPNsense bootstrap control-plane account (`iac-admin`) was created **manuall
    - `infra/opnsense/iac-interfaces`: API credentials generated for `iac-interfaces` (`opnsense/opentofu/interfaces/`).
    - `infra/opnsense/iac-dhcp`: API credentials generated for `iac-dhcp` (`opnsense/opentofu/dhcp/`).
    - `infra/opnsense/iac-firewall`: API credentials generated for `iac-firewall` (`opnsense/opentofu/firewall/`).
+   - `infra/opnsense/iac-bgp`: API credentials generated for `iac-bgp` (`opnsense/opentofu/bgp/`).
 
 ### OpenTofu / Terraform Lifecycle Note
 
@@ -57,12 +60,12 @@ If OPNsense or OpenBao's `infra/` mount is rebuilt:
 
 ## Usage
 
-### OpenTofu (`opnsense/opentofu/{interfaces,dhcp,firewall}/`)
+### OpenTofu (`opnsense/opentofu/{interfaces,dhcp,firewall,bgp}/`)
 
 Run from `/Users/jackie/github/homelab` (uses `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG):
 
 ```bash
-for stack in interfaces dhcp firewall; do
+for stack in interfaces dhcp firewall bgp; do
   tofu -chdir="opnsense/opentofu/${stack}" init
   tofu -chdir="opnsense/opentofu/${stack}" plan
 done

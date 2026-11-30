@@ -34,6 +34,7 @@ tasks:
       - task: plan:interfaces
       - task: plan:dhcp
       - task: plan:firewall
+      - task: plan:bgp
 
   plan:interfaces:
     desc: Plan OPNsense VLAN and VIP OpenTofu stack
@@ -49,6 +50,11 @@ tasks:
     desc: Plan OPNsense firewall OpenTofu stack
     cmds:
       - tofu -chdir=opentofu/firewall plan -detailed-exitcode {{.CLI_ARGS}}
+
+  plan:bgp:
+    desc: Plan OPNsense FRR BGP OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu/bgp plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:interfaces:
     desc: Apply OPNsense VLAN and VIP OpenTofu stack
@@ -67,3 +73,9 @@ tasks:
     prompt: Apply OPNsense firewall OpenTofu changes?
     cmds:
       - tofu -chdir=opentofu/firewall apply {{.CLI_ARGS}}
+
+  apply:bgp:
+    desc: Apply OPNsense FRR BGP OpenTofu stack
+    prompt: Apply OPNsense FRR BGP OpenTofu changes?
+    cmds:
+      - tofu -chdir=opentofu/bgp apply {{.CLI_ARGS}}

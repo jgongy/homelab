@@ -59,3 +59,24 @@ resource "opnsense_firewall_alias" "ruckus_aps" {
   content     = ["10.0.0.16"]
   description = "Ruckus Access Points"
 }
+
+resource "opnsense_firewall_alias" "omni" {
+  name        = "Omni"
+  type        = "host"
+  content     = ["10.0.14.80", "fd0d:5283:9200:a000::80"]
+  description = "Sidero Omni"
+}
+
+resource "opnsense_firewall_alias" "kube_internal_lb_pool" {
+  name        = "Kube_Internal_LB_Pool"
+  type        = "network"
+  content     = ["10.16.16.0/26", "fd0d:5283:9200:ca00::/120"]
+  description = "Internal Kubernetes BGP LoadBalancer VIP Pool"
+}
+
+resource "opnsense_firewall_alias" "ipv6_ula" {
+  name        = "IPv6_ULA"
+  type        = "network"
+  content     = ["fc00::/7"]
+  description = "Private IPv6 Unique Local Address Range"
+}

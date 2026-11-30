@@ -160,3 +160,84 @@ resource "opnsense_firewall_filter" "primary_to_software" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "primary_to_kube_control_plane_internal" {
+  enabled     = true
+  sequence    = 256
+  description = "Primary Network to Internal Kubernetes Control Plane"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interfaces.kube_control_plane_internal
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_worker_plane_internal" {
+  enabled     = true
+  sequence    = 266
+  description = "Primary Network to Internal Kubernetes Workers"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interfaces.kube_worker_plane_internal
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_internal_lb_pool" {
+  enabled     = true
+  sequence    = 276
+  description = "Primary Network to Internal Kubernetes LoadBalancer VIP Pool"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.kube_internal_lb_pool
+    }
+  }
+}

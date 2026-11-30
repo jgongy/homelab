@@ -1,19 +1,23 @@
 locals {
   interfaces = {
-    lan        = "lan"
-    primary    = "opt1"
-    iot        = "opt2"
-    guest      = "opt3"
-    management = "opt4"
-    software   = "opt7"
+    lan                         = "lan"
+    primary                     = "opt1"
+    iot                         = "opt2"
+    guest                       = "opt3"
+    management                  = "opt4"
+    kube_control_plane_internal = "opt5"
+    kube_worker_plane_internal  = "opt6"
+    software                    = "opt7"
   }
 
   interface_ips = {
-    primary    = "opt1ip"
-    iot        = "opt2ip"
-    guest      = "opt3ip"
-    management = "opt4ip"
-    software   = "opt7ip"
+    primary                     = "opt1ip"
+    iot                         = "opt2ip"
+    guest                       = "opt3ip"
+    management                  = "opt4ip"
+    kube_control_plane_internal = "opt5ip"
+    kube_worker_plane_internal  = "opt6ip"
+    software                    = "opt7ip"
   }
 
   all_internal_interfaces = [
@@ -22,6 +26,8 @@ locals {
     local.interfaces.iot,
     local.interfaces.guest,
     local.interfaces.management,
+    local.interfaces.kube_control_plane_internal,
+    local.interfaces.kube_worker_plane_internal,
     local.interfaces.software,
   ]
 }

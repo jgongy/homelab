@@ -10,12 +10,15 @@ module "rules" {
   }
 
   aliases = {
-    haproxy      = opnsense_firewall_alias.haproxy.name
-    technitium   = opnsense_firewall_alias.technitium.name
-    internal_dns = opnsense_firewall_alias.internal_dns.name
-    openbao      = opnsense_firewall_alias.openbao.name
-    proxmox      = opnsense_firewall_alias.proxmox.name
-    rfc_1918     = opnsense_firewall_alias.rfc_1918.name
-    ruckus_aps   = opnsense_firewall_alias.ruckus_aps.name
+    haproxy               = opnsense_firewall_alias.haproxy.name
+    technitium            = opnsense_firewall_alias.technitium.name
+    internal_dns          = opnsense_firewall_alias.internal_dns.name
+    openbao               = opnsense_firewall_alias.openbao.name
+    proxmox               = opnsense_firewall_alias.proxmox.name
+    rfc_1918              = opnsense_firewall_alias.rfc_1918.name
+    ruckus_aps            = opnsense_firewall_alias.ruckus_aps.name
+    omni                  = opnsense_firewall_alias.omni.name
+    kube_internal_lb_pool = opnsense_firewall_alias.kube_internal_lb_pool.name
+    ipv6_ula              = opnsense_firewall_alias.ipv6_ula.name
   }
 }

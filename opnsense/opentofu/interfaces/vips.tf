@@ -18,3 +18,17 @@ resource "opnsense_interfaces_vip" "software_ipv6_ula" {
   network     = "fd0d:5283:9200:a000::1/64"
   description = "IPv6 ULA Subnet"
 }
+
+resource "opnsense_interfaces_vip" "kube_control_plane_internal_ipv6_ula" {
+  mode        = "ipalias"
+  interface   = "opt5"
+  network     = "fd0d:5283:9200:c100::1/64"
+  description = "IPv6 ULA Subnet"
+}
+
+resource "opnsense_interfaces_vip" "kube_worker_plane_internal_ipv6_ula" {
+  mode        = "ipalias"
+  interface   = "opt6"
+  network     = "fd0d:5283:9200:c101::1/64"
+  description = "IPv6 ULA Subnet"
+}
