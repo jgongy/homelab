@@ -1,0 +1,5 @@
+---
+cert_sync:
+  hosts:
+    node-00:
+      ansible_host: cert-sync.openbao.internal.jackie.gg

@@ -1,0 +1,193 @@
+---
+- name: Configure Proxmox VE OpenBao Agent and automated TLS sync
+  hosts: cert_sync
+  gather_facts: true
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt cert-sync SOPS secrets locally
+      ansible.builtin.set_fact:
+        cert_sync_secrets: "{{ lookup('community.sops.sops', cert_sync_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Set up rootless Podman host environment for proxmox-sync
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-rootless.yaml
+      vars:
+        podman_user: "{{ cert_sync_proxmox_user }}"
+        podman_unprivileged_port_start: ""
+
+    - name: Install host runtime packages for Proxmox TLS sync
+      become: true
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - openssl
+        state: present
+
+    - name: Ensure Proxmox cert-sync directories exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "/etc/cert-sync", owner: "root", group: "root", mode: "0755" }
+        - { path: "{{ cert_sync_proxmox_config_dir }}", owner: "root", group: "{{ cert_sync_proxmox_user }}", mode: "0750" }
+        - { path: "/var/lib/cert-sync", owner: "root", group: "root", mode: "0755" }
+        - { path: "{{ cert_sync_proxmox_tls_dir }}", owner: "{{ cert_sync_proxmox_user }}", group: "{{ cert_sync_proxmox_user }}", mode: "0750" }
+        - { path: "{{ podman_user_home }}/.config/systemd", owner: "{{ cert_sync_proxmox_user }}", group: "{{ cert_sync_proxmox_user }}", mode: "0700" }
+        - { path: "{{ podman_user_home }}/.config/systemd/user", owner: "{{ cert_sync_proxmox_user }}", group: "{{ cert_sync_proxmox_user }}", mode: "0700" }
+
+    - name: Write Proxmox API token curl configuration
+      become: true
+      ansible.builtin.copy:
+        dest: "{{ cert_sync_proxmox_config_dir }}/curl.conf"
+        owner: "{{ cert_sync_proxmox_user }}"
+        group: "{{ cert_sync_proxmox_user }}"
+        mode: "0600"
+        content: >-
+          header = "Authorization: PVEAPIToken={{ cert_sync_secrets.proxmox_api_token_id }}={{ cert_sync_secrets.proxmox_api_token_secret }}"
+      no_log: true
+
+    - name: Deploy containerized OpenBao Agent for Proxmox TLS certificate sync
+      ansible.builtin.import_role:
+        name: openbao_agent
+      vars:
+        openbao_agent_user: "{{ cert_sync_proxmox_user }}"
+        openbao_agent_group: "{{ cert_sync_proxmox_user }}"
+        openbao_agent_state_dir: "{{ cert_sync_proxmox_bao_state_dir }}"
+        openbao_agent_approle_secrets_file: "{{ cert_sync_openbao_approle_secrets_file }}"
+        openbao_agent_pki_role: "bao-client-proxmox"
+        openbao_agent_auth_role: "proxmox-cert-reader"
+        openbao_agent_common_name: "{{ cert_sync_proxmox_common_name }}"
+        openbao_agent_volumes:
+          - "{{ cert_sync_proxmox_tls_dir }}:{{ cert_sync_proxmox_tls_dir }}:rw"
+        openbao_agent_templates:
+          - destination: "{{ cert_sync_proxmox_tls_dir }}/payload.json"
+            perms: "0600"
+            contents: >-
+              {{ '{{' }} with secret "certmate/data/certmate/certificates/{{ cert_sync_proxmox_domain }}" {{ '}}' }}{
+              "certificates": {{ '{{' }} index .Data.data.files "fullchain.pem" | toUnescapedJSON {{ '}}' }},
+              "key": {{ '{{' }} index .Data.data.files "privkey.pem" | toUnescapedJSON {{ '}}' }},
+              "force": 1,
+              "restart": 1
+              }{{ '{{' }} end {{ '}}' }}
+          - destination: "{{ cert_sync_proxmox_tls_dir }}/fullchain.pem"
+            perms: "0644"
+            secret_path: "certmate/data/certmate/certificates/{{ cert_sync_proxmox_domain }}"
+            file_keys:
+              - "fullchain.pem"
+        openbao_agent_verify_files:
+          - "{{ cert_sync_proxmox_tls_dir }}/payload.json"
+          - "{{ cert_sync_proxmox_tls_dir }}/fullchain.pem"
+
+    - name: Install Proxmox TLS sync systemd path unit
+      become: true
+      ansible.builtin.copy:
+        src: "{{ cert_sync_configs_dir }}/proxmox-cert-sync.path"
+        dest: "{{ podman_user_home }}/.config/systemd/user/proxmox-cert-sync.path"
+        owner: "{{ cert_sync_proxmox_user }}"
+        group: "{{ cert_sync_proxmox_user }}"
+        mode: "0644"
+      notify:
+        - Reload proxmox-sync user systemd
+        - Restart proxmox-cert-sync path unit
+
+    - name: Install Proxmox TLS sync systemd service unit
+      become: true
+      ansible.builtin.template:
+        src: "{{ cert_sync_configs_dir }}/proxmox-cert-sync.service.j2"
+        dest: "{{ podman_user_home }}/.config/systemd/user/proxmox-cert-sync.service"
+        owner: "{{ cert_sync_proxmox_user }}"
+        group: "{{ cert_sync_proxmox_user }}"
+        mode: "0644"
+      notify:
+        - Reload proxmox-sync user systemd
+        - Restart proxmox-cert-sync path unit
+
+    - name: Flush proxmox-sync user systemd handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure Proxmox TLS sync path unit is enabled and started
+      become: true
+      become_user: "{{ cert_sync_proxmox_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        name: proxmox-cert-sync.path
+        scope: user
+        enabled: true
+        state: started
+
+    - name: Compute expected leaf SHA-256 fingerprint for Proxmox TLS certificate
+      become: true
+      become_user: "{{ cert_sync_proxmox_user }}"
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - x509
+          - -in
+          - "{{ cert_sync_proxmox_tls_dir }}/fullchain.pem"
+          - -noout
+          - -fingerprint
+          - -sha256
+      register: cert_sync_proxmox_fp_cmd
+      changed_when: false
+
+    - name: Query live Proxmox VE certificate metadata across all nodes
+      ansible.builtin.uri:
+        url: "{{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ item }}/certificates/info"
+        method: GET
+        headers:
+          Authorization: "PVEAPIToken={{ cert_sync_secrets.proxmox_api_token_id }}={{ cert_sync_secrets.proxmox_api_token_secret }}"
+        return_content: true
+      loop: "{{ cert_sync_proxmox_nodes }}"
+      register: cert_sync_proxmox_info
+      no_log: true
+
+    - name: Determine whether any Proxmox node needs TLS certificate update
+      ansible.builtin.set_fact:
+        cert_sync_proxmox_expected_fp: "{{ cert_sync_proxmox_fp_cmd.stdout.split('=', 1)[1] | trim | upper }}"
+        cert_sync_proxmox_needs_sync: >-
+          {%- set expected = cert_sync_proxmox_fp_cmd.stdout.split('=', 1)[1] | trim | upper -%}
+          {%- set ns = namespace(mismatch=false) -%}
+          {%- for res in cert_sync_proxmox_info.results -%}
+            {%- set active = res.json.data | selectattr('filename', 'equalto', 'pveproxy-ssl.pem') | map(attribute='fingerprint') | list -%}
+            {%- if (active | length) == 0 or (active[0] | upper) != expected -%}
+              {%- set ns.mismatch = true -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.mismatch }}
+
+    - name: Trigger Proxmox TLS sync service when any node certificate mismatches
+      become: true
+      become_user: "{{ cert_sync_proxmox_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        name: proxmox-cert-sync.service
+        scope: user
+        state: started
+      when: cert_sync_proxmox_needs_sync | bool
+
+  handlers:
+    - name: Reload proxmox-sync user systemd
+      become: true
+      become_user: "{{ cert_sync_proxmox_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        daemon_reload: true
+
+    - name: Restart proxmox-cert-sync path unit
+      become: true
+      become_user: "{{ cert_sync_proxmox_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        name: proxmox-cert-sync.path
+        scope: user
+        state: restarted

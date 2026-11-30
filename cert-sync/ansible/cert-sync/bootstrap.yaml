@@ -1,0 +1,3 @@
+---
+- name: Deploy Proxmox VE TLS syncer and OpenBao Agent
+  ansible.builtin.import_playbook: proxmox.yaml

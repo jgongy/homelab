@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch Proxmox TLS payload.json for rotation
+
+[Path]
+PathChanged=/var/lib/cert-sync/proxmox/payload.json
+Unit=proxmox-cert-sync.service
+
+[Install]
+WantedBy=default.target

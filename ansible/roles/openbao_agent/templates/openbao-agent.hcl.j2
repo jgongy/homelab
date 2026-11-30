@@ -29,9 +29,11 @@ template {
 
 template {
   destination          = "{{ openbao_agent_tmpl.destination }}"
-  perms                = "{{ openbao_agent_tmpl.perms | default('0600' if (openbao_agent_tmpl.file_keys | length) > 1 else '0640') }}"
+  perms                = "{{ openbao_agent_tmpl.perms | default('0600' if (openbao_agent_tmpl.file_keys | default([]) | length) > 1 else '0640') }}"
   error_on_missing_key = true
-{% if (openbao_agent_tmpl.file_keys | length) == 1 %}
+{% if openbao_agent_tmpl.contents is defined %}
+  contents             = {{ openbao_agent_tmpl.contents | to_json }}
+{% elif (openbao_agent_tmpl.file_keys | length) == 1 %}
   contents             = "{{ '{{' }} with secret \"{{ openbao_agent_tmpl.secret_path }}\" {{ '}}' }}{{ '{{' }} index .Data.data.files \"{{ openbao_agent_tmpl.file_keys[0] }}\" {{ '}}' }}{{ '{{' }} end {{ '}}' }}"
 {% else %}
   contents             = "{{ '{{' }} with secret \"{{ openbao_agent_tmpl.secret_path }}\" {{ '}}' }}{% for openbao_agent_key in openbao_agent_tmpl.file_keys %}{{ '{{' }} index .Data.data.files \"{{ openbao_agent_key }}\" | trimSpace {{ '}}' }}\n{% endfor %}{{ '{{' }} end {{ '}}' }}"

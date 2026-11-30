@@ -2,6 +2,9 @@
 ? ''
 : type: ALIAS
   value: haproxy.internal.jackie.gg.
+cert-sync:
+  type: A
+  value: 10.0.14.25
 mtls:
   type: CNAME
   value: haproxy.internal.jackie.gg.
@@ -20,3 +23,9 @@ node-02:
 operator:
   type: CNAME
   value: node-00.operator.openbao.internal.jackie.gg.
+opnsense.cert-sync:
+  type: CNAME
+  value: cert-sync.openbao.internal.jackie.gg.
+proxmox.cert-sync:
+  type: CNAME
+  value: cert-sync.openbao.internal.jackie.gg.

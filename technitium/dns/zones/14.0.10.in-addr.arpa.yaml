@@ -17,3 +17,6 @@
 '24':
   type: PTR
   value: node-00.certmate.internal.jackie.gg.
+'25':
+  type: PTR
+  value: cert-sync.openbao.internal.jackie.gg.
