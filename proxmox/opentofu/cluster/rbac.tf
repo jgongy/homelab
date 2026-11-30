@@ -7,6 +7,7 @@ resource "proxmox_virtual_environment_role" "opentofu" {
     "Datastore.Audit",
     "Pool.Allocate",
     "SDN.Use",
+    "Sys.AccessNetwork",
     "Sys.Audit",
     "Sys.Console",
     "VM.Allocate",
@@ -72,5 +73,49 @@ resource "proxmox_acl" "cert_sync_token" {
   path      = "/nodes"
   token_id  = "${proxmox_virtual_environment_user.cert_sync.user_id}!tls"
   role_id   = proxmox_virtual_environment_role.cert_sync.role_id
+  propagate = true
+}
+
+resource "proxmox_virtual_environment_role" "omni" {
+  role_id = "OmniProvisioner"
+  privileges = [
+    "Datastore.Allocate",
+    "Datastore.AllocateSpace",
+    "Datastore.AllocateTemplate",
+    "Datastore.Audit",
+    "SDN.Use",
+    "Sys.AccessNetwork",
+    "Sys.Audit",
+    "VM.Allocate",
+    "VM.Audit",
+    "VM.Config.CDROM",
+    "VM.Config.CPU",
+    "VM.Config.Cloudinit",
+    "VM.Config.Disk",
+    "VM.Config.HWType",
+    "VM.Config.Memory",
+    "VM.Config.Network",
+    "VM.Config.Options",
+    "VM.PowerMgmt",
+  ]
+}
+
+resource "proxmox_virtual_environment_user" "omni" {
+  user_id = "omni@pve"
+  enabled = true
+  comment = "Sidero Omni Proxmox infra provider"
+}
+
+resource "proxmox_acl" "omni_user" {
+  path      = "/"
+  user_id   = proxmox_virtual_environment_user.omni.user_id
+  role_id   = proxmox_virtual_environment_role.omni.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "omni_token" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.omni.user_id}!proxmox"
+  role_id   = proxmox_virtual_environment_role.omni.role_id
   propagate = true
 }

@@ -61,6 +61,28 @@
         validate: "/usr/sbin/sshd -t -f %s"
       notify: Reload ssh
 
+    - name: Ensure Proxmox local snippets directory exists
+      ansible.builtin.file:
+        path: "/var/lib/vz/snippets"
+        state: directory
+        owner: "root"
+        group: "root"
+        mode: "0755"
+
+    - name: Install shared cloud-init QEMU guest agent vendor snippet
+      ansible.builtin.copy:
+        dest: "/var/lib/vz/snippets/qemu-guest-agent-vendor.yaml"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          #cloud-config
+          package_update: true
+          packages:
+            - qemu-guest-agent
+          runcmd:
+            - [systemctl, enable, --now, qemu-guest-agent]
+
   handlers:
     - name: Update initramfs
       ansible.builtin.command:

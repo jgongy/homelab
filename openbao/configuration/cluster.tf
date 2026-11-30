@@ -24,6 +24,10 @@ resource "vault_generic_endpoint" "cluster_admin_user" {
 resource "vault_identity_entity" "cluster_admin" {
   name     = var.admin_username
   policies = []
+
+  metadata = {
+    email = "${var.admin_username}@internal.jackie.gg"
+  }
 }
 
 resource "vault_identity_entity_alias" "cluster_admin_userpass" {
@@ -94,6 +98,32 @@ resource "vault_mount" "infra" {
   options = {
     version = "2"
   }
+}
+
+# Transit secrets engine for downstream Kubernetes OpenBao auto-unseal.
+resource "vault_mount" "transit" {
+  path        = "transit"
+  type        = "transit"
+  description = "Transit secrets engine for downstream Kubernetes OpenBao auto-unseal."
+}
+
+resource "vault_transit_secret_backend_key" "kube_internal_autounseal" {
+  backend = vault_mount.transit.path
+  name    = "kube-internal-autounseal-key"
+}
+
+resource "vault_policy" "kube_internal_autounseal" {
+  name = "kube-internal-autounseal"
+
+  policy = <<-EOT
+    path "transit/encrypt/${vault_transit_secret_backend_key.kube_internal_autounseal.name}" {
+      capabilities = ["update"]
+    }
+
+    path "transit/decrypt/${vault_transit_secret_backend_key.kube_internal_autounseal.name}" {
+      capabilities = ["update"]
+    }
+  EOT
 }
 
 # Server TLS PKI intermediate CA mount and issuance roles.
@@ -283,6 +313,27 @@ resource "vault_pki_secret_backend_role" "bao_client_opnsense" {
   ou                 = ["Homelab mTLS"]
 }
 
+resource "vault_pki_secret_backend_role" "bao_client_omni" {
+  backend = vault_mount.pki_mtls.path
+  name    = "bao-client-omni"
+  allowed_domains = [
+    "omni.talos.internal.jackie.gg",
+  ]
+  allow_subdomains   = false
+  allow_bare_domains = true
+  server_flag        = false
+  client_flag        = true
+  max_ttl            = "2592000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab mTLS"]
+}
+
 # Dedicated KV v2 secrets engine for CertMate storage backend.
 resource "vault_mount" "certmate" {
   path        = "certmate"
@@ -381,6 +432,16 @@ resource "vault_policy" "cert_reader_opnsense" {
   EOT
 }
 
+resource "vault_policy" "cert_reader_omni" {
+  name = "cert-reader-omni"
+
+  policy = <<-EOT
+    path "certmate/data/certmate/certificates/omni.talos.internal.jackie.gg" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
 resource "vault_policy" "pki_mtls_renew_certmate" {
   name = "pki-mtls-renew-certmate"
 
@@ -436,6 +497,16 @@ resource "vault_policy" "pki_mtls_renew_opnsense" {
 
   policy = <<-EOT
     path "pki-mtls/issue/bao-client-opnsense" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+resource "vault_policy" "pki_mtls_renew_omni" {
+  name = "pki-mtls-renew-omni"
+
+  policy = <<-EOT
+    path "pki-mtls/issue/bao-client-omni" {
       capabilities = ["create", "update"]
     }
   EOT
@@ -529,6 +600,22 @@ resource "vault_cert_auth_backend_role" "opnsense_cert_reader" {
   ]
   token_bound_cidrs     = ["10.0.14.2/32"]
   token_policies        = [vault_policy.cert_reader_opnsense.name, vault_policy.pki_mtls_renew_opnsense.name]
+  token_ttl             = 3600
+  token_max_ttl         = 14400
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
+}
+
+resource "vault_cert_auth_backend_role" "omni_cert_reader" {
+  backend     = vault_auth_backend.cert.path
+  name        = "omni-cert-reader"
+  certificate = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names = [
+    "omni.talos.internal.jackie.gg",
+  ]
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_policies        = [vault_policy.cert_reader_omni.name, vault_policy.pki_mtls_renew_omni.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
   ocsp_enabled          = true

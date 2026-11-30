@@ -34,6 +34,7 @@ path "certmate/*" { capabilities = ["create", "read", "update", "delete", "list"
 path "kube-dmz/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "kube-internal/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "infra/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+path "transit/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 
 # Explicitly deny raw barrier access and root/rekey endpoints.
 path "sys/raw/*" { capabilities = ["deny"] }

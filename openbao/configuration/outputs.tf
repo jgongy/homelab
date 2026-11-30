@@ -17,3 +17,19 @@ output "cert_auth_accessor" {
   description = "Auth mount accessor for the internal mTLS cert backend."
   value       = vault_auth_backend.cert.accessor
 }
+
+output "omni_oidc_issuer_url" {
+  description = "OIDC issuer URL for Sidero Omni authentication against OpenBao."
+  value       = vault_identity_oidc_provider.homelab.issuer
+}
+
+output "omni_oidc_client_id" {
+  description = "OIDC client ID for Sidero Omni."
+  value       = vault_identity_oidc_client.omni.client_id
+}
+
+output "omni_oidc_client_secret" {
+  description = "OIDC client secret for Sidero Omni."
+  value       = vault_identity_oidc_client.omni.client_secret
+  sensitive   = true
+}
