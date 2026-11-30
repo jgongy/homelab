@@ -1,0 +1,80 @@
+---
+- name: Configure Proxmox host OS tuning, NTP, ZFS, and SSH hardening
+  hosts: nodes
+  become: true
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Ensure operator SSH public key is authorized on cluster
+      ansible.posix.authorized_key:
+        user: "root"
+        path: "/etc/pve/priv/authorized_keys"
+        key: "{{ lookup('ansible.builtin.file', proxmox_operator_ssh_pubkey_file) }}"
+        exclusive: false
+        manage_dir: false
+      run_once: true
+
+    - name: Configure ZFS ARC max memory limit
+      ansible.builtin.copy:
+        dest: "/etc/modprobe.d/zfs.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          options zfs zfs_arc_max={{ proxmox_zfs_arc_max_bytes }}
+      notify: Update initramfs
+
+    - name: Configure chrony NTP server preference
+      ansible.builtin.copy:
+        dest: "/etc/chrony/conf.d/homelab.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          {% for proxmox_ntp_srv in proxmox_ntp_servers %}
+          server {{ proxmox_ntp_srv }} iburst prefer
+          {% endfor %}
+      notify: Restart chrony
+
+    - name: Ensure chrony and smartmontools services are running and enabled
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - "chrony"
+        - "smartmontools"
+
+    - name: Harden OpenSSH daemon configuration
+      ansible.builtin.copy:
+        dest: "/etc/ssh/sshd_config.d/99-homelab-hardening.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          PermitRootLogin prohibit-password
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+        validate: "/usr/sbin/sshd -t -f %s"
+      notify: Reload ssh
+
+  handlers:
+    - name: Update initramfs
+      ansible.builtin.command:
+        argv:
+          - "/usr/sbin/update-initramfs"
+          - "-u"
+      changed_when: true
+
+    - name: Restart chrony
+      ansible.builtin.service:
+        name: "chrony"
+        state: restarted
+
+    - name: Reload ssh
+      ansible.builtin.service:
+        name: "ssh"
+        state: reloaded

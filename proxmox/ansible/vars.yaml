@@ -1,0 +1,12 @@
+---
+proxmox_ntp_servers:
+  - "10.0.0.1"
+proxmox_base_packages:
+  - "vim"
+  - "curl"
+  - "gnupg-agent"
+  - "tmux"
+  - "sudo"
+  - "networkd-dispatcher"
+  - "smartmontools"
+proxmox_operator_ssh_pubkey_file: "~/.ssh/id_rsa.pub"

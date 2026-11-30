@@ -1,6 +1,6 @@
 ---
-- name: "Disable host IPv6 on Proxmox WAN pass-through bridge"
-  hosts: "wan_bridge"
+- name: Disable host IPv6 on Proxmox WAN pass-through bridge
+  hosts: wan_bridge
   serial: 1
   become: true
   gather_facts: true
@@ -9,8 +9,8 @@
     - name: Persist udev rule to disable host IPv6 on vmbr1
       ansible.builtin.copy:
         dest: "/etc/udev/rules.d/99-vmbr1-no-ipv6.rules"
-        owner: root
-        group: root
+        owner: "root"
+        group: "root"
         mode: "0644"
         content: |
           # Disable host IPv6 on the WAN bridge so Proxmox does not accept ISP Router Advertisements.
@@ -32,7 +32,7 @@
     - name: Reload udev rules
       ansible.builtin.command:
         argv:
-          - "udevadm"
+          - "/usr/bin/udevadm"
           - "control"
           - "--reload-rules"
       changed_when: true

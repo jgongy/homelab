@@ -1,0 +1,15 @@
+---
+- name: Configure Debian and Proxmox VE APT repositories
+  ansible.builtin.import_playbook: apt.yaml
+
+- name: Reconcile Proxmox host packages and CPU microcode
+  ansible.builtin.import_playbook: packages.yaml
+
+- name: Configure Proxmox host OS tuning, NTP, ZFS, and SSH hardening
+  ansible.builtin.import_playbook: system.yaml
+
+- name: Apply laptop-specific power settings on Proxmox laptop host
+  ansible.builtin.import_playbook: laptops.yaml
+
+- name: Disable host IPv6 on Proxmox WAN pass-through bridge
+  ansible.builtin.import_playbook: wan-bridge.yaml

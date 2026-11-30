@@ -1,0 +1,91 @@
+---
+- name: Configure Debian and Proxmox VE APT repositories
+  hosts: nodes
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Configure Debian Trixie main and updates repositories
+      ansible.builtin.deb822_repository:
+        name: "debian"
+        types:
+          - "deb"
+        uris: "http://deb.debian.org/debian"
+        suites:
+          - "trixie"
+          - "trixie-updates"
+        components:
+          - "main"
+          - "contrib"
+          - "non-free-firmware"
+        signed_by: "/usr/share/keyrings/debian-archive-keyring.gpg"
+        state: present
+        enabled: true
+      notify: Update apt cache
+
+    - name: Configure Debian Trixie security repository
+      ansible.builtin.deb822_repository:
+        name: "debian-security"
+        types:
+          - "deb"
+        uris: "http://security.debian.org/debian-security"
+        suites:
+          - "trixie-security"
+        components:
+          - "main"
+          - "contrib"
+          - "non-free-firmware"
+        signed_by: "/usr/share/keyrings/debian-archive-keyring.gpg"
+        state: present
+        enabled: true
+      notify: Update apt cache
+
+    - name: Configure Proxmox VE no-subscription repository
+      ansible.builtin.deb822_repository:
+        name: "pve-install-repo"
+        types:
+          - "deb"
+        uris: "http://download.proxmox.com/debian/pve"
+        suites:
+          - "trixie"
+        components:
+          - "pve-no-subscription"
+        signed_by: "/usr/share/keyrings/proxmox-archive-keyring.gpg"
+        state: present
+        enabled: true
+      notify: Update apt cache
+
+    - name: Ensure Proxmox VE enterprise repository stays disabled
+      ansible.builtin.deb822_repository:
+        name: "pve-enterprise"
+        types:
+          - "deb"
+        uris: "https://enterprise.proxmox.com/debian/pve"
+        suites:
+          - "trixie"
+        components:
+          - "pve-enterprise"
+        signed_by: "/usr/share/keyrings/proxmox-archive-keyring.gpg"
+        state: present
+        enabled: false
+      notify: Update apt cache
+
+    - name: Configure Ceph Squid no-subscription repository
+      ansible.builtin.deb822_repository:
+        name: "ceph"
+        types:
+          - "deb"
+        uris: "http://download.proxmox.com/debian/ceph-squid"
+        suites:
+          - "trixie"
+        components:
+          - "no-subscription"
+        signed_by: "/usr/share/keyrings/proxmox-archive-keyring.gpg"
+        state: present
+        enabled: true
+      notify: Update apt cache
+
+  handlers:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true

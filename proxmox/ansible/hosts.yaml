@@ -1,0 +1,31 @@
+---
+nodes:
+  children:
+    desktops:
+    laptops:
+desktops:
+  hosts:
+    beelink-eq14-1:
+      ansible_host: "10.0.1.201"
+      proxmox_zfs_arc_max_bytes: 1652555776
+    beelink-eq14-2:
+      ansible_host: "10.0.1.202"
+      proxmox_zfs_arc_max_bytes: 1652555776
+    hp-prodesk-600-1:
+      ansible_host: "10.0.1.203"
+      proxmox_zfs_arc_max_bytes: 3353346048
+    hp-prodesk-600-2:
+      ansible_host: "10.0.1.204"
+      proxmox_zfs_arc_max_bytes: 3353346048
+    hp-prodesk-600-3:
+      ansible_host: "10.0.1.205"
+      proxmox_zfs_arc_max_bytes: 3353346048
+laptops:
+  hosts:
+    hp-envy:
+      ansible_host: "10.0.1.206"
+      proxmox_zfs_arc_max_bytes: 608174080
+wan_bridge:
+  hosts:
+    beelink-eq14-1:
+    beelink-eq14-2:

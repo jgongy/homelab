@@ -1,0 +1,26 @@
+---
+- name: Reconcile Proxmox host packages and CPU microcode
+  hosts: nodes
+  become: true
+  gather_facts: true
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Install base Proxmox host packages
+      ansible.builtin.apt:
+        name: "{{ proxmox_base_packages }}"
+        state: present
+
+    - name: Install Intel CPU microcode
+      ansible.builtin.apt:
+        name: "intel-microcode"
+        state: present
+      when: "'Intel' in (ansible_facts['processor'][1] | default(''))"
+
+    - name: Install AMD CPU microcode
+      ansible.builtin.apt:
+        name: "amd64-microcode"
+        state: present
+      when: "'AMD' in (ansible_facts['processor'][1] | default(''))"
