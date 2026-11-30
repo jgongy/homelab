@@ -1,0 +1,186 @@
+---
+- name: Declaratively configure OPNsense Kea DHCPv4 and DHCPv6 general settings via REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt OpenBao AppRole credentials locally
+      ansible.builtin.set_fact:
+        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Reconcile OPNsense Kea general configuration
+      block:
+        - name: Authenticate to OpenBao cluster via AppRole
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ opnsense_openbao_approle.role_id }}"
+              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
+            return_content: true
+          register: opnsense_openbao_login
+          no_log: true
+
+        - name: Read OPNsense iac-admin API credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            return_content: true
+          register: opnsense_iac_secret
+          no_log: true
+
+        - name: Read current OPNsense Kea DHCPv4 general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/kea/dhcpv4/get"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_kea_v4_current
+          no_log: true
+
+        - name: Read current OPNsense Kea DHCPv6 general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/kea/dhcpv6/get"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_kea_v6_current
+          no_log: true
+
+        - name: Extract current OPNsense Kea DHCPv4 and DHCPv6 selections
+          ansible.builtin.set_fact:
+            opnsense_kea_v4_cur: "{{ opnsense_kea_v4_current.json.dhcpv4.general }}"
+            opnsense_kea_v4_cur_interfaces: >-
+              {{
+                opnsense_kea_v4_current.json.dhcpv4.general.interfaces | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | sort | list
+              }}
+            opnsense_kea_v4_cur_socket_type: >-
+              {{
+                opnsense_kea_v4_current.json.dhcpv4.general.dhcp_socket_type | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | first | default('')
+              }}
+            opnsense_kea_v6_cur: "{{ opnsense_kea_v6_current.json.dhcpv6.general }}"
+            opnsense_kea_v6_cur_interfaces: >-
+              {{
+                opnsense_kea_v6_current.json.dhcpv6.general.interfaces | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | sort | list
+              }}
+            opnsense_kea_v6_cur_mac_sources: >-
+              {{
+                opnsense_kea_v6_current.json.dhcpv6.general.mac_sources | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | sort | list
+              }}
+
+        - name: Compute whether OPNsense Kea DHCPv4 or DHCPv6 requires update
+          ansible.builtin.set_fact:
+            opnsense_kea_v4_needs_update: >-
+              {{
+                (opnsense_kea_v4_cur.enabled | default('') | string) != (opnsense_kea_dhcpv4_general.enabled | string)
+                or (opnsense_kea_v4_cur.manual_config | default('') | string) != (opnsense_kea_dhcpv4_general.manual_config | string)
+                or (opnsense_kea_v4_cur.valid_lifetime | default('') | string) != (opnsense_kea_dhcpv4_general.valid_lifetime | string)
+                or (opnsense_kea_v4_cur.fwrules | default('') | string) != (opnsense_kea_dhcpv4_general.fwrules | string)
+                or opnsense_kea_v4_cur_interfaces != (opnsense_kea_dhcpv4_general.interfaces | sort | list)
+                or opnsense_kea_v4_cur_socket_type != (opnsense_kea_dhcpv4_general.dhcp_socket_type | string)
+              }}
+            opnsense_kea_v6_needs_update: >-
+              {{
+                (opnsense_kea_v6_cur.enabled | default('') | string) != (opnsense_kea_dhcpv6_general.enabled | string)
+                or (opnsense_kea_v6_cur.manual_config | default('') | string) != (opnsense_kea_dhcpv6_general.manual_config | string)
+                or (opnsense_kea_v6_cur.valid_lifetime | default('') | string) != (opnsense_kea_dhcpv6_general.valid_lifetime | string)
+                or (opnsense_kea_v6_cur.fwrules | default('') | string) != (opnsense_kea_dhcpv6_general.fwrules | string)
+                or opnsense_kea_v6_cur_interfaces != (opnsense_kea_dhcpv6_general.interfaces | sort | list)
+                or opnsense_kea_v6_cur_mac_sources != (opnsense_kea_dhcpv6_general.mac_sources | sort | list)
+              }}
+
+        - name: Update OPNsense Kea DHCPv4 general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/kea/dhcpv4/set"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              dhcpv4:
+                general:
+                  enabled: "{{ opnsense_kea_dhcpv4_general.enabled }}"
+                  manual_config: "{{ opnsense_kea_dhcpv4_general.manual_config }}"
+                  interfaces: "{{ opnsense_kea_dhcpv4_general.interfaces | join(',') }}"
+                  valid_lifetime: "{{ opnsense_kea_dhcpv4_general.valid_lifetime }}"
+                  fwrules: "{{ opnsense_kea_dhcpv4_general.fwrules }}"
+                  dhcp_socket_type: "{{ opnsense_kea_dhcpv4_general.dhcp_socket_type }}"
+            return_content: true
+          when: opnsense_kea_v4_needs_update | bool
+          register: opnsense_kea_v4_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_kea_v4_set.json.result | default('')) != 'saved'
+
+        - name: Update OPNsense Kea DHCPv6 general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/kea/dhcpv6/set"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              dhcpv6:
+                general:
+                  enabled: "{{ opnsense_kea_dhcpv6_general.enabled }}"
+                  manual_config: "{{ opnsense_kea_dhcpv6_general.manual_config }}"
+                  interfaces: "{{ opnsense_kea_dhcpv6_general.interfaces | join(',') }}"
+                  valid_lifetime: "{{ opnsense_kea_dhcpv6_general.valid_lifetime }}"
+                  mac_sources: "{{ opnsense_kea_dhcpv6_general.mac_sources | join(',') }}"
+                  fwrules: "{{ opnsense_kea_dhcpv6_general.fwrules }}"
+            return_content: true
+          when: opnsense_kea_v6_needs_update | bool
+          register: opnsense_kea_v6_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_kea_v6_set.json.result | default('')) != 'saved'
+
+        - name: Reconfigure OPNsense Kea DHCP service when settings changed
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/kea/service/reconfigure"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          when: (opnsense_kea_v4_needs_update | bool) or (opnsense_kea_v6_needs_update | bool)
+          register: opnsense_kea_reconfigure
+          changed_when: true
+          no_log: true
+          failed_when: ((opnsense_kea_reconfigure.json.status | default('')) | lower) != 'ok'
+      always:
+        - name: Revoke temporary OpenBao token
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 204]
+          when:
+            - opnsense_openbao_login is defined
+            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+          no_log: true

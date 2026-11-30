@@ -1,0 +1,199 @@
+---
+- name: Declaratively configure OPNsense RADVD router advertisements via REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt OpenBao AppRole credentials locally
+      ansible.builtin.set_fact:
+        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Reconcile OPNsense RADVD entries
+      block:
+        - name: Authenticate to OpenBao cluster via AppRole
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ opnsense_openbao_approle.role_id }}"
+              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
+            return_content: true
+          register: opnsense_openbao_login
+          no_log: true
+
+        - name: Read OPNsense iac-admin API credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            return_content: true
+          register: opnsense_iac_secret
+          no_log: true
+
+        - name: Search existing OPNsense RADVD entries
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/radvd/settings/search_entry?rowCount=100"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_radvd_search
+          no_log: true
+
+        - name: Index existing OPNsense RADVD entries by interface
+          ansible.builtin.set_fact:
+            opnsense_radvd_existing: >-
+              {{
+                dict(
+                  (opnsense_radvd_search.json.rows | default([])) | map(attribute='interface')
+                  | zip(opnsense_radvd_search.json.rows | default([]))
+                )
+              }}
+
+        - name: Compute OPNsense RADVD entry add, update, and delete lists
+          ansible.builtin.set_fact:
+            opnsense_radvd_add_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in opnsense_radvd_entries -%}
+              {%- if item.interface not in opnsense_radvd_existing -%}
+              {%- set ns.items = ns.items + [item] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+            opnsense_radvd_update_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in opnsense_radvd_entries -%}
+              {%- if item.interface in opnsense_radvd_existing -%}
+              {%- set cur = opnsense_radvd_existing[item.interface] -%}
+              {%- if (cur.enabled | default('') | string) != (item.enabled | string)
+                  or (cur.mode | default('') | string) != (item.mode | string)
+                  or (cur.dns | default('') | string) != (item.dns | string)
+                  or (cur.MinRtrAdvInterval | default('') | string) != (item.MinRtrAdvInterval | string)
+                  or (cur.MaxRtrAdvInterval | default('') | string) != (item.MaxRtrAdvInterval | string)
+                  or (cur.AdvDefaultPreference | default('') | string) != (item.AdvDefaultPreference | string)
+                  or (cur.AdvCurHopLimit | default('') | string) != (item.AdvCurHopLimit | string) -%}
+              {%- set ns.items = ns.items + [item] -%}
+              {%- endif -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+            opnsense_radvd_delete_list: >-
+              {%- set want_ifs = opnsense_radvd_entries | map(attribute='interface') | list -%}
+              {%- set ns = namespace(items=[]) -%}
+              {%- for row in (opnsense_radvd_search.json.rows | default([])) -%}
+              {%- if row.interface not in want_ifs -%}
+              {%- set ns.items = ns.items + [row] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+
+        - name: Create missing OPNsense RADVD entries
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/radvd/settings/add_entry"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              entries:
+                interface: "{{ item.interface }}"
+                enabled: "{{ item.enabled }}"
+                mode: "{{ item.mode }}"
+                dns: "{{ item.dns }}"
+                MinRtrAdvInterval: "{{ item.MinRtrAdvInterval }}"
+                MaxRtrAdvInterval: "{{ item.MaxRtrAdvInterval }}"
+                AdvDefaultPreference: "{{ item.AdvDefaultPreference }}"
+                AdvCurHopLimit: "{{ item.AdvCurHopLimit }}"
+            return_content: true
+          loop: "{{ opnsense_radvd_add_list }}"
+          loop_control:
+            label: "{{ item.interface }}"
+          register: opnsense_radvd_add
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_radvd_add.json.result | default('')) != 'saved'
+
+        - name: Update drifted OPNsense RADVD entries
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/radvd/settings/set_entry/{{ opnsense_radvd_existing[item.interface].uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              entries:
+                interface: "{{ item.interface }}"
+                enabled: "{{ item.enabled }}"
+                mode: "{{ item.mode }}"
+                dns: "{{ item.dns }}"
+                MinRtrAdvInterval: "{{ item.MinRtrAdvInterval }}"
+                MaxRtrAdvInterval: "{{ item.MaxRtrAdvInterval }}"
+                AdvDefaultPreference: "{{ item.AdvDefaultPreference }}"
+                AdvCurHopLimit: "{{ item.AdvCurHopLimit }}"
+            return_content: true
+          loop: "{{ opnsense_radvd_update_list }}"
+          loop_control:
+            label: "{{ item.interface }}"
+          register: opnsense_radvd_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_radvd_set.json.result | default('')) != 'saved'
+
+        - name: Delete unlisted OPNsense RADVD entries
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/radvd/settings/del_entry/{{ item.uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          loop: "{{ opnsense_radvd_delete_list }}"
+          loop_control:
+            label: "{{ item.interface }}"
+          register: opnsense_radvd_del
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_radvd_del.json.result | default('')) != 'deleted'
+
+        - name: Reconfigure OPNsense RADVD service when entries changed
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/radvd/service/reconfigure"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          when: >-
+            (opnsense_radvd_add_list | length) > 0
+            or (opnsense_radvd_update_list | length) > 0
+            or (opnsense_radvd_delete_list | length) > 0
+          register: opnsense_radvd_reconfigure
+          changed_when: true
+          no_log: true
+          failed_when: ((opnsense_radvd_reconfigure.json.status | default('')) | lower) != 'ok'
+      always:
+        - name: Revoke temporary OpenBao token
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 204]
+          when:
+            - opnsense_openbao_login is defined
+            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+          no_log: true

@@ -4,3 +4,15 @@
 
 - name: Reconcile OPNsense plugins
   ansible.builtin.import_playbook: opnsense/plugins.yaml
+
+- name: Configure OPNsense Kea DHCP general settings
+  ansible.builtin.import_playbook: opnsense/kea.yaml
+
+- name: Configure OPNsense RADVD router advertisements
+  ansible.builtin.import_playbook: opnsense/radvd.yaml
+
+- name: Configure OPNsense UDP Broadcast Relay
+  ansible.builtin.import_playbook: opnsense/udpbroadcastrelay.yaml
+
+- name: Configure OPNsense CrowdSec general settings
+  ansible.builtin.import_playbook: opnsense/crowdsec.yaml

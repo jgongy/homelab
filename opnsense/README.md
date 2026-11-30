@@ -4,15 +4,22 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
 
 ## Architecture & Workflow Split
 
-- **`opnsense/ansible/`** manages OPNsense service accounts and installed plugins via the OPNsense REST API (`bootstrap.yaml` imports both sub-playbooks):
+- **`opnsense/ansible/`** manages OPNsense service accounts, installed plugins, and core/plugin service settings via the OPNsense REST API (`bootstrap.yaml` imports all six sub-playbooks in dependency order):
   - `opnsense/users.yaml` reconciles `opnsense_managed_users`:
-    - `cert-sync` (scoped to `page-system-certmanager,page-status-services`) for runtime TLS deployment on `cert-sync-00`.
-    - `iac-firewall` (scoped to firewall rules, aliases, categories, and NAT privileges) for declarative OpenTofu firewall management.
+    - `cert-sync` (`page-system-certmanager,page-status-services`) for runtime TLS deployment on `cert-sync-00`.
+    - `iac-firewall` (scoped to firewall rules, aliases, categories, and NAT privileges) for `opnsense/opentofu/firewall/`.
+    - `iac-interfaces` (`page-firewall-virtualipaddress-edit,page-interfaces-vlan-edit`) for `opnsense/opentofu/interfaces/`.
+    - `iac-dhcp` (`page-dhcp-kea-v4,page-dhcp-kea-v6`) for `opnsense/opentofu/dhcp/`.
     - Unlisted users such as `admin` and `iac-admin` are not modified or removed.
-  - `opnsense/plugins.yaml` reconciles installed `os-*` plugins against the `opnsense_plugins` allowlist in `opnsense/vars.yaml` (`os-crowdsec`, `os-frr`, `os-isc-dhcp`, `os-qemu-guest-agent`, `os-udpbroadcastrelay`).
-- **`opnsense/opentofu/firewall/`** declaratively manages OPNsense firewall categories, aliases, per-interface & floating filter rules (`rules/` child module), and port-forward NAT via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-firewall`).
+  - `opnsense/plugins.yaml` reconciles installed `os-*` plugins against the `opnsense_plugins` allowlist in `opnsense/vars.yaml` (`os-crowdsec`, `os-frr`, `os-qemu-guest-agent`, `os-udpbroadcastrelay`).
+  - `opnsense/kea.yaml` configures Kea DHCPv4 and DHCPv6 general settings (`/api/kea/dhcpv4/*`, `/api/kea/dhcpv6/*`).
+  - `opnsense/radvd.yaml` manages Router Advertisement Daemon entries (`/api/radvd/settings/*`).
+  - `opnsense/udpbroadcastrelay.yaml` manages UDP Broadcast Relay instances (`/api/udpbroadcastrelay/settings/*`).
+  - `opnsense/crowdsec.yaml` configures CrowdSec agent, LAPI, and firewall bouncer settings (`/api/crowdsec/general/*`).
+- **`opnsense/opentofu/interfaces/`** declaratively manages VLAN interfaces (`vlans.tf`) and IPv6 ULA IP alias VIPs (`vips.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-interfaces`).
+- **`opnsense/opentofu/dhcp/`** declaratively manages Kea DHCPv4 subnets (`subnets.tf`) and static reservations (`reservations.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-dhcp`).
+- **`opnsense/opentofu/firewall/`** declaratively manages firewall categories, aliases, per-interface & floating filter rules (`rules/` child module), and port-forward NAT via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-firewall`).
 - **`cert-sync/secrets/cert-sync.sops.yaml`** holds the SOPS-encrypted `opnsense_api_key` and `opnsense_api_secret` used at runtime by the `opnsense-sync` service on `cert-sync-00` for automated WebGUI TLS certificate sync.
-- Additional subsystems (network configuration, interfaces, routing) can be added as sibling stacks under `opnsense/opentofu/`.
 
 ---
 
@@ -21,13 +28,15 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
 The OPNsense bootstrap control-plane account (`iac-admin`) was created **manually out-of-band** so OpenBao AppRole automation can authenticate to OPNsense without storing `iac-admin` API credentials in git or SOPS:
 
 1. **OPNsense user**: `iac-admin` was created in **System → Access → Users** with `All pages` (`*`) privileges, a scrambled password, `/sbin/nologin` shell, and an API key pair.
-2. **OpenBao KV v2 secrets**:
-   - `infra/opnsense/iac-admin`: `api_key` and `api_secret` written manually to OpenBao's `infra/` KV v2 engine (`openbao/configuration/cluster.tf`, `vault_mount.infra`) and referenced at API v1 path `infra/data/opnsense/iac-admin` by `opnsense_iac_secret_path` in `opnsense/ansible/opnsense/vars.yaml`.
-   - `infra/opnsense/iac-firewall`: `api_key` and `api_secret` generated via `/api/auth/user/add_api_key/iac-firewall` and stored in OpenBao `infra/` for `opnsense/opentofu/firewall/` (read as an `ephemeral "vault_kv_secret_v2"` resource so credentials are never written to `terraform.tfstate`).
+2. **OpenBao KV v2 secrets** (all read at runtime via `ephemeral "vault_kv_secret_v2"` in OpenTofu or AppRole login in Ansible so credentials are never written to `terraform.tfstate`):
+   - `infra/opnsense/iac-admin`: bootstrap admin credentials used by `opnsense/ansible/`.
+   - `infra/opnsense/iac-interfaces`: API credentials generated for `iac-interfaces` (`opnsense/opentofu/interfaces/`).
+   - `infra/opnsense/iac-dhcp`: API credentials generated for `iac-dhcp` (`opnsense/opentofu/dhcp/`).
+   - `infra/opnsense/iac-firewall`: API credentials generated for `iac-firewall` (`opnsense/opentofu/firewall/`).
 
 ### OpenTofu / Terraform Lifecycle Note
 
-- **Normal `tofu apply` in `openbao/configuration/` will NOT delete or overwrite `infra/data/opnsense/iac-admin`**. OpenTofu manages only the `vault_mount.infra` engine itself, not individual secrets stored inside `infra/`.
+- **Normal `tofu apply` in `openbao/configuration/` will NOT delete or overwrite secrets under `infra/`**. OpenTofu manages only the `vault_mount.infra` engine itself, not individual secrets stored inside `infra/`.
 - **Exception**: Destroying or forcing replacement of `vault_mount.infra` (e.g., running `tofu destroy`, removing `vault_mount.infra`, or changing its `path`/`type`) unmounts `infra/` and permanently wipes all secrets stored in it.
 - Future OPNsense `browningluke/opnsense` OpenTofu configs and `opnsense/ansible/opnsense/users.yaml` will not remove `iac-admin` unless explicitly imported and destroyed.
 
@@ -48,14 +57,15 @@ If OPNsense or OpenBao's `infra/` mount is rebuilt:
 
 ## Usage
 
-### OpenTofu (`opnsense/opentofu/firewall/`)
+### OpenTofu (`opnsense/opentofu/{interfaces,dhcp,firewall}/`)
 
-Run from `/Users/jackie/github/homelab` (uses `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG to read `infra/opnsense/iac-firewall`):
+Run from `/Users/jackie/github/homelab` (uses `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG):
 
 ```bash
-tofu -chdir=opnsense/opentofu/firewall init
-tofu -chdir=opnsense/opentofu/firewall plan
-tofu -chdir=opnsense/opentofu/firewall apply
+for stack in interfaces dhcp firewall; do
+  tofu -chdir="opnsense/opentofu/${stack}" init
+  tofu -chdir="opnsense/opentofu/${stack}" plan
+done
 ```
 
 ### Ansible (`opnsense/ansible/`)
@@ -63,13 +73,17 @@ tofu -chdir=opnsense/opentofu/firewall apply
 Run from `/Users/jackie/github/homelab/opnsense/ansible` (decrypts `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG):
 
 ```bash
-# Reconcile both service users and plugins
+# Reconcile users, plugins, and OPNsense service settings
 /Users/jackie/.venv/ansible/bin/ansible-playbook bootstrap.yaml
 
-# Or run each workflow independently
+# Or run any workflow independently
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/users.yaml
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/plugins.yaml
+/Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/kea.yaml
+/Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/radvd.yaml
+/Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/udpbroadcastrelay.yaml
+/Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/crowdsec.yaml
 
 # Lint
-/Users/jackie/.venv/ansible/bin/ansible-lint --profile production
+PATH="/Users/jackie/.venv/ansible/bin:$PATH" ansible-lint --profile production
 ```

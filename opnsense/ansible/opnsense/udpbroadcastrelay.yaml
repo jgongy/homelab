@@ -1,0 +1,183 @@
+---
+- name: Declaratively configure OPNsense UDP Broadcast Relay via REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt OpenBao AppRole credentials locally
+      ansible.builtin.set_fact:
+        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Reconcile OPNsense UDP Broadcast Relay instances
+      block:
+        - name: Authenticate to OpenBao cluster via AppRole
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ opnsense_openbao_approle.role_id }}"
+              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
+            return_content: true
+          register: opnsense_openbao_login
+          no_log: true
+
+        - name: Read OPNsense iac-admin API credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            return_content: true
+          register: opnsense_iac_secret
+          no_log: true
+
+        - name: Search existing OPNsense UDP Broadcast Relay instances
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/udpbroadcastrelay/settings/search_relay?rowCount=100"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_udpbroadcastrelay_search
+          no_log: true
+
+        - name: Index existing OPNsense UDP Broadcast Relay instances by InstanceID
+          ansible.builtin.set_fact:
+            opnsense_udpbroadcastrelay_existing: >-
+              {%- set ns = namespace(mapped={}) -%}
+              {%- for row in (opnsense_udpbroadcastrelay_search.json.rows | default([])) -%}
+              {%- set _ = ns.mapped.update({(row.InstanceID | string): row}) -%}
+              {%- endfor -%}
+              {{ ns.mapped }}
+
+        - name: Compute OPNsense UDP Broadcast Relay add, update, and delete lists
+          ansible.builtin.set_fact:
+            opnsense_udpbroadcastrelay_add_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in opnsense_udpbroadcastrelay_relays -%}
+              {%- if (item.InstanceID | string) not in opnsense_udpbroadcastrelay_existing -%}
+              {%- set ns.items = ns.items + [item] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+            opnsense_udpbroadcastrelay_update_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in opnsense_udpbroadcastrelay_relays -%}
+              {%- if (item.InstanceID | string) in opnsense_udpbroadcastrelay_existing -%}
+              {%- set cur = opnsense_udpbroadcastrelay_existing[item.InstanceID | string] -%}
+              {%- set cur_ifaces = (cur.interfaces | default('')).split(',') | reject('equalto', '') | sort | list -%}
+              {%- set cur_mcast = (cur.multicastaddress | default('')).split(',') | reject('equalto', '') | sort | list -%}
+              {%- if (cur.enabled | default('') | string) != (item.enabled | string)
+                  or (cur.description | default('') | string) != (item.description | string)
+                  or (cur.listenport | default('') | string) != (item.listenport | string)
+                  or (cur.sourceaddress | default('') | string) != (item.sourceaddress | string)
+                  or (cur.RevertTTL | default('') | string) != (item.RevertTTL | string)
+                  or cur_ifaces != (item.interfaces | sort | list)
+                  or cur_mcast != (item.multicastaddress | sort | list) -%}
+              {%- set ns.items = ns.items + [item] -%}
+              {%- endif -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+            opnsense_udpbroadcastrelay_delete_list: >-
+              {%- set want_ids = opnsense_udpbroadcastrelay_relays | map(attribute='InstanceID') | map('string') | list -%}
+              {%- set ns = namespace(items=[]) -%}
+              {%- for row in (opnsense_udpbroadcastrelay_search.json.rows | default([])) -%}
+              {%- if (row.InstanceID | string) not in want_ids -%}
+              {%- set ns.items = ns.items + [row] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+
+        # SettingsController add/set/del_relay call ServiceController::reloadAction() internally
+        # and return {"result": "OK", "function": "reload"}, so no separate reload task is needed.
+        - name: Create missing OPNsense UDP Broadcast Relay instances
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/udpbroadcastrelay/settings/add_relay"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              udpbroadcastrelay:
+                enabled: "{{ item.enabled }}"
+                interfaces: "{{ item.interfaces | join(',') }}"
+                multicastaddress: "{{ item.multicastaddress | join(',') }}"
+                sourceaddress: "{{ item.sourceaddress }}"
+                listenport: "{{ item.listenport }}"
+                InstanceID: "{{ item.InstanceID }}"
+                RevertTTL: "{{ item.RevertTTL }}"
+                description: "{{ item.description }}"
+            return_content: true
+          loop: "{{ opnsense_udpbroadcastrelay_add_list }}"
+          loop_control:
+            label: "{{ item.description }}"
+          register: opnsense_udpbroadcastrelay_add
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_udpbroadcastrelay_add.json.result | default('')) != 'OK'
+
+        - name: Update drifted OPNsense UDP Broadcast Relay instances
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/udpbroadcastrelay/settings/set_relay/{{ opnsense_udpbroadcastrelay_existing[item.InstanceID | string].uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              udpbroadcastrelay:
+                enabled: "{{ item.enabled }}"
+                interfaces: "{{ item.interfaces | join(',') }}"
+                multicastaddress: "{{ item.multicastaddress | join(',') }}"
+                sourceaddress: "{{ item.sourceaddress }}"
+                listenport: "{{ item.listenport }}"
+                InstanceID: "{{ item.InstanceID }}"
+                RevertTTL: "{{ item.RevertTTL }}"
+                description: "{{ item.description }}"
+            return_content: true
+          loop: "{{ opnsense_udpbroadcastrelay_update_list }}"
+          loop_control:
+            label: "{{ item.description }}"
+          register: opnsense_udpbroadcastrelay_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_udpbroadcastrelay_set.json.result | default('')) != 'OK'
+
+        - name: Delete unlisted OPNsense UDP Broadcast Relay instances
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/udpbroadcastrelay/settings/del_relay/{{ item.uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          loop: "{{ opnsense_udpbroadcastrelay_delete_list }}"
+          loop_control:
+            label: "{{ item.description | default(item.uuid) }}"
+          register: opnsense_udpbroadcastrelay_del
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_udpbroadcastrelay_del.json.result | default('')) != 'OK'
+      always:
+        - name: Revoke temporary OpenBao token
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 204]
+          when:
+            - opnsense_openbao_login is defined
+            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+          no_log: true
