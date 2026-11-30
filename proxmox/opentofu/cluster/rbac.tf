@@ -83,6 +83,7 @@ resource "proxmox_virtual_environment_role" "omni" {
     "Datastore.AllocateSpace",
     "Datastore.AllocateTemplate",
     "Datastore.Audit",
+    "Pool.Allocate",
     "SDN.Use",
     "Sys.AccessNetwork",
     "Sys.Audit",
@@ -130,5 +131,64 @@ resource "proxmox_acl" "admin_user" {
   path      = "/"
   user_id   = proxmox_virtual_environment_user.admin.user_id
   role_id   = "Administrator"
+  propagate = true
+}
+
+resource "proxmox_virtual_environment_role" "proxmox_ccm" {
+  role_id = "ProxmoxCCM"
+  privileges = [
+    "Sys.Audit",
+    "VM.Audit",
+  ]
+}
+
+resource "proxmox_virtual_environment_role" "proxmox_csi" {
+  role_id = "ProxmoxCSI"
+  privileges = [
+    "Datastore.Allocate",
+    "Datastore.AllocateSpace",
+    "Datastore.Audit",
+    "VM.Audit",
+    "VM.Config.Disk",
+  ]
+}
+
+resource "proxmox_virtual_environment_user" "kubernetes_ccm" {
+  user_id = "kubernetes-ccm@pve"
+  enabled = true
+  comment = "Kubernetes Proxmox Cloud Controller Manager"
+}
+
+resource "proxmox_virtual_environment_user" "kubernetes_csi" {
+  user_id = "kubernetes-csi@pve"
+  enabled = true
+  comment = "Kubernetes Proxmox CSI Plugin"
+}
+
+resource "proxmox_acl" "kubernetes_ccm_user" {
+  path      = "/"
+  user_id   = proxmox_virtual_environment_user.kubernetes_ccm.user_id
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_ccm_token" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_user" {
+  path      = "/"
+  user_id   = proxmox_virtual_environment_user.kubernetes_csi.user_id
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_token" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
   propagate = true
 }
