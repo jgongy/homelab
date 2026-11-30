@@ -243,30 +243,3 @@ resource "opnsense_firewall_filter" "casting_airplay_tcp_ephemeral" {
     }
   }
 }
-
-resource "opnsense_firewall_filter" "ruckus_traffic_test" {
-  enabled     = false
-  sequence    = 1946
-  description = "Ruckus Traffic Test"
-
-  interface = {
-    interface = []
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.aliases.ruckus_aps
-    }
-
-    destination = {
-      net = var.interfaces.primary
-    }
-  }
-}

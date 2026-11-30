@@ -5,6 +5,21 @@ includes:
   dns:
     taskfile: ./technitium/dns/Taskfile.yml
     dir: ./technitium/dns
+  opnsense:
+    taskfile: ./opnsense/Taskfile.yml
+    dir: ./opnsense
+  proxmox:
+    taskfile: ./proxmox/Taskfile.yml
+    dir: ./proxmox
   technitium:
     taskfile: ./technitium/ansible/Taskfile.yml
     dir: ./technitium/ansible
+
+tasks:
+  lint:
+    desc: Run validation and linters across DNS, Technitium, OPNsense, and Proxmox
+    cmds:
+      - task: dns:validate
+      - task: technitium:lint
+      - task: opnsense:lint
+      - task: proxmox:lint

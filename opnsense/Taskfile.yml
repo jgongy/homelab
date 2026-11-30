@@ -1,0 +1,69 @@
+---
+version: "3"
+
+vars:
+  ANSIBLE_VENV: "{{.HOME}}/.venv/ansible/bin"
+
+tasks:
+  lint:
+    desc: Lint OPNsense Ansible playbooks and check OpenTofu formatting
+    cmds:
+      - task: lint:ansible
+      - task: lint:tofu
+
+  lint:ansible:
+    desc: Lint OPNsense Ansible playbooks
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+
+  lint:tofu:
+    desc: Check OPNsense OpenTofu formatting
+    cmds:
+      - tofu fmt -check -recursive opentofu
+
+  ansible:bootstrap:
+    desc: Run full OPNsense Ansible bootstrap playbook
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook bootstrap.yaml {{.CLI_ARGS}}
+
+  plan:
+    desc: Run OpenTofu plan across all OPNsense stacks
+    cmds:
+      - task: plan:interfaces
+      - task: plan:dhcp
+      - task: plan:firewall
+
+  plan:interfaces:
+    desc: Plan OPNsense VLAN and VIP OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu/interfaces plan -detailed-exitcode {{.CLI_ARGS}}
+
+  plan:dhcp:
+    desc: Plan OPNsense Kea DHCPv4 OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu/dhcp plan -detailed-exitcode {{.CLI_ARGS}}
+
+  plan:firewall:
+    desc: Plan OPNsense firewall OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu/firewall plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:interfaces:
+    desc: Apply OPNsense VLAN and VIP OpenTofu stack
+    prompt: Apply OPNsense interfaces OpenTofu changes?
+    cmds:
+      - tofu -chdir=opentofu/interfaces apply {{.CLI_ARGS}}
+
+  apply:dhcp:
+    desc: Apply OPNsense Kea DHCPv4 OpenTofu stack
+    prompt: Apply OPNsense DHCP OpenTofu changes?
+    cmds:
+      - tofu -chdir=opentofu/dhcp apply {{.CLI_ARGS}}
+
+  apply:firewall:
+    desc: Apply OPNsense firewall OpenTofu stack
+    prompt: Apply OPNsense firewall OpenTofu changes?
+    cmds:
+      - tofu -chdir=opentofu/firewall apply {{.CLI_ARGS}}

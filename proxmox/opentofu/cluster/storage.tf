@@ -1,7 +1,7 @@
 resource "proxmox_storage_directory" "local" {
   id      = "local"
   path    = "/var/lib/vz"
-  content = ["backup", "import", "iso", "vztmpl"]
+  content = ["backup", "import", "iso", "snippets", "vztmpl"]
   shared  = false
 }
 
