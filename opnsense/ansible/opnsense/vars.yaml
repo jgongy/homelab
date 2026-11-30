@@ -35,6 +35,11 @@ opnsense_managed_users:
     disabled: "0"
     shell: ""
     priv: "page-firewall-virtualipaddress-edit,page-interfaces-vlan-edit"
+  - name: "iac-dhcp"
+    descr: "Declarative OpenTofu Kea DHCP management"
+    disabled: "0"
+    shell: ""
+    priv: "page-dhcp-kea-v4,page-dhcp-kea-v6"
 opnsense_plugins:
   - "os-crowdsec"
   - "os-frr"
