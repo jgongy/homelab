@@ -1,0 +1,31 @@
+---
+api.kube-internal:
+  - type: A
+    value: 10.0.22.11
+  - type: AAAA
+    value: fd0d:5283:9200:c100::11
+controller-00.kube-internal:
+  - type: A
+    value: 10.0.22.11
+  - type: AAAA
+    value: fd0d:5283:9200:c100::11
+omni:
+  - type: A
+    value: 10.0.14.80
+  - type: AAAA
+    value: fd0d:5283:9200:a000::80
+worker-00.kube-internal:
+  - type: A
+    value: 10.0.23.11
+  - type: AAAA
+    value: fd0d:5283:9200:c101::11
+worker-01.kube-internal:
+  - type: A
+    value: 10.0.23.12
+  - type: AAAA
+    value: fd0d:5283:9200:c101::12
+worker-02.kube-internal:
+  - type: A
+    value: 10.0.23.13
+  - type: AAAA
+    value: fd0d:5283:9200:c101::13

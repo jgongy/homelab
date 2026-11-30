@@ -1,0 +1,10 @@
+---
+'11':
+  type: PTR
+  value: worker-00.kube-internal.talos.internal.jackie.gg.
+'12':
+  type: PTR
+  value: worker-01.kube-internal.talos.internal.jackie.gg.
+'13':
+  type: PTR
+  value: worker-02.kube-internal.talos.internal.jackie.gg.
