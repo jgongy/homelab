@@ -1,15 +1,3 @@
-variable "proxmox" {
-  type = object({
-    name         = string
-    cluster_name = string
-    endpoint     = string
-    insecure     = bool
-    username     = string
-    api_token    = string
-  })
-  sensitive = true
-}
-
 variable "talos_cluster_config" {
   description = "Cluster configuration"
   type = object({

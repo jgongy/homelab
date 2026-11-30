@@ -8,17 +8,7 @@ tasks:
   lint:
     desc: Run ansible-lint on Technitium configuration and Molecule playbooks
     cmds:
-      - >-
-        PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint
-        bootstrap.yaml
-        technitium/bootstrap.yaml
-        technitium/install.yaml
-        technitium/technitium.yaml
-        technitium/vars.yaml
-        technitium/configure.yaml
-        molecule/default/prepare.yml
-        molecule/default/verify.yml
-        molecule/default/cleanup.yml
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
 
   configure:
     desc: Run Technitium API configuration play (octodns user/tokens, blocklist, Query Logs app)

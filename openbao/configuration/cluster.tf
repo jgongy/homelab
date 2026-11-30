@@ -126,25 +126,6 @@ resource "vault_pki_secret_backend_role" "openbao_self" {
   ou                 = ["Homelab CA"]
 }
 
-resource "vault_pki_secret_backend_role" "cert_manager" {
-  backend            = vault_mount.pki_tls.path
-  name               = "cert-manager"
-  allowed_domains    = ["internal.jackie.gg"]
-  allow_subdomains   = true
-  allow_bare_domains = true
-  server_flag        = true
-  client_flag        = false
-  max_ttl            = "7776000"
-  ttl                = "2592000"
-  key_type           = "ec"
-  key_bits           = 256
-  country            = ["US"]
-  province           = ["NY"]
-  locality           = ["NY"]
-  organization       = ["Homelab"]
-  ou                 = ["Homelab CA"]
-}
-
 # Client mTLS PKI intermediate CA mount and issuance roles.
 resource "vault_mount" "pki_mtls" {
   path                  = "pki-mtls"

@@ -8,19 +8,27 @@ terraform {
       source  = "bpg/proxmox"
       version = "0.70.1"
     }
+    sops = {
+      source  = "carlpett/sops"
+      version = "~> 1.4"
+    }
   }
 }
 
+provider "sops" {}
+
+data "sops_file" "proxmox" {
+  source_file = "${path.module}/../../proxmox.sops.yaml"
+}
+
 provider "proxmox" {
-  endpoint = var.proxmox.endpoint
-  api_token = var.proxmox.api_token
-  insecure = var.proxmox.insecure
+  endpoint  = data.sops_file.proxmox.data["endpoint"]
+  api_token = data.sops_file.proxmox.data["api_token"]
+  insecure  = tobool(data.sops_file.proxmox.data["insecure"])
 
   ssh {
-    # TODO: Investigate whether private_key is necessary and agent can be set to true
-    # agent    = true
-    agent    = false
+    agent       = false
     private_key = file("~/.ssh/id_rsa")
-    username = var.proxmox.username
+    username    = data.sops_file.proxmox.data["username"]
   }
 }

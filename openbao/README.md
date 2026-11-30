@@ -34,7 +34,7 @@ Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openba
 
 ## 3. Day-1 Configuration & Web UI TOTP Self-Enrollment (OpenTofu)
 
-Step 1 applies policies, KV v2 (`kube-dmz/`, `kube-internal/`), PKI CRL/URL config + roles (`openbao-self`, `cert-manager`), Userpass mounts + `admin` users (from SOPS-encrypted `openbao/secrets.sops.yaml`), Identity groups, login rate limits, and the TOTP MFA method:
+Step 1 applies policies, KV v2 (`kube-dmz/`, `kube-internal/`), PKI CRL/URL config + role (`openbao-self`), Userpass mounts + `admin` users (from SOPS-encrypted `openbao/secrets.sops.yaml`), Identity groups, login rate limits, and the TOTP MFA method:
 
 ```bash
 tofu -chdir=openbao/configuration init
