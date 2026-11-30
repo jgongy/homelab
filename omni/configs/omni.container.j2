@@ -1,0 +1,24 @@
+[Unit]
+Description=Sidero Omni Talos and Kubernetes control plane
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image={{ omni_image }}
+Exec=--config-path=/config.yaml
+Network=host
+AddCapability=NET_ADMIN
+AddDevice=/dev/net/tun
+EnvironmentFile=/etc/omni/omni.env
+Volume=/etc/omni/config.yaml:/config.yaml:ro
+Volume=/etc/omni/omni.asc:/omni.asc:ro
+Volume=/var/lib/omni/tls:/tls:ro
+Volume=/var/lib/omni/data:/_out:rw
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,3 @@
+---
+- name: Deploy Sidero Omni control plane and infrastructure provider
+  ansible.builtin.import_playbook: install.yaml

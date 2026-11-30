@@ -1,0 +1,56 @@
+---
+omni_version: "1.14.1"
+omni_image: "ghcr.io/siderolabs/omni:v{{ omni_version }}"
+omni_proxmox_provider_image: "ghcr.io/siderolabs/omni-infra-provider-proxmox:v0.4.0"
+omni_omnictl_url: "https://github.com/siderolabs/omni/releases/download/v{{ omni_version }}/omnictl-linux-amd64"
+omni_omnictl_sha256: "9ca176d8e0330d0041e8fdb4ef55f5d1bdf6ed8b850c0decc319567c1d0a38b3"
+
+omni_account_id: "d5bc9211-fa8e-4f36-a11e-66f759cc5532"
+omni_account_name: "homelab"
+omni_eula_name: "Homelab Admin"
+omni_eula_email: "admin@internal.jackie.gg"
+
+omni_domain: "omni.talos.internal.jackie.gg"
+omni_wireguard_advertised_endpoint: "10.0.14.80:50180"
+omni_oidc_provider_url: "https://openbao.internal.jackie.gg/v1/identity/oidc/provider/homelab"
+omni_proxmox_api_url: "https://proxmox.internal.jackie.gg/api2/json"
+
+omni_tls_user: "omni-tls"
+omni_config_dir: "/etc/omni"
+omni_bao_state_dir: "{{ omni_config_dir }}/openbao-agent"
+omni_state_dir: "/var/lib/omni"
+omni_tls_dir: "{{ omni_state_dir }}/tls"
+omni_data_dir: "{{ omni_state_dir }}/data"
+
+omni_openbao_url: "https://openbao.internal.jackie.gg"
+omni_openbao_mtls_url: "https://mtls.openbao.internal.jackie.gg"
+omni_openbao_kv_mount: "infra"
+omni_openbao_oidc_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/oidc"
+omni_openbao_proxmox_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/proxmox"
+omni_openbao_etcd_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/etcd"
+omni_openbao_sa_kv_prefix: "omni/sa"
+
+omni_key_rotator_pki_role: "bao-client-omni-key-rotator"
+omni_key_rotator_auth_role: "omni-key-rotator"
+omni_key_rotator_common_name: "key-rotator.omni.talos.internal.jackie.gg"
+omni_key_rotator_cert_path: "{{ omni_config_dir }}/key-rotator-client.pem"
+omni_key_rotator_cert_ttl: "720h"
+omni_key_rotator_cert_renew_before_seconds: 1296000
+
+omni_bootstrap_sa_name: "bootstrap-admin"
+omni_key_rotator_sa_name: "key-rotator"
+omni_key_rotator_sa_ttl_hours: 336
+omni_key_rotator_sa_renew_before_hours: 168
+
+omni_proxmox_provider_name: "proxmox"
+omni_proxmox_provider_sa_ttl_hours: 720
+omni_proxmox_provider_sa_renew_before_hours: 360
+
+omni_managed_service_accounts:
+  - name: "ansible"
+    role: "Operator"
+    ttl_hours: 24
+    renew_before_hours: 12
+
+omni_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
+omni_openbao_approle_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath }}"

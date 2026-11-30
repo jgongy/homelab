@@ -1,0 +1,6 @@
+[Unit]
+Description=Reload Sidero Omni after TLS certificate renewal
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-restart omni.service

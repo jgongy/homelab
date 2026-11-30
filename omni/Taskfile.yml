@@ -1,0 +1,48 @@
+---
+version: "3"
+
+vars:
+  ANSIBLE_VENV: "{{.HOME}}/.venv/ansible/bin"
+
+tasks:
+  lint:
+    desc: Lint Omni OpenTofu, Ansible, and Python helper scripts
+    cmds:
+      - tofu -chdir=opentofu fmt -check
+      - tofu -chdir=opentofu validate
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' configs/omni-key-renew.py scripts/omnictl-openbao.py
+
+  ctl:
+    desc: Run omnictl authenticated via OpenBao infra/omni/sa/ansible
+    cmds:
+      - ./scripts/omnictl-openbao.py {{.CLI_ARGS}}
+
+  vm:plan:
+    desc: Plan Omni Proxmox VM changes with OpenTofu
+    cmds:
+      - tofu -chdir=opentofu plan {{.CLI_ARGS}}
+
+  vm:apply:
+    desc: Provision Omni Proxmox VM with OpenTofu
+    cmds:
+      - tofu -chdir=opentofu apply -auto-approve {{.CLI_ARGS}}
+
+  bootstrap:
+    desc: Run full Omni Ansible bootstrap (OS prerequisites, OpenBao Agent, Omni, Proxmox provider)
+    cmds:
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
+
+  deploy:
+    desc: Run Omni service playbook (OpenBao Agent, Omni, Proxmox provider)
+    cmds:
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml omni/bootstrap.yaml {{.CLI_ARGS}}
+
+  up:
+    desc: Stand up Omni from scratch (OpenBao, CertMate, DNS, VM, Omni, Proxmox provider)
+    cmds:
+      - tofu -chdir=../openbao/configuration apply -var="enable_userpass_mfa=true" -auto-approve
+      - cd ../certmate/ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml certmate/configure.yaml
+      - cd ../technitium/dns && uv run octodns-validate --config-file=config.yaml && sops exec-env secrets.sops.yaml 'uv run octodns-sync --config-file=config.yaml --doit'
+      - task: vm:apply
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ANSIBLE_SSH_COMMON_ARGS="-o UserKnownHostsFile=/dev/null" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}

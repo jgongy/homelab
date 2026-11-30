@@ -33,3 +33,8 @@ output "omni_oidc_client_secret" {
   value       = vault_identity_oidc_client.omni.client_secret
   sensitive   = true
 }
+
+output "omni_sa_approle_role_ids" {
+  description = "Scoped OpenBao AppRole role IDs for Omni automation service accounts."
+  value       = { for name, role in vault_approle_auth_backend_role.omni_sa : name => role.role_id }
+}

@@ -1,0 +1,33 @@
+{{
+  {
+    "omni": {
+      "endpoint": "https://" ~ omni_domain,
+      "omnictl_bin": "/usr/local/bin/omnictl"
+    },
+    "openbao": {
+      "mtls_url": omni_openbao_mtls_url,
+      "auth_role": omni_key_rotator_auth_role,
+      "pki_role": omni_key_rotator_pki_role,
+      "common_name": omni_key_rotator_common_name,
+      "cert_path": omni_key_rotator_cert_path,
+      "cert_ttl": omni_key_rotator_cert_ttl,
+      "cert_renew_before_seconds": omni_key_rotator_cert_renew_before_seconds | int,
+      "kv_mount": omni_openbao_kv_mount,
+      "sa_kv_prefix": omni_openbao_sa_kv_prefix
+    },
+    "key_rotator": {
+      "name": omni_key_rotator_sa_name,
+      "env_path": omni_config_dir ~ "/key-rotator.env",
+      "ttl_hours": omni_key_rotator_sa_ttl_hours | int,
+      "renew_before_hours": omni_key_rotator_sa_renew_before_hours | int
+    },
+    "infra_provider": {
+      "name": omni_proxmox_provider_name,
+      "env_path": omni_config_dir ~ "/proxmox-provider.env",
+      "service": "omni-infra-provider-proxmox.service",
+      "ttl_hours": omni_proxmox_provider_sa_ttl_hours | int,
+      "renew_before_hours": omni_proxmox_provider_sa_renew_before_hours | int
+    },
+    "managed_service_accounts": omni_managed_service_accounts
+  } | to_nice_json
+}}

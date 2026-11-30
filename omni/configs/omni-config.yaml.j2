@@ -1,0 +1,69 @@
+trustedRootsFile: "/etc/ssl/certs/ca-certificates.crt"
+
+account:
+  id: "{{ omni_account_id }}"
+  name: "{{ omni_account_name }}"
+
+eulaAccept:
+  name: "{{ omni_eula_name }}"
+  email: "{{ omni_eula_email }}"
+
+services:
+  api:
+    endpoint: "[::]:443"
+    advertisedURL: "https://{{ omni_domain }}/"
+    certFile: "/tls/fullchain.pem"
+    keyFile: "/tls/privkey.pem"
+  machineAPI:
+    endpoint: "[::]:8090"
+    advertisedURL: "https://{{ omni_domain }}:8090/"
+    certFile: "/tls/fullchain.pem"
+    keyFile: "/tls/privkey.pem"
+  kubernetesProxy:
+    endpoint: "[::]:8100"
+    advertisedURL: "https://{{ omni_domain }}:8100/"
+    certFile: "/tls/fullchain.pem"
+    keyFile: "/tls/privkey.pem"
+  siderolink:
+    wireGuard:
+      endpoint: "0.0.0.0:50180"
+      advertisedEndpoint: "{{ omni_wireguard_advertised_endpoint }}"
+    eventSinkPort: 8091
+    logServerPort: 8092
+  embeddedDiscoveryService:
+    enabled: true
+    port: 8093
+    snapshotsEnabled: true
+
+auth:
+  initialUsers:
+    - "{{ omni_eula_email }}"
+  oidc:
+    enabled: true
+    providerURL: "{{ omni_oidc_provider_url }}"
+    clientID: "{{ omni_oidc_client_id }}"
+    scopes:
+      - openid
+      - profile
+      - email
+      - groups
+    allowUnverifiedEmail: false
+    autoCreateUsers: true
+{% if omni_bootstrap_initial_sa | default(false) %}
+  initialServiceAccount:
+    enabled: true
+    role: "Admin"
+    name: "{{ omni_bootstrap_sa_name }}"
+    keyPath: "/_out/bootstrap/bootstrap-sa.key"
+    lifetime: "5m"
+{% endif %}
+
+storage:
+  sqlite:
+    path: "/_out/secondary-storage/sqlite.db"
+  default:
+    kind: "etcd"
+    etcd:
+      embedded: true
+      embeddedDBPath: "/_out/etcd/"
+      privateKeySource: "file:///omni.asc"

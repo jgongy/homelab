@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch Sidero Omni TLS certificate for renewal
+
+[Path]
+PathChanged=/var/lib/omni/tls/fullchain.pem
+Unit=omni-cert-reload.service
+
+[Install]
+WantedBy=multi-user.target

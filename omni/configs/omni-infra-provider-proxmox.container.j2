@@ -1,0 +1,19 @@
+[Unit]
+Description=Sidero Omni Proxmox infrastructure provider
+Wants=network-online.target
+After=network-online.target omni.service
+
+[Container]
+Image={{ omni_proxmox_provider_image }}
+Exec=--config-file=/config.yaml --omni-api-endpoint=https://{{ omni_domain }}/
+Network=host
+EnvironmentFile=/etc/omni/proxmox-provider.env
+Volume=/etc/omni/proxmox-provider.yaml:/config.yaml:ro
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

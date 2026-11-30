@@ -18,14 +18,16 @@ resource "proxmox_virtual_environment_vm" "this" {
   stop_on_destroy = true
 
   initialization {
-    datastore_id = each.value.datastore
+    datastore_id        = each.value.datastore
+    vendor_data_file_id = each.value.install_guest_agent ? "${each.value.snippets_datastore}:snippets/qemu-guest-agent-vendor.yaml" : null
     ip_config {
       ipv4 {
         address = "${each.value.ip_address}/${each.value.ip_mask}"
         gateway = var.network.gateway
       }
       ipv6 {
-        address = "dhcp"
+        address = each.value.ipv6_address != null ? "${each.value.ipv6_address}/${each.value.ipv6_mask}" : "dhcp"
+        gateway = each.value.ipv6_address != null ? var.network.ipv6_gateway : null
       }
     }
     dynamic "ip_config" {
@@ -80,7 +82,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   dynamic "network_device" {
     for_each = each.value.additional_network_device
     content {
-      bridge = network_device.value.bridge
+      bridge  = network_device.value.bridge
       vlan_id = network_device.value.vlan
     }
   }

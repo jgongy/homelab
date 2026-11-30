@@ -18,3 +18,6 @@ output/
 
 *.swp
 ca.key
+
+__pycache__/
+*.py[cod]

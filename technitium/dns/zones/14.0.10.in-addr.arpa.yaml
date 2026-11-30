@@ -20,3 +20,6 @@
 '25':
   type: PTR
   value: cert-sync.openbao.internal.jackie.gg.
+'80':
+  type: PTR
+  value: omni.talos.internal.jackie.gg.

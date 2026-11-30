@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic Sidero Omni service account key renewal
+
+[Timer]
+OnCalendar=*-*-* 00/4:00:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

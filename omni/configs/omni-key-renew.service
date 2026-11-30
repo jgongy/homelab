@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew Sidero Omni service account keys and key-rotator mTLS certificate
+Wants=network-online.target omni.service
+After=network-online.target omni.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/omni-key-renew
+UMask=0077
+ProtectHome=true
+PrivateTmp=true

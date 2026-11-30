@@ -1,0 +1,5 @@
+---
+omni:
+  hosts:
+    omni-00:
+      ansible_host: 10.0.14.80

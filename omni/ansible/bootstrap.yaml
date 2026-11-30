@@ -1,0 +1,17 @@
+---
+- name: Bootstrap Debian VM prerequisites and internal Root CA
+  hosts: omni
+  gather_facts: true
+  tags:
+    - debian_bootstrap
+
+  vars:
+    internal_root_ca_path: "{{ (inventory_dir ~ '/../../ca-cert/root/ca.crt') | realpath }}"
+
+  tasks:
+    - name: Run shared Debian VM bootstrap tasks
+      ansible.builtin.include_tasks:
+        file: "../../ansible/vm/debian-bootstrap.yaml"
+
+- name: Configure Sidero Omni and Proxmox infrastructure provider
+  ansible.builtin.import_playbook: omni/bootstrap.yaml

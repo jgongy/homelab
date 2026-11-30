@@ -14,12 +14,16 @@ includes:
   technitium:
     taskfile: ./technitium/ansible/Taskfile.yml
     dir: ./technitium/ansible
+  omni:
+    taskfile: ./omni/Taskfile.yml
+    dir: ./omni
 
 tasks:
   lint:
-    desc: Run validation and linters across DNS, Technitium, OPNsense, and Proxmox
+    desc: Run validation and linters across DNS, Technitium, OPNsense, Proxmox, and Omni
     cmds:
       - task: dns:validate
       - task: technitium:lint
       - task: opnsense:lint
       - task: proxmox:lint
+      - task: omni:lint

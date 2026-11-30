@@ -334,6 +334,27 @@ resource "vault_pki_secret_backend_role" "bao_client_omni" {
   ou                 = ["Homelab mTLS"]
 }
 
+resource "vault_pki_secret_backend_role" "bao_client_omni_key_rotator" {
+  backend = vault_mount.pki_mtls.path
+  name    = "bao-client-omni-key-rotator"
+  allowed_domains = [
+    "key-rotator.omni.talos.internal.jackie.gg",
+  ]
+  allow_subdomains   = false
+  allow_bare_domains = true
+  server_flag        = false
+  client_flag        = true
+  max_ttl            = "2592000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab mTLS"]
+}
+
 # Dedicated KV v2 secrets engine for CertMate storage backend.
 resource "vault_mount" "certmate" {
   path        = "certmate"
@@ -512,6 +533,47 @@ resource "vault_policy" "pki_mtls_renew_omni" {
   EOT
 }
 
+resource "vault_policy" "omni_sa_writer" {
+  name = "omni-sa-writer"
+
+  policy = <<-EOT
+    path "infra/data/omni/sa/*" {
+      capabilities = ["create", "update"]
+    }
+
+    path "infra/metadata/omni/sa/*" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_policy" "pki_mtls_renew_omni_key_rotator" {
+  name = "pki-mtls-renew-omni-key-rotator"
+
+  policy = <<-EOT
+    path "pki-mtls/issue/bao-client-omni-key-rotator" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+locals {
+  omni_sa_approle_consumers = toset([
+    "ansible",
+  ])
+}
+
+resource "vault_policy" "omni_sa_reader" {
+  for_each = local.omni_sa_approle_consumers
+  name     = "omni-sa-reader-${each.key}"
+
+  policy = <<-EOT
+    path "infra/data/omni/sa/${each.key}" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
 resource "vault_cert_auth_backend_role" "certmate_cert_writer" {
   backend               = vault_auth_backend.cert.path
   name                  = "certmate-cert-writer"
@@ -621,4 +683,35 @@ resource "vault_cert_auth_backend_role" "omni_cert_reader" {
   ocsp_enabled          = true
   ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
   ocsp_fail_open        = false
+}
+
+resource "vault_cert_auth_backend_role" "omni_key_rotator" {
+  backend     = vault_auth_backend.cert.path
+  name        = "omni-key-rotator"
+  certificate = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names = [
+    "key-rotator.omni.talos.internal.jackie.gg",
+  ]
+  token_bound_cidrs = ["10.0.14.2/32"]
+  token_policies = [
+    vault_policy.omni_sa_writer.name,
+    vault_policy.pki_mtls_renew_omni_key_rotator.name,
+  ]
+  token_ttl             = 600
+  token_max_ttl         = 1800
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
+}
+
+resource "vault_approle_auth_backend_role" "omni_sa" {
+  for_each              = local.omni_sa_approle_consumers
+  backend               = "approle"
+  role_name             = "omni-${each.key}"
+  token_policies        = [vault_policy.omni_sa_reader[each.key].name]
+  token_ttl             = 300
+  token_max_ttl         = 900
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  secret_id_bound_cidrs = ["10.0.14.2/32"]
+  secret_id_ttl         = 0
 }
