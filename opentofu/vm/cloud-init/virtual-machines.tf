@@ -6,6 +6,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   for_each = var.nodes
 
   node_name = each.value.host_node
+  migrate   = each.value.migrate
 
   name        = each.key
   description = each.value.description

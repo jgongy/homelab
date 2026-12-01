@@ -15,6 +15,7 @@ variable "nodes" {
     description = optional(string, "")
     datastore   = string
     vm_id       = number
+    migrate     = optional(bool, false)
 
     cpu_cores = number
     cpu_type  = string
@@ -25,8 +26,8 @@ variable "nodes" {
       floating  = optional(number, 0)
     })
 
-    ip_address   = string
-    ip_mask      = number
+    ip_address          = string
+    ip_mask             = number
     ipv6_address        = optional(string, null)
     ipv6_mask           = optional(number, null)
     mac_address         = optional(string, "")

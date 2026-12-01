@@ -13,21 +13,21 @@ module "debian" {
 
   nodes = {
     "technitium-00" = {
-      host_node    = "beelink-eq14-1"
-      description  = "Technitium Instance"
-      datastore    = "local-zfs"
-      vm_id        = 120
+      host_node   = "beelink-eq14-1"
+      description = "Technitium Instance"
+      datastore   = "local-zfs"
+      vm_id       = 120
 
-      cpu_cores    = 1
-      cpu_type     = "x86-64-v2-AES"
+      cpu_cores = 1
+      cpu_type  = "x86-64-v2-AES"
 
       ram = {
         dedicated = 1536
         floating  = 1536
       }
 
-      ip_address   = "10.0.0.5"
-      ip_mask      = 23
+      ip_address = "10.0.0.5"
+      ip_mask    = 23
 
       display = {
         device = "socket"
@@ -41,21 +41,22 @@ module "debian" {
     }
 
     "technitium-01" = {
-      host_node    = "beelink-eq14-1"
-      description  = "Technitium Instance"
-      datastore    = "local-zfs"
-      vm_id        = 121
+      host_node   = "beelink-eq14-2"
+      description = "Technitium Instance"
+      datastore   = "local-zfs"
+      vm_id       = 121
+      migrate     = true
 
-      cpu_cores    = 1
-      cpu_type     = "x86-64-v2-AES"
+      cpu_cores = 1
+      cpu_type  = "x86-64-v2-AES"
 
       ram = {
         dedicated = 1536
         floating  = 1536
       }
 
-      ip_address   = "10.0.0.6"
-      ip_mask      = 23
+      ip_address = "10.0.0.6"
+      ip_mask    = 23
 
       display = {
         device = "socket"
@@ -70,8 +71,8 @@ module "debian" {
   }
 
   image = {
-    username           = "admin"
-    datastore          = "local"
+    username  = "admin"
+    datastore = "local"
 
     content_type       = "import"
     url                = "https://cloud.debian.org/images/cloud/trixie/20250811-2201/debian-13-genericcloud-amd64-20250811-2201.qcow2"

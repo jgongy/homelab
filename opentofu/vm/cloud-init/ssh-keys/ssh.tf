@@ -15,7 +15,7 @@ locals {
 }
 
 output "parsed_ssh_keys" {
-  value = local.ssh_keys
+  value       = local.ssh_keys
   description = "List of parsed SSH public keys."
 }
 
