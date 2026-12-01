@@ -6,6 +6,7 @@
 
   vars:
     test_root: "/tmp/molecule-openbao"
+    root_passphrase: "molecule-root-passphrase"
     int_passphrase: "molecule-test-passphrase"
 
   tasks:
@@ -87,15 +88,19 @@
         content: "{{ test_gpg_pub_b64.stdout | trim }}\n"
         mode: "0644"
 
-    - name: Generate test Root CA key in memory
+    - name: Generate passphrase-protected test Root CA key in memory
       community.crypto.openssl_privatekey_pipe:
         type: RSA
         size: 2048
+        passphrase: "{{ root_passphrase }}"
+        cipher: auto
       register: test_root_key
+      no_log: true
 
     - name: Generate test Root CA CSR in memory
       community.crypto.openssl_csr_pipe:
         privatekey_content: "{{ test_root_key.privatekey }}"
+        privatekey_passphrase: "{{ root_passphrase }}"
         common_name: "Molecule Test Root CA"
         country_name: "US"
         state_or_province_name: "NY"
@@ -112,21 +117,33 @@
           - "cRLSign"
         key_usage_critical: true
       register: test_root_csr
+      no_log: true
 
     - name: Self-sign test Root CA certificate
       community.crypto.x509_certificate_pipe:
         provider: selfsigned
         csr_content: "{{ test_root_csr.csr }}"
         privatekey_content: "{{ test_root_key.privatekey }}"
+        privatekey_passphrase: "{{ root_passphrase }}"
         selfsigned_not_after: "+30d"
         selfsigned_create_subject_key_identifier: create_if_not_provided
       register: test_root_cert
+      no_log: true
 
     - name: Write test Root CA certificate to fixture directory
       ansible.builtin.copy:
         dest: "{{ test_root }}/ca-cert/root/ca.crt"
         content: "{{ test_root_cert.certificate }}"
         mode: "0644"
+
+    - name: Encrypt test Root CA private key with SOPS
+      community.sops.sops_encrypt:
+        path: "{{ test_root }}/ca-cert/root/ca.sops.key"
+        config_path: "{{ test_root }}/.sops.yaml"
+        content_json:
+          data: "{{ test_root_key.privatekey }}"
+        mode: "0600"
+      no_log: true
 
     - name: Generate passphrase-protected test Intermediate CA key in memory
       community.crypto.openssl_privatekey_pipe:
@@ -166,10 +183,12 @@
         csr_content: "{{ test_int_csr.csr }}"
         ownca_content: "{{ test_root_cert.certificate }}"
         ownca_privatekey_content: "{{ test_root_key.privatekey }}"
+        ownca_privatekey_passphrase: "{{ root_passphrase }}"
         ownca_not_after: "+30d"
         ownca_create_subject_key_identifier: always_create
         ownca_create_authority_key_identifier: true
       register: test_int_cert
+      no_log: true
 
     - name: Write test Intermediate CA certificate to fixture directory
       ansible.builtin.copy:
@@ -186,11 +205,12 @@
         mode: "0600"
       no_log: true
 
-    - name: Encrypt test Intermediate CA passphrase with SOPS
+    - name: Encrypt test CA passphrases with SOPS
       community.sops.sops_encrypt:
         path: "{{ test_root }}/ca-cert/secrets.sops.yaml"
         config_path: "{{ test_root }}/.sops.yaml"
         content_yaml:
+          internal_root_ca_key_passphrase: "{{ root_passphrase }}"
           internal_intermediate_ca_key_passphrase: "{{ int_passphrase }}"
         mode: "0600"
       no_log: true
@@ -220,8 +240,10 @@
             csr_content: "{{ op_tls_csr.csr }}"
             ownca_content: "{{ test_root_cert.certificate }}"
             ownca_privatekey_content: "{{ test_root_key.privatekey }}"
+            ownca_privatekey_passphrase: "{{ root_passphrase }}"
             ownca_not_after: "+30d"
             mode: "0644"
+          no_log: true
 
         - name: Generate cluster TLS key
           community.crypto.openssl_privatekey:
@@ -248,8 +270,10 @@
             csr_content: "{{ cl_tls_csr.csr }}"
             ownca_content: "{{ test_root_cert.certificate }}"
             ownca_privatekey_content: "{{ test_root_key.privatekey }}"
+            ownca_privatekey_passphrase: "{{ root_passphrase }}"
             ownca_not_after: "+30d"
             mode: "0644"
+          no_log: true
 
 - name: Configure container DNS, trusted Root CA, and mock TLS certs
   hosts: openbao

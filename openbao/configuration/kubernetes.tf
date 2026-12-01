@@ -33,7 +33,116 @@ resource "vault_policy" "kube_internal_eso_rotator" {
     path "auth/approle/role/kube-internal-eso-rotator/secret-id" {
       capabilities = ["create", "update"]
     }
+
+    path "auth/approle/role/kube-internal-openbao-autounseal/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-internal-openbao-tls/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-internal-openbao-ca-signer/secret-id" {
+      capabilities = ["create", "update"]
+    }
   EOT
+}
+
+resource "vault_pki_secret_backend_role" "kube_internal_openbao_server" {
+  backend = vault_mount.pki_tls.path
+  name    = "kube-internal-openbao-server"
+  allowed_domains = [
+    "openbao.openbao.svc",
+    "openbao.openbao.svc.cluster.local",
+    "openbao-internal.openbao.svc.cluster.local",
+  ]
+  allow_subdomains   = true
+  allow_bare_domains = true
+  allow_localhost    = true
+  allow_ip_sans      = true
+  server_flag        = true
+  client_flag        = false
+  max_ttl            = "7776000"
+  ttl                = "2592000"
+  key_type           = "ec"
+  key_bits           = 256
+  country            = ["US"]
+  province           = ["NY"]
+  locality           = ["NY"]
+  organization       = ["Homelab"]
+  ou                 = ["Homelab CA"]
+}
+
+resource "vault_policy" "kube_internal_openbao_tls" {
+  name = "kube-internal-openbao-tls"
+
+  policy = <<-EOT
+    path "${vault_mount.pki_tls.path}/issue/${vault_pki_secret_backend_role.kube_internal_openbao_server.name}" {
+      capabilities = ["update"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_internal_openbao_tls" {
+  backend               = "approle"
+  role_name             = "kube-internal-openbao-tls"
+  token_policies        = [vault_policy.kube_internal_openbao_tls.name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  secret_id_bound_cidrs = ["10.0.14.2/32"]
+  secret_id_ttl         = 172800
+}
+
+resource "vault_approle_auth_backend_role" "kube_internal_openbao_autounseal" {
+  backend               = "approle"
+  role_name             = "kube-internal-openbao-autounseal"
+  token_policies        = [vault_policy.kube_internal_autounseal.name]
+  token_ttl             = 3600
+  token_max_ttl         = 86400
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  secret_id_bound_cidrs = ["10.0.14.2/32"]
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_internal_openbao_ca_signer" {
+  name = "kube-internal-openbao-ca-signer"
+
+  policy = <<-EOT
+    path "${vault_mount.pki_kube.path}/root/sign-intermediate" {
+      capabilities        = ["update"]
+      required_parameters = ["csr", "max_path_length", "permitted_dns_domains"]
+      allowed_parameters = {
+        "csr"                   = []
+        "common_name"           = ["kube-internal Workload Intermediate CA"]
+        "format"                = ["pem"]
+        "ttl"                   = ["26280h"]
+        "max_path_length"       = [0, "0"]
+        "permitted_dns_domains" = ["kube.internal.jackie.gg,cluster.local,svc"]
+        "use_csr_values"        = [false, "false"]
+        "country"               = ["US"]
+        "province"              = ["NY"]
+        "locality"              = ["NY"]
+        "organization"          = ["Homelab"]
+        "ou"                    = ["Homelab CA"]
+      }
+    }
+
+    path "${vault_mount.pki_kube.path}/cert/ca_chain" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_internal_openbao_ca_signer" {
+  backend               = "approle"
+  role_name             = "kube-internal-openbao-ca-signer"
+  token_policies        = [vault_policy.kube_internal_openbao_ca_signer.name]
+  token_ttl             = 60
+  token_max_ttl         = 120
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  secret_id_bound_cidrs = ["10.0.14.2/32"]
+  secret_id_ttl         = 172800
 }
 
 resource "vault_approle_auth_backend_role" "kube_internal_proxmox_ccm" {

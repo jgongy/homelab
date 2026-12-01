@@ -17,26 +17,51 @@
   register: pki_ca_text
   changed_when: false
 
-- name: "Assert PKI CA key type, BasicConstraints pathlen:0, KeyUsage, and EKU for {{ pki_verify.path }}"
+- name: "Assert PKI CA key type, BasicConstraints, KeyUsage, EKU, and NameConstraints for {{ pki_verify.path }}"
   ansible.builtin.assert:
     that:
       - "'prime256v1' in pki_ca_text.stdout"
-      - "'CA:TRUE, pathlen:0' in pki_ca_text.stdout"
+      - "('CA:TRUE, pathlen:' ~ (pki_verify.pathlen | default(0))) in pki_ca_text.stdout"
       - "'Digital Signature, Certificate Sign, CRL Sign' in pki_ca_text.stdout"
       - "'Subject Alternative Name' not in pki_ca_text.stdout"
-      - "pki_verify.expected_eku in pki_ca_text.stdout"
-      - "pki_verify.forbidden_eku not in pki_ca_text.stdout"
 
-- name: "Verify OpenBao PKI CA against test Root and Intermediate CA for {{ pki_verify.path }}"
+- name: "Assert expected EKU extensions for {{ pki_verify.path }}"
+  ansible.builtin.assert:
+    that:
+      - "item in pki_ca_text.stdout"
+  loop: "{{ pki_verify.expected_ekus }}"
+
+- name: "Assert forbidden EKU extensions are absent for {{ pki_verify.path }}"
+  ansible.builtin.assert:
+    that:
+      - "item not in pki_ca_text.stdout"
+  loop: "{{ pki_verify.forbidden_ekus }}"
+
+- name: "Assert critical Name Constraints when configured for {{ pki_verify.path }}"
+  when: "(pki_verify.expected_name_constraints | default([])) | length > 0"
+  ansible.builtin.assert:
+    that:
+      - "'X509v3 Name Constraints: critical' in pki_ca_text.stdout"
+      - "item in pki_ca_text.stdout"
+  loop: "{{ pki_verify.expected_name_constraints | default([]) }}"
+
+- name: "Verify OpenBao PKI CA against test CA chain for {{ pki_verify.path }}"
   delegate_to: localhost
   ansible.builtin.command:
-    argv:
-      - openssl
-      - verify
-      - -CAfile
-      - "{{ molecule_ca_cert_dir }}/root/ca.crt"
-      - -untrusted
-      - "{{ molecule_ca_cert_dir }}/intermediate/ca.crt"
+    argv: >-
+      {{
+        [
+          'openssl',
+          'verify',
+          '-CAfile',
+          molecule_ca_cert_dir ~ '/root/ca.crt',
+        ]
+        + (
+          ['-untrusted', molecule_ca_cert_dir ~ '/intermediate/ca.crt']
+          if (pki_verify.parent_ca | default('intermediate')) == 'intermediate'
+          else []
+        )
+      }}
     stdin: "{{ pki_ca_pem.content }}"
   changed_when: false
 
@@ -46,10 +71,10 @@
     return_content: true
   register: pki_ca_chain
 
-- name: "Assert ca_chain contains 3 certificates for {{ pki_verify.path }}"
+- name: "Assert ca_chain contains expected number of certificates for {{ pki_verify.path }}"
   ansible.builtin.assert:
     that:
-      - "(pki_ca_chain.content | regex_findall('BEGIN CERTIFICATE')) | length == 3"
+      - "(pki_ca_chain.content | regex_findall('BEGIN CERTIFICATE')) | length == (pki_verify.expected_chain_len | default(3))"
 
 - name: "Rotate CRL on PKI mount {{ pki_verify.path }}"
   become: true

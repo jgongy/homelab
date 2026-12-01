@@ -18,6 +18,21 @@
         common_name: "OpenBao Cluster Client mTLS Intermediate CA"
         extended_key_usage:
           - "clientAuth"
+      - path: "pki-kube"
+        description: "Kubernetes workload PKI intermediate certificate authority"
+        common_name: "OpenBao Kubernetes Intermediate CA"
+        parent_ca: "root"
+        pathlen: 1
+        validity_days: 1825
+        max_lease_ttl: "43800h"
+        extended_key_usage:
+          - "serverAuth"
+          - "clientAuth"
+        name_constraints_permitted:
+          - "DNS:kube.internal.jackie.gg"
+          - "DNS:kube.dmz.jackie.gg"
+          - "DNS:cluster.local"
+          - "DNS:svc"
     env_vars:
       VAULT_ADDR: "{{ cluster_url }}"
 

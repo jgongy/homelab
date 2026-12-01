@@ -326,16 +326,34 @@
             that:
               - "'pki-tls/' in mount_keys"
               - "'pki-mtls/' in mount_keys"
+              - "'pki-kube/' in mount_keys"
 
         - name: Verify split PKI CA certificates, extensions, chain, and CRL rotation
           ansible.builtin.include_tasks: tasks/verify-pki-mount.yaml
           loop:
             - path: "pki-tls"
-              expected_eku: "TLS Web Server Authentication"
-              forbidden_eku: "TLS Web Client Authentication"
+              expected_ekus:
+                - "TLS Web Server Authentication"
+              forbidden_ekus:
+                - "TLS Web Client Authentication"
             - path: "pki-mtls"
-              expected_eku: "TLS Web Client Authentication"
-              forbidden_eku: "TLS Web Server Authentication"
+              expected_ekus:
+                - "TLS Web Client Authentication"
+              forbidden_ekus:
+                - "TLS Web Server Authentication"
+            - path: "pki-kube"
+              parent_ca: "root"
+              pathlen: 1
+              expected_chain_len: 2
+              expected_ekus:
+                - "TLS Web Server Authentication"
+                - "TLS Web Client Authentication"
+              forbidden_ekus: []
+              expected_name_constraints:
+                - "DNS:kube.internal.jackie.gg"
+                - "DNS:kube.dmz.jackie.gg"
+                - "DNS:cluster.local"
+                - "DNS:svc"
           loop_control:
             loop_var: pki_verify
             label: "{{ pki_verify.path }}"

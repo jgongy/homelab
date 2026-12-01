@@ -30,6 +30,7 @@ path "identity/*" { capabilities = ["create", "read", "update", "delete", "list"
 # Secrets engines.
 path "pki-tls/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
 path "pki-mtls/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+path "pki-kube/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
 path "certmate/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "kube-dmz/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "kube-internal/*" { capabilities = ["create", "read", "update", "delete", "list"] }

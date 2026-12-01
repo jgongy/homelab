@@ -36,7 +36,7 @@
       - /usr/bin/bao
       - secrets
       - tune
-      - "-max-lease-ttl=26280h"
+      - "-max-lease-ttl={{ pki_mount.max_lease_ttl | default('26280h') }}"
       - "{{ pki_mount.path }}"
   environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
   changed_when: false
@@ -86,7 +86,7 @@
         use_common_name_for_san: false
         basic_constraints:
           - "CA:TRUE"
-          - "pathlen:0"
+          - "pathlen:{{ pki_mount.pathlen | default(0) }}"
         basic_constraints_critical: true
         key_usage:
           - "digitalSignature"
@@ -95,6 +95,8 @@
         key_usage_critical: true
         extended_key_usage: "{{ pki_mount.extended_key_usage }}"
         extended_key_usage_critical: false
+        name_constraints_permitted: "{{ pki_mount.name_constraints_permitted | default(omit) }}"
+        name_constraints_critical: "{{ true if (pki_mount.name_constraints_permitted | default([]) | length > 0) else omit }}"
       register: openbao_intermediate_csr
       no_log: true
 
@@ -103,33 +105,39 @@
       community.crypto.x509_certificate_pipe:
         provider: ownca
         csr_content: "{{ openbao_intermediate_csr.csr }}"
-        ownca_content: "{{ lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') }}"
+        ownca_content: "{{ lookup('file', ca_cert_dir ~ '/' ~ parent_ca ~ '/ca.crt') }}"
         ownca_privatekey_content: "{{ lookup('community.sops.sops', ca_key_sops_path, extract='[\"data\"]') }}"
         ownca_privatekey_passphrase: >-
           {{
             lookup(
               'community.sops.sops',
               ca_passphrase_sops_path,
-              extract='["internal_intermediate_ca_key_passphrase"]',
+              extract='["' ~ ca_passphrase_key ~ '"]',
             )
           }}
         ownca_digest: sha512
-        ownca_not_after: "+1095d"
+        ownca_not_after: "+{{ pki_mount.validity_days | default(1095) }}d"
         ownca_create_subject_key_identifier: always_create
         ownca_create_authority_key_identifier: true
       vars:
-        ca_key_sops_path: "{{ ca_cert_dir }}/intermediate/ca.sops.key"
+        parent_ca: "{{ pki_mount.parent_ca | default('intermediate') }}"
+        ca_key_sops_path: "{{ ca_cert_dir }}/{{ parent_ca }}/ca.sops.key"
         ca_passphrase_sops_path: "{{ ca_cert_dir }}/secrets.sops.yaml"
+        ca_passphrase_key: "{{ 'internal_root_ca_key_passphrase' if parent_ca == 'root' else 'internal_intermediate_ca_key_passphrase' }}"
       register: signed_intermediate_cert
       no_log: true
 
     - name: "Build full intermediate CA PEM bundle for {{ pki_mount.path }}"
+      vars:
+        parent_ca: "{{ pki_mount.parent_ca | default('intermediate') }}"
+        ca_chain_certs: >-
+          {{
+            [signed_intermediate_cert.certificate | trim]
+            + ([lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') | trim] if parent_ca == 'intermediate' else [])
+            + [lookup('file', ca_cert_dir ~ '/root/ca.crt') | trim]
+          }}
       ansible.builtin.set_fact:
-        openbao_ca_bundle: |
-          {{ openbao_intermediate_key.privatekey | trim }}
-          {{ signed_intermediate_cert.certificate | trim }}
-          {{ lookup('file', ca_cert_dir ~ '/intermediate/ca.crt') | trim }}
-          {{ lookup('file', ca_cert_dir ~ '/root/ca.crt') | trim }}
+        openbao_ca_bundle: "{{ ([openbao_intermediate_key.privatekey | trim] + ca_chain_certs) | join('\n') ~ '\n' }}"
       no_log: true
 
     - name: "Import signed intermediate CA bundle into {{ pki_mount.path }}"
