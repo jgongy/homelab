@@ -76,6 +76,7 @@ spec:
   bgpInstances:
     - name: kube-internal
       localASN: 64865
+      localPort: 179
       peers:
         - name: opnsense-ipv4
           peerASN: 64864
