@@ -1,0 +1,42 @@
+---
+version: "3"
+
+vars:
+  ANSIBLE_VENV: "{{.HOME}}/.venv/ansible/bin"
+
+tasks:
+  lint:
+    desc: Validate Kubernetes Helm values, helper scripts, and static platform manifests
+    cmds:
+      - helm template cilium cilium --repo https://helm.cilium.io/ --version 1.20.5 --namespace kube-system -f clusters/kube-internal/cilium/values.yaml > /dev/null
+      - helm template external-secrets external-secrets --repo https://charts.external-secrets.io --version 2.15.0 --namespace external-secrets -f clusters/kube-internal/external-secrets/values.yaml > /dev/null
+      - helm template proxmox-ccm oci://ghcr.io/sergelogvinov/charts/proxmox-cloud-controller-manager --version 0.2.32 --namespace kube-system -f clusters/kube-internal/proxmox-ccm/values.yaml > /dev/null
+      - helm template proxmox-csi oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin --version 0.5.17 --namespace csi-proxmox -f clusters/kube-internal/proxmox-csi/values.yaml > /dev/null
+      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' scripts/seed-openbao-approle.py scripts/with-omni-kubeconfig.py
+      - '{{.ANSIBLE_VENV}}/python3 -c ''import pathlib, sys, yaml; [list(yaml.safe_load_all(pathlib.Path(p).read_text())) for p in sys.argv[1:]]'' clusters/kube-internal/cilium/bgp.yaml clusters/kube-internal/external-secrets/rotators.yaml clusters/kube-internal/proxmox-ccm/secrets.yaml clusters/kube-internal/proxmox-csi/secrets.yaml clusters/kube-internal/proxmox-csi/storageclass.yaml'
+
+  kube-internal:seed-openbao:
+    desc: Mint and seed OpenBao AppRole credentials for kube-internal ESO
+    cmds:
+      - ./scripts/with-omni-kubeconfig.py --cluster kube-internal --ttl 1m -- ./scripts/seed-openbao-approle.py --cluster kube-internal
+
+  kube-internal:bootstrap:
+    desc: Install Cilium, BGP, ESO, rotating OpenBao AppRoles, Proxmox CCM, and Proxmox CSI on kube-internal
+    cmds:
+      - ./scripts/with-omni-kubeconfig.py --cluster kube-internal --ttl 5m -- task kube-internal:bootstrap:apply
+
+  kube-internal:bootstrap:apply:
+    cmds:
+      - helm upgrade --install cilium cilium --repo https://helm.cilium.io/ --version 1.20.5 --namespace kube-system -f clusters/kube-internal/cilium/values.yaml --wait
+      - kubectl apply -f clusters/kube-internal/cilium/bgp.yaml
+      - helm upgrade --install external-secrets external-secrets --repo https://charts.external-secrets.io --version 2.15.0 --namespace external-secrets --create-namespace -f clusters/kube-internal/external-secrets/values.yaml --wait
+      - task: kube-internal:seed-openbao
+      - kubectl apply -f clusters/kube-internal/external-secrets/rotators.yaml
+      - kubectl wait --for=condition=Ready externalsecret/rotate-openbao-approle-rotator externalsecret/rotate-openbao-approle-proxmox-ccm externalsecret/rotate-openbao-approle-proxmox-csi -n external-secrets --timeout=120s
+      - kubectl apply -f clusters/kube-internal/proxmox-ccm/secrets.yaml
+      - kubectl wait --for=condition=Ready externalsecret/proxmox-cloud-controller-manager -n kube-system --timeout=120s
+      - helm upgrade --install proxmox-ccm oci://ghcr.io/sergelogvinov/charts/proxmox-cloud-controller-manager --version 0.2.32 --namespace kube-system -f clusters/kube-internal/proxmox-ccm/values.yaml --wait
+      - kubectl apply -f clusters/kube-internal/proxmox-csi/secrets.yaml
+      - kubectl wait --for=condition=Ready externalsecret/proxmox-csi-plugin -n csi-proxmox --timeout=120s
+      - helm upgrade --install proxmox-csi oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin --version 0.5.17 --namespace csi-proxmox -f clusters/kube-internal/proxmox-csi/values.yaml --wait
+      - kubectl apply -f clusters/kube-internal/proxmox-csi/storageclass.yaml

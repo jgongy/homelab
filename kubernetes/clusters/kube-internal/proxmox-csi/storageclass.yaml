@@ -1,0 +1,15 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: proxmox-zfs
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: csi.proxmox.sinextra.dev
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  storage: local-zfs
+  csi.storage.k8s.io/fstype: ext4
+  ssd: "true"
+  cache: none

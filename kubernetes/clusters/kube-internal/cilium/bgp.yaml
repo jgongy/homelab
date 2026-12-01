@@ -1,0 +1,89 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: kube-internal-lb-pool
+spec:
+  blocks:
+    - cidr: 10.16.16.0/26
+    - cidr: fd0d:5283:9200:ca00::/120
+  allowFirstLastIPs: "No"
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: kube-internal-lb-advert
+  labels:
+    bgp: kube-internal-lb
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchExpressions:
+          - key: somekey
+            operator: NotIn
+            values:
+              - never-used-value
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: opnsense-ipv4
+spec:
+  timers:
+    connectRetryTimeSeconds: 15
+    holdTimeSeconds: 90
+    keepAliveTimeSeconds: 30
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 120
+  families:
+    - afi: ipv4
+      safi: unicast
+      advertisements:
+        matchLabels:
+          bgp: kube-internal-lb
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: opnsense-ipv6
+spec:
+  timers:
+    connectRetryTimeSeconds: 15
+    holdTimeSeconds: 90
+    keepAliveTimeSeconds: 30
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 120
+  families:
+    - afi: ipv6
+      safi: unicast
+      advertisements:
+        matchLabels:
+          bgp: kube-internal-lb
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: kube-internal-bgp
+spec:
+  nodeSelector:
+    matchLabels:
+      network.homelab/bgp-speaker: "true"
+  bgpInstances:
+    - name: kube-internal
+      localASN: 64865
+      peers:
+        - name: opnsense-ipv4
+          peerASN: 64864
+          peerAddress: 10.0.23.1
+          peerConfigRef:
+            name: opnsense-ipv4
+        - name: opnsense-ipv6
+          peerASN: 64864
+          peerAddress: fd0d:5283:9200:c101::1
+          peerConfigRef:
+            name: opnsense-ipv6

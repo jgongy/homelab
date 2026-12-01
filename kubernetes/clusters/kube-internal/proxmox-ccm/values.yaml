@@ -1,0 +1,10 @@
+useDaemonSet: true
+dnsPolicy: Default
+existingConfigSecret: proxmox-cloud-controller-manager
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+extraEnvs:
+  - name: KUBERNETES_SERVICE_HOST
+    value: "127.0.0.1"
+  - name: KUBERNETES_SERVICE_PORT
+    value: "7445"

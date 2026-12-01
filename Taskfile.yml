@@ -17,13 +17,17 @@ includes:
   omni:
     taskfile: ./omni/Taskfile.yml
     dir: ./omni
+  kubernetes:
+    taskfile: ./kubernetes/Taskfile.yml
+    dir: ./kubernetes
 
 tasks:
   lint:
-    desc: Run validation and linters across DNS, Technitium, OPNsense, Proxmox, and Omni
+    desc: Run validation and linters across DNS, Technitium, OPNsense, Proxmox, Omni, and Kubernetes
     cmds:
       - task: dns:validate
       - task: technitium:lint
       - task: opnsense:lint
       - task: proxmox:lint
       - task: omni:lint
+      - task: kubernetes:lint

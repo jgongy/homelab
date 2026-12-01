@@ -1,0 +1,178 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-rotate-rotator
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/kube-internal-eso-rotator/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-rotator
+  namespace: external-secrets
+spec:
+  refreshInterval: 24h
+  target:
+    name: openbao-approle-rotator
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-rotate-rotator
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-proxmox-ccm
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/kube-internal-proxmox-ccm/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-proxmox-ccm
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-proxmox-ccm
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-mint-proxmox-ccm
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-proxmox-ccm
+spec:
+  conditions:
+    - namespaces:
+        - kube-system
+  provider:
+    vault:
+      server: https://openbao.internal.jackie.gg
+      path: infra
+      version: v2
+      auth:
+        appRole:
+          path: approle
+          roleRef:
+            name: openbao-approle-proxmox-ccm
+            namespace: external-secrets
+            key: role_id
+          secretRef:
+            name: openbao-approle-proxmox-ccm
+            namespace: external-secrets
+            key: secret_id
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-proxmox-csi
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/kube-internal-proxmox-csi/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-proxmox-csi
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-proxmox-csi
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-mint-proxmox-csi
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-proxmox-csi
+spec:
+  conditions:
+    - namespaces:
+        - csi-proxmox
+  provider:
+    vault:
+      server: https://openbao.internal.jackie.gg
+      path: infra
+      version: v2
+      auth:
+        appRole:
+          path: approle
+          roleRef:
+            name: openbao-approle-proxmox-csi
+            namespace: external-secrets
+            key: role_id
+          secretRef:
+            name: openbao-approle-proxmox-csi
+            namespace: external-secrets
+            key: secret_id
