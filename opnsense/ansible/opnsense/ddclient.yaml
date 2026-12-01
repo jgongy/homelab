@@ -1,0 +1,292 @@
+---
+- name: Declaratively configure OPNsense Dynamic DNS settings via REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt OpenBao AppRole credentials locally
+      ansible.builtin.set_fact:
+        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Reconcile OPNsense Dynamic DNS configuration
+      block:
+        - name: Authenticate to OpenBao cluster via AppRole
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ opnsense_openbao_approle.role_id }}"
+              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
+            return_content: true
+          register: opnsense_openbao_login
+          no_log: true
+
+        - name: Read OPNsense iac-admin API credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            return_content: true
+          register: opnsense_iac_secret
+          no_log: true
+
+        - name: Read Dynamic DNS provider credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_ddclient_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 404]
+            return_content: true
+          register: opnsense_ddclient_secret
+          no_log: true
+
+        - name: Skip Dynamic DNS configuration while OpenBao secret is missing
+          ansible.builtin.debug:
+            msg: >-
+              OpenBao KV v2 secret infra/opnsense/ddclient does not exist yet.
+              Populate api_key and secret_api_key there, then re-run opnsense/ddclient.yaml.
+          when: opnsense_ddclient_secret.status == 404
+
+        - name: Reconcile OPNsense Dynamic DNS general settings and accounts
+          when: opnsense_ddclient_secret.status == 200
+          vars:
+            ddclient_api_key: "{{ opnsense_ddclient_secret.json.data.data.api_key }}"
+            ddclient_secret_api_key: "{{ opnsense_ddclient_secret.json.data.data.secret_api_key }}"
+          block:
+            - name: Read current OPNsense Dynamic DNS general settings
+              ansible.builtin.uri:
+                url: "{{ opnsense_url }}/api/dyndns/settings/get"
+                method: GET
+                url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+                url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+                force_basic_auth: true
+                return_content: true
+              register: opnsense_ddclient_current
+              no_log: true
+
+            - name: Extract current OPNsense Dynamic DNS general settings
+              ansible.builtin.set_fact:
+                opnsense_ddclient_cur: "{{ opnsense_ddclient_current.json.ddclient.general }}"
+                opnsense_ddclient_cur_backend: >-
+                  {{
+                    opnsense_ddclient_current.json.ddclient.general.backend | dict2items
+                    | selectattr('value.selected', 'equalto', 1)
+                    | map(attribute='key') | first | default('')
+                  }}
+
+            - name: Compute whether OPNsense Dynamic DNS general settings require update
+              ansible.builtin.set_fact:
+                opnsense_ddclient_general_needs_update: >-
+                  {{
+                    (opnsense_ddclient_cur.enabled | default('') | string) != (opnsense_ddclient_general.enabled | string)
+                    or (opnsense_ddclient_cur.verbose | default('') | string) != (opnsense_ddclient_general.verbose | string)
+                    or (opnsense_ddclient_cur.allowipv6 | default('') | string) != (opnsense_ddclient_general.allowipv6 | string)
+                    or (opnsense_ddclient_cur.daemon_delay | default('') | string) != (opnsense_ddclient_general.daemon_delay | string)
+                    or opnsense_ddclient_cur_backend != (opnsense_ddclient_general.backend | string)
+                  }}
+
+            - name: Update OPNsense Dynamic DNS general settings
+              ansible.builtin.uri:
+                url: "{{ opnsense_url }}/api/dyndns/settings/set"
+                method: POST
+                url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+                url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+                force_basic_auth: true
+                body_format: json
+                body:
+                  ddclient:
+                    general: "{{ opnsense_ddclient_general }}"
+                return_content: true
+              when: opnsense_ddclient_general_needs_update | bool
+              register: opnsense_ddclient_general_set
+              changed_when: true
+              no_log: true
+              failed_when: (opnsense_ddclient_general_set.json.result | default('')) != 'saved'
+
+            - name: Search existing OPNsense Dynamic DNS accounts
+              ansible.builtin.uri:
+                url: "{{ opnsense_url }}/api/dyndns/accounts/search_item?rowCount=100"
+                method: GET
+                url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+                url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+                force_basic_auth: true
+                return_content: true
+              register: opnsense_ddclient_search
+              no_log: true
+
+            - name: Index existing OPNsense Dynamic DNS accounts by description
+              ansible.builtin.set_fact:
+                opnsense_ddclient_existing: >-
+                  {{
+                    dict(
+                      (opnsense_ddclient_search.json.rows | default([]))
+                      | map(attribute='description')
+                      | zip(opnsense_ddclient_search.json.rows | default([]))
+                    )
+                  }}
+              no_log: true
+
+            - name: Compute OPNsense Dynamic DNS account add, update, and delete lists
+              ansible.builtin.set_fact:
+                opnsense_ddclient_add_list: >-
+                  {%- set ns = namespace(items=[]) -%}
+                  {%- for item in opnsense_ddclient_accounts -%}
+                  {%- if item.description not in opnsense_ddclient_existing -%}
+                  {%- set ns.items = ns.items + [item] -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.items }}
+                opnsense_ddclient_update_list: >-
+                  {%- set ns = namespace(items=[]) -%}
+                  {%- for item in opnsense_ddclient_accounts -%}
+                  {%- if item.description in opnsense_ddclient_existing -%}
+                  {%- set cur = opnsense_ddclient_existing[item.description] -%}
+                  {%- set cur_hosts = (
+                    (cur.hostnames | default('') | string).split(',')
+                    | map('trim') | reject('equalto', '') | sort | join(',')
+                  ) -%}
+                  {%- set want_hosts = (item.hostnames.split(',') | map('trim') | sort | join(',')) -%}
+                  {%- if (cur.enabled | default('') | string) != (item.enabled | string)
+                      or (cur.service | default('') | string) != (item.service | string)
+                      or (cur.zone | default('') | string) != (item.zone | string)
+                      or cur_hosts != want_hosts
+                      or (cur.checkip | default('') | string) != (item.checkip | string)
+                      or (cur.interface | default('') | string) != (item.interface | string)
+                      or (cur.force_ssl | default('') | string) != (item.force_ssl | string)
+                      or (cur.ttl | default('') | string) != (item.ttl | string)
+                      or (cur.username | default('') | string) != (ddclient_api_key | string)
+                      or (cur.password | default('') | string) != (ddclient_secret_api_key | string) -%}
+                  {%- set ns.items = ns.items + [item] -%}
+                  {%- endif -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.items }}
+                opnsense_ddclient_delete_list: >-
+                  {%- set want_descrs = opnsense_ddclient_accounts | map(attribute='description') | list -%}
+                  {%- set ns = namespace(items=[]) -%}
+                  {%- for row in (opnsense_ddclient_search.json.rows | default([])) -%}
+                  {%- if row.description not in want_descrs -%}
+                  {%- set ns.items = ns.items + [row] -%}
+                  {%- endif -%}
+                  {%- endfor -%}
+                  {{ ns.items }}
+              no_log: true
+
+            - name: Create missing OPNsense Dynamic DNS accounts
+              ansible.builtin.uri:
+                url: "{{ opnsense_url }}/api/dyndns/accounts/add_item"
+                method: POST
+                url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+                url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+                force_basic_auth: true
+                body_format: json
+                body:
+                  account:
+                    enabled: "{{ item.enabled }}"
+                    service: "{{ item.service }}"
+                    username: "{{ ddclient_api_key }}"
+                    password: "{{ ddclient_secret_api_key }}"
+                    zone: "{{ item.zone }}"
+                    hostnames: "{{ item.hostnames }}"
+                    checkip: "{{ item.checkip }}"
+                    interface: "{{ item.interface }}"
+                    force_ssl: "{{ item.force_ssl }}"
+                    ttl: "{{ item.ttl }}"
+                    description: "{{ item.description }}"
+                return_content: true
+              loop: "{{ opnsense_ddclient_add_list }}"
+              loop_control:
+                label: "{{ item.description }}"
+              register: opnsense_ddclient_add
+              changed_when: true
+              no_log: true
+              failed_when: (opnsense_ddclient_add.json.result | default('')) != 'saved'
+
+            - name: Update drifted OPNsense Dynamic DNS accounts
+              ansible.builtin.uri:
+                url: >-
+                  {{ opnsense_url }}/api/dyndns/accounts/set_item/{{ opnsense_ddclient_existing[item.description].uuid }}
+                method: POST
+                url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+                url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+                force_basic_auth: true
+                body_format: json
+                body:
+                  account:
+                    enabled: "{{ item.enabled }}"
+                    service: "{{ item.service }}"
+                    username: "{{ ddclient_api_key }}"
+                    password: "{{ ddclient_secret_api_key }}"
+                    zone: "{{ item.zone }}"
+                    hostnames: "{{ item.hostnames }}"
+                    checkip: "{{ item.checkip }}"
+                    interface: "{{ item.interface }}"
+                    force_ssl: "{{ item.force_ssl }}"
+                    ttl: "{{ item.ttl }}"
+                    description: "{{ item.description }}"
+                return_content: true
+              loop: "{{ opnsense_ddclient_update_list }}"
+              loop_control:
+                label: "{{ item.description }}"
+              register: opnsense_ddclient_set
+              changed_when: true
+              no_log: true
+              failed_when: (opnsense_ddclient_set.json.result | default('')) != 'saved'
+
+            - name: Delete unlisted OPNsense Dynamic DNS accounts
+              ansible.builtin.uri:
+                url: "{{ opnsense_url }}/api/dyndns/accounts/del_item/{{ item.uuid }}"
+                method: POST
+                url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+                url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+                force_basic_auth: true
+                body_format: json
+                body: {}
+                return_content: true
+              loop: "{{ opnsense_ddclient_delete_list }}"
+              loop_control:
+                label: "{{ item.description }}"
+              register: opnsense_ddclient_del
+              changed_when: true
+              no_log: true
+              failed_when: (opnsense_ddclient_del.json.result | default('')) != 'deleted'
+
+            - name: Reconfigure OPNsense Dynamic DNS service when settings changed
+              ansible.builtin.uri:
+                url: "{{ opnsense_url }}/api/dyndns/service/reconfigure"
+                method: POST
+                url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+                url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+                force_basic_auth: true
+                body_format: json
+                body: {}
+                return_content: true
+              when: >-
+                (opnsense_ddclient_general_needs_update | bool)
+                or (opnsense_ddclient_add_list | length) > 0
+                or (opnsense_ddclient_update_list | length) > 0
+                or (opnsense_ddclient_delete_list | length) > 0
+              register: opnsense_ddclient_reconfigure
+              changed_when: true
+              no_log: true
+              failed_when: ((opnsense_ddclient_reconfigure.json.status | default('')) | lower) != 'ok'
+      always:
+        - name: Revoke temporary OpenBao token
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 204]
+          when:
+            - opnsense_openbao_login is defined
+            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+          no_log: true

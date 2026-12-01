@@ -4,15 +4,17 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
 
 ## Architecture & Workflow Split
 
-- **`opnsense/ansible/`** manages OPNsense service accounts, installed plugins, and core/plugin service settings via the OPNsense REST API (`bootstrap.yaml` imports all seven sub-playbooks in dependency order):
+- **`opnsense/ansible/`** manages OPNsense service accounts, installed plugins, and core/plugin service settings via the OPNsense REST API (`bootstrap.yaml` imports all eight sub-playbooks in dependency order):
   - `opnsense/users.yaml` reconciles `opnsense_managed_users`:
     - `cert-sync` (`page-system-certmanager,page-status-services`) for runtime TLS deployment on `cert-sync-00`.
     - `iac-firewall` (scoped to firewall rules, aliases, categories, and NAT privileges) for `opnsense/opentofu/firewall/`.
     - `iac-interfaces` (`page-firewall-virtualipaddress-edit,page-interfaces-vlan-edit`) for `opnsense/opentofu/interfaces/`.
     - `iac-dhcp` (`page-dhcp-kea-v4,page-dhcp-kea-v6`) for `opnsense/opentofu/dhcp/`.
     - `iac-bgp` (`page-routing`) for `opnsense/opentofu/bgp/`.
+    - `iac-wireguard` (`page-wireguard-config,page-wireguard-diagnostics`) for `opnsense/opentofu/wireguard/`.
     - Unlisted users such as `admin` and `iac-admin` are not modified or removed.
-  - `opnsense/plugins.yaml` reconciles installed `os-*` plugins against the `opnsense_plugins` allowlist in `opnsense/vars.yaml` (`os-crowdsec`, `os-frr`, `os-qemu-guest-agent`, `os-udpbroadcastrelay`).
+  - `opnsense/plugins.yaml` reconciles installed `os-*` plugins against the `opnsense_plugins` allowlist in `opnsense/vars.yaml` (`os-crowdsec`, `os-ddclient`, `os-frr`, `os-qemu-guest-agent`, `os-udpbroadcastrelay`).
+  - `opnsense/ddclient.yaml` configures `os-ddclient` dual-stack IPv4 and IPv6 dynamic DNS settings and Porkbun updates (`/api/dyndns/*`) when `infra/opnsense/ddclient` is populated in OpenBao.
   - `opnsense/kea.yaml` configures Kea DHCPv4 and DHCPv6 general settings (`/api/kea/dhcpv4/*`, `/api/kea/dhcpv6/*`).
   - `opnsense/radvd.yaml` manages Router Advertisement Daemon entries (`/api/radvd/settings/*`).
   - `opnsense/udpbroadcastrelay.yaml` manages UDP Broadcast Relay instances (`/api/udpbroadcastrelay/settings/*`).
@@ -22,6 +24,7 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
 - **`opnsense/opentofu/dhcp/`** declaratively manages Kea DHCPv4 subnets (`subnets.tf`) and static reservations (`reservations.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-dhcp`).
 - **`opnsense/opentofu/firewall/`** declaratively manages firewall categories, aliases, per-interface & floating filter rules (`rules/` child module), and port-forward NAT via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-firewall`).
 - **`opnsense/opentofu/bgp/`** declaratively manages FRR BGP prefix-lists (`prefixlists.tf`) and peers (`neighbors.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-bgp`).
+- **`opnsense/opentofu/wireguard/`** declaratively manages WireGuard daemon settings, the `road-warrior` server (`wg0`), and client peers (`wireguard.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-wireguard`) and WireGuard keys (`infra/opnsense/wireguard`).
 - **`cert-sync/secrets/cert-sync.sops.yaml`** holds the SOPS-encrypted `opnsense_api_key` and `opnsense_api_secret` used at runtime by the `opnsense-sync` service on `cert-sync-00` for automated WebGUI TLS certificate sync.
 
 ---
@@ -37,6 +40,9 @@ The OPNsense bootstrap control-plane account (`iac-admin`) was created **manuall
    - `infra/opnsense/iac-dhcp`: API credentials generated for `iac-dhcp` (`opnsense/opentofu/dhcp/`).
    - `infra/opnsense/iac-firewall`: API credentials generated for `iac-firewall` (`opnsense/opentofu/firewall/`).
    - `infra/opnsense/iac-bgp`: API credentials generated for `iac-bgp` (`opnsense/opentofu/bgp/`).
+   - `infra/opnsense/iac-wireguard`: API credentials generated for `iac-wireguard` (`opnsense/opentofu/wireguard/`).
+   - `infra/opnsense/ddclient`: Porkbun API credentials (`api_key` and `secret_api_key`) used by `opnsense/ansible/opnsense/ddclient.yaml`.
+   - `infra/opnsense/wireguard`: WireGuard server keypair and peer keys (`server_private_key`, `server_public_key`, `macbook_public_key`, and `macbook_psk`) read by `opnsense/opentofu/wireguard/`.
 
 ### OpenTofu / Terraform Lifecycle Note
 
@@ -66,7 +72,7 @@ If OPNsense or OpenBao's `infra/` mount is rebuilt:
 Run from `/Users/jackie/github/homelab` (uses `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG):
 
 ```bash
-for stack in interfaces dhcp firewall bgp; do
+for stack in interfaces dhcp firewall bgp wireguard; do
   tofu -chdir="opnsense/opentofu/${stack}" init
   tofu -chdir="opnsense/opentofu/${stack}" plan
 done
@@ -83,6 +89,7 @@ Run from `/Users/jackie/github/homelab/opnsense/ansible` (decrypts `openbao/secr
 # Or run any workflow independently
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/users.yaml
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/plugins.yaml
+/Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/ddclient.yaml
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/kea.yaml
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/radvd.yaml
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/udpbroadcastrelay.yaml

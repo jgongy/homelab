@@ -1,10 +1,10 @@
 variable "interfaces" {
-  description = "Map of human-readable internal interface names to OPNsense interface identifiers."
+  description = "Map of human-readable interface names to OPNsense interface identifiers."
   type        = map(string)
 }
 
 variable "interface_ips" {
-  description = "Map of human-readable internal interface names to OPNsense interface IP tokens."
+  description = "Map of human-readable interface names to OPNsense interface IP tokens."
   type        = map(string)
 }
 

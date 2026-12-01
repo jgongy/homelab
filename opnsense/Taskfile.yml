@@ -43,6 +43,7 @@ tasks:
       - task: plan:dhcp
       - task: plan:firewall
       - task: plan:bgp
+      - task: plan:wireguard
 
   plan:interfaces:
     desc: Plan OPNsense VLAN and VIP OpenTofu stack
@@ -63,6 +64,11 @@ tasks:
     desc: Plan OPNsense FRR BGP OpenTofu stack
     cmds:
       - tofu -chdir=opentofu/bgp plan -detailed-exitcode {{.CLI_ARGS}}
+
+  plan:wireguard:
+    desc: Plan OPNsense WireGuard OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu/wireguard plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:interfaces:
     desc: Apply OPNsense VLAN and VIP OpenTofu stack
@@ -89,3 +95,9 @@ tasks:
       - tofu -chdir=opentofu/bgp apply {{.CLI_ARGS}}
       # Temporary workaround until browningluke/opnsense sets neighbor family natively (remove once migrated).
       - task: ansible:frr
+
+  apply:wireguard:
+    desc: Apply OPNsense WireGuard OpenTofu stack
+    prompt: Apply OPNsense WireGuard OpenTofu changes?
+    cmds:
+      - tofu -chdir=opentofu/wireguard apply {{.CLI_ARGS}}

@@ -5,6 +5,9 @@
 - name: Reconcile OPNsense plugins
   ansible.builtin.import_playbook: opnsense/plugins.yaml
 
+- name: Configure OPNsense Dynamic DNS settings
+  ansible.builtin.import_playbook: opnsense/ddclient.yaml
+
 - name: Configure OPNsense Kea DHCP general settings
   ansible.builtin.import_playbook: opnsense/kea.yaml
 

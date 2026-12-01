@@ -1,5 +1,6 @@
 locals {
   interfaces = {
+    wan                         = "wan"
     lan                         = "lan"
     primary                     = "opt1"
     iot                         = "opt2"
@@ -8,9 +9,11 @@ locals {
     kube_control_plane_internal = "opt5"
     kube_worker_plane_internal  = "opt6"
     software                    = "opt7"
+    wireguard                   = "opt8"
   }
 
   interface_ips = {
+    wan                         = "wanip"
     primary                     = "opt1ip"
     iot                         = "opt2ip"
     guest                       = "opt3ip"
@@ -18,6 +21,7 @@ locals {
     kube_control_plane_internal = "opt5ip"
     kube_worker_plane_internal  = "opt6ip"
     software                    = "opt7ip"
+    wireguard                   = "opt8ip"
   }
 
   all_internal_interfaces = [
@@ -29,5 +33,6 @@ locals {
     local.interfaces.kube_control_plane_internal,
     local.interfaces.kube_worker_plane_internal,
     local.interfaces.software,
+    local.interfaces.wireguard,
   ]
 }
