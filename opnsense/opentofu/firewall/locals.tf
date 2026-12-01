@@ -10,6 +10,7 @@ locals {
     kube_worker_plane_internal  = "opt6"
     software                    = "opt7"
     wireguard                   = "opt8"
+    dns                         = "opt9"
   }
 
   interface_ips = {
@@ -22,6 +23,7 @@ locals {
     kube_worker_plane_internal  = "opt6ip"
     software                    = "opt7ip"
     wireguard                   = "opt8ip"
+    dns                         = "opt9ip"
   }
 
   all_internal_interfaces = [
@@ -34,5 +36,6 @@ locals {
     local.interfaces.kube_worker_plane_internal,
     local.interfaces.software,
     local.interfaces.wireguard,
+    local.interfaces.dns,
   ]
 }

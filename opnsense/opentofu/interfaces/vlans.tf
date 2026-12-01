@@ -94,6 +94,14 @@ resource "opnsense_interfaces_vlan" "k8s_external_worker_internal" {
   description = "vlan0.28, External Kubernetes Worker nodes (Internal)"
 }
 
+resource "opnsense_interfaces_vlan" "dns" {
+  parent      = "vtnet0"
+  tag         = 53
+  priority    = 0
+  device      = "vlan0.53"
+  description = "vlan0.53, DNS Network"
+}
+
 resource "opnsense_interfaces_vlan" "management" {
   parent      = "vtnet0"
   tag         = 99

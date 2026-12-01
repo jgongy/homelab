@@ -13,7 +13,7 @@ resource "opnsense_firewall_nat_port_forward" "redirect_hardcoded_dns_8888" {
   }
 
   target = {
-    ip   = opnsense_firewall_alias.internal_dns.name
+    ip   = "10.16.0.53"
     port = "domain"
   }
 }

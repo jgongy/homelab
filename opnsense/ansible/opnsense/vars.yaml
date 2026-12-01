@@ -143,6 +143,7 @@ opnsense_crowdsec_general:
 opnsense_frr_general:
   enabled: "1"
   daemons:
+    - "bfd"
     - "bgp"
   manual_config: "0"
   profile: "traditional"
@@ -160,6 +161,27 @@ opnsense_frr_bgp:
   enforce_first_as: "1"
   logneighborchanges: "1"
   maximumpaths: "4"
+opnsense_frr_bfd:
+  enabled: "1"
+opnsense_frr_bfd_neighbors:
+  - enabled: "1"
+    description: "technitium-02 IPv4 BFD"
+    address: "10.0.53.7"
+    multihop: "0"
+    localaddress: "10.0.53.1"
+    interfacename: "opt9"
+    detect_multiplier: "3"
+    receive_interval: "300"
+    transmit_interval: "300"
+  - enabled: "1"
+    description: "technitium-02 IPv6 BFD"
+    address: "fd0d:5283:9200:5300::7"
+    multihop: "0"
+    localaddress: "fd0d:5283:9200:5300::1"
+    interfacename: "opt9"
+    detect_multiplier: "3"
+    receive_interval: "300"
+    transmit_interval: "300"
 opnsense_ddclient_secret_path: "infra/data/opnsense/ddclient"
 opnsense_ddclient_general:
   enabled: "1"

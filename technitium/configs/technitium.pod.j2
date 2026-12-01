@@ -6,8 +6,23 @@ Wants=network-online.target
 [Pod]
 PodName=technitium
 Network=pasta
+{% if technitium_anycast_enabled | default(false) | bool %}
+PublishPort=127.0.0.1:53:53/udp
+PublishPort=127.0.0.1:53:53/tcp
+PublishPort=[::1]:53:53/udp
+PublishPort=[::1]:53:53/tcp
+PublishPort={{ technitium_unicast_ipv4 }}:53:53/udp
+PublishPort={{ technitium_unicast_ipv4 }}:53:53/tcp
+PublishPort=[{{ technitium_unicast_ipv6 }}]:53:53/udp
+PublishPort=[{{ technitium_unicast_ipv6 }}]:53:53/tcp
+PublishPort={{ technitium_anycast_ipv4 }}:53:53/udp
+PublishPort={{ technitium_anycast_ipv4 }}:53:53/tcp
+PublishPort=[{{ technitium_anycast_ipv6 }}]:53:53/udp
+PublishPort=[{{ technitium_anycast_ipv6 }}]:53:53/tcp
+{% else %}
 PublishPort=53:53/udp
 PublishPort=53:53/tcp
+{% endif %}
 PublishPort=5380:5380/tcp
 PublishPort={{ technitium_tls_port }}:{{ technitium_tls_port }}/tcp
 

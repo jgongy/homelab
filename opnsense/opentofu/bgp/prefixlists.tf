@@ -37,3 +37,23 @@ resource "opnsense_quagga_bgp_prefixlist" "deny_all_v6_out" {
   network     = "::/0 le 128"
   description = "Deny all outbound IPv6 BGP advertisements"
 }
+
+resource "opnsense_quagga_bgp_prefixlist" "dns_anycast_v4_in" {
+  enabled     = true
+  name        = "DNS_ANYCAST_V4_IN"
+  number      = 10
+  ip_version  = "IPv4"
+  action      = "permit"
+  network     = "10.16.0.53/32"
+  description = "Permit DNS IPv4 Anycast VIP"
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "dns_anycast_v6_in" {
+  enabled     = true
+  name        = "DNS_ANYCAST_V6_IN"
+  number      = 10
+  ip_version  = "IPv6"
+  action      = "permit"
+  network     = "fd0d:5283:9200:53::53/128"
+  description = "Permit DNS IPv6 Anycast VIP"
+}

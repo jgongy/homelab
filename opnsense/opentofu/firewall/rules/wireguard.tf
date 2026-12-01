@@ -107,3 +107,57 @@ resource "opnsense_firewall_filter" "wireguard_to_software" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "wireguard_to_dns" {
+  enabled     = true
+  sequence    = 248
+  description = "WireGuard Network to DNS Network"
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.interfaces.dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_dns_anycast" {
+  enabled     = true
+  sequence    = 249
+  description = "WireGuard Network to Anycast DNS VIPs"
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.aliases.dns_anycast
+    }
+  }
+}

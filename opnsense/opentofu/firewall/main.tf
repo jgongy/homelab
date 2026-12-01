@@ -12,6 +12,7 @@ module "rules" {
   aliases = {
     haproxy               = opnsense_firewall_alias.haproxy.name
     technitium            = opnsense_firewall_alias.technitium.name
+    dns_anycast           = opnsense_firewall_alias.dns_anycast.name
     internal_dns          = opnsense_firewall_alias.internal_dns.name
     openbao               = opnsense_firewall_alias.openbao.name
     proxmox               = opnsense_firewall_alias.proxmox.name

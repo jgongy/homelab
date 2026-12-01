@@ -2,6 +2,9 @@
 - name: Install packages
   ansible.builtin.import_playbook: install.yaml
 
+- name: Configure Anycast networking and FRR
+  ansible.builtin.import_playbook: anycast.yaml
+
 - name: Install Technitium
   ansible.builtin.import_playbook: technitium.yaml
 

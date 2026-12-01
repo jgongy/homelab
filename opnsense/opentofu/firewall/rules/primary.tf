@@ -241,3 +241,57 @@ resource "opnsense_firewall_filter" "primary_to_kube_internal_lb_pool" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "primary_to_dns" {
+  enabled     = true
+  sequence    = 286
+  description = "Primary Network to DNS Network"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interfaces.dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_dns_anycast" {
+  enabled     = true
+  sequence    = 287
+  description = "Primary Network to Anycast DNS VIPs"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.dns_anycast
+    }
+  }
+}

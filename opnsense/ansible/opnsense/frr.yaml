@@ -1,8 +1,8 @@
 ---
-# Temporary workaround until browningluke/opnsense adds FRR General/BGP singletons and
-# opnsense_quagga_bgp_neighbor.family support (upstream PRs #147 and opnsense-go #78/#102).
+# Temporary workaround until browningluke/opnsense adds FRR General/BGP/BFD singletons, BFD neighbors,
+# and opnsense_quagga_bgp_neighbor.family support (upstream PRs #147 and opnsense-go #78/#102).
 # Remove this playbook and migrate these settings into opnsense/opentofu/bgp/ once available.
-- name: Declaratively configure OPNsense FRR general, BGP, and IPv6 neighbor address families via REST API
+- name: Declaratively configure OPNsense FRR general, BGP, BFD, and IPv6 neighbor address families via REST API
   hosts: localhost
   connection: local
   gather_facts: false
@@ -60,6 +60,17 @@
             force_basic_auth: true
             return_content: true
           register: opnsense_frr_bgp_current
+          no_log: true
+
+        - name: Read current OPNsense FRR BFD settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bfd/get"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_frr_bfd_current
           no_log: true
 
         - name: Extract current OPNsense FRR general selections
@@ -124,6 +135,93 @@
               {%- endfor -%}
               {{ ns.uuids }}
 
+        - name: Index existing OPNsense FRR BFD neighbors by address
+          ansible.builtin.set_fact:
+            opnsense_frr_bfd_existing_entries: >-
+              {%- set raw = opnsense_frr_bfd_current.json.bfd.neighbors.neighbor | default({}) -%}
+              {%- set entries = raw | dict2items if raw is mapping else [] -%}
+              {%- set ns = namespace(items=[]) -%}
+              {%- for entry in entries -%}
+              {%- set iface = entry.value.interfacename | default('') -%}
+              {%- if iface is mapping -%}
+              {%- set iface_key = (
+                iface | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | first | default('')
+              ) -%}
+              {%- else -%}
+              {%- set iface_key = iface | string -%}
+              {%- endif -%}
+              {%- set ns.items = ns.items + [entry.value | combine({'uuid': entry.key, 'interfacename_selected': iface_key})] -%}
+              {%- endfor -%}
+              {{ ns.items }}
+          no_log: true
+
+        - name: Index first OPNsense FRR BFD neighbor UUID per address
+          ansible.builtin.set_fact:
+            opnsense_frr_bfd_needs_update: >-
+              {{
+                (opnsense_frr_bfd_current.json.bfd.enabled | default('') | string) != (opnsense_frr_bfd.enabled | string)
+              }}
+            opnsense_frr_bfd_existing_by_addr: >-
+              {%- set ns = namespace(by_addr={}) -%}
+              {%- for row in opnsense_frr_bfd_existing_entries -%}
+              {%- if (row.address | default('')) not in ns.by_addr -%}
+              {%- set ns.by_addr = ns.by_addr | combine({row.address: row}) -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.by_addr }}
+          no_log: true
+
+        - name: Compute OPNsense FRR BFD neighbor add, update, and delete lists
+          ansible.builtin.set_fact:
+            opnsense_frr_needs_restart: >-
+              {{
+                (opnsense_frr_general_cur_daemons != (opnsense_frr_general.daemons | sort | list))
+                or (opnsense_frr_bfd_needs_update | bool)
+              }}
+            opnsense_frr_bfd_add_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in opnsense_frr_bfd_neighbors -%}
+              {%- if item.address not in opnsense_frr_bfd_existing_by_addr -%}
+              {%- set ns.items = ns.items + [item] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+            opnsense_frr_bfd_update_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in opnsense_frr_bfd_neighbors -%}
+              {%- if item.address in opnsense_frr_bfd_existing_by_addr -%}
+              {%- set cur = opnsense_frr_bfd_existing_by_addr[item.address] -%}
+              {%- if (cur.enabled | default('') | string) != (item.enabled | string)
+                  or (cur.description | default('') | string) != (item.description | string)
+                  or (cur.multihop | default('') | string) != (item.multihop | string)
+                  or (cur.localaddress | default('') | string) != (item.localaddress | string)
+                  or (cur.interfacename_selected | default('') | string) != (item.interfacename | string)
+                  or (cur.detect_multiplier | default('') | string) != (item.detect_multiplier | string)
+                  or (cur.receive_interval | default('') | string) != (item.receive_interval | string)
+                  or (cur.transmit_interval | default('') | string) != (item.transmit_interval | string) -%}
+              {%- set ns.items = ns.items + [item | combine({'uuid': cur.uuid})] -%}
+              {%- endif -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+            opnsense_frr_bfd_delete_list: >-
+              {%- set keep = namespace(uuids=[]) -%}
+              {%- for item in opnsense_frr_bfd_neighbors -%}
+              {%- if item.address in opnsense_frr_bfd_existing_by_addr -%}
+              {%- set keep.uuids = keep.uuids + [opnsense_frr_bfd_existing_by_addr[item.address].uuid] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {%- set ns = namespace(items=[]) -%}
+              {%- for row in opnsense_frr_bfd_existing_entries -%}
+              {%- if row.uuid not in keep.uuids -%}
+              {%- set ns.items = ns.items + [row] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+          no_log: true
+
         - name: Update OPNsense FRR general settings
           ansible.builtin.uri:
             url: "{{ opnsense_url }}/api/quagga/general/set"
@@ -185,6 +283,97 @@
           no_log: true
           failed_when: (opnsense_frr_neighbor_set.json.result | default('')) != 'saved'
 
+        - name: Update OPNsense FRR BFD general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bfd/set"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              bfd: "{{ opnsense_frr_bfd }}"
+            return_content: true
+          when: opnsense_frr_bfd_needs_update | bool
+          register: opnsense_frr_bfd_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_bfd_set.json.result | default('')) != 'saved'
+
+        - name: Create missing OPNsense FRR BFD neighbors
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bfd/addNeighbor"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              neighbor:
+                enabled: "{{ item.enabled }}"
+                description: "{{ item.description }}"
+                address: "{{ item.address }}"
+                multihop: "{{ item.multihop }}"
+                localaddress: "{{ item.localaddress }}"
+                interfacename: "{{ item.interfacename }}"
+                detect_multiplier: "{{ item.detect_multiplier }}"
+                receive_interval: "{{ item.receive_interval }}"
+                transmit_interval: "{{ item.transmit_interval }}"
+            return_content: true
+          loop: "{{ opnsense_frr_bfd_add_list }}"
+          loop_control:
+            label: "{{ item.address }}"
+          register: opnsense_frr_bfd_neighbor_add
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_bfd_neighbor_add.json.result | default('')) != 'saved'
+
+        - name: Update drifted OPNsense FRR BFD neighbors
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bfd/setNeighbor/{{ item.uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              neighbor:
+                enabled: "{{ item.enabled }}"
+                description: "{{ item.description }}"
+                address: "{{ item.address }}"
+                multihop: "{{ item.multihop }}"
+                localaddress: "{{ item.localaddress }}"
+                interfacename: "{{ item.interfacename }}"
+                detect_multiplier: "{{ item.detect_multiplier }}"
+                receive_interval: "{{ item.receive_interval }}"
+                transmit_interval: "{{ item.transmit_interval }}"
+            return_content: true
+          loop: "{{ opnsense_frr_bfd_update_list }}"
+          loop_control:
+            label: "{{ item.address }}"
+          register: opnsense_frr_bfd_neighbor_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_bfd_neighbor_set.json.result | default('')) != 'saved'
+
+        - name: Delete unlisted OPNsense FRR BFD neighbors
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bfd/delNeighbor/{{ item.uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          loop: "{{ opnsense_frr_bfd_delete_list }}"
+          loop_control:
+            label: "{{ item.address }}"
+          register: opnsense_frr_bfd_neighbor_del
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_bfd_neighbor_del.json.result | default('')) != 'deleted'
+
         - name: Reconfigure OPNsense FRR service when settings changed
           ansible.builtin.uri:
             url: "{{ opnsense_url }}/api/quagga/service/reconfigure"
@@ -199,12 +388,33 @@
             (opnsense_frr_general_needs_update | bool)
             or (opnsense_frr_bgp_needs_update | bool)
             or (opnsense_frr_ipv6_neighbors_needing_family | length) > 0
+            or (opnsense_frr_bfd_needs_update | bool)
+            or (opnsense_frr_bfd_add_list | length) > 0
+            or (opnsense_frr_bfd_update_list | length) > 0
+            or (opnsense_frr_bfd_delete_list | length) > 0
           register: opnsense_frr_reconfigure
           changed_when: true
           no_log: true
           failed_when: (opnsense_frr_reconfigure.status | default(0)) != 200
 
-        - name: Wait for OPNsense FRR service to report running after cold start
+        - name: Restart OPNsense FRR service when enabled daemons changed
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/service/restart"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          when:
+            - opnsense_frr_needs_restart | bool
+          register: opnsense_frr_restart
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_restart.status | default(0)) != 200
+
+        - name: Wait for OPNsense FRR service to report running after cold start or restart
           ansible.builtin.uri:
             url: "{{ opnsense_url }}/api/quagga/service/status"
             method: GET
@@ -212,9 +422,12 @@
             url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
             force_basic_auth: true
             return_content: true
-          when:
-            - opnsense_frr_reconfigure is not skipped
-            - ((opnsense_frr_reconfigure.json.status | default('')) | trim | lower) != 'ok'
+          when: >-
+            (opnsense_frr_restart is not skipped)
+            or (
+              (opnsense_frr_reconfigure is not skipped)
+              and ((opnsense_frr_reconfigure.json.status | default('')) | trim | lower) != 'ok'
+            )
           register: opnsense_frr_status
           retries: 6
           delay: 2
@@ -232,6 +445,7 @@
             body: {}
             return_content: true
           when:
+            - not (opnsense_frr_needs_restart | bool)
             - opnsense_frr_reconfigure is not skipped
             - ((opnsense_frr_reconfigure.json.status | default('')) | trim | lower) != 'ok'
           register: opnsense_frr_reconfigure_retry

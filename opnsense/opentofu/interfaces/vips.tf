@@ -32,3 +32,10 @@ resource "opnsense_interfaces_vip" "kube_worker_plane_internal_ipv6_ula" {
   network     = "fd0d:5283:9200:c101::1/64"
   description = "IPv6 ULA Subnet"
 }
+
+resource "opnsense_interfaces_vip" "dns_ipv6_ula" {
+  mode        = "ipalias"
+  interface   = "opt9"
+  network     = "fd0d:5283:9200:5300::1/64"
+  description = "IPv6 ULA Subnet"
+}

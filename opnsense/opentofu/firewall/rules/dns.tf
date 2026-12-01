@@ -1,0 +1,108 @@
+resource "opnsense_firewall_filter" "dns_to_gateway" {
+  enabled     = true
+  sequence    = 800
+  description = "DNS Network to DNS Gateway"
+
+  interface = {
+    interface = [var.interfaces.dns]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.dns
+    }
+
+    destination = {
+      net = var.interface_ips.dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "dns_to_haproxy" {
+  enabled     = true
+  sequence    = 810
+  description = "DNS Network to HAProxy"
+
+  interface = {
+    interface = [var.interfaces.dns]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.dns
+    }
+
+    destination = {
+      net = var.aliases.haproxy
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "dns_block_ipv6_ula" {
+  enabled     = true
+  sequence    = 820
+  description = "DNS Network Block Private IPv6 ULA"
+
+  interface = {
+    interface = [var.interfaces.dns]
+  }
+
+  filter = {
+    action      = "block"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "any"
+    log         = true
+
+    source = {
+      net = var.interfaces.dns
+    }
+
+    destination = {
+      net = var.aliases.ipv6_ula
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "dns_to_internet" {
+  enabled     = true
+  sequence    = 830
+  description = "DNS Network to Internet"
+
+  interface = {
+    interface = [var.interfaces.dns]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.dns
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.rfc_1918
+    }
+  }
+}

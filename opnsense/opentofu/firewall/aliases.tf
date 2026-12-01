@@ -11,10 +11,22 @@ resource "opnsense_firewall_alias" "technitium" {
   description = "Technitium DNS Servers"
 }
 
+resource "opnsense_firewall_alias" "dns_anycast" {
+  name        = "DNS_Anycast"
+  type        = "host"
+  content     = ["10.16.0.53", "fd0d:5283:9200:53::53"]
+  description = "Anycast DNS VIPs"
+}
+
 resource "opnsense_firewall_alias" "internal_dns" {
-  name    = "Internal_DNS"
-  type    = "host"
-  content = [opnsense_firewall_alias.technitium.name]
+  name = "Internal_DNS"
+  type = "host"
+  content = [
+    opnsense_firewall_alias.technitium.name,
+    opnsense_firewall_alias.dns_anycast.name,
+    "10.0.53.7",
+    "fd0d:5283:9200:5300::7",
+  ]
 }
 
 resource "opnsense_firewall_alias" "openbao" {

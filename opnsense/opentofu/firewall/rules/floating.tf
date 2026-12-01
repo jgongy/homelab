@@ -112,6 +112,34 @@ resource "opnsense_firewall_filter" "dns_allow_technitium_secondary" {
   }
 }
 
+resource "opnsense_firewall_filter" "dns_allow_anycast" {
+  enabled     = true
+  sequence    = 51
+  description = "Internal DNS (Anycast)"
+
+  interface = {
+    interface = var.all_internal_interfaces
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = "any"
+    }
+
+    destination = {
+      net  = var.aliases.dns_anycast
+      port = "53"
+    }
+  }
+}
+
 resource "opnsense_firewall_filter" "casting_chromecast_tcp" {
   enabled     = true
   sequence    = 1546

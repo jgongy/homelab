@@ -70,3 +70,14 @@ technitium_apps:
     config: "{{ technitium_query_logs_config }}"
   - name: "{{ technitium_split_horizon_app_name }}"
     config: "{{ technitium_split_horizon_config }}"
+
+technitium_anycast_ipv4: "10.16.0.53"
+technitium_anycast_ipv6: "fd0d:5283:9200:53::53"
+technitium_anycast_local_asn: 64853
+technitium_anycast_peer_asn: 64864
+technitium_anycast_bgp_peer_v4: "10.0.53.1"
+technitium_anycast_bgp_peer_v6: "fd0d:5283:9200:5300::1"
+technitium_anycast_healthcheck_query: "router.internal.jackie.gg"
+technitium_anycast_healthcheck_interval: 2
+technitium_anycast_healthcheck_fail_threshold: 2
+technitium_anycast_healthcheck_pass_threshold: 2

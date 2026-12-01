@@ -1,0 +1,13 @@
+[Unit]
+Description=Technitium DNS Anycast BGP Healthcheck
+After=frr.service network-online.target
+Wants=frr.service network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/technitium-anycast-healthcheck.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
