@@ -73,12 +73,6 @@ patches:
       extraArgs:
         node-cidr-mask-size-ipv4: "24"
         node-cidr-mask-size-ipv6: "64"
-  - name: controller-00-hostname
-    inline:
-      apiVersion: v1alpha1
-      kind: HostnameConfig
-      auto: off
-      hostname: controller-00.kube-internal.talos.internal.jackie.gg
   - name: controller-00-kube-node
     inline:
       apiVersion: v1alpha1
@@ -111,12 +105,6 @@ machineClass:
   name: kube-internal-worker-00
   size: 1
 patches:
-  - name: worker-00-hostname
-    inline:
-      apiVersion: v1alpha1
-      kind: HostnameConfig
-      auto: off
-      hostname: worker-00.kube-internal.talos.internal.jackie.gg
   - name: worker-00-kube-node
     inline:
       apiVersion: v1alpha1
@@ -151,12 +139,6 @@ machineClass:
   name: kube-internal-worker-01
   size: 1
 patches:
-  - name: worker-01-hostname
-    inline:
-      apiVersion: v1alpha1
-      kind: HostnameConfig
-      auto: off
-      hostname: worker-01.kube-internal.talos.internal.jackie.gg
   - name: worker-01-kube-node
     inline:
       apiVersion: v1alpha1
@@ -191,12 +173,6 @@ machineClass:
   name: kube-internal-worker-02
   size: 1
 patches:
-  - name: worker-02-hostname
-    inline:
-      apiVersion: v1alpha1
-      kind: HostnameConfig
-      auto: off
-      hostname: worker-02.kube-internal.talos.internal.jackie.gg
   - name: worker-02-kube-node
     inline:
       apiVersion: v1alpha1
