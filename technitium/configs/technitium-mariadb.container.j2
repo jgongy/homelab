@@ -14,7 +14,7 @@ Environment=MARIADB_RANDOM_ROOT_PASSWORD=yes
 Environment=MARIADB_DATABASE=DnsQueryLogs
 Environment=MARIADB_USER=technitium
 Environment=MARIADB_PASSWORD=technitium-password
-Exec=--bind-address=127.0.0.1
+Exec=--bind-address=127.0.0.1{{ ' --event-scheduler=ON' if (technitium_anycast_enabled | default(false) | bool) else '' }}
 Volume={{ technitium_mariadb_data_dir }}:/var/lib/mysql:rw
 Mount=type=tmpfs,dst=/run/mysqld,tmpfs-size=4194304,tmpfs-mode=0750,U=true
 Mount=type=tmpfs,dst=/tmp,tmpfs-size=16777216,tmpfs-mode=1777

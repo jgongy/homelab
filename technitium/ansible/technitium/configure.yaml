@@ -662,3 +662,115 @@
             dest: "{{ technitium_octodns_secrets_file }}"
             mode: "0644"
           no_log: true
+
+- name: Configure MariaDB scheduled event to prune Anycast DNS healthcheck logs
+  hosts: technitium
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Reconcile Anycast DNS healthcheck log pruning event in MariaDB
+      when: technitium_anycast_enabled | default(false) | bool
+      block:
+        - name: Look up dedicated rootless Technitium user account
+          ansible.builtin.getent:
+            database: passwd
+            key: "{{ technitium_user }}"
+
+        - name: Derive rootless Podman paths and event SQL body
+          vars:
+            passwd_entry: "{{ ansible_facts.getent_passwd[technitium_user] }}"
+          ansible.builtin.set_fact:
+            podman_user_home: "{{ passwd_entry[4] }}"
+            podman_user_env:
+              XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+              DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+            technitium_mariadb_healthcheck_event_body: >-
+              DELETE FROM DnsQueryLogs.dns_logs WHERE client_ip IN
+              ('{{ technitium_unicast_ipv4 }}', '{{ technitium_unicast_ipv6 }}', '127.0.0.1', '::1')
+              AND qname = '{{ technitium_anycast_healthcheck_query }}'
+
+        - name: Wait for Technitium MariaDB dns_logs table to exist
+          become: true
+          become_user: "{{ technitium_user }}"
+          environment: "{{ podman_user_env }}"
+          ansible.builtin.command:
+            chdir: "{{ podman_user_home }}"
+            argv:
+              - podman
+              - exec
+              - technitium-mariadb
+              - mariadb
+              - -u
+              - technitium
+              - -ptechnitium-password
+              - --batch
+              - --skip-column-names
+              - -e
+              - >-
+                SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = 'DnsQueryLogs' AND TABLE_NAME = 'dns_logs';
+          register: technitium_mariadb_dns_logs_table
+          until: >-
+            technitium_mariadb_dns_logs_table.rc == 0
+            and (technitium_mariadb_dns_logs_table.stdout | trim) == "1"
+          retries: 10
+          delay: 2
+          changed_when: false
+
+        - name: Read current MariaDB Anycast healthcheck log pruning event
+          become: true
+          become_user: "{{ technitium_user }}"
+          environment: "{{ podman_user_env }}"
+          ansible.builtin.command:
+            chdir: "{{ podman_user_home }}"
+            argv:
+              - podman
+              - exec
+              - technitium-mariadb
+              - mariadb
+              - -u
+              - technitium
+              - -ptechnitium-password
+              - --batch
+              - --skip-column-names
+              - --raw
+              - -e
+              - >-
+                SELECT CONCAT_WS('|', STATUS, INTERVAL_VALUE, INTERVAL_FIELD, EVENT_DEFINITION)
+                FROM information_schema.EVENTS
+                WHERE EVENT_SCHEMA = 'DnsQueryLogs'
+                AND EVENT_NAME = 'purge_anycast_healthcheck_logs';
+          register: technitium_mariadb_healthcheck_event
+          changed_when: false
+
+        - name: Create or update MariaDB event to prune Anycast DNS healthcheck logs
+          become: true
+          become_user: "{{ technitium_user }}"
+          environment: "{{ podman_user_env }}"
+          ansible.builtin.command:
+            chdir: "{{ podman_user_home }}"
+            argv:
+              - podman
+              - exec
+              - -i
+              - technitium-mariadb
+              - mariadb
+              - -u
+              - technitium
+              - -ptechnitium-password
+              - DnsQueryLogs
+            stdin: |
+              DROP EVENT IF EXISTS DnsQueryLogs.purge_anycast_healthcheck_logs;
+              CREATE EVENT DnsQueryLogs.purge_anycast_healthcheck_logs
+                ON SCHEDULE EVERY 1 MINUTE
+                ON COMPLETION PRESERVE
+                ENABLE
+                DO {{ technitium_mariadb_healthcheck_event_body }};
+              {{ technitium_mariadb_healthcheck_event_body }};
+          when: >-
+            (technitium_mariadb_healthcheck_event.stdout | trim)
+            != ('ENABLED|1|MINUTE|' ~ technitium_mariadb_healthcheck_event_body)
+          changed_when: true
