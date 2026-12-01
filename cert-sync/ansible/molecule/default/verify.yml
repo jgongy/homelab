@@ -1,0 +1,263 @@
+---
+- name: Verify cert-sync systemd units, hardening, initial sync, and automated TLS rotation
+  hosts: cert_sync
+  gather_facts: false
+
+  vars_files:
+    - ../../cert-sync/vars.yaml
+
+  vars:
+    test_root: "/tmp/molecule-cert-sync"
+    openbao_local_url: "http://127.0.0.1:18200"
+
+  tasks:
+    - name: Decrypt cert-sync Molecule SOPS secrets for API verification
+      ansible.builtin.set_fact:
+        verify_secrets: "{{ lookup('community.sops.sops', cert_sync_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Look up dedicated rootless cert-sync user accounts
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ item }}"
+      loop:
+        - "{{ cert_sync_proxmox_user }}"
+        - "{{ cert_sync_opnsense_user }}"
+      register: cert_sync_passwd_entries
+
+    - name: Check user systemd service and path units are active and enabled
+      vars:
+        uid: "{{ item.ansible_facts.getent_passwd[item.item][1] }}"
+        path_unit: "{{ 'proxmox-cert-sync.path' if item.item == cert_sync_proxmox_user else 'opnsense-cert-sync.path' }}"
+        user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ uid }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ uid }}/bus"
+      become: true
+      become_user: "{{ item.item }}"
+      environment: "{{ user_env }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - openbao-agent.service
+          - openbao-agent-reload.path
+          - "{{ path_unit }}"
+      loop: "{{ cert_sync_passwd_entries.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      changed_when: false
+
+    - name: Check user systemd path units are enabled
+      vars:
+        uid: "{{ item.ansible_facts.getent_passwd[item.item][1] }}"
+        path_unit: "{{ 'proxmox-cert-sync.path' if item.item == cert_sync_proxmox_user else 'opnsense-cert-sync.path' }}"
+        user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ uid }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ uid }}/bus"
+      become: true
+      become_user: "{{ item.item }}"
+      environment: "{{ user_env }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-enabled
+          - openbao-agent-reload.path
+          - "{{ path_unit }}"
+      loop: "{{ cert_sync_passwd_entries.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      changed_when: false
+
+    - name: Stat curl.conf and mTLS client bundle files
+      become: true
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - { path: "{{ cert_sync_proxmox_config_dir }}/curl.conf", owner: "{{ cert_sync_proxmox_user }}" }
+        - { path: "{{ cert_sync_proxmox_bao_state_dir }}/client.pem", owner: "{{ cert_sync_proxmox_user }}" }
+        - { path: "{{ cert_sync_opnsense_config_dir }}/curl.conf", owner: "{{ cert_sync_opnsense_user }}" }
+        - { path: "{{ cert_sync_opnsense_bao_state_dir }}/client.pem", owner: "{{ cert_sync_opnsense_user }}" }
+      loop_control:
+        label: "{{ item.path }}"
+      register: sensitive_file_stats
+
+    - name: Assert sensitive cert-sync files exist with 0600 ownership
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.mode == '0600'
+          - item.stat.pw_name == item.item.owner
+      loop: "{{ sensitive_file_stats.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Inspect OpenBao Agent containers for security hardening
+      vars:
+        uid: "{{ item.ansible_facts.getent_passwd[item.item][1] }}"
+        user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ uid }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ uid }}/bus"
+      become: true
+      become_user: "{{ item.item }}"
+      environment: "{{ user_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - inspect
+          - openbao-agent
+      loop: "{{ cert_sync_passwd_entries.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: agent_inspect_cmds
+      changed_when: false
+
+    - name: Assert OpenBao Agent containers run read-only with dropped capabilities
+      vars:
+        agent_inspect: "{{ (item.stdout | from_json)[0] }}"
+      ansible.builtin.assert:
+        that:
+          - agent_inspect.HostConfig.ReadonlyRootfs | bool
+          - not (agent_inspect.HostConfig.Privileged | bool)
+          - (agent_inspect.HostConfig.CapAdd | default([]) | length) == 0
+          - >-
+            ('ALL' in (agent_inspect.HostConfig.CapDrop | default([])))
+            or ('CAP_ALL' in (agent_inspect.HostConfig.CapDrop | default([])))
+            or ('CAP_NET_BIND_SERVICE' in (agent_inspect.HostConfig.CapDrop | default([])))
+          - >-
+            'no-new-privileges' in (
+              (agent_inspect.HostConfig.SecurityOpt | default([])) | join(' ')
+            )
+      loop: "{{ agent_inspect_cmds.results }}"
+      loop_control:
+        label: "{{ item.item.item }}"
+
+    - name: Compute expected v1 and v2 leaf SHA-256 fingerprints on localhost
+      delegate_to: localhost
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - x509
+          - -in
+          - "{{ test_root }}/pki/{{ item.path }}"
+          - -noout
+          - -fingerprint
+          - -sha256
+      loop:
+        - { key: "proxmox_v1", path: "proxmox/v1-fullchain.pem" }
+        - { key: "proxmox_v2", path: "proxmox/v2-fullchain.pem" }
+        - { key: "router_v1", path: "router/v1-fullchain.pem" }
+        - { key: "router_v2", path: "router/v2-fullchain.pem" }
+      loop_control:
+        label: "{{ item.key }}"
+      register: expected_fp_cmds
+      changed_when: false
+
+    - name: Build expected fingerprint map
+      ansible.builtin.set_fact:
+        expected_fps: >-
+          {{
+            dict(
+              expected_fp_cmds.results | map(attribute='item.key')
+              | zip(expected_fp_cmds.results | map(attribute='stdout') | map('split', '=') | map('last') | map('trim') | map('upper'))
+            )
+          }}
+
+    - name: Verify mock Proxmox nodes serve the synced v1 certificate fingerprint
+      ansible.builtin.uri:
+        url: "{{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ item }}/certificates/info"
+        method: GET
+        headers:
+          Authorization: "PVEAPIToken={{ verify_secrets.proxmox_api_token_id }}={{ verify_secrets.proxmox_api_token_secret }}"
+        return_content: true
+      loop: "{{ cert_sync_proxmox_nodes }}"
+      register: proxmox_v1_check
+      no_log: true
+
+    - name: Assert both mock Proxmox nodes match expected v1 fingerprint
+      vars:
+        node_fp: "{{ (item.json.data | selectattr('filename', 'equalto', 'pveproxy-ssl.pem') | map(attribute='fingerprint') | first) | upper }}"
+      ansible.builtin.assert:
+        that:
+          - node_fp == expected_fps.proxmox_v1
+      loop: "{{ proxmox_v1_check.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Verify mock OPNsense endpoint serves the synced v1 TLS certificate
+      ansible.builtin.shell: |
+        set -o pipefail
+        openssl s_client -connect {{ cert_sync_opnsense_domain }}:443 \
+          -servername {{ cert_sync_opnsense_domain }} </dev/null 2>/dev/null \
+          | openssl x509 -noout -fingerprint -sha256
+      args:
+        executable: /bin/bash
+      register: opnsense_v1_check
+      changed_when: false
+
+    - name: Assert mock OPNsense endpoint matches expected v1 fingerprint
+      ansible.builtin.assert:
+        that:
+          - (opnsense_v1_check.stdout.split('=', 1)[1] | trim | upper) == expected_fps.router_v1
+
+    - name: Publish v2 certificates to OpenBao KV v2 to test live automated rotation
+      delegate_to: localhost
+      vars:
+        root_token: "{{ lookup('ansible.builtin.file', test_root ~ '/root_token') | trim }}"
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/certmate/data/certmate/certificates/{{ item.domain }}"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ root_token }}"
+        body_format: json
+        body:
+          data:
+            files:
+              fullchain.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/' ~ item.dir ~ '/v2-fullchain.pem') }}"
+              privkey.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/' ~ item.dir ~ '/v2-privkey.pem') }}"
+        status_code: 200
+      loop:
+        - { domain: "proxmox.test", dir: "proxmox" }
+        - { domain: "router.test", dir: "router" }
+      no_log: true
+
+    - name: Wait for automated systemd path units to push v2 certificate to all Proxmox nodes
+      ansible.builtin.uri:
+        url: "{{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ item }}/certificates/info"
+        method: GET
+        headers:
+          Authorization: "PVEAPIToken={{ verify_secrets.proxmox_api_token_id }}={{ verify_secrets.proxmox_api_token_secret }}"
+        return_content: true
+      loop: "{{ cert_sync_proxmox_nodes }}"
+      register: proxmox_v2_poll
+      until: >-
+        (
+          (
+            proxmox_v2_poll.json.data
+            | default([])
+            | selectattr('filename', 'equalto', 'pveproxy-ssl.pem')
+            | map(attribute='fingerprint')
+            | first
+            | default('')
+          ) | upper
+        ) == expected_fps.proxmox_v2
+      retries: 20
+      delay: 2
+      no_log: true
+
+    - name: Wait for automated systemd path unit to push v2 certificate to OPNsense endpoint
+      ansible.builtin.shell: |
+        set -o pipefail
+        openssl s_client -connect {{ cert_sync_opnsense_domain }}:443 \
+          -servername {{ cert_sync_opnsense_domain }} </dev/null 2>/dev/null \
+          | openssl x509 -noout -fingerprint -sha256
+      args:
+        executable: /bin/bash
+      register: opnsense_v2_poll
+      until: >-
+        ('=' in opnsense_v2_poll.stdout)
+        and ((opnsense_v2_poll.stdout.split('=', 1)[1] | trim | upper) == expected_fps.router_v2)
+      retries: 20
+      delay: 2
+      changed_when: false

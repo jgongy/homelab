@@ -1,29 +1,38 @@
 ---
 cert_sync_proxmox_user: "proxmox-sync"
-cert_sync_proxmox_domain: "proxmox.internal.jackie.gg"
+cert_sync_proxmox_domain: "{{ molecule_cert_sync_proxmox_domain | default('proxmox.internal.jackie.gg') }}"
 cert_sync_proxmox_common_name: "proxmox.cert-sync.openbao.internal.jackie.gg"
-cert_sync_proxmox_endpoint: "https://proxmox.internal.jackie.gg"
-cert_sync_proxmox_nodes:
-  - "beelink-eq14-1"
-  - "beelink-eq14-2"
-  - "hp-prodesk-600-1"
-  - "hp-prodesk-600-2"
-  - "hp-prodesk-600-3"
-  - "hp-envy"
+cert_sync_proxmox_endpoint: "{{ molecule_cert_sync_proxmox_endpoint | default('https://proxmox.internal.jackie.gg') }}"
+cert_sync_proxmox_nodes: >-
+  {{
+    molecule_cert_sync_proxmox_nodes
+    | default([
+        'beelink-eq14-1',
+        'beelink-eq14-2',
+        'hp-prodesk-600-1',
+        'hp-prodesk-600-2',
+        'hp-prodesk-600-3',
+        'hp-envy',
+      ])
+  }}
 cert_sync_proxmox_tls_dir: "/var/lib/cert-sync/proxmox"
 cert_sync_proxmox_config_dir: "/etc/cert-sync/proxmox"
 cert_sync_proxmox_bao_state_dir: "/etc/cert-sync/proxmox/openbao-agent"
 
 cert_sync_opnsense_user: "opnsense-sync"
-cert_sync_opnsense_domain: "router.internal.jackie.gg"
+cert_sync_opnsense_domain: "{{ molecule_cert_sync_opnsense_domain | default('router.internal.jackie.gg') }}"
 cert_sync_opnsense_common_name: "opnsense.cert-sync.openbao.internal.jackie.gg"
-cert_sync_opnsense_endpoint: "https://router.internal.jackie.gg"
+cert_sync_opnsense_endpoint: "{{ molecule_cert_sync_opnsense_endpoint | default('https://router.internal.jackie.gg') }}"
 cert_sync_opnsense_cert_uuid: "54e4f3fa-dd89-424b-aa5b-7c1b2fb8b09c"
-cert_sync_opnsense_cert_descr: "router.internal.jackie.gg"
+cert_sync_opnsense_cert_descr: "{{ cert_sync_opnsense_domain }}"
 cert_sync_opnsense_tls_dir: "/var/lib/cert-sync/opnsense"
 cert_sync_opnsense_config_dir: "/etc/cert-sync/opnsense"
 cert_sync_opnsense_bao_state_dir: "/etc/cert-sync/opnsense/openbao-agent"
 
-cert_sync_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
-cert_sync_secrets_file: "{{ (inventory_dir ~ '/../secrets/cert-sync.sops.yaml') | realpath }}"
-cert_sync_openbao_approle_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath }}"
+cert_sync_configs_dir: "{{ molecule_cert_sync_configs_dir | default((inventory_dir ~ '/../configs') | realpath) }}"
+cert_sync_secrets_file: "{{ molecule_cert_sync_secrets_file | default((inventory_dir ~ '/../secrets/cert-sync.sops.yaml') | realpath) }}"
+cert_sync_openbao_approle_secrets_file: >-
+  {{
+    molecule_cert_sync_openbao_approle_secrets_file
+    | default((inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath)
+  }}
