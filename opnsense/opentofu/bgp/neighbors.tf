@@ -16,11 +16,11 @@ locals {
   dns_anycast_bgp_asn = 64853
 
   dns_anycast_ipv4_peers = {
-    technitium_02 = { ip = "10.0.53.7", description = "technitium-02 DNS Anycast IPv4" }
+    technitium_01 = { ip = "10.0.53.6", description = "technitium-01 DNS Anycast IPv4" }
   }
 
   dns_anycast_ipv6_peers = {
-    technitium_02 = { ip = "fd0d:5283:9200:5300::7", description = "technitium-02 DNS Anycast IPv6" }
+    technitium_01 = { ip = "fd0d:5283:9200:5300::6", description = "technitium-01 DNS Anycast IPv6" }
   }
 }
 

@@ -28,57 +28,49 @@ providers:
 
   technitium-01:
     class: octodns_technitiumdns.TechnitiumDnsProvider
-    host: 10.0.0.6
+    host: 10.0.53.6
     port: 5380
     scheme: http
     token: env/TECHNITIUM_01_API_TOKEN/validate
     root_ns_warnings: false
 
-  technitium-02:
-    class: octodns_technitiumdns.TechnitiumDnsProvider
-    host: 10.0.53.7
-    port: 5380
-    scheme: http
-    token: env/TECHNITIUM_02_API_TOKEN/validate
-    root_ns_warnings: false
-
 zones:
   ap.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   certmate.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   dns.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   haproxy.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   openbao.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   proxmox.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   router.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   talos.internal.jackie.gg.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   0.0.10.in-addr.arpa.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   1.0.10.in-addr.arpa.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   14.0.10.in-addr.arpa.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   22.0.10.in-addr.arpa.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]
   23.0.10.in-addr.arpa.:
     sources: [config]
-    targets: [technitium-00, technitium-01, technitium-02]
+    targets: [technitium-00, technitium-01]

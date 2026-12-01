@@ -276,7 +276,6 @@ resource "vault_pki_secret_backend_role" "bao_client_technitium" {
   allowed_domains = [
     "technitium-00.dns.internal.jackie.gg",
     "technitium-01.dns.internal.jackie.gg",
-    "technitium-02.dns.internal.jackie.gg",
   ]
   allow_subdomains   = false
   allow_bare_domains = true
@@ -667,7 +666,6 @@ resource "vault_cert_auth_backend_role" "technitium_cert_reader" {
   allowed_common_names = [
     "technitium-00.dns.internal.jackie.gg",
     "technitium-01.dns.internal.jackie.gg",
-    "technitium-02.dns.internal.jackie.gg",
   ]
   token_bound_cidrs     = ["10.0.14.2/32"]
   token_policies        = [vault_policy.cert_reader_technitium.name, vault_policy.pki_mtls_renew_technitium.name]

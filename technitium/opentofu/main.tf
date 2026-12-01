@@ -39,35 +39,6 @@ module "debian" {
         size      = 8 # in GiB
       }
     }
-
-    "technitium-01" = {
-      host_node   = "beelink-eq14-2"
-      description = "Technitium Instance"
-      datastore   = "local-zfs"
-      vm_id       = 121
-      migrate     = true
-
-      cpu_cores = 1
-      cpu_type  = "x86-64-v2-AES"
-
-      ram = {
-        dedicated = 1536
-        floating  = 1536
-      }
-
-      ip_address = "10.0.0.6"
-      ip_mask    = 23
-
-      display = {
-        device = "socket"
-        vga    = "serial0"
-      }
-
-      disk = {
-        interface = "virtio0"
-        size      = 8 # in GiB
-      }
-    }
   }
 
   image = {
@@ -97,11 +68,11 @@ module "debian_vlan53" {
   }
 
   nodes = {
-    "technitium-02" = {
-      host_node           = "hp-prodesk-600-1"
+    "technitium-01" = {
+      host_node           = "beelink-eq14-2"
       description         = "Technitium Instance (VLAN 53 Anycast)"
       datastore           = "local-zfs"
-      vm_id               = 122
+      vm_id               = 121
       install_guest_agent = true
 
       cpu_cores = 1
@@ -112,9 +83,9 @@ module "debian_vlan53" {
         floating  = 1536
       }
 
-      ip_address   = "10.0.53.7"
+      ip_address   = "10.0.53.6"
       ip_mask      = 24
-      ipv6_address = "fd0d:5283:9200:5300::7"
+      ipv6_address = "fd0d:5283:9200:5300::6"
       ipv6_mask    = 64
 
       display = {

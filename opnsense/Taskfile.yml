@@ -36,6 +36,18 @@ tasks:
     cmds:
       - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook opnsense/frr.yaml {{.CLI_ARGS}}
 
+  ansible:radvd:
+    desc: Run OPNsense RADVD router advertisement reconciliation playbook
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook opnsense/radvd.yaml {{.CLI_ARGS}}
+
+  ansible:tunables:
+    desc: Run OPNsense system tunables reconciliation playbook
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook opnsense/tunables.yaml {{.CLI_ARGS}}
+
   plan:
     desc: Run OpenTofu plan across all OPNsense stacks
     cmds:

@@ -5,9 +5,6 @@
 '5':
   type: PTR
   value: technitium-00.dns.internal.jackie.gg.
-'6':
-  type: PTR
-  value: technitium-01.dns.internal.jackie.gg.
 '15':
   type: PTR
   value: ruckus.ap.internal.jackie.gg.

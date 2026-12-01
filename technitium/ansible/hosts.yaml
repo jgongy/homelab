@@ -5,12 +5,9 @@ technitium:
       ansible_host: 10.0.0.5
       octodns_token_key: TECHNITIUM_00_API_TOKEN
     node1:
-      ansible_host: 10.0.0.6
+      ansible_host: 10.0.53.6
       octodns_token_key: TECHNITIUM_01_API_TOKEN
-    node2:
-      ansible_host: 10.0.53.7
-      octodns_token_key: TECHNITIUM_02_API_TOKEN
       technitium_anycast_enabled: true
-      technitium_unicast_ipv4: "10.0.53.7"
-      technitium_unicast_ipv6: "fd0d:5283:9200:5300::7"
-      technitium_anycast_router_id: "10.0.53.7"
+      technitium_unicast_ipv4: "10.0.53.6"
+      technitium_unicast_ipv6: "fd0d:5283:9200:5300::6"
+      technitium_anycast_router_id: "10.0.53.6"

@@ -1,0 +1,157 @@
+---
+- name: Declaratively configure OPNsense system tunables via REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt OpenBao AppRole credentials locally
+      ansible.builtin.set_fact:
+        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Reconcile OPNsense system tunables
+      block:
+        - name: Authenticate to OpenBao cluster via AppRole
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ opnsense_openbao_approle.role_id }}"
+              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
+            return_content: true
+          register: opnsense_openbao_login
+          no_log: true
+
+        - name: Read OPNsense iac-admin API credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            return_content: true
+          register: opnsense_iac_secret
+          no_log: true
+
+        - name: Search existing OPNsense system tunables
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/core/tunables/search_item?rowCount=500"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_tunables_search
+          no_log: true
+
+        - name: Index existing OPNsense system tunables by name
+          ansible.builtin.set_fact:
+            opnsense_tunables_existing: >-
+              {{
+                dict(
+                  (opnsense_tunables_search.json.rows | default([])) | map(attribute='tunable')
+                  | zip(opnsense_tunables_search.json.rows | default([]))
+                )
+              }}
+
+        - name: Compute OPNsense system tunable add and update lists
+          ansible.builtin.set_fact:
+            opnsense_tunables_add_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in (opnsense_tunables | default([])) -%}
+              {%- if item.tunable not in opnsense_tunables_existing -%}
+              {%- set ns.items = ns.items + [item] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+            opnsense_tunables_update_list: >-
+              {%- set ns = namespace(items=[]) -%}
+              {%- for item in (opnsense_tunables | default([])) -%}
+              {%- if item.tunable in opnsense_tunables_existing -%}
+              {%- set cur = opnsense_tunables_existing[item.tunable] -%}
+              {%- if (cur.value | default('') | string) != (item.value | string)
+                  or (item.descr is defined and (cur.descr | default('') | string) != (item.descr | string)) -%}
+              {%- set ns.items = ns.items + [item] -%}
+              {%- endif -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.items }}
+
+        - name: Create missing OPNsense system tunables
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/core/tunables/add_item"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              sysctl:
+                tunable: "{{ item.tunable }}"
+                value: "{{ item.value }}"
+                descr: "{{ item.descr | default('') }}"
+            return_content: true
+          loop: "{{ opnsense_tunables_add_list }}"
+          loop_control:
+            label: "{{ item.tunable }}"
+          register: opnsense_tunables_add
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_tunables_add.json.result | default('')) != 'saved'
+
+        - name: Update drifted OPNsense system tunables
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/core/tunables/set_item/{{ opnsense_tunables_existing[item.tunable].uuid }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              sysctl:
+                tunable: "{{ item.tunable }}"
+                value: "{{ item.value }}"
+                descr: "{{ item.descr | default(opnsense_tunables_existing[item.tunable].descr | default('')) }}"
+            return_content: true
+          loop: "{{ opnsense_tunables_update_list }}"
+          loop_control:
+            label: "{{ item.tunable }}"
+          register: opnsense_tunables_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_tunables_set.json.result | default('')) != 'saved'
+
+        - name: Reconfigure OPNsense system tunables when entries changed
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/core/tunables/reconfigure"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          when: >-
+            (opnsense_tunables_add_list | length) > 0
+            or (opnsense_tunables_update_list | length) > 0
+          register: opnsense_tunables_reconfigure
+          changed_when: true
+          no_log: true
+          failed_when: >-
+            ((opnsense_tunables_reconfigure.json.status | default(opnsense_tunables_reconfigure.json.result | default(''))) | lower) != 'ok'
+      always:
+        - name: Revoke temporary OpenBao token
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 204]
+          when:
+            - opnsense_openbao_login is defined
+            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+          no_log: true
