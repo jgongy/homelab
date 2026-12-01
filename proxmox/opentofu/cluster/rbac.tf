@@ -84,6 +84,7 @@ resource "proxmox_virtual_environment_role" "omni" {
     "Datastore.AllocateTemplate",
     "Datastore.Audit",
     "Pool.Allocate",
+    "Pool.Audit",
     "SDN.Use",
     "Sys.AccessNetwork",
     "Sys.Audit",
