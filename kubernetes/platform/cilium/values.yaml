@@ -17,6 +17,8 @@ enableIPv4Masquerade: true
 enableIPv6Masquerade: true
 bgpControlPlane:
   enabled: true
+gatewayAPI:
+  enabled: true
 hubble:
   enabled: true
   relay:

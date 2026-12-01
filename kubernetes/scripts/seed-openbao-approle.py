@@ -43,6 +43,7 @@ TARGETS = (
     AppRoleTarget(role_suffix="openbao-autounseal", namespace="external-secrets", secret_name="openbao-approle-openbao-autounseal"),
     AppRoleTarget(role_suffix="openbao-tls", namespace="external-secrets", secret_name="openbao-approle-openbao-tls"),
     AppRoleTarget(role_suffix="openbao-ca-signer", namespace="external-secrets", secret_name="openbao-approle-openbao-ca-signer"),
+    AppRoleTarget(role_suffix="gateway-tls", namespace="external-secrets", secret_name="openbao-approle-gateway-tls"),
 )
 
 

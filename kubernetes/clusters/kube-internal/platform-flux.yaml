@@ -14,3 +14,26 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-flux-web
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-openbao-config
+    - name: platform-gateway
+    - name: platform-external-dns
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/flux-web
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_domain: kube.internal.jackie.gg

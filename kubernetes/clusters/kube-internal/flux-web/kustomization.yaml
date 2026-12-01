@@ -1,0 +1,22 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - rbac.yaml
+  - httproute.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: openbao-tls-ca
+    namespace: flux-system
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - ca.crt=homelab-root-ca.crt
+  - name: flux-operator-cluster-values
+    namespace: flux-system
+    files:
+      - values.yaml

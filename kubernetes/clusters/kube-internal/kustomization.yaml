@@ -3,6 +3,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../platform/repositories
+  - platform-gateway-api-crds.yaml
   - platform-flux.yaml
   - platform-cilium.yaml
   - platform-external-secrets.yaml
@@ -10,3 +11,5 @@ resources:
   - platform-proxmox-csi.yaml
   - platform-cert-manager.yaml
   - platform-openbao.yaml
+  - platform-gateway.yaml
+  - platform-dns.yaml

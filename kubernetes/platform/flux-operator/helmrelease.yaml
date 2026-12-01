@@ -29,3 +29,6 @@ spec:
   valuesFrom:
     - kind: ConfigMap
       name: flux-operator-values
+    - kind: ConfigMap
+      name: flux-operator-cluster-values
+      optional: true

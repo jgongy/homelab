@@ -116,7 +116,7 @@ server:
       enabled: true
       setNodeId: true
       config: |
-        ui = false
+        ui = true
 
         listener "tcp" {
           address                  = "[::]:8200"

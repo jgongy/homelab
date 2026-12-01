@@ -1,0 +1,37 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - bootstrap-job.yaml
+  - httproute.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: technitium-bootstrap-script
+    namespace: dns
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - configure-technitium.py
+  - name: technitium-config
+    namespace: dns
+    literals:
+      - CLUSTER_DOMAIN=${cluster_domain}
+      - TECHNITIUM_API_BASE=http://${cluster_name}-technitium.dns.svc.cluster.local:5380
+      - QUERY_ACCESS=Allow
+      - ALLOWED_RECORD_TYPES=A,AAAA,TXT,CNAME
+      - TSIG_KEY_NAME=external-dns.${cluster_domain}
+      - TSIG_ALGORITHM=hmac-sha256
+      - TSIG_SECRET_PATH=/run/secrets/technitium/tsig-secret
+      - ADMIN_PASSWORD_PATH=/run/secrets/technitium/admin-password
+      - UPDATE_NETWORK_ACL=172.20.0.0/16,fd00:172:20::/48,127.0.0.0/8,::1
+      - ZONE_TRANSFER_NETWORK_ACL=10.0.0.5,10.0.0.6,10.0.53.6,10.0.53.7,fd0d:5283:9200:5300::6,fd0d:5283:9200:5300::7,172.20.0.0/16,fd00:172:20::/48
+      - NOTIFY_NAME_SERVERS=10.0.0.5,10.0.0.6,10.0.53.6,10.0.53.7
+      - READY_ATTEMPTS=40
+      - READY_INTERVAL_SECONDS=5 # 40 attempts = 3 minutes, 20 seconds max

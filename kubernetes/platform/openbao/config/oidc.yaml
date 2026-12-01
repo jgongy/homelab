@@ -1,0 +1,286 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: AuthEngineMount
+metadata:
+  name: userpass
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: userpass
+  path: userpass
+  description: Cluster human userpass login for OpenBao UI and OIDC
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PasswordPolicy
+metadata:
+  name: strong
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: strong
+  passwordPolicy: |
+    length = 32
+    rule "charset" {
+      charset   = "abcdefghijklmnopqrstuvwxyz"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "0123456789"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "!@#$%^&*()-_=+"
+      min-chars = 4
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: openbao-admin-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/openbao
+  name: admin
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: technitium-admin-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/technitium
+  name: admin
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: technitium-tsig-key
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/technitium
+  name: tsig
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret
+  secretFormat:
+    passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: UserpassAuthEngineUser
+metadata:
+  name: admin
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: userpass
+  name: admin
+  passwordCredentials:
+    randomSecret:
+      name: openbao-admin-password
+  tokenPolicies:
+    - cluster-admin
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Entity
+metadata:
+  name: admin
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: admin
+  policies:
+    - cluster-admin
+  metadata:
+    email: admin@${cluster_domain}
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: EntityAlias
+metadata:
+  name: admin-userpass
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  authEngineMountPath: userpass
+  entityName: admin
+  name: admin
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Group
+metadata:
+  name: cluster-admins
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: cluster-admins
+  memberEntityNames:
+    - admin
+  policies:
+    - cluster-admin
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityTokenKey
+metadata:
+  name: kube-internal
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: kube-internal
+  algorithm: RS256
+  rotationPeriod: 24h
+  verificationTTL: 24h
+  allowedClientIDs:
+    - "*"
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCScope
+metadata:
+  name: profile
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: profile
+  description: Standard OIDC profile claims mapped from OpenBao entity.
+  template: |
+    {
+      "name": {{identity.entity.name}},
+      "preferred_username": {{identity.entity.name}}
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCScope
+metadata:
+  name: email
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: email
+  description: Standard OIDC email claim mapped from OpenBao entity.
+  template: |
+    {
+      "email": {{identity.entity.metadata.email}},
+      "email_verified": true
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCScope
+metadata:
+  name: groups
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: groups
+  description: OpenBao identity group memberships.
+  template: |
+    {
+      "groups": {{identity.entity.groups.names}}
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCClient
+metadata:
+  name: flux
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: flux
+  key: kube-internal
+  redirectURIs:
+    - https://flux.${cluster_domain}/oauth2/callback
+  assignments:
+    - allow_all
+  clientType: confidential
+  idTokenTTL: 30m
+  accessTokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCProvider
+metadata:
+  name: kube-internal
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: kube-internal
+  issuer: https://openbao.${cluster_domain}
+  allowedClientIDs:
+    - "*"
+  scopesSupported:
+    - profile
+    - email
+    - groups

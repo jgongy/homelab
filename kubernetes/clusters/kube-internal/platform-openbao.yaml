@@ -48,6 +48,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-vault-config-operator
+    - name: platform-gateway-api-crds
   interval: 10m
   retryInterval: 1m
   timeout: 5m

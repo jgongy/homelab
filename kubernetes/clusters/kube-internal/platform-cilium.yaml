@@ -5,6 +5,8 @@ metadata:
   name: platform-cilium
   namespace: flux-system
 spec:
+  dependsOn:
+    - name: platform-gateway-api-crds
   interval: 10m
   retryInterval: 1m
   timeout: 5m
