@@ -28,6 +28,14 @@ tasks:
     cmds:
       - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook bootstrap.yaml {{.CLI_ARGS}}
 
+  # Temporary workaround until browningluke/opnsense supports FRR General/BGP singletons and
+  # opnsense_quagga_bgp_neighbor.family (upstream PR #147 and opnsense-go #78/#102); remove once migrated.
+  ansible:frr:
+    desc: Run OPNsense FRR general, BGP, and IPv6 neighbor reconciliation playbook
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook opnsense/frr.yaml {{.CLI_ARGS}}
+
   plan:
     desc: Run OpenTofu plan across all OPNsense stacks
     cmds:
@@ -79,3 +87,5 @@ tasks:
     prompt: Apply OPNsense FRR BGP OpenTofu changes?
     cmds:
       - tofu -chdir=opentofu/bgp apply {{.CLI_ARGS}}
+      # Temporary workaround until browningluke/opnsense sets neighbor family natively (remove once migrated).
+      - task: ansible:frr

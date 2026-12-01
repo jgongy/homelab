@@ -16,3 +16,8 @@
 
 - name: Configure OPNsense CrowdSec general settings
   ansible.builtin.import_playbook: opnsense/crowdsec.yaml
+
+# Temporary workaround until browningluke/opnsense supports FRR General/BGP singletons and neighbor family
+# (upstream PR #147 and opnsense-go #78/#102); remove once migrated to opnsense/opentofu/bgp/.
+- name: Configure OPNsense FRR general and BGP settings
+  ansible.builtin.import_playbook: opnsense/frr.yaml

@@ -4,7 +4,7 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
 
 ## Architecture & Workflow Split
 
-- **`opnsense/ansible/`** manages OPNsense service accounts, installed plugins, and core/plugin service settings via the OPNsense REST API (`bootstrap.yaml` imports all six sub-playbooks in dependency order):
+- **`opnsense/ansible/`** manages OPNsense service accounts, installed plugins, and core/plugin service settings via the OPNsense REST API (`bootstrap.yaml` imports all seven sub-playbooks in dependency order):
   - `opnsense/users.yaml` reconciles `opnsense_managed_users`:
     - `cert-sync` (`page-system-certmanager,page-status-services`) for runtime TLS deployment on `cert-sync-00`.
     - `iac-firewall` (scoped to firewall rules, aliases, categories, and NAT privileges) for `opnsense/opentofu/firewall/`.
@@ -17,6 +17,7 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
   - `opnsense/radvd.yaml` manages Router Advertisement Daemon entries (`/api/radvd/settings/*`).
   - `opnsense/udpbroadcastrelay.yaml` manages UDP Broadcast Relay instances (`/api/udpbroadcastrelay/settings/*`).
   - `opnsense/crowdsec.yaml` configures CrowdSec agent, LAPI, and firewall bouncer settings (`/api/crowdsec/general/*`).
+  - `opnsense/frr.yaml` configures FRR general settings (`/api/quagga/general/*`), BGP global settings (`/api/quagga/bgp/*`), and IPv6 BGP neighbor address-family reconciliation (`family = "ipv6"`). (Temporary workaround until `browningluke/opnsense` supports FRR singletons and neighbor `family` natively via upstream PRs `#147` and `opnsense-go#78`/`#102`; remove once migrated to `opnsense/opentofu/bgp/`.)
 - **`opnsense/opentofu/interfaces/`** declaratively manages VLAN interfaces (`vlans.tf`) and IPv6 ULA IP alias VIPs (`vips.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-interfaces`).
 - **`opnsense/opentofu/dhcp/`** declaratively manages Kea DHCPv4 subnets (`subnets.tf`) and static reservations (`reservations.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-dhcp`).
 - **`opnsense/opentofu/firewall/`** declaratively manages firewall categories, aliases, per-interface & floating filter rules (`rules/` child module), and port-forward NAT via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-firewall`).
@@ -86,6 +87,7 @@ Run from `/Users/jackie/github/homelab/opnsense/ansible` (decrypts `openbao/secr
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/radvd.yaml
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/udpbroadcastrelay.yaml
 /Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/crowdsec.yaml
+/Users/jackie/.venv/ansible/bin/ansible-playbook opnsense/frr.yaml
 
 # Lint
 PATH="/Users/jackie/.venv/ansible/bin:$PATH" ansible-lint --profile production

@@ -1,0 +1,252 @@
+---
+# Temporary workaround until browningluke/opnsense adds FRR General/BGP singletons and
+# opnsense_quagga_bgp_neighbor.family support (upstream PRs #147 and opnsense-go #78/#102).
+# Remove this playbook and migrate these settings into opnsense/opentofu/bgp/ once available.
+- name: Declaratively configure OPNsense FRR general, BGP, and IPv6 neighbor address families via REST API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Decrypt OpenBao AppRole credentials locally
+      ansible.builtin.set_fact:
+        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Reconcile OPNsense FRR configuration
+      block:
+        - name: Authenticate to OpenBao cluster via AppRole
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ opnsense_openbao_approle.role_id }}"
+              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
+            return_content: true
+          register: opnsense_openbao_login
+          no_log: true
+
+        - name: Read OPNsense iac-admin API credentials from OpenBao
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            return_content: true
+          register: opnsense_iac_secret
+          no_log: true
+
+        - name: Read current OPNsense FRR general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/general/get"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_frr_general_current
+          no_log: true
+
+        - name: Read current OPNsense FRR BGP settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bgp/get"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          register: opnsense_frr_bgp_current
+          no_log: true
+
+        - name: Extract current OPNsense FRR general selections
+          ansible.builtin.set_fact:
+            opnsense_frr_general_cur: "{{ opnsense_frr_general_current.json.general }}"
+            opnsense_frr_general_cur_daemons: >-
+              {{
+                opnsense_frr_general_current.json.general.daemons | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | sort | list
+              }}
+            opnsense_frr_general_cur_profile: >-
+              {{
+                opnsense_frr_general_current.json.general.profile | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | first | default('')
+              }}
+            opnsense_frr_general_cur_sysloglevel: >-
+              {{
+                opnsense_frr_general_current.json.general.sysloglevel | dict2items
+                | selectattr('value.selected', 'equalto', 1)
+                | map(attribute='key') | first | default('')
+              }}
+
+        - name: Compute whether OPNsense FRR general, BGP, or IPv6 neighbors require update
+          ansible.builtin.set_fact:
+            opnsense_frr_general_needs_update: >-
+              {{
+                (opnsense_frr_general_cur.enabled | default('') | string) != (opnsense_frr_general.enabled | string)
+                or (opnsense_frr_general_cur.manual_config | default('') | string) != (opnsense_frr_general.manual_config | string)
+                or (opnsense_frr_general_cur.enablecarp | default('') | string) != (opnsense_frr_general.enablecarp | string)
+                or (opnsense_frr_general_cur.enablesyslog | default('') | string) != (opnsense_frr_general.enablesyslog | string)
+                or (opnsense_frr_general_cur.enablesnmp | default('') | string) != (opnsense_frr_general.enablesnmp | string)
+                or (opnsense_frr_general_cur.fwrules | default('') | string) != (opnsense_frr_general.fwrules | string)
+                or opnsense_frr_general_cur_daemons != (opnsense_frr_general.daemons | sort | list)
+                or opnsense_frr_general_cur_profile != (opnsense_frr_general.profile | string)
+                or opnsense_frr_general_cur_sysloglevel != (opnsense_frr_general.sysloglevel | string)
+              }}
+            opnsense_frr_bgp_needs_update: >-
+              {%- set cur = opnsense_frr_bgp_current.json.bgp | default({}) -%}
+              {%- set ns = namespace(diff=false) -%}
+              {%- for item in opnsense_frr_bgp | dict2items -%}
+              {%- if (cur[item.key] | default('') | string) != (item.value | string) -%}
+              {%- set ns.diff = true -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.diff }}
+            opnsense_frr_ipv6_neighbors_needing_family: >-
+              {%- set raw = opnsense_frr_bgp_current.json.bgp.neighbors.neighbor | default({}) -%}
+              {%- set entries = raw | dict2items if raw is mapping else [] -%}
+              {%- set ns = namespace(uuids=[]) -%}
+              {%- for item in entries -%}
+              {%- set addr = item.value.address | default('') | string -%}
+              {%- if ':' in addr -%}
+              {%- set cur_fam = item.value.family | default({}) | dict2items
+                  | selectattr('value.selected', 'equalto', 1)
+                  | map(attribute='key') | sort | list -%}
+              {%- if cur_fam != ['ipv6'] -%}
+              {%- set ns.uuids = ns.uuids + [item.key] -%}
+              {%- endif -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.uuids }}
+
+        - name: Update OPNsense FRR general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/general/set"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              general:
+                enabled: "{{ opnsense_frr_general.enabled }}"
+                daemons: "{{ opnsense_frr_general.daemons | join(',') }}"
+                manual_config: "{{ opnsense_frr_general.manual_config }}"
+                profile: "{{ opnsense_frr_general.profile }}"
+                enablecarp: "{{ opnsense_frr_general.enablecarp }}"
+                enablesyslog: "{{ opnsense_frr_general.enablesyslog }}"
+                enablesnmp: "{{ opnsense_frr_general.enablesnmp }}"
+                sysloglevel: "{{ opnsense_frr_general.sysloglevel }}"
+                fwrules: "{{ opnsense_frr_general.fwrules }}"
+            return_content: true
+          when: opnsense_frr_general_needs_update | bool
+          register: opnsense_frr_general_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_general_set.json.result | default('')) != 'saved'
+
+        - name: Update OPNsense FRR BGP general settings
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bgp/set"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              bgp: "{{ opnsense_frr_bgp }}"
+            return_content: true
+          when: opnsense_frr_bgp_needs_update | bool
+          register: opnsense_frr_bgp_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_bgp_set.json.result | default('')) != 'saved'
+
+        - name: Set IPv6 address family on OPNsense FRR IPv6 BGP neighbors
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bgp/setNeighbor/{{ item }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              neighbor:
+                family: "ipv6"
+            return_content: true
+          loop: "{{ opnsense_frr_ipv6_neighbors_needing_family }}"
+          register: opnsense_frr_neighbor_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_neighbor_set.json.result | default('')) != 'saved'
+
+        - name: Reconfigure OPNsense FRR service when settings changed
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/service/reconfigure"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          when: >-
+            (opnsense_frr_general_needs_update | bool)
+            or (opnsense_frr_bgp_needs_update | bool)
+            or (opnsense_frr_ipv6_neighbors_needing_family | length) > 0
+          register: opnsense_frr_reconfigure
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_reconfigure.status | default(0)) != 200
+
+        - name: Wait for OPNsense FRR service to report running after cold start
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/service/status"
+            method: GET
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            return_content: true
+          when:
+            - opnsense_frr_reconfigure is not skipped
+            - ((opnsense_frr_reconfigure.json.status | default('')) | trim | lower) != 'ok'
+          register: opnsense_frr_status
+          retries: 6
+          delay: 2
+          until: ((opnsense_frr_status.json.status | default('')) | trim | lower) == 'running'
+          no_log: true
+
+        - name: Reload OPNsense FRR service after cold start
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/service/reconfigure"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          when:
+            - opnsense_frr_reconfigure is not skipped
+            - ((opnsense_frr_reconfigure.json.status | default('')) | trim | lower) != 'ok'
+          register: opnsense_frr_reconfigure_retry
+          changed_when: true
+          no_log: true
+          failed_when: ((opnsense_frr_reconfigure_retry.json.status | default('')) | trim | lower) != 'ok'
+      always:
+        - name: Revoke temporary OpenBao token
+          ansible.builtin.uri:
+            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+            status_code: [200, 204]
+          when:
+            - opnsense_openbao_login is defined
+            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+          no_log: true
