@@ -1,0 +1,19 @@
+---
+version: "3"
+
+tasks:
+  lint:
+    desc: Check MikroTik OpenTofu formatting
+    cmds:
+      - tofu fmt -check -recursive opentofu
+
+  plan:
+    desc: Plan MikroTik OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:
+    desc: Apply MikroTik OpenTofu stack
+    prompt: Apply MikroTik OpenTofu changes?
+    cmds:
+      - tofu -chdir=opentofu apply {{.CLI_ARGS}}
