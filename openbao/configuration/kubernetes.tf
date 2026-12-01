@@ -18,6 +18,16 @@ resource "vault_policy" "kube_internal_proxmox_csi" {
   EOT
 }
 
+resource "vault_policy" "kube_internal_gateway_tls" {
+  name = "kube-internal-gateway-tls"
+
+  policy = <<-EOT
+    path "${vault_mount.certmate.path}/data/certmate/certificates/kube.internal.jackie.gg" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
 resource "vault_policy" "kube_internal_eso_rotator" {
   name = "kube-internal-eso-rotator"
 
@@ -43,6 +53,10 @@ resource "vault_policy" "kube_internal_eso_rotator" {
     }
 
     path "auth/approle/role/kube-internal-openbao-ca-signer/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-internal-gateway-tls/secret-id" {
       capabilities = ["create", "update"]
     }
   EOT
@@ -176,4 +190,15 @@ resource "vault_approle_auth_backend_role" "kube_internal_eso_rotator" {
   token_bound_cidrs     = ["10.0.14.2/32"]
   secret_id_bound_cidrs = ["10.0.14.2/32"]
   secret_id_ttl         = 604800
+}
+
+resource "vault_approle_auth_backend_role" "kube_internal_gateway_tls" {
+  backend               = "approle"
+  role_name             = "kube-internal-gateway-tls"
+  token_policies        = [vault_policy.kube_internal_gateway_tls.name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = ["10.0.14.2/32"]
+  secret_id_bound_cidrs = ["10.0.14.2/32"]
+  secret_id_ttl         = 172800
 }
