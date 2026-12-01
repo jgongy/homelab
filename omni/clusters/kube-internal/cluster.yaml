@@ -1,0 +1,226 @@
+kind: Cluster
+name: kube-internal
+kubernetes:
+  version: v1.37.3
+talos:
+  version: v1.14.7
+systemExtensions:
+  - siderolabs/qemu-guest-agent
+patches:
+  - name: cluster-external-cloud-provider
+    inline:
+      cluster:
+        externalCloudProvider:
+          enabled: true
+  - name: cluster-kube-network
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNetworkConfig
+      podSubnets:
+        - 172.20.0.0/16
+        - fd00:172:20::/56
+      serviceSubnets:
+        - 172.21.0.0/18
+        - fd00:172:21::/112
+  - name: cluster-kube-prism
+    inline:
+      apiVersion: v1alpha1
+      kind: KubePrismConfig
+      port: 7445
+  - name: cluster-resolver
+    inline:
+      apiVersion: v1alpha1
+      kind: ResolverConfig
+      nameservers:
+        - address: 10.0.0.5
+        - address: 10.0.0.6
+  - name: machine-sysctls
+    inline:
+      machine:
+        sysctls:
+          net.ipv6.conf.all.accept_ra: "2"
+          net.ipv6.conf.default.accept_ra: "2"
+          net.ipv6.conf.all.forwarding: "1"
+          net.ipv6.conf.default.forwarding: "1"
+---
+kind: ControlPlane
+machineClass:
+  name: kube-internal-controller-00
+  size: 1
+patches:
+  - name: disable-flannel
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeFlannelCNIConfig
+      $patch: delete
+  - name: disable-kube-proxy
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeProxyConfig
+      enabled: false
+  - name: kube-apiserver
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeAPIServerConfig
+      certExtraSANs:
+        - api.kube-internal.talos.internal.jackie.gg
+        - 10.0.22.11
+        - fd0d:5283:9200:c100::11
+  - name: kube-controller-manager
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeControllerManagerConfig
+      extraArgs:
+        node-cidr-mask-size-ipv4: "24"
+        node-cidr-mask-size-ipv6: "64"
+  - name: controller-00-hostname
+    inline:
+      apiVersion: v1alpha1
+      kind: HostnameConfig
+      auto: off
+      hostname: controller-00.kube-internal.talos.internal.jackie.gg
+  - name: controller-00-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.22.0/24
+          - fd0d:5283:9200:c100::/64
+  - name: controller-00-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              addresses:
+                - 10.0.22.11/24
+                - fd0d:5283:9200:c100::11/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.22.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c100::1"
+                  metric: 2048
+---
+kind: Workers
+name: worker-00
+machineClass:
+  name: kube-internal-worker-00
+  size: 1
+patches:
+  - name: worker-00-hostname
+    inline:
+      apiVersion: v1alpha1
+      kind: HostnameConfig
+      auto: off
+      hostname: worker-00.kube-internal.talos.internal.jackie.gg
+  - name: worker-00-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.23.0/24
+          - fd0d:5283:9200:c101::/64
+      labels:
+        network.homelab/bgp-speaker: "true"
+  - name: worker-00-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              addresses:
+                - 10.0.23.11/24
+                - fd0d:5283:9200:c101::11/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.23.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c101::1"
+                  metric: 2048
+---
+kind: Workers
+name: worker-01
+machineClass:
+  name: kube-internal-worker-01
+  size: 1
+patches:
+  - name: worker-01-hostname
+    inline:
+      apiVersion: v1alpha1
+      kind: HostnameConfig
+      auto: off
+      hostname: worker-01.kube-internal.talos.internal.jackie.gg
+  - name: worker-01-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.23.0/24
+          - fd0d:5283:9200:c101::/64
+      labels:
+        network.homelab/bgp-speaker: "true"
+  - name: worker-01-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              addresses:
+                - 10.0.23.12/24
+                - fd0d:5283:9200:c101::12/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.23.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c101::1"
+                  metric: 2048
+---
+kind: Workers
+name: worker-02
+machineClass:
+  name: kube-internal-worker-02
+  size: 1
+patches:
+  - name: worker-02-hostname
+    inline:
+      apiVersion: v1alpha1
+      kind: HostnameConfig
+      auto: off
+      hostname: worker-02.kube-internal.talos.internal.jackie.gg
+  - name: worker-02-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.23.0/24
+          - fd0d:5283:9200:c101::/64
+      labels:
+        network.homelab/bgp-speaker: "true"
+  - name: worker-02-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              addresses:
+                - 10.0.23.13/24
+                - fd0d:5283:9200:c101::13/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.23.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c101::1"
+                  metric: 2048
