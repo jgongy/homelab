@@ -237,9 +237,9 @@ def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
                 "csr": csr,
                 "format": "pem",
                 "ttl": cfg.ca_ttl,
-                "max_path_length": 0,
+                "max_path_length": "0",
                 "permitted_dns_domains": cfg.permitted_dns_domains,
-                "use_csr_values": False,
+                "use_csr_values": "false",
                 **cfg.subject_payload(),
             },
         )
