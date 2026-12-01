@@ -176,3 +176,132 @@ spec:
             name: openbao-approle-proxmox-csi
             namespace: external-secrets
             key: secret_id
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-openbao-autounseal
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/${cluster_name}-openbao-autounseal/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-openbao-autounseal
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-openbao-autounseal
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-mint-openbao-autounseal
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-openbao-tls
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/${cluster_name}-openbao-tls/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-openbao-tls
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-openbao-tls
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-mint-openbao-tls
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-openbao-ca-signer
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/${cluster_name}-openbao-ca-signer/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-openbao-ca-signer
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-openbao-ca-signer
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-mint-openbao-ca-signer

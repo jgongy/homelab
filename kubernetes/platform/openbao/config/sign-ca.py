@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Issue and renew the in-cluster OpenBao pathlen:0 intermediate CA from VLAN 14 OpenBao."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import ssl
+import time
+import urllib.error
+import urllib.request
+
+
+@dataclass(frozen=True)
+class Config:
+    """Runtime settings loaded from environment variables."""
+
+    cluster_name: str
+    cluster_domain: str
+    extra_permitted_domains: tuple[str, ...]
+    internal_addr: str
+    external_addr: str
+    internal_pki_mount: str
+    external_pki_mount: str
+    kubernetes_auth_role: str
+    ca_ttl: str
+    crl_expiry: str
+    renew_before_seconds: int
+    key_type: str
+    key_bits: int
+    country: str
+    province: str
+    locality: str
+    organization: str
+    ou: str
+    sa_token_path: Path
+    internal_cacert_path: Path
+    approle_dir: Path
+    ready_attempts: int
+    ready_interval_seconds: int
+
+    @classmethod
+    def from_env(cls) -> Config:
+        """Build configuration from environment variables."""
+        extra = tuple(d.strip() for d in os.environ["EXTRA_PERMITTED_DOMAINS"].split(",") if d.strip())
+        return cls(
+            cluster_name=os.environ["CLUSTER_NAME"],
+            cluster_domain=os.environ["CLUSTER_DOMAIN"],
+            extra_permitted_domains=extra,
+            internal_addr=os.environ["INTERNAL_OPENBAO_ADDR"],
+            external_addr=os.environ["EXTERNAL_OPENBAO_ADDR"],
+            internal_pki_mount=os.environ["INTERNAL_PKI_MOUNT"],
+            external_pki_mount=os.environ["EXTERNAL_PKI_MOUNT"],
+            kubernetes_auth_role=os.environ["KUBERNETES_AUTH_ROLE"],
+            ca_ttl=os.environ["CA_TTL"],
+            crl_expiry=os.environ["CRL_EXPIRY"],
+            renew_before_seconds=int(os.environ["RENEW_BEFORE_SECONDS"]),
+            key_type=os.environ["CA_KEY_TYPE"],
+            key_bits=int(os.environ["CA_KEY_BITS"]),
+            country=os.environ["CA_COUNTRY"],
+            province=os.environ["CA_PROVINCE"],
+            locality=os.environ["CA_LOCALITY"],
+            organization=os.environ["CA_ORGANIZATION"],
+            ou=os.environ["CA_OU"],
+            sa_token_path=Path(os.environ["SA_TOKEN_PATH"]),
+            internal_cacert_path=Path(os.environ["INTERNAL_CACERT_PATH"]),
+            approle_dir=Path(os.environ["APPROLE_DIR"]),
+            ready_attempts=int(os.environ["READY_ATTEMPTS"]),
+            ready_interval_seconds=int(os.environ["READY_INTERVAL_SECONDS"]),
+        )
+
+    @property
+    def common_name(self) -> str:
+        """Return the intermediate CA Common Name."""
+        return f"{self.cluster_name} Workload Intermediate CA"
+
+    @property
+    def permitted_dns_domains(self) -> str:
+        """Return comma-separated X.509 Name Constraints DNS domains for this cluster."""
+        return ",".join((self.cluster_domain, *self.extra_permitted_domains))
+
+    def subject_payload(self) -> dict[str, str]:
+        """Return X.509 subject attributes shared across CSR generation and signing."""
+        return {
+            "common_name": self.common_name,
+            "country": self.country,
+            "province": self.province,
+            "locality": self.locality,
+            "organization": self.organization,
+            "ou": self.ou,
+        }
+
+
+class OpenBaoClient:
+    """Minimal HTTPS JSON client for OpenBao with automatic token revocation."""
+
+    def __init__(self, base_url: str, *, cafile: Path | None = None) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.ctx = ssl.create_default_context(cafile=str(cafile)) if cafile else ssl.create_default_context()
+        self.token: str | None = None
+
+    def __enter__(self) -> OpenBaoClient:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.revoke()
+
+    def request(self, method: str, path: str, payload: dict | None = None) -> dict:
+        """Send an HTTPS JSON request to OpenBao and return the decoded response."""
+        headers = {"Accept": "application/json"}
+        data: bytes | None = None
+        if self.token:
+            headers["X-Vault-Token"] = self.token
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(payload).encode("utf-8")
+
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=30, context=self.ctx) as resp:
+                raw = resp.read().decode("utf-8")
+                return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"OpenBao {method} {path} failed ({exc.code}): {body}") from exc
+
+    def get(self, path: str) -> dict:
+        """Send an HTTP GET request to OpenBao."""
+        return self.request("GET", path)
+
+    def post(self, path: str, payload: dict | None = None) -> dict:
+        """Send an HTTP POST request to OpenBao."""
+        return self.request("POST", path, payload)
+
+    def login_kubernetes(self, role: str, jwt: str) -> None:
+        """Authenticate using Kubernetes auth and store the client token."""
+        resp = self.post("/v1/auth/kubernetes/login", {"role": role, "jwt": jwt})
+        self.token = (resp.get("auth") or {}).get("client_token") or None
+        if not self.token:
+            raise RuntimeError("In-cluster OpenBao Kubernetes login did not return a client token.")
+
+    def login_approle(self, role_id: str, secret_id: str) -> None:
+        """Authenticate using AppRole and store the client token."""
+        resp = self.post("/v1/auth/approle/login", {"role_id": role_id, "secret_id": secret_id})
+        self.token = (resp.get("auth") or {}).get("client_token") or None
+        if not self.token:
+            raise RuntimeError("External OpenBao AppRole login did not return a client token.")
+
+    def revoke(self) -> None:
+        """Best-effort self-revocation of the current client token."""
+        if not self.token:
+            return
+        try:
+            self.post("/v1/auth/token/revoke-self")
+        except Exception:
+            pass
+        finally:
+            self.token = None
+
+
+def connect_internal(cfg: Config) -> OpenBaoClient:
+    """Wait until vault-config-operator configures the internal PKI mount and auth role."""
+    client = OpenBaoClient(cfg.internal_addr, cafile=cfg.internal_cacert_path)
+    for attempt in range(1, cfg.ready_attempts + 1):
+        try:
+            jwt = cfg.sa_token_path.read_text(encoding="utf-8").strip()
+            client.login_kubernetes(cfg.kubernetes_auth_role, jwt)
+            client.get(f"/v1/{cfg.internal_pki_mount}/config/issuers")
+            return client
+        except Exception as exc:
+            client.revoke()
+            print(
+                f"Waiting for in-cluster OpenBao {cfg.internal_pki_mount}/ "
+                f"and {cfg.kubernetes_auth_role} (attempt {attempt}/{cfg.ready_attempts}): {exc}",
+                flush=True,
+            )
+            if attempt < cfg.ready_attempts:
+                time.sleep(cfg.ready_interval_seconds)
+    raise RuntimeError("Timed out waiting for in-cluster OpenBao readiness.")
+
+
+def ca_needs_renewal(internal: OpenBaoClient, cfg: Config) -> bool:
+    """Return True unless the default issuer exists and has sufficient remaining lifetime."""
+    try:
+        resp = internal.get(f"/v1/{cfg.internal_pki_mount}/issuer/default")
+    except RuntimeError:
+        return True
+
+    issuer_name = ((resp.get("data") or {}).get("issuer_name")) or ""
+    if not issuer_name.startswith("exp-"):
+        return True
+    try:
+        exp_epoch = int(issuer_name.removeprefix("exp-"))
+    except ValueError:
+        return True
+
+    remaining = exp_epoch - int(time.time())
+    if remaining >= cfg.renew_before_seconds:
+        print(
+            f"Existing default issuer {issuer_name} valid for {remaining // 86400} more days; skipping re-sign.",
+            flush=True,
+        )
+        return False
+
+    print(
+        f"Existing default issuer {issuer_name} has {remaining // 86400} days remaining; rotating CA.",
+        flush=True,
+    )
+    return True
+
+
+def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
+    """Generate an internal CSR, sign it via VLAN 14 OpenBao, and activate the new issuer."""
+    print("Generating internal intermediate CSR inside in-cluster OpenBao...", flush=True)
+    gen = internal.post(
+        f"/v1/{cfg.internal_pki_mount}/intermediate/generate/internal",
+        {"key_type": cfg.key_type, "key_bits": cfg.key_bits, **cfg.subject_payload()},
+    )
+    gen_data = gen.get("data") or {}
+    key_id = gen_data.get("key_id") or ""
+    csr = gen_data.get("csr") or ""
+    if not key_id or "BEGIN CERTIFICATE REQUEST" not in csr:
+        raise RuntimeError(f"Invalid key_id or CSR returned from {cfg.internal_pki_mount}/intermediate/generate/internal.")
+
+    print("Authenticating to VLAN 14 OpenBao to sign intermediate CSR...", flush=True)
+    with OpenBaoClient(cfg.external_addr) as external:
+        external.login_approle(
+            (cfg.approle_dir / "role_id").read_text(encoding="utf-8").strip(),
+            (cfg.approle_dir / "secret_id").read_text(encoding="utf-8").strip(),
+        )
+        sign = external.post(
+            f"/v1/{cfg.external_pki_mount}/root/sign-intermediate",
+            {
+                "csr": csr,
+                "format": "pem",
+                "ttl": cfg.ca_ttl,
+                "max_path_length": 0,
+                "permitted_dns_domains": cfg.permitted_dns_domains,
+                "use_csr_values": False,
+                **cfg.subject_payload(),
+            },
+        )
+        sign_data = sign.get("data") or {}
+        signed_pem = (sign_data.get("certificate") or "").strip()
+        expiration = int(sign_data["expiration"])
+
+        chain_resp = external.get(f"/v1/{cfg.external_pki_mount}/cert/ca_chain")
+        parent_chain = ((chain_resp.get("data") or {}).get("certificate") or "").strip()
+
+    if "BEGIN CERTIFICATE" not in signed_pem or "BEGIN CERTIFICATE" not in parent_chain:
+        raise RuntimeError("Signed certificate or parent CA chain from VLAN 14 OpenBao is empty.")
+
+    print("Importing signed intermediate certificate bundle into in-cluster OpenBao...", flush=True)
+    imported = internal.post(
+        f"/v1/{cfg.internal_pki_mount}/intermediate/set-signed",
+        {"certificate": f"{signed_pem}\n{parent_chain}\n"},
+    )
+    mapping = (imported.get("data") or {}).get("mapping") or {}
+    new_issuer_id = next((issuer for issuer, mapped in mapping.items() if mapped == key_id), "")
+    if not new_issuer_id:
+        raise RuntimeError(f"Could not resolve imported issuer ID for key_id {key_id}.")
+
+    internal.post(f"/v1/{cfg.internal_pki_mount}/issuer/{new_issuer_id}", {"issuer_name": f"exp-{expiration}"})
+    internal.post(f"/v1/{cfg.internal_pki_mount}/config/issuers", {"default": new_issuer_id})
+    print(f"Set default issuer {new_issuer_id} (exp-{expiration}).", flush=True)
+
+
+def configure_pki_metadata(internal: OpenBaoClient, cfg: Config) -> None:
+    """Configure AIA issuing URLs and CRL settings on the internal PKI mount."""
+    mount_url = f"{cfg.internal_addr.rstrip('/')}/v1/{cfg.internal_pki_mount}"
+    internal.post(
+        f"/v1/{cfg.internal_pki_mount}/config/urls",
+        {
+            "issuing_certificates": [f"{mount_url}/ca"],
+            "crl_distribution_points": [f"{mount_url}/crl"],
+        },
+    )
+    internal.post(
+        f"/v1/{cfg.internal_pki_mount}/config/crl",
+        {"expiry": cfg.crl_expiry, "auto_rebuild": True, "ocsp_disable": True},
+    )
+    print(f"Configured in-cluster OpenBao {cfg.internal_pki_mount}/ URLs and CRL.", flush=True)
+
+
+def main() -> int:
+    """Ensure the in-cluster PKI mount holds a valid Name-Constrained intermediate CA."""
+    cfg = Config.from_env()
+    with connect_internal(cfg) as internal:
+        if ca_needs_renewal(internal, cfg):
+            rotate_intermediate_ca(internal, cfg)
+        configure_pki_metadata(internal, cfg)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

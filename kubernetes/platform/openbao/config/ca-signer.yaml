@@ -1,0 +1,118 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: openbao-ca-signer-bootstrap
+  namespace: openbao
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      serviceAccountName: openbao-ca-importer
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ca-signer
+          image: python:3.13-alpine
+          command:
+            - python3
+            - -B
+            - /scripts/sign-ca.py
+          envFrom:
+            - configMapRef:
+                name: openbao-ca-signer-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: openbao-tls
+              mountPath: /openbao/tls
+              readOnly: true
+            - name: ca-signer-approle
+              mountPath: /openbao/ca-signer
+              readOnly: true
+            - name: ca-signer-script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: openbao-tls
+          secret:
+            secretName: openbao-tls
+        - name: ca-signer-approle
+          secret:
+            secretName: openbao-ca-signer-approle
+        - name: ca-signer-script
+          configMap:
+            name: openbao-ca-signer-script
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: openbao-ca-signer
+  namespace: openbao
+spec:
+  schedule: "0 4 1 * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          serviceAccountName: openbao-ca-importer
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ca-signer
+              image: python:3.13-alpine
+              command:
+                - python3
+                - -B
+                - /scripts/sign-ca.py
+              envFrom:
+                - configMapRef:
+                    name: openbao-ca-signer-config
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: openbao-tls
+                  mountPath: /openbao/tls
+                  readOnly: true
+                - name: ca-signer-approle
+                  mountPath: /openbao/ca-signer
+                  readOnly: true
+                - name: ca-signer-script
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: openbao-tls
+              secret:
+                secretName: openbao-tls
+            - name: ca-signer-approle
+              secret:
+                secretName: openbao-ca-signer-approle
+            - name: ca-signer-script
+              configMap:
+                name: openbao-ca-signer-script

@@ -1,0 +1,63 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-openbao
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-proxmox-csi
+    - name: platform-external-secrets-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/openbao
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-vault-config-operator
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-cert-manager
+    - name: platform-openbao
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/vault-config-operator
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-openbao-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-vault-config-operator
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/openbao/config
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      cluster_domain: kube.internal.jackie.gg

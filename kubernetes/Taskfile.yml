@@ -13,8 +13,11 @@ tasks:
       - helm template external-secrets external-secrets --repo https://charts.external-secrets.io --version 2.15.0 --namespace external-secrets -f platform/external-secrets/values.yaml > /dev/null
       - helm template proxmox-ccm oci://ghcr.io/sergelogvinov/charts/proxmox-cloud-controller-manager --version 0.2.32 --namespace kube-system -f platform/proxmox-ccm/values.yaml > /dev/null
       - helm template proxmox-csi oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin --version 0.5.17 --namespace csi-proxmox -f platform/proxmox-csi/values.yaml > /dev/null
-      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' scripts/seed-openbao-approle.py scripts/with-omni-kubeconfig.py
-      - '{{.ANSIBLE_VENV}}/python3 -c ''import pathlib, sys, yaml; [list(yaml.safe_load_all(pathlib.Path(p).read_text())) for p in sys.argv[1:]]'' clusters/kube-internal/flux-system/instance.yaml clusters/kube-internal/cilium/config/bgp.yaml platform/external-secrets/config/rotators.yaml platform/proxmox-ccm/secrets.yaml platform/proxmox-csi/secrets.yaml platform/proxmox-csi/storageclass.yaml'
+      - helm template cert-manager oci://quay.io/jetstack/charts/cert-manager --version 1.21.3 --namespace cert-manager -f platform/cert-manager/values.yaml > /dev/null
+      - helm template openbao oci://ghcr.io/openbao/charts/openbao --version 0.30.8 --namespace openbao -f platform/openbao/values.yaml > /dev/null
+      - helm template vault-config-operator vault-config-operator --repo https://redhat-cop.github.io/vault-config-operator --version v1.0.7 --namespace openbao -f platform/vault-config-operator/values.yaml > /dev/null
+      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' scripts/seed-openbao-approle.py scripts/with-omni-kubeconfig.py platform/openbao/config/sign-ca.py
+      - '{{.ANSIBLE_VENV}}/python3 -c ''import pathlib, sys, yaml; [list(yaml.safe_load_all(pathlib.Path(p).read_text())) for p in sys.argv[1:]]'' clusters/kube-internal/flux-system/instance.yaml clusters/kube-internal/cilium/config/bgp.yaml clusters/kube-internal/platform-cert-manager.yaml clusters/kube-internal/platform-openbao.yaml platform/external-secrets/config/rotators.yaml platform/proxmox-ccm/secrets.yaml platform/proxmox-csi/secrets.yaml platform/proxmox-csi/storageclass.yaml platform/openbao/secrets.yaml platform/openbao/proxy-config.yaml platform/openbao/self-init-config.yaml platform/openbao/config/config.yaml platform/openbao/config/ca-signer.yaml'
       - kubectl kustomize platform/repositories > /dev/null
       - kubectl kustomize platform/flux-operator > /dev/null
       - kubectl kustomize platform/cilium > /dev/null
@@ -22,6 +25,10 @@ tasks:
       - kubectl kustomize platform/external-secrets/config > /dev/null
       - kubectl kustomize platform/proxmox-ccm > /dev/null
       - kubectl kustomize platform/proxmox-csi > /dev/null
+      - kubectl kustomize platform/cert-manager > /dev/null
+      - kubectl kustomize platform/openbao > /dev/null
+      - kubectl kustomize platform/openbao/config > /dev/null
+      - kubectl kustomize platform/vault-config-operator > /dev/null
       - kubectl kustomize clusters/kube-internal > /dev/null
       - kubectl kustomize clusters/kube-internal/flux-system > /dev/null
       - kubectl kustomize clusters/kube-internal/cilium > /dev/null
@@ -35,7 +42,7 @@ tasks:
   kube-internal:bootstrap:
     desc: Bootstrap Cilium, BGP, Flux Operator, and OpenBao AppRole seeds for kube-internal
     cmds:
-      - ./scripts/with-omni-kubeconfig.py --cluster kube-internal --ttl 5m -- task kube-internal:bootstrap:apply
+      - ./scripts/with-omni-kubeconfig.py --cluster kube-internal --ttl 15m -- task kube-internal:bootstrap:apply
 
   kube-internal:bootstrap:apply:
     cmds:
@@ -46,4 +53,4 @@ tasks:
       - kubectl wait --for=condition=Ready fluxinstance/flux -n flux-system --timeout=5m
       - task: kube-internal:seed-openbao
       - kubectl wait --for=condition=Ready kustomization/flux-system -n flux-system --timeout=5m
-      - kubectl wait --for=condition=Ready kustomization/platform-flux kustomization/platform-cilium kustomization/platform-cilium-config kustomization/platform-external-secrets kustomization/platform-external-secrets-config kustomization/platform-proxmox-ccm kustomization/platform-proxmox-csi -n flux-system --timeout=5m
+      - kubectl wait --for=condition=Ready kustomization/platform-flux kustomization/platform-cilium kustomization/platform-cilium-config kustomization/platform-external-secrets kustomization/platform-external-secrets-config kustomization/platform-proxmox-ccm kustomization/platform-proxmox-csi kustomization/platform-cert-manager kustomization/platform-openbao kustomization/platform-vault-config-operator kustomization/platform-openbao-config -n flux-system --timeout=10m

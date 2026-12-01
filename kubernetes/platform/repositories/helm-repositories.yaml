@@ -36,3 +36,32 @@ spec:
   interval: 1h
   type: oci
   url: oci://ghcr.io/sergelogvinov/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: openbao
+  namespace: flux-system
+spec:
+  interval: 1h
+  type: oci
+  url: oci://ghcr.io/openbao/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: jetstack
+  namespace: flux-system
+spec:
+  interval: 1h
+  type: oci
+  url: oci://quay.io/jetstack/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: vault-config-operator
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://redhat-cop.github.io/vault-config-operator

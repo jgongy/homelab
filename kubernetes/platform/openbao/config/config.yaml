@@ -1,0 +1,176 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-ca-importer
+  namespace: openbao
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: SecretEngineMount
+metadata:
+  name: apps
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: kv
+  description: Application secrets
+  options:
+    version: "2"
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: SecretEngineMount
+metadata:
+  name: pki
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: pki
+  description: Workload server TLS intermediate CA
+  config:
+    maxLeaseTTL: "26280h"
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: cert-manager
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "pki/sign/cert-manager" {
+      capabilities = ["update"]
+    }
+
+    path "pki/issue/cert-manager" {
+      capabilities = ["update"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: openbao-ca-importer
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "pki/issuers" {
+      capabilities = ["list", "read"]
+    }
+
+    path "pki/issuers/*" {
+      capabilities = ["read"]
+    }
+
+    path "pki/issuer/*" {
+      capabilities = ["read", "update"]
+    }
+
+    path "pki/intermediate/generate/internal" {
+      capabilities = ["update"]
+    }
+
+    path "pki/intermediate/set-signed" {
+      capabilities = ["update"]
+    }
+
+    path "pki/config/urls" {
+      capabilities = ["update"]
+    }
+
+    path "pki/config/crl" {
+      capabilities = ["update"]
+    }
+
+    path "pki/config/issuers" {
+      capabilities = ["read", "update"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: cert-manager
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - cert-manager
+  targetNamespaces:
+    targetNamespaces:
+      - cert-manager
+  policies:
+    - cert-manager
+  tokenTTL: 3600
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: openbao-ca-importer
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - openbao-ca-importer
+  targetNamespaces:
+    targetNamespaces:
+      - openbao
+  policies:
+    - openbao-ca-importer
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PKISecretEngineRole
+metadata:
+  name: cert-manager
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: pki
+  allowedDomains:
+    - ${cluster_domain}
+    - cluster.local
+    - svc
+  allowSubdomains: true
+  allowBareDomains: true
+  serverFlag: true
+  clientFlag: false
+  keyType: ec
+  keyBits: 256
+  TTL: 720h
+  maxTTL: 2160h
+  country: US
+  province: NY
+  locality: NY
+  organization: Homelab
+  ou: Homelab CA

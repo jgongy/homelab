@@ -1,0 +1,42 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - config.yaml
+  - ca-signer.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: openbao-ca-signer-script
+    namespace: openbao
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - sign-ca.py
+  - name: openbao-ca-signer-config
+    namespace: openbao
+    literals:
+      - CLUSTER_NAME=${cluster_name}
+      - CLUSTER_DOMAIN=${cluster_domain}
+      - EXTRA_PERMITTED_DOMAINS=cluster.local,svc
+      - INTERNAL_OPENBAO_ADDR=https://openbao.openbao.svc.cluster.local:8200
+      - EXTERNAL_OPENBAO_ADDR=https://openbao.internal.jackie.gg
+      - INTERNAL_PKI_MOUNT=pki
+      - EXTERNAL_PKI_MOUNT=pki-kube
+      - KUBERNETES_AUTH_ROLE=openbao-ca-importer
+      - CA_TTL=26280h # 3 years
+      - CRL_EXPIRY=72h # 3 days
+      - RENEW_BEFORE_SECONDS=7776000 # 3 months
+      - CA_KEY_TYPE=ec
+      - CA_KEY_BITS=256
+      - CA_COUNTRY=US
+      - CA_PROVINCE=NY
+      - CA_LOCALITY=NY
+      - CA_ORGANIZATION=Homelab
+      - CA_OU=Homelab CA
+      - SA_TOKEN_PATH=/var/run/secrets/kubernetes.io/serviceaccount/token
+      - INTERNAL_CACERT_PATH=/openbao/tls/ca.crt
+      - APPROLE_DIR=/openbao/ca-signer
+      - READY_ATTEMPTS=40
+      - READY_INTERVAL_SECONDS=5 # 5 seconds (40 attempts = 3 minutes, 20 seconds max)

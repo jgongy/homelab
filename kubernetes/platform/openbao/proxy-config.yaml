@@ -1,0 +1,31 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openbao-proxy-config
+  namespace: openbao
+data:
+  proxy.hcl: |
+    vault {
+      address = "https://openbao.internal.jackie.gg"
+    }
+
+    auto_auth {
+      method "approle" {
+        mount_path = "auth/approle"
+        config = {
+          role_id_file_path                   = "/openbao/autounseal/role_id"
+          secret_id_file_path                 = "/openbao/autounseal/secret_id"
+          remove_secret_id_file_after_reading = false
+        }
+      }
+    }
+
+    api_proxy {
+      use_auto_auth_token = "force"
+    }
+
+    listener "tcp" {
+      address     = "127.0.0.1:8100"
+      tls_disable = true
+    }

@@ -1,0 +1,29 @@
+---
+enableCertManager: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+env:
+  - name: VAULT_ADDR
+    value: https://openbao.openbao.svc.cluster.local:8200
+  - name: VAULT_CACERT
+    value: /openbao/tls/ca.crt
+
+volumes:
+  - name: openbao-tls
+    secret:
+      secretName: openbao-tls
+
+volumeMounts:
+  - name: openbao-tls
+    mountPath: /openbao/tls
+    readOnly: true

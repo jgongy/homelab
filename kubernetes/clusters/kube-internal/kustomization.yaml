@@ -8,3 +8,5 @@ resources:
   - platform-external-secrets.yaml
   - platform-proxmox-ccm.yaml
   - platform-proxmox-csi.yaml
+  - platform-cert-manager.yaml
+  - platform-openbao.yaml
