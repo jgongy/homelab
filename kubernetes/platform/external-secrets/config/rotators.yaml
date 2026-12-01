@@ -5,7 +5,7 @@ metadata:
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/kube-internal-eso-rotator/secret-id
+  path: auth/approle/role/${cluster_name}-eso-rotator/secret-id
   parameters: {}
   resultType: Data
   provider:
@@ -48,7 +48,7 @@ metadata:
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/kube-internal-proxmox-ccm/secret-id
+  path: auth/approle/role/${cluster_name}-proxmox-ccm/secret-id
   parameters: {}
   resultType: Data
   provider:
@@ -116,7 +116,7 @@ metadata:
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/kube-internal-proxmox-csi/secret-id
+  path: auth/approle/role/${cluster_name}-proxmox-csi/secret-id
   parameters: {}
   resultType: Data
   provider:

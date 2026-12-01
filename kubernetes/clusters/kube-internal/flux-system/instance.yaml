@@ -1,0 +1,46 @@
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    version: "2.x"
+    registry: ghcr.io/fluxcd
+    artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:latest
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+  cluster:
+    type: kubernetes
+    domain: cluster.local
+    multitenant: false
+    networkPolicy: true
+    tenantDefaultServiceAccount: default
+  kustomize:
+    patches:
+      - target:
+          kind: Deployment
+          name: "(source-controller|kustomize-controller|helm-controller|notification-controller)"
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: flux-controller
+          spec:
+            template:
+              spec:
+                tolerations:
+                  - key: node.cloudprovider.kubernetes.io/uninitialized
+                    operator: Exists
+                    effect: NoSchedule
+  sync:
+    kind: GitRepository
+    interval: 1m
+    url: https://github.com/jgongy/homelab.git
+    ref: refs/heads/main
+    path: kubernetes/clusters/kube-internal
+    name: flux-system

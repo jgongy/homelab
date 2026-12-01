@@ -1,0 +1,31 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: proxmox-csi
+  namespace: flux-system
+spec:
+  interval: 15m
+  releaseName: proxmox-csi
+  targetNamespace: csi-proxmox
+  storageNamespace: csi-proxmox
+  chart:
+    spec:
+      chart: proxmox-csi-plugin
+      version: 0.5.17
+      sourceRef:
+        kind: HelmRepository
+        name: sergelogvinov
+        namespace: flux-system
+      interval: 15m
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: proxmox-csi-values
