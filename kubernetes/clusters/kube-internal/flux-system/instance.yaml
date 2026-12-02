@@ -37,6 +37,16 @@ spec:
                   - key: node.cloudprovider.kubernetes.io/uninitialized
                     operator: Exists
                     effect: NoSchedule
+      - target:
+          kind: Namespace
+          name: flux-system
+        patch: |
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: flux-system
+            labels:
+              gateway.homelab/expose: "true"
   sync:
     kind: GitRepository
     interval: 1m

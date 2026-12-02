@@ -28,8 +28,8 @@ configMapGenerator:
       - TSIG_ALGORITHM=hmac-sha256
       - TSIG_SECRET_PATH=/run/secrets/technitium/tsig-secret
       - ADMIN_PASSWORD_PATH=/run/secrets/technitium/admin-password
-      - UPDATE_NETWORK_ACL=172.20.0.0/16,fd00:172:20::/48,127.0.0.0/8,::1
-      - ZONE_TRANSFER_NETWORK_ACL=10.0.0.5,10.0.53.6,fd0d:5283:9200:5300::6,172.20.0.0/16,fd00:172:20::/48
-      - NOTIFY_NAME_SERVERS=10.0.0.5,10.0.53.6
+      - UPDATE_NETWORK_ACL=fd00:172:20::/48,172.20.0.0/16,::1,127.0.0.0/8
+      - ZONE_TRANSFER_NETWORK_ACL=fd0d:5283:9200:5300::6,10.0.53.6,10.0.0.5,fd00:172:20::/48,172.20.0.0/16
+      - NOTIFY_NAME_SERVERS=fd0d:5283:9200:5300::6,10.0.0.5
       - READY_ATTEMPTS=40
       - READY_INTERVAL_SECONDS=5 # 40 attempts = 3 minutes, 20 seconds max
