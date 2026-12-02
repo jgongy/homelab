@@ -47,6 +47,22 @@ spec:
             name: flux-system
             labels:
               gateway.homelab/expose: "true"
+      - target:
+          kind: Deployment
+          name: kustomize-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --requeue-dependency=5s
+      - target:
+          kind: GitRepository
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/ignore
+            value: |
+              /*
+              !/kubernetes
   sync:
     kind: GitRepository
     interval: 1m
