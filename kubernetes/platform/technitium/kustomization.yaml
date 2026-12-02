@@ -9,6 +9,7 @@ resources:
   - service.yaml
   - bootstrap-job.yaml
   - httproute.yaml
+  - networkpolicy.yaml
 configMapGenerator:
   - name: technitium-bootstrap-script
     namespace: dns

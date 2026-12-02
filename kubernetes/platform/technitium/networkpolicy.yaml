@@ -1,0 +1,77 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: technitium
+  namespace: dns
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: technitium
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "5380"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: technitium-bootstrap
+      toPorts:
+        - ports:
+            - port: "5380"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: external-dns
+            app.kubernetes.io/name: external-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - fromCIDR:
+        - fd0d:5283:9200:5300::5/128
+        - 10.0.53.5/32
+        - fd0d:5283:9200:5300::6/128
+        - 10.0.53.6/32
+        - 10.0.2.0/23
+        - fd0d:5283:9200:2000::/64
+        - 10.0.30.0/24
+        - fd0d:5283:9200:3000::/64
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - fd0d:5283:9200:5300::5/128
+        - fd0d:5283:9200:5300::6/128
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: technitium-bootstrap
+  namespace: dns
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: technitium-bootstrap
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: technitium
+      toPorts:
+        - ports:
+            - port: "5380"
+              protocol: TCP

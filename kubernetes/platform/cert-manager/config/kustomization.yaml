@@ -5,3 +5,4 @@ resources:
   - openbao-ca.yaml
   - rbac.yaml
   - cluster-issuer.yaml
+  - networkpolicy.yaml

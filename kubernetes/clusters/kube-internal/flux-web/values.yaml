@@ -2,6 +2,6 @@
 web:
   configSecretName: flux-web-config
   networkPolicy:
-    create: true
+    create: false
   rbac:
     createRoles: true

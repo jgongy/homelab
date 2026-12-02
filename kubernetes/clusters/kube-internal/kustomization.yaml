@@ -13,3 +13,4 @@ resources:
   - platform-openbao.yaml
   - platform-gateway.yaml
   - platform-dns.yaml
+  - platform-network-policies.yaml

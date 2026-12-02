@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ../../../platform/flux-operator
   - instance.yaml
+  - networkpolicies.yaml

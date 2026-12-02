@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - bgp.yaml
   - egress-gateway.yaml
+  - allow-coredns-egress.yaml

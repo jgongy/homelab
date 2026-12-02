@@ -6,6 +6,7 @@ resources:
   - oidc.yaml
   - gateway.yaml
   - ca-signer.yaml
+  - networkpolicy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

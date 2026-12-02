@@ -5,6 +5,7 @@ resources:
   - secrets.yaml
   - helmrelease.yaml
   - storageclass.yaml
+  - networkpolicy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

@@ -18,7 +18,7 @@ spec:
     type: kubernetes
     domain: cluster.local
     multitenant: false
-    networkPolicy: true
+    networkPolicy: false
     tenantDefaultServiceAccount: default
   kustomize:
     patches:

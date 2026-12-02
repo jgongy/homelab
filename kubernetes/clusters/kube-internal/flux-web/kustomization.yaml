@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   - secrets.yaml
   - rbac.yaml
-  - networkpolicy.yaml
   - httproute.yaml
 generatorOptions:
   disableNameSuffixHash: true

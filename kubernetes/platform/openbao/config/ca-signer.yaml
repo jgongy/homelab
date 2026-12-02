@@ -9,6 +9,9 @@ metadata:
 spec:
   backoffLimit: 10
   template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openbao-ca-signer
     spec:
       serviceAccountName: openbao-ca-importer
       restartPolicy: OnFailure
@@ -70,6 +73,9 @@ spec:
     spec:
       backoffLimit: 3
       template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: openbao-ca-signer
         spec:
           serviceAccountName: openbao-ca-importer
           restartPolicy: OnFailure
