@@ -96,3 +96,11 @@ technitium_secondary_zones: >-
       }
     ])
   }}
+technitium_notify_allowed_networks: >-
+  {{
+    molecule_technitium_notify_allowed_networks
+    | default([
+      'fd0d:5283:9200:c101::/64',
+      '10.0.23.0/24',
+    ])
+  }}
