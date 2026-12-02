@@ -7,7 +7,7 @@ resource "opnsense_firewall_alias" "haproxy" {
 resource "opnsense_firewall_alias" "technitium" {
   name        = "Technitium"
   type        = "host"
-  content     = ["10.0.0.5", "10.0.53.6"]
+  content     = ["fd0d:5283:9200:5300::6", "10.0.0.5", "10.0.53.6"]
   description = "Technitium DNS Servers"
 }
 
@@ -18,13 +18,20 @@ resource "opnsense_firewall_alias" "dns_anycast" {
   description = "Anycast DNS VIPs"
 }
 
+resource "opnsense_firewall_alias" "kube_internal_dns" {
+  name        = "Kube_Internal_DNS"
+  type        = "host"
+  content     = ["fd0d:5283:9200:ca00::53", "10.16.16.53"]
+  description = "Internal Kubernetes Technitium DNS VIPs"
+}
+
 resource "opnsense_firewall_alias" "internal_dns" {
   name = "Internal_DNS"
   type = "host"
   content = [
     opnsense_firewall_alias.technitium.name,
     opnsense_firewall_alias.dns_anycast.name,
-    "fd0d:5283:9200:5300::6",
+    opnsense_firewall_alias.kube_internal_dns.name,
   ]
 }
 

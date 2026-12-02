@@ -84,34 +84,6 @@ resource "opnsense_firewall_filter" "dns_allow_technitium_primary" {
   }
 }
 
-resource "opnsense_firewall_filter" "dns_allow_technitium_secondary" {
-  enabled     = true
-  sequence    = 41
-  description = "Internal DNS (Secondary)"
-
-  interface = {
-    interface = var.all_internal_interfaces
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "TCP/UDP"
-    log         = false
-
-    source = {
-      net = var.aliases.rfc_1918
-    }
-
-    destination = {
-      net  = "10.0.0.6/32"
-      port = "53"
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "dns_allow_anycast" {
   enabled     = true
   sequence    = 51

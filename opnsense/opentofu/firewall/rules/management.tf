@@ -108,3 +108,31 @@ resource "opnsense_firewall_filter" "management_dns_to_haproxy" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "management_dns_to_kube_internal_dns" {
+  enabled     = true
+  sequence    = 2047
+  description = "DNS Servers to Internal Kubernetes DNS"
+
+  interface = {
+    interface = [var.interfaces.management]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.aliases.internal_dns
+    }
+
+    destination = {
+      net  = var.aliases.kube_internal_dns
+      port = "53"
+    }
+  }
+}

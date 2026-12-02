@@ -195,6 +195,34 @@ resource "opnsense_firewall_filter" "kube_internal_to_haproxy_https" {
   }
 }
 
+resource "opnsense_firewall_filter" "kube_internal_workers_to_technitium_notify" {
+  enabled     = true
+  sequence    = 337
+  description = "Internal Kubernetes Workers to Technitium DNS NOTIFY"
+
+  interface = {
+    interface = [var.interfaces.kube_worker_plane_internal]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.kube_worker_plane_internal
+    }
+
+    destination = {
+      net  = var.aliases.technitium
+      port = "53"
+    }
+  }
+}
+
 resource "opnsense_firewall_filter" "kube_internal_block_ipv6_ula" {
   for_each = local.kube_internal_interfaces
 

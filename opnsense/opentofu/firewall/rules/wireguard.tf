@@ -161,3 +161,30 @@ resource "opnsense_firewall_filter" "wireguard_to_dns_anycast" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "wireguard_to_kube_internal_lb_pool" {
+  enabled     = true
+  sequence    = 250
+  description = "WireGuard Network to Internal Kubernetes LoadBalancer VIP Pool"
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.aliases.kube_internal_lb_pool
+    }
+  }
+}

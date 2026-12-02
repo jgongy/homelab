@@ -52,6 +52,34 @@ resource "opnsense_firewall_filter" "dns_to_haproxy" {
   }
 }
 
+resource "opnsense_firewall_filter" "dns_to_kube_internal_dns" {
+  enabled     = true
+  sequence    = 815
+  description = "DNS Network to Internal Kubernetes DNS"
+
+  interface = {
+    interface = [var.interfaces.dns]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.dns
+    }
+
+    destination = {
+      net  = var.aliases.kube_internal_dns
+      port = "53"
+    }
+  }
+}
+
 resource "opnsense_firewall_filter" "dns_block_ipv6_ula" {
   enabled     = true
   sequence    = 820
