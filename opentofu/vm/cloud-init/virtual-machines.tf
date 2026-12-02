@@ -16,11 +16,19 @@ resource "proxmox_virtual_environment_vm" "this" {
   agent {
     enabled = true
   }
-  stop_on_destroy = true
+  stop_on_destroy     = true
+  reboot_after_update = each.value.reboot_after_update
 
   initialization {
     datastore_id        = each.value.datastore
     vendor_data_file_id = each.value.install_guest_agent ? "${each.value.snippets_datastore}:snippets/qemu-guest-agent-vendor.yaml" : null
+    dynamic "dns" {
+      for_each = length(var.network.dns_servers) > 0 ? [1] : []
+      content {
+        domain  = var.network.dns_domain
+        servers = var.network.dns_servers
+      }
+    }
     ip_config {
       ipv4 {
         address = "${each.value.ip_address}/${each.value.ip_mask}"

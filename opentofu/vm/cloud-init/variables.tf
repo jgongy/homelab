@@ -5,6 +5,8 @@ variable "network" {
     ipv6_gateway = optional(string, null)
     vlan         = number
     bridge       = string
+    dns_domain   = optional(string, "internal")
+    dns_servers  = optional(list(string), [])
   })
 }
 
@@ -33,6 +35,7 @@ variable "nodes" {
     mac_address         = optional(string, "")
     install_guest_agent = optional(bool, false)
     snippets_datastore  = optional(string, "local")
+    reboot_after_update = optional(bool, false)
 
     display = object({
       device = optional(string, "socket")

@@ -1,8 +1,14 @@
 ---
 - name: "Bootstrap Tailscale"
   hosts: all
+  tags:
+    - debian_bootstrap
   vars:
     internal_root_ca_path: "../../ca-cert/root/ca.crt"
+    vm_dns_servers:
+      - "fd0d:5283:9200:53::53"
+      - "10.16.0.53"
+      - "10.0.0.5"
   tasks:
     - name: Bootstrap Debian VM
       ansible.builtin.import_tasks:

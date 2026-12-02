@@ -6,9 +6,10 @@ module "debian" {
   }
 
   network = {
-    gateway = "10.0.2.1"
-    vlan    = 2
-    bridge  = "vmbr0"
+    gateway     = "10.0.2.1"
+    vlan        = 2
+    bridge      = "vmbr0"
+    dns_servers = ["fd0d:5283:9200:53::53", "10.16.0.53", "10.0.0.5"]
   }
 
   nodes = {

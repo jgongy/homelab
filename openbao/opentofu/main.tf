@@ -6,28 +6,29 @@ module "debian" {
   }
 
   network = {
-    gateway = "10.0.14.1"
-    vlan    = 14
-    bridge  = "vmbr0"
+    gateway     = "10.0.14.1"
+    vlan        = 14
+    bridge      = "vmbr0"
+    dns_servers = ["10.16.0.53", "10.0.0.5"]
   }
 
   nodes = {
     "openbao-00" = {
-      host_node    = "beelink-eq14-1"
-      description  = "OpenBao Instance"
-      datastore    = "local-zfs"
-      vm_id        = 14010
+      host_node   = "beelink-eq14-1"
+      description = "OpenBao Instance"
+      datastore   = "local-zfs"
+      vm_id       = 14010
 
-      cpu_cores    = 2
-      cpu_type     = "x86-64-v2-AES"
+      cpu_cores = 2
+      cpu_type  = "x86-64-v2-AES"
 
       ram = {
         dedicated = 2048
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.10"
-      ip_mask      = 24
+      ip_address = "10.0.14.10"
+      ip_mask    = 24
 
       display = {
         device = "socket"
@@ -40,21 +41,21 @@ module "debian" {
       }
     }
     "openbao-01" = {
-      host_node    = "beelink-eq14-2"
-      description  = "OpenBao Instance"
-      datastore    = "local-zfs"
-      vm_id        = 14011
+      host_node   = "beelink-eq14-2"
+      description = "OpenBao Instance"
+      datastore   = "local-zfs"
+      vm_id       = 14011
 
-      cpu_cores    = 2
-      cpu_type     = "x86-64-v2-AES"
+      cpu_cores = 2
+      cpu_type  = "x86-64-v2-AES"
 
       ram = {
         dedicated = 2048
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.11"
-      ip_mask      = 24
+      ip_address = "10.0.14.11"
+      ip_mask    = 24
 
       display = {
         device = "socket"
@@ -67,21 +68,21 @@ module "debian" {
       }
     }
     "openbao-02" = {
-      host_node    = "hp-prodesk-600-1"
-      description  = "OpenBao Instance"
-      datastore    = "local-zfs"
-      vm_id        = 14012
+      host_node   = "hp-prodesk-600-1"
+      description = "OpenBao Instance"
+      datastore   = "local-zfs"
+      vm_id       = 14012
 
-      cpu_cores    = 2
-      cpu_type     = "x86-64-v2-AES"
+      cpu_cores = 2
+      cpu_type  = "x86-64-v2-AES"
 
       ram = {
         dedicated = 2048
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.12"
-      ip_mask      = 24
+      ip_address = "10.0.14.12"
+      ip_mask    = 24
 
       display = {
         device = "socket"
@@ -94,21 +95,21 @@ module "debian" {
       }
     }
     "openbao-operator-00" = {
-      host_node    = "hp-prodesk-600-2"
-      description  = "OpenBao Instance"
-      datastore    = "local-zfs"
-      vm_id        = 14017
+      host_node   = "hp-prodesk-600-2"
+      description = "OpenBao Instance"
+      datastore   = "local-zfs"
+      vm_id       = 14017
 
-      cpu_cores    = 2
-      cpu_type     = "x86-64-v2-AES"
+      cpu_cores = 2
+      cpu_type  = "x86-64-v2-AES"
 
       ram = {
         dedicated = 2048
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.17"
-      ip_mask      = 24
+      ip_address = "10.0.14.17"
+      ip_mask    = 24
 
       display = {
         device = "socket"
@@ -123,8 +124,8 @@ module "debian" {
   }
 
   image = {
-    username           = "admin"
-    datastore          = "local"
+    username  = "admin"
+    datastore = "local"
 
     content_type       = "import"
     url                = "https://cloud.debian.org/images/cloud/trixie/20250811-2201/debian-13-genericcloud-amd64-20250811-2201.qcow2"

@@ -11,3 +11,7 @@ technitium:
       technitium_unicast_ipv4: "10.0.53.6"
       technitium_unicast_ipv6: "fd0d:5283:9200:5300::6"
       technitium_anycast_router_id: "10.0.53.6"
+      vm_dns_servers:
+        - "fd0d:5283:9200:53::53"
+        - "10.16.0.53"
+        - "10.0.0.5"

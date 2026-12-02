@@ -2,14 +2,21 @@
 - name: Bootstrap Debian VM prerequisites and internal Root CA
   hosts: certmate
   gather_facts: true
+  tags:
+    - debian_bootstrap
 
   vars:
     internal_root_ca_path: "{{ (inventory_dir ~ '/../../ca-cert/root/ca.crt') | realpath }}"
+    vm_dns_servers:
+      - "10.16.0.53"
+      - "10.0.0.5"
 
   tasks:
     - name: Run shared Debian VM bootstrap tasks
       ansible.builtin.include_tasks:
         file: "../../ansible/vm/debian-bootstrap.yaml"
+      tags:
+        - vm_dns
 
 - name: Install and configure CertMate
   ansible.builtin.import_playbook: certmate/bootstrap.yaml

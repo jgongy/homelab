@@ -51,3 +51,59 @@
   become: true
   ansible.builtin.command: update-ca-certificates
   changed_when: true
+
+- name: Create systemd-networkd drop-in directory for VM DNS configuration
+  become: true
+  ansible.builtin.file:
+    path: "/etc/systemd/network/10-netplan-{{ vm_dns_interface | default('eth0') }}.network.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: (vm_dns_servers | default([])) | length > 0
+  tags:
+    - vm_dns
+
+- name: Configure declarative DNS servers via systemd-networkd drop-in
+  become: true
+  ansible.builtin.copy:
+    dest: "/etc/systemd/network/10-netplan-{{ vm_dns_interface | default('eth0') }}.network.d/10-dns.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Network]
+      DNS=
+      {% for server in vm_dns_servers %}
+      DNS={{ server }}
+      {% endfor %}
+      Domains=
+      Domains={{ vm_dns_domain | default('internal') }}
+  register: vm_dns_dropin
+  when: (vm_dns_servers | default([])) | length > 0
+  tags:
+    - vm_dns
+
+- name: Reload systemd-networkd when DNS drop-in changed
+  become: true
+  ansible.builtin.command:
+    argv:
+      - networkctl
+      - reload
+  when:
+    - (vm_dns_servers | default([])) | length > 0
+    - vm_dns_dropin is changed
+  changed_when: true
+  tags:
+    - vm_dns
+
+- name: Restart systemd-resolved to switch active DNS server when drop-in changed
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted
+  when:
+    - (vm_dns_servers | default([])) | length > 0
+    - vm_dns_dropin is changed
+  tags:
+    - vm_dns

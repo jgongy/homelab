@@ -6,28 +6,29 @@ module "debian" {
   }
 
   network = {
-    gateway = "10.0.14.1"
-    vlan    = 14
-    bridge  = "vmbr0"
+    gateway     = "10.0.14.1"
+    vlan        = 14
+    bridge      = "vmbr0"
+    dns_servers = ["10.16.0.53", "10.0.0.5"]
   }
 
   nodes = {
     "haproxy-00" = {
-      host_node    = "beelink-eq14-1"
-      description  = "HAProxy"
-      datastore    = "local-zfs"
-      vm_id        = 14002
+      host_node   = "beelink-eq14-1"
+      description = "HAProxy"
+      datastore   = "local-zfs"
+      vm_id       = 14002
 
-      cpu_cores    = 1
-      cpu_type     = "x86-64-v2-AES"
+      cpu_cores = 1
+      cpu_type  = "x86-64-v2-AES"
 
       ram = {
         dedicated = 768
         floating  = 768
       }
 
-      ip_address   = "10.0.14.2"
-      ip_mask      = 24
+      ip_address = "10.0.14.2"
+      ip_mask    = 24
 
       display = {
         device = "socket"
@@ -42,8 +43,8 @@ module "debian" {
   }
 
   image = {
-    username           = "admin"
-    datastore          = "local"
+    username  = "admin"
+    datastore = "local"
 
     content_type       = "import"
     url                = "https://cloud.debian.org/images/cloud/trixie/20250811-2201/debian-13-genericcloud-amd64-20250811-2201.qcow2"

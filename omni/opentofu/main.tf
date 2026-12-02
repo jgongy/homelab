@@ -10,6 +10,7 @@ module "debian" {
     ipv6_gateway = "fd0d:5283:9200:a000::1"
     vlan         = 14
     bridge       = "vmbr0"
+    dns_servers  = ["fd0d:5283:9200:53::53", "10.16.0.53", "10.0.0.5"]
   }
 
   nodes = {
