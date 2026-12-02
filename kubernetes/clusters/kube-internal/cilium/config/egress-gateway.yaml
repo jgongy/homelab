@@ -12,6 +12,11 @@ spec:
   destinationCIDRs:
     - "fd0d:5283:9200:5300::5/128"
     - "fd0d:5283:9200:5300::6/128"
+  egressGateway:
+    nodeSelector:
+      matchLabels:
+        topology.kubernetes.io/zone: hp-prodesk-600-1
+    egressIP: "fd0d:5283:9200:c101::11"
   egressGateways:
     - nodeSelector:
         matchLabels:
