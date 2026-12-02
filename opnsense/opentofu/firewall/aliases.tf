@@ -7,7 +7,7 @@ resource "opnsense_firewall_alias" "haproxy" {
 resource "opnsense_firewall_alias" "technitium" {
   name        = "Technitium"
   type        = "host"
-  content     = ["fd0d:5283:9200:5300::5", "fd0d:5283:9200:5300::6", "10.0.0.5", "10.0.53.5", "10.0.53.6"]
+  content     = ["fd0d:5283:9200:5300::5", "fd0d:5283:9200:5300::6", "10.0.53.5", "10.0.53.6"]
   description = "Technitium DNS Servers"
 }
 

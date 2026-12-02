@@ -10,7 +10,6 @@
     vm_dns_servers:
       - "fd0d:5283:9200:53::53"
       - "10.16.0.53"
-      - "10.0.0.5"
 
   tasks:
     - name: Run shared Debian VM bootstrap tasks

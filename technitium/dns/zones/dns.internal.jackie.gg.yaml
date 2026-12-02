@@ -3,8 +3,10 @@
 : type: ALIAS
   value: haproxy.internal.jackie.gg.
 technitium-00:
-  type: A
-  value: 10.0.0.5
+  - type: A
+    value: 10.0.53.5
+  - type: AAAA
+    value: fd0d:5283:9200:5300::5
 technitium-01:
   - type: A
     value: 10.0.53.6

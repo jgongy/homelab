@@ -2,9 +2,6 @@
 '1':
   type: PTR
   value: opnsense-00.router.internal.jackie.gg.
-'5':
-  type: PTR
-  value: technitium-00.dns.internal.jackie.gg.
 '15':
   type: PTR
   value: ruckus.ap.internal.jackie.gg.

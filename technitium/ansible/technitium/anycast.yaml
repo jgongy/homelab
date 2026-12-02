@@ -20,6 +20,15 @@
         - net.ipv6.ip_nonlocal_bind
       when: technitium_anycast_enabled | default(false) | bool
 
+    - name: Install FRR BGP and BFD daemon
+      become: true
+      ansible.builtin.apt:
+        name:
+          - frr
+        state: present
+        update_cache: true
+      when: technitium_anycast_enabled | default(false) | bool
+
     - name: Configure persistent dummy0 netdev for Anycast VIPs
       become: true
       ansible.builtin.copy:
@@ -79,15 +88,6 @@
       retries: 10
       delay: 1
       changed_when: false
-      when: technitium_anycast_enabled | default(false) | bool
-
-    - name: Install FRR BGP and BFD daemon
-      become: true
-      ansible.builtin.apt:
-        name:
-          - frr
-        state: present
-        update_cache: true
       when: technitium_anycast_enabled | default(false) | bool
 
     - name: Enable FRR BGP and BFD daemons

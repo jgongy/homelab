@@ -2,8 +2,16 @@
 technitium:
   hosts:
     node0:
-      ansible_host: 10.0.0.5
+      ansible_host: 10.0.53.5
       octodns_token_key: TECHNITIUM_00_API_TOKEN
+      technitium_anycast_enabled: true
+      technitium_unicast_ipv4: "10.0.53.5"
+      technitium_unicast_ipv6: "fd0d:5283:9200:5300::5"
+      technitium_anycast_router_id: "10.0.53.5"
+      vm_dns_servers:
+        - "fd0d:5283:9200:53::53"
+        - "10.16.0.53"
+        - "fd0d:5283:9200:5300::6"
     node1:
       ansible_host: 10.0.53.6
       octodns_token_key: TECHNITIUM_01_API_TOKEN
@@ -14,4 +22,4 @@ technitium:
       vm_dns_servers:
         - "fd0d:5283:9200:53::53"
         - "10.16.0.53"
-        - "10.0.0.5"
+        - "fd0d:5283:9200:5300::5"

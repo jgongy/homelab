@@ -19,6 +19,6 @@ resource "routeros_ip_route" "default" {
 
 # routeros_ip_dns does not support tofu import; applying once after granting write adopts the identical live settings in place.
 resource "routeros_ip_dns" "dns" {
-  servers               = ["10.16.0.53", "10.0.0.5"]
+  servers               = ["10.16.0.53"]
   allow_remote_requests = false
 }

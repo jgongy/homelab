@@ -9,7 +9,7 @@ module "debian" {
     gateway     = "10.0.14.1"
     vlan        = 14
     bridge      = "vmbr0"
-    dns_servers = ["10.16.0.53", "10.0.0.5"]
+    dns_servers = ["10.16.0.53"]
   }
 
   nodes = {

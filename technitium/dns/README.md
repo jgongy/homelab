@@ -1,6 +1,6 @@
 # Technitium DNS-as-Code (octoDNS)
 
-Declarative DNS zone and record management for `technitium-00` (`10.0.0.5`) and `technitium-01` (`10.0.0.6`) using **octoDNS**, `octodns-technitiumdns`, and `go-task`.
+Declarative DNS zone and record management for `technitium-00` (`10.0.53.5`) and `technitium-01` (`10.0.53.6`) using **octoDNS**, `octodns-technitiumdns`, and `go-task`.
 
 Server installation, `Query Logs (MySQL)`, Hagezi PRO blocklist, `octodns` user/permissions, and future TSIG keys are managed separately in [`../ansible/`](../ansible/bootstrap.yaml).
 

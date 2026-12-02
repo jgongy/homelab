@@ -20,7 +20,7 @@ providers:
 
   technitium-00:
     class: octodns_technitiumdns.TechnitiumDnsProvider
-    host: 10.0.0.5
+    host: 10.0.53.5
     port: 5380
     scheme: http
     token: env/TECHNITIUM_00_API_TOKEN/validate
@@ -72,5 +72,8 @@ zones:
     sources: [config]
     targets: [technitium-00, technitium-01]
   23.0.10.in-addr.arpa.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  53.0.10.in-addr.arpa.:
     sources: [config]
     targets: [technitium-00, technitium-01]

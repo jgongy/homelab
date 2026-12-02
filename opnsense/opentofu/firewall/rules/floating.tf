@@ -56,34 +56,6 @@ resource "opnsense_firewall_filter" "dns_block_external" {
   }
 }
 
-resource "opnsense_firewall_filter" "dns_allow_technitium_primary" {
-  enabled     = true
-  sequence    = 31
-  description = "Internal DNS (Technitium Primary)"
-
-  interface = {
-    interface = var.all_internal_interfaces
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "TCP/UDP"
-    log         = false
-
-    source = {
-      net = var.aliases.rfc_1918
-    }
-
-    destination = {
-      net  = "10.0.0.5/32"
-      port = "53"
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "dns_allow_anycast" {
   enabled     = true
   sequence    = 51
