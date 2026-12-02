@@ -32,8 +32,9 @@ patches:
       apiVersion: v1alpha1
       kind: ResolverConfig
       nameservers:
+        - address: fd0d:5283:9200:53::53
+        - address: 10.16.0.53
         - address: 10.0.0.5
-        - address: 10.0.0.6
   - name: machine-sysctls
     inline:
       machine:

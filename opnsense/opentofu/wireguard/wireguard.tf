@@ -25,7 +25,7 @@ resource "opnsense_wireguard_server" "road_warrior" {
   name           = "road-warrior"
   port           = 51820
   tunnel_address = ["10.0.30.1/24", "fd0d:5283:9200:3000::1/64"]
-  dns            = ["10.0.0.5", "10.0.0.6"]
+  dns            = ["fd0d:5283:9200:53::53", "10.16.0.53", "10.0.0.5"]
   public_key     = data.vault_kv_secret_v2.opnsense_wireguard.data["server_public_key"]
   private_key    = data.vault_kv_secret_v2.opnsense_wireguard.data["server_private_key"]
   peers          = [for peer in opnsense_wireguard_client.peers : peer.id]

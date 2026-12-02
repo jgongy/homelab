@@ -76,6 +76,7 @@
               {%- if (cur.enabled | default('') | string) != (item.enabled | string)
                   or (cur.mode | default('') | string) != (item.mode | string)
                   or (cur.dns | default('') | string) != (item.dns | string)
+                  or (cur.RDNSS | default('') | string) != (item.RDNSS | default('') | string)
                   or (cur.MinRtrAdvInterval | default('') | string) != (item.MinRtrAdvInterval | string)
                   or (cur.MaxRtrAdvInterval | default('') | string) != (item.MaxRtrAdvInterval | string)
                   or (cur.AdvDefaultPreference | default('') | string) != (item.AdvDefaultPreference | string)
@@ -109,6 +110,7 @@
                 enabled: "{{ item.enabled }}"
                 mode: "{{ item.mode }}"
                 dns: "{{ item.dns }}"
+                RDNSS: "{{ item.RDNSS | default('') }}"
                 MinRtrAdvInterval: "{{ item.MinRtrAdvInterval }}"
                 MaxRtrAdvInterval: "{{ item.MaxRtrAdvInterval }}"
                 AdvDefaultPreference: "{{ item.AdvDefaultPreference }}"
@@ -136,6 +138,7 @@
                 enabled: "{{ item.enabled }}"
                 mode: "{{ item.mode }}"
                 dns: "{{ item.dns }}"
+                RDNSS: "{{ item.RDNSS | default('') }}"
                 MinRtrAdvInterval: "{{ item.MinRtrAdvInterval }}"
                 MaxRtrAdvInterval: "{{ item.MaxRtrAdvInterval }}"
                 AdvDefaultPreference: "{{ item.AdvDefaultPreference }}"
