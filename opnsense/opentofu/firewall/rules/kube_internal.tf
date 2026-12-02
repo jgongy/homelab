@@ -223,41 +223,12 @@ resource "opnsense_firewall_filter" "kube_internal_workers_to_technitium_notify"
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_block_ipv6_ula" {
-  for_each = local.kube_internal_interfaces
-
-  enabled     = true
-  sequence    = 340
-  description = "${each.value.label} Block Private IPv6 ULA"
-
-  interface = {
-    interface = [each.value.iface]
-  }
-
-  filter = {
-    action      = "block"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "any"
-    log         = true
-
-    source = {
-      net = each.value.iface
-    }
-
-    destination = {
-      net = var.aliases.ipv6_ula
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "kube_internal_to_internet" {
+resource "opnsense_firewall_filter" "kube_internal_to_internet_ipv4" {
   for_each = local.kube_internal_interfaces
 
   enabled     = true
   sequence    = 345
-  description = "${each.value.label} to Internet"
+  description = "${each.value.label} to Internet (IPv4)"
 
   interface = {
     interface = [each.value.iface]
@@ -267,7 +238,7 @@ resource "opnsense_firewall_filter" "kube_internal_to_internet" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet"
     protocol    = "any"
     log         = false
 
@@ -278,6 +249,36 @@ resource "opnsense_firewall_filter" "kube_internal_to_internet" {
     destination = {
       invert = true
       net    = var.aliases.rfc_1918
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "kube_internal_to_internet_ipv6" {
+  for_each = local.kube_internal_interfaces
+
+  enabled     = true
+  sequence    = 346
+  description = "${each.value.label} to Internet (IPv6)"
+
+  interface = {
+    interface = [each.value.iface]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = each.value.iface
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.ipv6_ula
     }
   }
 }

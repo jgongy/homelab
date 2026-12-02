@@ -25,10 +25,10 @@ resource "opnsense_firewall_filter" "management_to_gateway" {
   }
 }
 
-resource "opnsense_firewall_filter" "management_to_internet" {
+resource "opnsense_firewall_filter" "management_to_internet_ipv4" {
   enabled     = true
   sequence    = 546
-  description = "Management Network to Internet"
+  description = "Management Network to Internet (IPv4)"
 
   interface = {
     interface = [var.interfaces.management]
@@ -38,7 +38,7 @@ resource "opnsense_firewall_filter" "management_to_internet" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet"
     protocol    = "any"
     log         = false
 
@@ -49,6 +49,34 @@ resource "opnsense_firewall_filter" "management_to_internet" {
     destination = {
       invert = true
       net    = var.aliases.rfc_1918
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "management_to_internet_ipv6" {
+  enabled     = true
+  sequence    = 547
+  description = "Management Network to Internet (IPv6)"
+
+  interface = {
+    interface = [var.interfaces.management]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.management
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.ipv6_ula
     }
   }
 }

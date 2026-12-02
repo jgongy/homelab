@@ -80,37 +80,10 @@ resource "opnsense_firewall_filter" "dns_to_kube_internal_dns" {
   }
 }
 
-resource "opnsense_firewall_filter" "dns_block_ipv6_ula" {
-  enabled     = true
-  sequence    = 820
-  description = "DNS Network Block Private IPv6 ULA"
-
-  interface = {
-    interface = [var.interfaces.dns]
-  }
-
-  filter = {
-    action      = "block"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "any"
-    log         = true
-
-    source = {
-      net = var.interfaces.dns
-    }
-
-    destination = {
-      net = var.aliases.ipv6_ula
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "dns_to_internet" {
+resource "opnsense_firewall_filter" "dns_to_internet_ipv4" {
   enabled     = true
   sequence    = 830
-  description = "DNS Network to Internet"
+  description = "DNS Network to Internet (IPv4)"
 
   interface = {
     interface = [var.interfaces.dns]
@@ -120,7 +93,7 @@ resource "opnsense_firewall_filter" "dns_to_internet" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet"
     protocol    = "any"
     log         = false
 
@@ -131,6 +104,34 @@ resource "opnsense_firewall_filter" "dns_to_internet" {
     destination = {
       invert = true
       net    = var.aliases.rfc_1918
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "dns_to_internet_ipv6" {
+  enabled     = true
+  sequence    = 831
+  description = "DNS Network to Internet (IPv6)"
+
+  interface = {
+    interface = [var.interfaces.dns]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.dns
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.ipv6_ula
     }
   }
 }
