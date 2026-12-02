@@ -65,9 +65,12 @@ spec:
         - 10.0.30.0/24
         - fd0d:5283:9200:3000::/64
     - fromEntities:
-        - cluster
         - host
         - remote-node
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app.kubernetes.io/name: flux-operator
   egress:
     - toEndpoints:
         - matchLabels:
