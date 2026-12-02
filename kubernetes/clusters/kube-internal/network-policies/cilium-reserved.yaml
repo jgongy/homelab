@@ -75,3 +75,10 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.cilium.k8s.namespace.labels.gateway.homelab/expose: "true"
+    - toCIDR:
+        - 10.16.16.10/32
+        - fd0d:5283:9200:ca00::10/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
