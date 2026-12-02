@@ -100,7 +100,8 @@ technitium_notify_allowed_networks: >-
   {{
     molecule_technitium_notify_allowed_networks
     | default([
-      'fd0d:5283:9200:c101::/64',
-      '10.0.23.0/24',
+      'fd0d:5283:9200:c101::11/128',
+      'fd0d:5283:9200:c101::12/128',
+      'fd0d:5283:9200:c101::13/128',
     ])
   }}

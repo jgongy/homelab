@@ -460,7 +460,16 @@
           failed_when: (set_notify_allowed_networks_resp.json.status | default('')) != 'ok'
           when:
             - technitium_notify_allowed_networks | length > 0
-            - current_notify_allowed_networks != technitium_notify_allowed_networks
+            - >-
+              (
+                current_notify_allowed_networks
+                | map('regex_replace', '/(32|128)$', '')
+                | list
+              ) != (
+                technitium_notify_allowed_networks
+                | map('regex_replace', '/(32|128)$', '')
+                | list
+              )
           no_log: true
 
         - name: Configure DNS blocking and Hagezi PRO blocklist

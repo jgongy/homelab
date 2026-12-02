@@ -10,12 +10,12 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_internal_lb_v4_in" {
 
 resource "opnsense_quagga_bgp_prefixlist" "kube_internal_lb_v6_in" {
   enabled     = true
-  name        = "KUBE_INTERNAL_LB_V6_IN"
+  name        = "KUBE_INTERNAL_WORKER_LB_V6_IN"
   number      = 10
   ip_version  = "IPv6"
   action      = "permit"
   network     = "fd0d:5283:9200:ca00::/120 le 128"
-  description = "Permit kube-internal IPv6 LoadBalancer VIPs"
+  description = "Permit kube-internal worker IPv6 LoadBalancer VIPs"
 }
 
 resource "opnsense_quagga_bgp_prefixlist" "deny_all_v4_out" {

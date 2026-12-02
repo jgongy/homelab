@@ -1,0 +1,27 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumEgressGatewayPolicy
+metadata:
+  name: technitium-notify-ipv6
+spec:
+  selectors:
+    - podSelector:
+        matchLabels:
+          io.kubernetes.pod.namespace: dns
+          app.kubernetes.io/name: technitium
+  destinationCIDRs:
+    - "fd0d:5283:9200:5300::5/128"
+    - "fd0d:5283:9200:5300::6/128"
+  egressGateways:
+    - nodeSelector:
+        matchLabels:
+          topology.kubernetes.io/zone: hp-prodesk-600-1
+      egressIP: "fd0d:5283:9200:c101::11"
+    - nodeSelector:
+        matchLabels:
+          topology.kubernetes.io/zone: hp-prodesk-600-2
+      egressIP: "fd0d:5283:9200:c101::12"
+    - nodeSelector:
+        matchLabels:
+          topology.kubernetes.io/zone: hp-prodesk-600-3
+      egressIP: "fd0d:5283:9200:c101::13"
