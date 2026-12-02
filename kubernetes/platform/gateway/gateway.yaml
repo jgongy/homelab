@@ -4,10 +4,13 @@ kind: Gateway
 metadata:
   name: internal
   namespace: gateway-system
-  annotations:
-    lbipam.cilium.io/ips: "${gateway_ipv4},${gateway_ipv6}"
 spec:
   gatewayClassName: cilium-dualstack
+  addresses:
+    - type: IPAddress
+      value: ${gateway_ipv4}
+    - type: IPAddress
+      value: ${gateway_ipv6}
   listeners:
     - name: http
       protocol: HTTP

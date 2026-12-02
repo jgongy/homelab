@@ -21,5 +21,6 @@ spec:
   data:
     - secretKey: files
       remoteRef:
-        key: certmate/certificates/${cluster_domain}
+        # Prefix twice because ESO strips one leading mount name ("certmate/") from keys.
+        key: certmate/certmate/certificates/${cluster_domain}
         property: files

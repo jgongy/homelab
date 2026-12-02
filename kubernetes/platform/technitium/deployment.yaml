@@ -34,6 +34,8 @@ spec:
               value: /tmp
             - name: DNS_SERVER_DOMAIN
               value: dns.${cluster_domain}
+            - name: DNS_SERVER_LOG_FOLDER_PATH
+              value: /tmp/logs
             - name: DNS_SERVER_ADMIN_PASSWORD_FILE
               value: /run/secrets/technitium/admin-password
           ports:
