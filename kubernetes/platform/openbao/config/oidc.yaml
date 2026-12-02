@@ -11,8 +11,9 @@ spec:
     serviceAccount:
       name: vault-config-operator-controller-manager
   type: userpass
-  path: userpass
   description: Cluster human userpass login for OpenBao UI and OIDC
+  config:
+    listingVisibility: unauth
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: PasswordPolicy
