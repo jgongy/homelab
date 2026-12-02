@@ -99,11 +99,11 @@ def require_ok(resp: dict, action: str) -> dict:
 
 
 def wait_for_ready(cfg: Config) -> None:
-    """Poll Technitium healthCheck endpoint until the HTTP Admin API is ready."""
+    """Poll Technitium /api/status endpoint until the HTTP Admin API is ready."""
     last_error = "no response"
     for attempt in range(1, cfg.ready_attempts + 1):
         try:
-            resp = api_request(cfg.api_base, "GET", "/api/dnsClient/healthCheck")
+            resp = api_request(cfg.api_base, "GET", "/api/status")
             if resp.get("status") == "ok":
                 print(f"Technitium API ready on attempt {attempt}")
                 return

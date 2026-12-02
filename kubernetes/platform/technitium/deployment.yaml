@@ -58,19 +58,19 @@ spec:
                 - NET_BIND_SERVICE
           startupProbe:
             httpGet:
-              path: /api/dnsClient/healthCheck
+              path: /api/status
               port: http-web
             periodSeconds: 3
             failureThreshold: 30
           livenessProbe:
             httpGet:
-              path: /api/dnsClient/healthCheck
+              path: /api/status
               port: http-web
             periodSeconds: 30
             timeoutSeconds: 5
           readinessProbe:
             httpGet:
-              path: /api/dnsClient/healthCheck
+              path: /api/status
               port: http-web
             periodSeconds: 10
             timeoutSeconds: 5
