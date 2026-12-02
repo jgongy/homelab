@@ -241,13 +241,14 @@
           failed_when: (admin_zones_list_resp.json.status | default('')) != 'ok'
           no_log: true
 
-        - name: Identify non-internal Technitium zones
+        - name: Identify non-internal Primary Technitium zones
           ansible.builtin.set_fact:
             managed_existing_zones: >-
               {{
                 admin_zones_list_resp.json.response.zones
                 | default([])
                 | selectattr('internal', 'undefined')
+                | selectattr('type', 'equalto', 'Primary')
                 | map(attribute='name')
                 | list
               }}
@@ -588,6 +589,79 @@
           changed_when: true
           failed_when: (set_app_cfgs_resp.json.status | default('')) != 'ok'
           when: current_app_cfg != item.item.config
+          no_log: true
+
+        - name: Create missing Technitium secondary zones
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/zones/create"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              zone: "{{ item.name }}"
+              type: "Secondary"
+              primaryNameServerAddresses: "{{ item.primary_name_server_addresses | join(',') }}"
+              zoneTransferProtocol: "{{ item.zone_transfer_protocol | default('Tcp') }}"
+            status_code: 200
+          loop: "{{ technitium_secondary_zones }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: create_secondary_zones_resp
+          changed_when: true
+          failed_when: (create_secondary_zones_resp.json.status | default('')) != 'ok'
+          when: >-
+            item.name not in (
+              admin_zones_list_resp.json.response.zones
+              | default([])
+              | map(attribute='name')
+              | list
+            )
+          no_log: true
+
+        - name: Read options for managed Technitium secondary zones
+          ansible.builtin.uri:
+            url: >-
+              {{ technitium_api_base }}/api/zones/options/get?token={{
+                technitium_session_token | urlencode
+              }}&zone={{ item.name | urlencode }}
+            method: GET
+            status_code: 200
+          loop: "{{ technitium_secondary_zones }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: secondary_zone_options_resp
+          failed_when: (secondary_zone_options_resp.json.status | default('')) != 'ok'
+          no_log: true
+
+        - name: Reconcile options for managed Technitium secondary zones
+          ansible.builtin.uri:
+            url: "{{ technitium_api_base }}/api/zones/options/set"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              token: "{{ technitium_session_token }}"
+              zone: "{{ item.item.name }}"
+              primaryNameServerAddresses: "{{ item.item.primary_name_server_addresses | join(',') }}"
+              primaryZoneTransferProtocol: "{{ item.item.zone_transfer_protocol | default('Tcp') }}"
+            status_code: 200
+          loop: "{{ secondary_zone_options_resp.results | default([]) }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          register: set_secondary_zone_options_resp
+          changed_when: true
+          failed_when: (set_secondary_zone_options_resp.json.status | default('')) != 'ok'
+          when: >-
+            (
+              item.json.response.primaryNameServerAddresses
+              | default([])
+              | map('regex_replace', '^\\[([^\\]]+)\\]$', '\\1')
+              | list
+            ) != item.item.primary_name_server_addresses
+            or (
+              item.json.response.primaryZoneTransferProtocol | default('') | lower
+            ) != (
+              item.item.zone_transfer_protocol | default('Tcp') | lower
+            )
           no_log: true
 
       always:

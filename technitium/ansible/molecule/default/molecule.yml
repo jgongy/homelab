@@ -45,6 +45,7 @@ provisioner:
         molecule_technitium_forwarders:
           - https://8.8.8.8/dns-query
         molecule_technitium_forwarder_protocol: Https
+        molecule_technitium_secondary_zones: []
         molecule_technitium_split_horizon_extra_network_group_map:
           "10.89.0.0/16": "molecule-vlan14"
         molecule_technitium_split_horizon_extra_groups:
