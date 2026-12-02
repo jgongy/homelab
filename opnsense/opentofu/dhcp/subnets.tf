@@ -11,7 +11,7 @@ resource "opnsense_kea_dhcpv4_subnet" "management" {
   ]
 
   routers     = ["10.0.0.1"]
-  dns_servers = ["10.16.0.53", "10.0.0.5"]
+  dns_servers = ["10.16.0.53"]
   ntp_servers = ["10.0.0.1"]
 }
 
@@ -26,7 +26,7 @@ resource "opnsense_kea_dhcpv4_subnet" "primary" {
   ]
 
   routers     = ["10.0.2.1"]
-  dns_servers = ["10.16.0.53", "10.0.0.5"]
+  dns_servers = ["10.16.0.53"]
   ntp_servers = ["10.0.2.1"]
 }
 
@@ -41,7 +41,7 @@ resource "opnsense_kea_dhcpv4_subnet" "iot" {
   ]
 
   routers     = ["10.0.4.1"]
-  dns_servers = ["10.16.0.53", "10.0.0.5"]
+  dns_servers = ["10.16.0.53"]
   ntp_servers = ["10.0.4.1"]
 }
 
@@ -56,7 +56,7 @@ resource "opnsense_kea_dhcpv4_subnet" "guest" {
   ]
 
   routers     = ["10.0.8.1"]
-  dns_servers = ["10.16.0.53", "10.0.0.5"]
+  dns_servers = ["10.16.0.53"]
   ntp_servers = ["10.0.8.1"]
 }
 
@@ -71,7 +71,7 @@ resource "opnsense_kea_dhcpv4_subnet" "lan" {
   ]
 
   routers     = ["10.0.10.1"]
-  dns_servers = ["10.16.0.53", "10.0.0.5"]
+  dns_servers = ["10.16.0.53"]
   ntp_servers = ["10.0.10.1"]
 }
 
@@ -86,7 +86,7 @@ resource "opnsense_kea_dhcpv4_subnet" "kube_control_plane_internal" {
   ]
 
   routers     = ["10.0.22.1"]
-  dns_servers = ["10.16.0.53", "10.0.0.5"]
+  dns_servers = ["10.16.0.53"]
   ntp_servers = ["10.0.22.1"]
 }
 
@@ -101,6 +101,6 @@ resource "opnsense_kea_dhcpv4_subnet" "kube_worker_plane_internal" {
   ]
 
   routers     = ["10.0.23.1"]
-  dns_servers = ["10.16.0.53", "10.0.0.5"]
+  dns_servers = ["10.16.0.53"]
   ntp_servers = ["10.0.23.1"]
 }
