@@ -34,6 +34,7 @@ path "pki-kube/*" { capabilities = ["create", "read", "update", "delete", "list"
 path "certmate/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "kube-dmz/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "kube-internal/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+path "kube-platform/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "infra/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 path "transit/*" { capabilities = ["create", "read", "update", "delete", "list"] }
 

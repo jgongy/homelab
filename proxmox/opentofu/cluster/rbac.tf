@@ -175,7 +175,7 @@ resource "proxmox_acl" "kubernetes_ccm_user" {
 
 resource "proxmox_acl" "kubernetes_ccm_token" {
   path      = "/"
-  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-internal"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-platform"
   role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
   propagate = true
 }
@@ -189,7 +189,7 @@ resource "proxmox_acl" "kubernetes_csi_user" {
 
 resource "proxmox_acl" "kubernetes_csi_token" {
   path      = "/"
-  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-platform"
   role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
   propagate = true
 }

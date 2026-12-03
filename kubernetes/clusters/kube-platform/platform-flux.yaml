@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/flux-system
+  path: ./kubernetes/clusters/kube-platform/flux-system
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -32,10 +32,11 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/flux-web
+  path: ./kubernetes/clusters/kube-platform/flux-web
   sourceRef:
     kind: GitRepository
     name: flux-system
   postBuild:
     substitute:
-      cluster_domain: kube.internal.jackie.gg
+      cluster_name: kube-platform
+      cluster_domain: platform.kube.internal.jackie.gg

@@ -12,7 +12,7 @@ tasks:
       - tofu -chdir=opentofu validate
       - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
       - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' configs/omni-key-renew.py scripts/omnictl-openbao.py
-      - omnictl cluster template validate -f clusters/kube-internal/cluster.yaml
+      - omnictl cluster template validate -f clusters/kube-platform/cluster.yaml
 
   ctl:
     desc: Run omnictl authenticated via OpenBao infra/omni/sa/ansible
@@ -22,22 +22,22 @@ tasks:
   cluster:apply-classes:
     desc: Apply Proxmox MachineClasses to Omni
     cmds:
-      - ./scripts/omnictl-openbao.py apply -f clusters/kube-internal/machine-classes.yaml
+      - ./scripts/omnictl-openbao.py apply -f clusters/kube-platform/machine-classes.yaml
 
   cluster:diff:
-    desc: Diff kube-internal Omni cluster template against live Omni state
+    desc: Diff kube-platform Omni cluster template against live Omni state
     cmds:
-      - ./scripts/omnictl-openbao.py cluster template diff -f clusters/kube-internal/cluster.yaml
+      - ./scripts/omnictl-openbao.py cluster template diff -f clusters/kube-platform/cluster.yaml
 
   cluster:sync:
-    desc: Sync kube-internal Omni cluster template
+    desc: Sync kube-platform Omni cluster template
     cmds:
-      - ./scripts/omnictl-openbao.py cluster template sync -f clusters/kube-internal/cluster.yaml
+      - ./scripts/omnictl-openbao.py cluster template sync -f clusters/kube-platform/cluster.yaml
 
   cluster:status:
-    desc: Show kube-internal Omni cluster template status
+    desc: Show kube-platform Omni cluster template status
     cmds:
-      - ./scripts/omnictl-openbao.py cluster template status -f clusters/kube-internal/cluster.yaml {{.CLI_ARGS}}
+      - ./scripts/omnictl-openbao.py cluster template status -f clusters/kube-platform/cluster.yaml {{.CLI_ARGS}}
 
   vm:plan:
     desc: Plan Omni Proxmox VM changes with OpenTofu

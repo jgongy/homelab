@@ -6,8 +6,8 @@ locals {
     iot                         = "opt2"
     guest                       = "opt3"
     management                  = "opt4"
-    kube_control_plane_internal = "opt5"
-    kube_worker_plane_internal  = "opt6"
+    kube_platform_control_plane = "opt5"
+    kube_platform_worker        = "opt6"
     software                    = "opt7"
     wireguard                   = "opt8"
     dns                         = "opt9"
@@ -19,8 +19,8 @@ locals {
     iot                         = "opt2ip"
     guest                       = "opt3ip"
     management                  = "opt4ip"
-    kube_control_plane_internal = "opt5ip"
-    kube_worker_plane_internal  = "opt6ip"
+    kube_platform_control_plane = "opt5ip"
+    kube_platform_worker        = "opt6ip"
     software                    = "opt7ip"
     wireguard                   = "opt8ip"
     dns                         = "opt9ip"
@@ -32,8 +32,8 @@ locals {
     local.interfaces.iot,
     local.interfaces.guest,
     local.interfaces.management,
-    local.interfaces.kube_control_plane_internal,
-    local.interfaces.kube_worker_plane_internal,
+    local.interfaces.kube_platform_control_plane,
+    local.interfaces.kube_platform_worker,
     local.interfaces.software,
     local.interfaces.wireguard,
     local.interfaces.dns,

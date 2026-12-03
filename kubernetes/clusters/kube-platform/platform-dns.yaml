@@ -2,38 +2,43 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: platform-external-secrets
+  name: platform-technitium
   namespace: flux-system
 spec:
   dependsOn:
-    - name: platform-cilium
+    - name: platform-proxmox-csi
+    - name: platform-openbao-config
+    - name: platform-gateway
   interval: 10m
   retryInterval: 1m
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/external-secrets
-  sourceRef:
-    kind: GitRepository
-    name: flux-system
----
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: platform-external-secrets-config
-  namespace: flux-system
-spec:
-  dependsOn:
-    - name: platform-external-secrets
-  interval: 10m
-  retryInterval: 1m
-  timeout: 5m
-  wait: true
-  prune: true
-  path: ./kubernetes/platform/external-secrets/config
+  path: ./kubernetes/platform/technitium
   sourceRef:
     kind: GitRepository
     name: flux-system
   postBuild:
     substitute:
-      cluster_name: kube-internal
+      cluster_name: kube-platform
+      cluster_domain: platform.kube.internal.jackie.gg
+      dns_ipv4: 10.16.16.53
+      dns_ipv6: "fd0d:5283:9200:ca00::53"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-external-dns
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-technitium
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-platform/external-dns
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

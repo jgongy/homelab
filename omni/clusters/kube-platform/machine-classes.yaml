@@ -1,7 +1,7 @@
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-internal-controller-00
+  id: kube-platform-controller-00
 spec:
   autoprovision:
     providerid: proxmox
@@ -26,14 +26,14 @@ spec:
       balloon: false
       pool: kubernetes
       tags:
-        - kube-internal
+        - kube-platform
         - talos
         - controller
 ---
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-internal-worker-00
+  id: kube-platform-worker-00
 spec:
   autoprovision:
     providerid: proxmox
@@ -41,7 +41,7 @@ spec:
       node: hp-prodesk-600-1
       cores: 4
       sockets: 1
-      memory: 10240
+      memory: 6144
       disk_size: 48
       storage_selector: 'name == "local-zfs"'
       network_bridge: vmbr0
@@ -58,14 +58,15 @@ spec:
       balloon: false
       pool: kubernetes
       tags:
-        - kube-internal
+        - kube-platform
         - talos
         - worker
+        - platform
 ---
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-internal-worker-01
+  id: kube-platform-worker-01
 spec:
   autoprovision:
     providerid: proxmox
@@ -73,7 +74,7 @@ spec:
       node: hp-prodesk-600-2
       cores: 4
       sockets: 1
-      memory: 10240
+      memory: 6144
       disk_size: 48
       storage_selector: 'name == "local-zfs"'
       network_bridge: vmbr0
@@ -90,14 +91,15 @@ spec:
       balloon: false
       pool: kubernetes
       tags:
-        - kube-internal
+        - kube-platform
         - talos
         - worker
+        - platform
 ---
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-internal-worker-02
+  id: kube-platform-worker-02
 spec:
   autoprovision:
     providerid: proxmox
@@ -105,7 +107,7 @@ spec:
       node: hp-prodesk-600-3
       cores: 4
       sockets: 1
-      memory: 10240
+      memory: 6144
       disk_size: 48
       storage_selector: 'name == "local-zfs"'
       network_bridge: vmbr0
@@ -122,6 +124,73 @@ spec:
       balloon: false
       pool: kubernetes
       tags:
-        - kube-internal
+        - kube-platform
         - talos
         - worker
+        - platform
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-platform-tenant-00
+spec:
+  autoprovision:
+    providerid: proxmox
+    providerdata: |
+      node: hp-prodesk-600-1
+      cores: 2
+      sockets: 1
+      memory: 4096
+      disk_size: 48
+      storage_selector: 'name == "local-zfs"'
+      network_bridge: vmbr0
+      vlan: 23
+      network_firewall: false
+      disk_ssd: true
+      disk_discard: true
+      disk_iothread: true
+      disk_cache: none
+      disk_aio: io_uring
+      cpu_type: host
+      machine_type: q35
+      bios: ovmf
+      balloon: false
+      pool: kubernetes
+      tags:
+        - kube-platform
+        - talos
+        - worker
+        - tenant-cp
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-platform-tenant-01
+spec:
+  autoprovision:
+    providerid: proxmox
+    providerdata: |
+      node: hp-prodesk-600-2
+      cores: 2
+      sockets: 1
+      memory: 4096
+      disk_size: 48
+      storage_selector: 'name == "local-zfs"'
+      network_bridge: vmbr0
+      vlan: 23
+      network_firewall: false
+      disk_ssd: true
+      disk_discard: true
+      disk_iothread: true
+      disk_cache: none
+      disk_aio: io_uring
+      cpu_type: host
+      machine_type: q35
+      bios: ovmf
+      balloon: false
+      pool: kubernetes
+      tags:
+        - kube-platform
+        - talos
+        - worker
+        - tenant-cp

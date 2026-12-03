@@ -1,0 +1,8 @@
+---
+txtOwnerId: kube-platform
+domainFilters:
+  - platform.kube.internal.jackie.gg
+extraArgs:
+  rfc2136-host: kube-platform-technitium.dns.svc.cluster.local
+  rfc2136-zone: platform.kube.internal.jackie.gg
+  rfc2136-tsig-keyname: external-dns.platform.kube.internal.jackie.gg

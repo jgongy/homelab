@@ -1,10 +1,10 @@
 ---
-api.kube-internal:
+api.kube-platform:
   - type: A
     value: 10.0.22.11
   - type: AAAA
     value: fd0d:5283:9200:c100::11
-controller-00.kube-internal:
+controller-00.kube-platform:
   - type: A
     value: 10.0.22.11
   - type: AAAA
@@ -14,17 +14,27 @@ omni:
     value: 10.0.14.80
   - type: AAAA
     value: fd0d:5283:9200:a000::80
-worker-00.kube-internal:
+tenant-00.kube-platform:
+  - type: A
+    value: 10.0.23.21
+  - type: AAAA
+    value: fd0d:5283:9200:c101::21
+tenant-01.kube-platform:
+  - type: A
+    value: 10.0.23.22
+  - type: AAAA
+    value: fd0d:5283:9200:c101::22
+worker-00.kube-platform:
   - type: A
     value: 10.0.23.11
   - type: AAAA
     value: fd0d:5283:9200:c101::11
-worker-01.kube-internal:
+worker-01.kube-platform:
   - type: A
     value: 10.0.23.12
   - type: AAAA
     value: fd0d:5283:9200:c101::12
-worker-02.kube-internal:
+worker-02.kube-platform:
   - type: A
     value: 10.0.23.13
   - type: AAAA

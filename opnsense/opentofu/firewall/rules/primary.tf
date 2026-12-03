@@ -189,10 +189,15 @@ resource "opnsense_firewall_filter" "primary_to_software" {
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_kube_control_plane_internal" {
+moved {
+  from = opnsense_firewall_filter.primary_to_kube_control_plane_internal
+  to   = opnsense_firewall_filter.primary_to_kube_platform_control_plane
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_platform_control_plane" {
   enabled     = true
   sequence    = 256
-  description = "Primary Network to Internal Kubernetes Control Plane"
+  description = "Primary Network to Platform Kubernetes Control Plane"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -211,15 +216,20 @@ resource "opnsense_firewall_filter" "primary_to_kube_control_plane_internal" {
     }
 
     destination = {
-      net = var.interfaces.kube_control_plane_internal
+      net = var.interfaces.kube_platform_control_plane
     }
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_kube_worker_plane_internal" {
+moved {
+  from = opnsense_firewall_filter.primary_to_kube_worker_plane_internal
+  to   = opnsense_firewall_filter.primary_to_kube_platform_worker
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_platform_worker" {
   enabled     = true
   sequence    = 266
-  description = "Primary Network to Internal Kubernetes Workers"
+  description = "Primary Network to Platform Kubernetes Workers"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -238,15 +248,20 @@ resource "opnsense_firewall_filter" "primary_to_kube_worker_plane_internal" {
     }
 
     destination = {
-      net = var.interfaces.kube_worker_plane_internal
+      net = var.interfaces.kube_platform_worker
     }
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_kube_internal_lb_pool" {
+moved {
+  from = opnsense_firewall_filter.primary_to_kube_internal_lb_pool
+  to   = opnsense_firewall_filter.primary_to_kube_platform_lb_pool
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_platform_lb_pool" {
   enabled     = true
   sequence    = 276
-  description = "Primary Network to Internal Kubernetes LoadBalancer VIP Pool"
+  description = "Primary Network to Platform Kubernetes LoadBalancer VIP Pool"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -265,7 +280,7 @@ resource "opnsense_firewall_filter" "primary_to_kube_internal_lb_pool" {
     }
 
     destination = {
-      net = var.aliases.kube_internal_lb_pool
+      net = var.aliases.kube_platform_lb_pool
     }
   }
 }

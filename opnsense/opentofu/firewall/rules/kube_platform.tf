@@ -1,24 +1,29 @@
 locals {
-  kube_internal_interfaces = {
+  kube_platform_interfaces = {
     control_plane = {
-      iface      = var.interfaces.kube_control_plane_internal
-      gateway_ip = var.interface_ips.kube_control_plane_internal
-      peer_iface = var.interfaces.kube_worker_plane_internal
-      label      = "Internal Kubernetes Control Plane"
-      peer_label = "Internal Kubernetes Workers"
+      iface      = var.interfaces.kube_platform_control_plane
+      gateway_ip = var.interface_ips.kube_platform_control_plane
+      peer_iface = var.interfaces.kube_platform_worker
+      label      = "Platform Kubernetes Control Plane"
+      peer_label = "Platform Kubernetes Workers"
     }
     worker = {
-      iface      = var.interfaces.kube_worker_plane_internal
-      gateway_ip = var.interface_ips.kube_worker_plane_internal
-      peer_iface = var.interfaces.kube_control_plane_internal
-      label      = "Internal Kubernetes Workers"
-      peer_label = "Internal Kubernetes Control Plane"
+      iface      = var.interfaces.kube_platform_worker
+      gateway_ip = var.interface_ips.kube_platform_worker
+      peer_iface = var.interfaces.kube_platform_control_plane
+      label      = "Platform Kubernetes Workers"
+      peer_label = "Platform Kubernetes Control Plane"
     }
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_gateway" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_gateway
+  to   = opnsense_firewall_filter.kube_platform_to_gateway
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_gateway" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 300
@@ -46,8 +51,13 @@ resource "opnsense_firewall_filter" "kube_internal_to_gateway" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_peer_tier" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_peer_tier
+  to   = opnsense_firewall_filter.kube_platform_node_peering
+}
+
+resource "opnsense_firewall_filter" "kube_platform_node_peering" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 310
@@ -75,8 +85,13 @@ resource "opnsense_firewall_filter" "kube_internal_to_peer_tier" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_omni_https" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_omni_https
+  to   = opnsense_firewall_filter.kube_platform_to_omni_https
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 320
@@ -105,8 +120,13 @@ resource "opnsense_firewall_filter" "kube_internal_to_omni_https" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_omni_machine_api" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_omni_machine_api
+  to   = opnsense_firewall_filter.kube_platform_to_omni_machine_api
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_omni_machine_api" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 325
@@ -135,8 +155,13 @@ resource "opnsense_firewall_filter" "kube_internal_to_omni_machine_api" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_omni_siderolink" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_omni_siderolink
+  to   = opnsense_firewall_filter.kube_platform_to_omni_siderolink
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_omni_siderolink" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 330
@@ -165,8 +190,13 @@ resource "opnsense_firewall_filter" "kube_internal_to_omni_siderolink" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_haproxy_https" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_haproxy_https
+  to   = opnsense_firewall_filter.kube_platform_to_haproxy_https
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 335
@@ -195,13 +225,18 @@ resource "opnsense_firewall_filter" "kube_internal_to_haproxy_https" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_workers_to_technitium_notify" {
+moved {
+  from = opnsense_firewall_filter.kube_internal_workers_to_technitium_notify
+  to   = opnsense_firewall_filter.kube_platform_workers_to_technitium_notify
+}
+
+resource "opnsense_firewall_filter" "kube_platform_workers_to_technitium_notify" {
   enabled     = true
   sequence    = 337
-  description = "Internal Kubernetes Workers to Technitium DNS NOTIFY"
+  description = "Platform Kubernetes Workers to Technitium DNS NOTIFY"
 
   interface = {
-    interface = [var.interfaces.kube_worker_plane_internal]
+    interface = [var.interfaces.kube_platform_worker]
   }
 
   filter = {
@@ -213,7 +248,7 @@ resource "opnsense_firewall_filter" "kube_internal_workers_to_technitium_notify"
     log         = false
 
     source = {
-      net = var.interfaces.kube_worker_plane_internal
+      net = var.interfaces.kube_platform_worker
     }
 
     destination = {
@@ -223,8 +258,13 @@ resource "opnsense_firewall_filter" "kube_internal_workers_to_technitium_notify"
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_internet_ipv4" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_internet_ipv4
+  to   = opnsense_firewall_filter.kube_platform_to_internet_ipv4
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv4" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 345
@@ -253,8 +293,13 @@ resource "opnsense_firewall_filter" "kube_internal_to_internet_ipv4" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_internal_to_internet_ipv6" {
-  for_each = local.kube_internal_interfaces
+moved {
+  from = opnsense_firewall_filter.kube_internal_to_internet_ipv6
+  to   = opnsense_firewall_filter.kube_platform_to_internet_ipv6
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv6" {
+  for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 346

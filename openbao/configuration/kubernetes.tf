@@ -1,70 +1,70 @@
-resource "vault_policy" "kube_internal_proxmox_ccm" {
-  name = "kube-internal-proxmox-ccm"
+resource "vault_policy" "kube_platform_proxmox_ccm" {
+  name = "kube-platform-proxmox-ccm"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-ccm" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/proxmox-ccm" {
       capabilities = ["read"]
     }
   EOT
 }
 
-resource "vault_policy" "kube_internal_proxmox_csi" {
-  name = "kube-internal-proxmox-csi"
+resource "vault_policy" "kube_platform_proxmox_csi" {
+  name = "kube-platform-proxmox-csi"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-csi" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/proxmox-csi" {
       capabilities = ["read"]
     }
   EOT
 }
 
-resource "vault_policy" "kube_internal_gateway_tls" {
-  name = "kube-internal-gateway-tls"
+resource "vault_policy" "kube_platform_gateway_tls" {
+  name = "kube-platform-gateway-tls"
 
   policy = <<-EOT
-    path "${vault_mount.certmate.path}/data/certmate/certificates/kube.internal.jackie.gg" {
+    path "${vault_mount.certmate.path}/data/certmate/certificates/platform.kube.internal.jackie.gg" {
       capabilities = ["read"]
     }
   EOT
 }
 
-resource "vault_policy" "kube_internal_eso_rotator" {
-  name = "kube-internal-eso-rotator"
+resource "vault_policy" "kube_platform_eso_rotator" {
+  name = "kube-platform-eso-rotator"
 
   policy = <<-EOT
-    path "auth/approle/role/kube-internal-proxmox-ccm/secret-id" {
+    path "auth/approle/role/kube-platform-proxmox-ccm/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-internal-proxmox-csi/secret-id" {
+    path "auth/approle/role/kube-platform-proxmox-csi/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-internal-eso-rotator/secret-id" {
+    path "auth/approle/role/kube-platform-eso-rotator/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-internal-openbao-autounseal/secret-id" {
+    path "auth/approle/role/kube-platform-openbao-autounseal/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-internal-openbao-tls/secret-id" {
+    path "auth/approle/role/kube-platform-openbao-tls/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-internal-openbao-ca-signer/secret-id" {
+    path "auth/approle/role/kube-platform-openbao-ca-signer/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-internal-gateway-tls/secret-id" {
+    path "auth/approle/role/kube-platform-gateway-tls/secret-id" {
       capabilities = ["create", "update"]
     }
   EOT
 }
 
-resource "vault_pki_secret_backend_role" "kube_internal_openbao_server" {
+resource "vault_pki_secret_backend_role" "kube_platform_openbao_server" {
   backend = vault_mount.pki_tls.path
-  name    = "kube-internal-openbao-server"
+  name    = "kube-platform-openbao-server"
   allowed_domains = [
     "openbao.openbao.svc",
     "openbao.openbao.svc.cluster.local",
@@ -87,20 +87,20 @@ resource "vault_pki_secret_backend_role" "kube_internal_openbao_server" {
   ou                 = ["Homelab CA"]
 }
 
-resource "vault_policy" "kube_internal_openbao_tls" {
-  name = "kube-internal-openbao-tls"
+resource "vault_policy" "kube_platform_openbao_tls" {
+  name = "kube-platform-openbao-tls"
 
   policy = <<-EOT
-    path "${vault_mount.pki_tls.path}/issue/${vault_pki_secret_backend_role.kube_internal_openbao_server.name}" {
+    path "${vault_mount.pki_tls.path}/issue/${vault_pki_secret_backend_role.kube_platform_openbao_server.name}" {
       capabilities = ["update"]
     }
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_internal_openbao_tls" {
+resource "vault_approle_auth_backend_role" "kube_platform_openbao_tls" {
   backend               = "approle"
-  role_name             = "kube-internal-openbao-tls"
-  token_policies        = [vault_policy.kube_internal_openbao_tls.name]
+  role_name             = "kube-platform-openbao-tls"
+  token_policies        = [vault_policy.kube_platform_openbao_tls.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = ["10.0.14.2/32"]
@@ -108,10 +108,10 @@ resource "vault_approle_auth_backend_role" "kube_internal_openbao_tls" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_approle_auth_backend_role" "kube_internal_openbao_autounseal" {
+resource "vault_approle_auth_backend_role" "kube_platform_openbao_autounseal" {
   backend               = "approle"
-  role_name             = "kube-internal-openbao-autounseal"
-  token_policies        = [vault_policy.kube_internal_autounseal.name]
+  role_name             = "kube-platform-openbao-autounseal"
+  token_policies        = [vault_policy.kube_platform_autounseal.name]
   token_ttl             = 3600
   token_max_ttl         = 86400
   token_bound_cidrs     = ["10.0.14.2/32"]
@@ -119,8 +119,8 @@ resource "vault_approle_auth_backend_role" "kube_internal_openbao_autounseal" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_policy" "kube_internal_openbao_ca_signer" {
-  name = "kube-internal-openbao-ca-signer"
+resource "vault_policy" "kube_platform_openbao_ca_signer" {
+  name = "kube-platform-openbao-ca-signer"
 
   policy = <<-EOT
     path "${vault_mount.pki_kube.path}/root/sign-intermediate" {
@@ -128,11 +128,11 @@ resource "vault_policy" "kube_internal_openbao_ca_signer" {
       required_parameters = ["csr", "max_path_length", "permitted_dns_domains"]
       allowed_parameters = {
         "csr"                   = []
-        "common_name"           = ["kube-internal Workload Intermediate CA"]
+        "common_name"           = ["kube-platform Workload Intermediate CA"]
         "format"                = ["pem"]
         "ttl"                   = ["26280h"]
         "max_path_length"       = [0, "0"]
-        "permitted_dns_domains" = ["kube.internal.jackie.gg,cluster.local,svc"]
+        "permitted_dns_domains" = ["platform.kube.internal.jackie.gg,cluster.local,svc"]
         "use_csr_values"        = [false, "false"]
         "country"               = ["US"]
         "province"              = ["NY"]
@@ -148,10 +148,10 @@ resource "vault_policy" "kube_internal_openbao_ca_signer" {
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_internal_openbao_ca_signer" {
+resource "vault_approle_auth_backend_role" "kube_platform_openbao_ca_signer" {
   backend               = "approle"
-  role_name             = "kube-internal-openbao-ca-signer"
-  token_policies        = [vault_policy.kube_internal_openbao_ca_signer.name]
+  role_name             = "kube-platform-openbao-ca-signer"
+  token_policies        = [vault_policy.kube_platform_openbao_ca_signer.name]
   token_ttl             = 60
   token_max_ttl         = 120
   token_bound_cidrs     = ["10.0.14.2/32"]
@@ -159,10 +159,10 @@ resource "vault_approle_auth_backend_role" "kube_internal_openbao_ca_signer" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_approle_auth_backend_role" "kube_internal_proxmox_ccm" {
+resource "vault_approle_auth_backend_role" "kube_platform_proxmox_ccm" {
   backend               = "approle"
-  role_name             = "kube-internal-proxmox-ccm"
-  token_policies        = [vault_policy.kube_internal_proxmox_ccm.name]
+  role_name             = "kube-platform-proxmox-ccm"
+  token_policies        = [vault_policy.kube_platform_proxmox_ccm.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = ["10.0.14.2/32"]
@@ -170,10 +170,10 @@ resource "vault_approle_auth_backend_role" "kube_internal_proxmox_ccm" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_approle_auth_backend_role" "kube_internal_proxmox_csi" {
+resource "vault_approle_auth_backend_role" "kube_platform_proxmox_csi" {
   backend               = "approle"
-  role_name             = "kube-internal-proxmox-csi"
-  token_policies        = [vault_policy.kube_internal_proxmox_csi.name]
+  role_name             = "kube-platform-proxmox-csi"
+  token_policies        = [vault_policy.kube_platform_proxmox_csi.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = ["10.0.14.2/32"]
@@ -181,10 +181,10 @@ resource "vault_approle_auth_backend_role" "kube_internal_proxmox_csi" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_approle_auth_backend_role" "kube_internal_eso_rotator" {
+resource "vault_approle_auth_backend_role" "kube_platform_eso_rotator" {
   backend               = "approle"
-  role_name             = "kube-internal-eso-rotator"
-  token_policies        = [vault_policy.kube_internal_eso_rotator.name]
+  role_name             = "kube-platform-eso-rotator"
+  token_policies        = [vault_policy.kube_platform_eso_rotator.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = ["10.0.14.2/32"]
@@ -192,10 +192,10 @@ resource "vault_approle_auth_backend_role" "kube_internal_eso_rotator" {
   secret_id_ttl         = 604800
 }
 
-resource "vault_approle_auth_backend_role" "kube_internal_gateway_tls" {
+resource "vault_approle_auth_backend_role" "kube_platform_gateway_tls" {
   backend               = "approle"
-  role_name             = "kube-internal-gateway-tls"
-  token_policies        = [vault_policy.kube_internal_gateway_tls.name]
+  role_name             = "kube-platform-gateway-tls"
+  token_policies        = [vault_policy.kube_platform_gateway_tls.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = ["10.0.14.2/32"]

@@ -52,10 +52,15 @@ resource "opnsense_firewall_filter" "dns_to_haproxy" {
   }
 }
 
-resource "opnsense_firewall_filter" "dns_to_kube_internal_dns" {
+moved {
+  from = opnsense_firewall_filter.dns_to_kube_internal_dns
+  to   = opnsense_firewall_filter.dns_to_kube_platform_dns
+}
+
+resource "opnsense_firewall_filter" "dns_to_kube_platform_dns" {
   enabled     = true
   sequence    = 815
-  description = "DNS Network to Internal Kubernetes DNS"
+  description = "DNS Network to Platform Kubernetes DNS"
 
   interface = {
     interface = [var.interfaces.dns]
@@ -74,7 +79,7 @@ resource "opnsense_firewall_filter" "dns_to_kube_internal_dns" {
     }
 
     destination = {
-      net  = var.aliases.kube_internal_dns
+      net  = var.aliases.kube_platform_dns
       port = "53"
     }
   }

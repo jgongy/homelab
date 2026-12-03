@@ -1,21 +1,31 @@
-resource "opnsense_quagga_bgp_prefixlist" "kube_internal_lb_v4_in" {
+moved {
+  from = opnsense_quagga_bgp_prefixlist.kube_internal_lb_v4_in
+  to   = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v4_in
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "kube_platform_lb_v4_in" {
   enabled     = true
-  name        = "KUBE_INTERNAL_LB_V4_IN"
+  name        = "KUBE_PLATFORM_LB_V4_IN"
   number      = 10
   ip_version  = "IPv4"
   action      = "permit"
   network     = "10.16.16.0/26 le 32"
-  description = "Permit kube-internal IPv4 LoadBalancer VIPs"
+  description = "Permit kube-platform IPv4 LoadBalancer VIPs"
 }
 
-resource "opnsense_quagga_bgp_prefixlist" "kube_internal_lb_v6_in" {
+moved {
+  from = opnsense_quagga_bgp_prefixlist.kube_internal_lb_v6_in
+  to   = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v6_in
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "kube_platform_lb_v6_in" {
   enabled     = true
-  name        = "KUBE_INTERNAL_WORKER_LB_V6_IN"
+  name        = "KUBE_PLATFORM_LB_V6_IN"
   number      = 10
   ip_version  = "IPv6"
   action      = "permit"
   network     = "fd0d:5283:9200:ca00::/120 le 128"
-  description = "Permit kube-internal worker IPv6 LoadBalancer VIPs"
+  description = "Permit kube-platform worker IPv6 LoadBalancer VIPs"
 }
 
 resource "opnsense_quagga_bgp_prefixlist" "deny_all_v4_out" {

@@ -1,0 +1,5 @@
+cluster:
+  name: kube-platform
+  id: 1
+socketLB:
+  hostNamespaceOnly: true

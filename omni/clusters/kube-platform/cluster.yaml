@@ -1,5 +1,5 @@
 kind: Cluster
-name: kube-internal
+name: kube-platform
 kubernetes:
   version: v1.37.3
 talos:
@@ -45,7 +45,7 @@ patches:
 ---
 kind: ControlPlane
 machineClass:
-  name: kube-internal-controller-00
+  name: kube-platform-controller-00
   size: 1
 patches:
   - name: disable-flannel
@@ -63,7 +63,7 @@ patches:
       apiVersion: v1alpha1
       kind: KubeAPIServerConfig
       certExtraSANs:
-        - api.kube-internal.talos.internal.jackie.gg
+        - api.kube-platform.talos.internal.jackie.gg
         - 10.0.22.11
         - fd0d:5283:9200:c100::11
   - name: kube-controller-manager
@@ -102,7 +102,7 @@ patches:
 kind: Workers
 name: worker-00
 machineClass:
-  name: kube-internal-worker-00
+  name: kube-platform-worker-00
   size: 1
 patches:
   - name: worker-00-kube-node
@@ -115,6 +115,7 @@ patches:
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/bgp-speaker: "true"
+        role.homelab/pool: "platform"
   - name: worker-00-network
     inline:
       machine:
@@ -136,7 +137,7 @@ patches:
 kind: Workers
 name: worker-01
 machineClass:
-  name: kube-internal-worker-01
+  name: kube-platform-worker-01
   size: 1
 patches:
   - name: worker-01-kube-node
@@ -149,6 +150,7 @@ patches:
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/bgp-speaker: "true"
+        role.homelab/pool: "platform"
   - name: worker-01-network
     inline:
       machine:
@@ -170,7 +172,7 @@ patches:
 kind: Workers
 name: worker-02
 machineClass:
-  name: kube-internal-worker-02
+  name: kube-platform-worker-02
   size: 1
 patches:
   - name: worker-02-kube-node
@@ -183,6 +185,7 @@ patches:
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/bgp-speaker: "true"
+        role.homelab/pool: "platform"
   - name: worker-02-network
     inline:
       machine:
@@ -194,6 +197,110 @@ patches:
               addresses:
                 - 10.0.23.13/24
                 - fd0d:5283:9200:c101::13/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.23.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c101::1"
+                  metric: 2048
+---
+kind: Workers
+name: tenant-00
+systemExtensions:
+  - siderolabs/qemu-guest-agent
+  - siderolabs/gvisor
+machineClass:
+  name: kube-platform-tenant-00
+  size: 1
+patches:
+  - name: tenant-00-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.23.0/24
+          - fd0d:5283:9200:c101::/64
+      labels:
+        network.homelab/tenant-bgp-speaker: "true"
+        role.homelab/pool: "tenant-cp"
+  - name: tenant-00-sysctls
+    inline:
+      machine:
+        sysctls:
+          user.max_user_namespaces: "11255"
+  - name: tenant-00-taints
+    inline:
+      machine:
+        kubelet:
+          extraConfig:
+            registerWithTaints:
+              - key: role.homelab/pool
+                value: tenant-cp
+                effect: NoSchedule
+  - name: tenant-00-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              addresses:
+                - 10.0.23.21/24
+                - fd0d:5283:9200:c101::21/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.23.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c101::1"
+                  metric: 2048
+---
+kind: Workers
+name: tenant-01
+systemExtensions:
+  - siderolabs/qemu-guest-agent
+  - siderolabs/gvisor
+machineClass:
+  name: kube-platform-tenant-01
+  size: 1
+patches:
+  - name: tenant-01-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.23.0/24
+          - fd0d:5283:9200:c101::/64
+      labels:
+        network.homelab/tenant-bgp-speaker: "true"
+        role.homelab/pool: "tenant-cp"
+  - name: tenant-01-sysctls
+    inline:
+      machine:
+        sysctls:
+          user.max_user_namespaces: "11255"
+  - name: tenant-01-taints
+    inline:
+      machine:
+        kubelet:
+          extraConfig:
+            registerWithTaints:
+              - key: role.homelab/pool
+                value: tenant-cp
+                effect: NoSchedule
+  - name: tenant-01-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              addresses:
+                - 10.0.23.22/24
+                - fd0d:5283:9200:c101::22/64
               routes:
                 - network: 0.0.0.0/0
                   gateway: 10.0.23.1

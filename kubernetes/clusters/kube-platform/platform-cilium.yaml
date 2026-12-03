@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/cilium
+  path: ./kubernetes/clusters/kube-platform/cilium
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -30,7 +30,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/cilium/config
+  path: ./kubernetes/clusters/kube-platform/cilium/config
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -15,7 +15,7 @@ import urllib.request
 
 DEFAULT_OPENBAO_ADDR = "https://openbao.internal.jackie.gg"
 DEFAULT_APPROLE_MOUNT = "approle"
-DEFAULT_CLUSTER = "kube-internal"
+DEFAULT_CLUSTER = "kube-platform"
 DEFAULT_APPROLE_FILE = Path(__file__).resolve().parents[2] / "openbao" / "secrets" / "cluster_approle.sops.yaml"
 
 

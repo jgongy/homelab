@@ -19,7 +19,7 @@ spec:
     name: flux-system
   postBuild:
     substitute:
-      cluster_name: kube-internal
+      cluster_name: kube-platform
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -60,5 +60,5 @@ spec:
     name: flux-system
   postBuild:
     substitute:
-      cluster_name: kube-internal
-      cluster_domain: kube.internal.jackie.gg
+      cluster_name: kube-platform
+      cluster_domain: platform.kube.internal.jackie.gg

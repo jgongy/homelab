@@ -75,9 +75,14 @@ resource "opnsense_kea_dhcpv4_subnet" "lan" {
   ntp_servers = ["10.0.10.1"]
 }
 
-resource "opnsense_kea_dhcpv4_subnet" "kube_control_plane_internal" {
+moved {
+  from = opnsense_kea_dhcpv4_subnet.kube_control_plane_internal
+  to   = opnsense_kea_dhcpv4_subnet.kube_platform_control_plane
+}
+
+resource "opnsense_kea_dhcpv4_subnet" "kube_platform_control_plane" {
   subnet          = "10.0.22.0/24"
-  description     = "Internal Kubernetes Control Plane Pool"
+  description     = "Platform Kubernetes Control Plane Pool"
   auto_collect    = false
   match_client_id = true
 
@@ -90,9 +95,14 @@ resource "opnsense_kea_dhcpv4_subnet" "kube_control_plane_internal" {
   ntp_servers = ["10.0.22.1"]
 }
 
-resource "opnsense_kea_dhcpv4_subnet" "kube_worker_plane_internal" {
+moved {
+  from = opnsense_kea_dhcpv4_subnet.kube_worker_plane_internal
+  to   = opnsense_kea_dhcpv4_subnet.kube_platform_worker
+}
+
+resource "opnsense_kea_dhcpv4_subnet" "kube_platform_worker" {
   subnet          = "10.0.23.0/24"
-  description     = "Internal Kubernetes Worker Pool"
+  description     = "Platform Kubernetes Worker Pool"
   auto_collect    = false
   match_client_id = true
 

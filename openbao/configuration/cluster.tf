@@ -90,6 +90,16 @@ resource "vault_mount" "kube_internal" {
   }
 }
 
+resource "vault_mount" "kube_platform" {
+  path        = "kube-platform"
+  type        = "kv"
+  description = "KV v2 secrets engine for platform management Kubernetes cluster."
+
+  options = {
+    version = "2"
+  }
+}
+
 resource "vault_mount" "infra" {
   path        = "infra"
   type        = "kv"
@@ -107,20 +117,20 @@ resource "vault_mount" "transit" {
   description = "Transit secrets engine for downstream Kubernetes OpenBao auto-unseal."
 }
 
-resource "vault_transit_secret_backend_key" "kube_internal_autounseal" {
+resource "vault_transit_secret_backend_key" "kube_platform_autounseal" {
   backend = vault_mount.transit.path
-  name    = "kube-internal-autounseal-key"
+  name    = "kube-platform-autounseal-key"
 }
 
-resource "vault_policy" "kube_internal_autounseal" {
-  name = "kube-internal-autounseal"
+resource "vault_policy" "kube_platform_autounseal" {
+  name = "kube-platform-autounseal"
 
   policy = <<-EOT
-    path "transit/encrypt/${vault_transit_secret_backend_key.kube_internal_autounseal.name}" {
+    path "transit/encrypt/${vault_transit_secret_backend_key.kube_platform_autounseal.name}" {
       capabilities = ["update"]
     }
 
-    path "transit/decrypt/${vault_transit_secret_backend_key.kube_internal_autounseal.name}" {
+    path "transit/decrypt/${vault_transit_secret_backend_key.kube_platform_autounseal.name}" {
       capabilities = ["update"]
     }
   EOT

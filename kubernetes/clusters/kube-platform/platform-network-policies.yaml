@@ -21,7 +21,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/network-policies
+  path: ./kubernetes/clusters/kube-platform/network-policies
   sourceRef:
     kind: GitRepository
     name: flux-system

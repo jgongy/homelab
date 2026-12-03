@@ -162,10 +162,15 @@ resource "opnsense_firewall_filter" "wireguard_to_dns_anycast" {
   }
 }
 
-resource "opnsense_firewall_filter" "wireguard_to_kube_internal_lb_pool" {
+moved {
+  from = opnsense_firewall_filter.wireguard_to_kube_internal_lb_pool
+  to   = opnsense_firewall_filter.wireguard_to_kube_platform_lb_pool
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_kube_platform_lb_pool" {
   enabled     = true
   sequence    = 250
-  description = "WireGuard Network to Internal Kubernetes LoadBalancer VIP Pool"
+  description = "WireGuard Network to Platform Kubernetes LoadBalancer VIP Pool"
 
   interface = {
     interface = [var.interfaces.wireguard]
@@ -184,7 +189,7 @@ resource "opnsense_firewall_filter" "wireguard_to_kube_internal_lb_pool" {
     }
 
     destination = {
-      net = var.aliases.kube_internal_lb_pool
+      net = var.aliases.kube_platform_lb_pool
     }
   }
 }

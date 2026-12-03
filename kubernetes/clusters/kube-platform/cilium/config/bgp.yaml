@@ -1,7 +1,7 @@
 apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:
-  name: kube-internal-lb-pool
+  name: kube-platform-lb-pool
 spec:
   blocks:
     - cidr: 10.16.16.0/26
@@ -11,9 +11,9 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumBGPAdvertisement
 metadata:
-  name: kube-internal-lb-advert
+  name: kube-platform-lb-advert
   labels:
-    bgp: kube-internal-lb
+    bgp: kube-platform-lb
 spec:
   advertisements:
     - advertisementType: Service
@@ -44,7 +44,7 @@ spec:
       safi: unicast
       advertisements:
         matchLabels:
-          bgp: kube-internal-lb
+          bgp: kube-platform-lb
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
@@ -63,18 +63,18 @@ spec:
       safi: unicast
       advertisements:
         matchLabels:
-          bgp: kube-internal-lb
+          bgp: kube-platform-lb
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
 metadata:
-  name: kube-internal-bgp
+  name: kube-platform-bgp
 spec:
   nodeSelector:
     matchLabels:
       network.homelab/bgp-speaker: "true"
   bgpInstances:
-    - name: kube-internal
+    - name: kube-platform
       localASN: 64865
       localPort: 179
       peers:

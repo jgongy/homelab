@@ -18,11 +18,16 @@ resource "opnsense_firewall_alias" "dns_anycast" {
   description = "Anycast DNS VIPs"
 }
 
-resource "opnsense_firewall_alias" "kube_internal_dns" {
-  name        = "Kube_Internal_DNS"
+moved {
+  from = opnsense_firewall_alias.kube_internal_dns
+  to   = opnsense_firewall_alias.kube_platform_dns
+}
+
+resource "opnsense_firewall_alias" "kube_platform_dns" {
+  name        = "Kube_Platform_DNS"
   type        = "host"
   content     = ["fd0d:5283:9200:ca00::53", "10.16.16.53"]
-  description = "Internal Kubernetes Technitium DNS VIPs"
+  description = "Platform Kubernetes Technitium DNS VIPs"
 }
 
 resource "opnsense_firewall_alias" "internal_dns" {
@@ -31,7 +36,7 @@ resource "opnsense_firewall_alias" "internal_dns" {
   content = [
     opnsense_firewall_alias.technitium.name,
     opnsense_firewall_alias.dns_anycast.name,
-    opnsense_firewall_alias.kube_internal_dns.name,
+    opnsense_firewall_alias.kube_platform_dns.name,
   ]
 }
 
@@ -85,11 +90,16 @@ resource "opnsense_firewall_alias" "omni" {
   description = "Sidero Omni"
 }
 
-resource "opnsense_firewall_alias" "kube_internal_lb_pool" {
-  name        = "Kube_Internal_LB_Pool"
+moved {
+  from = opnsense_firewall_alias.kube_internal_lb_pool
+  to   = opnsense_firewall_alias.kube_platform_lb_pool
+}
+
+resource "opnsense_firewall_alias" "kube_platform_lb_pool" {
+  name        = "Kube_Platform_LB_Pool"
   type        = "network"
   content     = ["10.16.16.0/26", "fd0d:5283:9200:ca00::/120"]
-  description = "Internal Kubernetes BGP LoadBalancer VIP Pool"
+  description = "Platform Kubernetes BGP LoadBalancer VIP Pool"
 }
 
 resource "opnsense_firewall_alias" "ipv6_ula" {

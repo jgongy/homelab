@@ -27,7 +27,7 @@ spec:
         certificateRefs:
           - group: ""
             kind: Secret
-            name: kube-internal-wildcard-tls
+            name: ${cluster_name}-wildcard-tls
       allowedRoutes:
         namespaces:
           from: Selector

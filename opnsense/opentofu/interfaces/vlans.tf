@@ -30,68 +30,38 @@ resource "opnsense_interfaces_vlan" "software" {
   description = "vlan0.14, Software Network"
 }
 
-resource "opnsense_interfaces_vlan" "k8s_internal_control_plane_external" {
-  parent      = "vtnet0"
-  tag         = 20
-  priority    = 0
-  device      = "vlan0.20"
-  description = "vlan0.20, Internal Kubernetes Control Plane (External)"
+moved {
+  from = opnsense_interfaces_vlan.k8s_internal_control_plane_internal
+  to   = opnsense_interfaces_vlan.k8s_platform_control_plane
 }
 
-resource "opnsense_interfaces_vlan" "k8s_internal_worker_external" {
-  parent      = "vtnet0"
-  tag         = 21
-  priority    = 0
-  device      = "vlan0.21"
-  description = "vlan0.21, Internal Kubernetes Worker Nodes (External)"
-}
-
-resource "opnsense_interfaces_vlan" "k8s_internal_control_plane_internal" {
+resource "opnsense_interfaces_vlan" "k8s_platform_control_plane" {
   parent      = "vtnet0"
   tag         = 22
   priority    = 0
   device      = "vlan0.22"
-  description = "vlan0.22, Internal Kubernetes Control Plane (Internal)"
+  description = "vlan0.22, Platform Kubernetes Control Plane"
 }
 
-resource "opnsense_interfaces_vlan" "k8s_internal_worker_internal" {
+moved {
+  from = opnsense_interfaces_vlan.k8s_internal_worker_internal
+  to   = opnsense_interfaces_vlan.k8s_platform_worker
+}
+
+resource "opnsense_interfaces_vlan" "k8s_platform_worker" {
   parent      = "vtnet0"
   tag         = 23
   priority    = 0
   device      = "vlan0.23"
-  description = "vlan0.23, Internal Kubernetes Worker Nodes (Internal)"
+  description = "vlan0.23, Platform Kubernetes Worker Nodes"
 }
 
-resource "opnsense_interfaces_vlan" "k8s_external_control_plane_external" {
+resource "opnsense_interfaces_vlan" "cloud_transit" {
   parent      = "vtnet0"
-  tag         = 25
+  tag         = 40
   priority    = 0
-  device      = "vlan0.25"
-  description = "vlan0.25, External Kubernetes Control Plane (External)"
-}
-
-resource "opnsense_interfaces_vlan" "k8s_external_worker_external" {
-  parent      = "vtnet0"
-  tag         = 26
-  priority    = 0
-  device      = "vlan0.26"
-  description = "vlan0.26, External Kubernetes Worker Nodes (External)"
-}
-
-resource "opnsense_interfaces_vlan" "k8s_external_control_plane_internal" {
-  parent      = "vtnet0"
-  tag         = 27
-  priority    = 0
-  device      = "vlan0.27"
-  description = "vlan0.27, External Kubernetes Control Plane (Internal)"
-}
-
-resource "opnsense_interfaces_vlan" "k8s_external_worker_internal" {
-  parent      = "vtnet0"
-  tag         = 28
-  priority    = 0
-  device      = "vlan0.28"
-  description = "vlan0.28, External Kubernetes Worker nodes (Internal)"
+  device      = "vlan0.40"
+  description = "vlan0.40, Cloud Tenant Transit"
 }
 
 resource "opnsense_interfaces_vlan" "dns" {

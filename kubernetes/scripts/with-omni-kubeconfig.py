@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULT_CLUSTER = "kube-internal"
+DEFAULT_CLUSTER = "kube-platform"
 DEFAULT_TTL = "2m"
 DEFAULT_USER = "bootstrap"
 OMNICTL_WRAPPER = Path(__file__).resolve().parents[2] / "omni" / "scripts" / "omnictl-openbao.py"

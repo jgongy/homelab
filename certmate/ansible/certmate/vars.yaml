@@ -52,6 +52,6 @@ certmate_managed_certs:
       - "technitium-01.dns.internal.jackie.gg"
   - domain: "omni.talos.internal.jackie.gg"
     san_domains: []
-  - domain: "kube.internal.jackie.gg"
+  - domain: "platform.kube.internal.jackie.gg"
     san_domains:
-      - "*.kube.internal.jackie.gg"
+      - "*.platform.kube.internal.jackie.gg"

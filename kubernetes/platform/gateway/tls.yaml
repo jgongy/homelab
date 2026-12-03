@@ -2,7 +2,7 @@
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: kube-internal-wildcard-tls
+  name: ${cluster_name}-wildcard-tls
   namespace: gateway-system
 spec:
   refreshInterval: 6h
@@ -10,7 +10,7 @@ spec:
     name: openbao-gateway-tls
     kind: ClusterSecretStore
   target:
-    name: kube-internal-wildcard-tls
+    name: ${cluster_name}-wildcard-tls
     creationPolicy: Owner
     template:
       type: kubernetes.io/tls

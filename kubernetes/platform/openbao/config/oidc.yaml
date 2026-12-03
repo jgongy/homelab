@@ -174,7 +174,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: IdentityTokenKey
 metadata:
-  name: kube-internal
+  name: ${cluster_name}
   namespace: openbao
 spec:
   authentication:
@@ -182,7 +182,7 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  name: kube-internal
+  name: ${cluster_name}
   algorithm: RS256
   rotationPeriod: 24h
   verificationTTL: 24h
@@ -257,7 +257,7 @@ spec:
     serviceAccount:
       name: vault-config-operator-controller-manager
   name: flux
-  key: kube-internal
+  key: ${cluster_name}
   redirectURIs:
     - https://flux.${cluster_domain}/oauth2/callback
   assignments:
@@ -269,7 +269,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: IdentityOIDCProvider
 metadata:
-  name: kube-internal
+  name: ${cluster_name}
   namespace: openbao
 spec:
   authentication:
@@ -277,7 +277,7 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  name: kube-internal
+  name: ${cluster_name}
   issuer: https://openbao.${cluster_domain}
   allowedClientIDs:
     - "*"

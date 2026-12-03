@@ -86,7 +86,7 @@ technitium_secondary_zones: >-
     molecule_technitium_secondary_zones
     | default([
       {
-        'name': 'kube.internal.jackie.gg',
+        'name': 'platform.kube.internal.jackie.gg',
         'primary_name_server_addresses': (
           ['fd0d:5283:9200:ca00::53', '10.16.16.53']
           if (technitium_unicast_ipv6 is defined)
