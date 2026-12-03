@@ -256,6 +256,7 @@
         certmate_needs_restart: >-
           {{
             certmate_quadlets.changed
+            or (podman_dns_stub_config.changed | default(false))
             or certmate_env_file.changed
             or certmate_bao_configs.changed
             or openbao_agent_mtls_enrolled

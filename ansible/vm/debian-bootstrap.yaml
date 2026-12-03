@@ -107,3 +107,25 @@
     - vm_dns_dropin is changed
   tags:
     - vm_dns
+
+- name: Check whether systemd-resolved stub-resolv.conf is available
+  become: true
+  ansible.builtin.stat:
+    path: /run/systemd/resolve/stub-resolv.conf
+  register: vm_dns_resolved_stub_stat
+  when: vm_dns_use_resolved_stub | default(true) | bool
+  tags:
+    - vm_dns
+
+- name: Point /etc/resolv.conf at systemd-resolved local stub (127.0.0.53)
+  become: true
+  ansible.builtin.file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+  when:
+    - vm_dns_use_resolved_stub | default(true) | bool
+    - vm_dns_resolved_stub_stat.stat.exists | default(false)
+  tags:
+    - vm_dns

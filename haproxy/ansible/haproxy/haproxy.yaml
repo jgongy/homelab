@@ -124,7 +124,7 @@
             state: restarted
           when:
             - haproxy_active.rc == 0
-            - haproxy_quadlet_file.changed
+            - haproxy_quadlet_file.changed or (podman_dns_stub_config.changed | default(false))
 
         - name: Reload HAProxy service when configuration changed
           ansible.builtin.systemd_service:
@@ -135,6 +135,7 @@
             - haproxy_active.rc == 0
             - haproxy_cfg_file.changed
             - not haproxy_quadlet_file.changed
+            - not (podman_dns_stub_config.changed | default(false))
 
     - name: Wait for HAProxy HTTP and HTTPS ports to listen
       ansible.builtin.wait_for:

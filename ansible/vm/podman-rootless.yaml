@@ -30,6 +30,8 @@
     shell: /bin/bash
     password_lock: true
   register: podman_user_info
+  tags:
+    - podman_dns
 
 - name: Check systemd linger status for rootless Podman user
   become: true
@@ -64,7 +66,41 @@
   loop:
     - "{{ podman_user_info.home }}/.config"
     - "{{ podman_user_info.home }}/.config/containers"
+    - "{{ podman_user_info.home }}/.config/containers/containers.conf.d"
     - "{{ podman_user_info.home }}/.config/containers/systemd"
+  tags:
+    - podman_dns
+
+- name: Check whether systemd-resolved stub-resolv.conf is available for Podman DNS forwarding
+  become: true
+  ansible.builtin.stat:
+    path: /run/systemd/resolve/stub-resolv.conf
+  register: podman_resolved_stub_stat
+  when: podman_use_resolved_stub | default(true) | bool
+  tags:
+    - podman_dns
+
+- name: Configure rootless Podman pasta DNS forwarding to systemd-resolved stub
+  become: true
+  ansible.builtin.copy:
+    dest: "{{ podman_user_info.home }}/.config/containers/containers.conf.d/10-dns-stub.conf"
+    owner: "{{ podman_user }}"
+    group: "{{ podman_user_group | default(podman_user, true) }}"
+    mode: "0644"
+    content: |
+      # Managed by Ansible. Forward container DNS via pasta to host systemd-resolved
+      # so changing host upstream DNS servers does not require container restarts.
+      [containers]
+      dns_servers = ["169.254.1.1"]
+
+      [network]
+      pasta_options = ["--dns-host", "127.0.0.53"]
+  register: podman_dns_stub_config
+  when:
+    - podman_use_resolved_stub | default(true) | bool
+    - podman_resolved_stub_stat.stat.exists | default(false)
+  tags:
+    - podman_dns
 
 - name: Expose rootless Podman user paths and environment facts
   ansible.builtin.set_fact:

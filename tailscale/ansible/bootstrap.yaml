@@ -5,6 +5,8 @@
     - debian_bootstrap
   vars:
     internal_root_ca_path: "../../ca-cert/root/ca.crt"
+    # Tailscale runs in direct mode on Debian 12 and manages /etc/resolv.conf directly.
+    vm_dns_use_resolved_stub: false
     vm_dns_servers:
       - "fd0d:5283:9200:53::53"
       - "10.16.0.53"
