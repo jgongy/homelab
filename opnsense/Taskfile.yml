@@ -51,11 +51,17 @@ tasks:
   plan:
     desc: Run OpenTofu plan across all OPNsense stacks
     cmds:
+      - task: plan:vm
       - task: plan:interfaces
       - task: plan:dhcp
       - task: plan:firewall
       - task: plan:bgp
       - task: plan:wireguard
+
+  plan:vm:
+    desc: Plan OPNsense Proxmox VM hardware OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu/vm plan -detailed-exitcode {{.CLI_ARGS}}
 
   plan:interfaces:
     desc: Plan OPNsense VLAN and VIP OpenTofu stack
@@ -81,6 +87,12 @@ tasks:
     desc: Plan OPNsense WireGuard OpenTofu stack
     cmds:
       - tofu -chdir=opentofu/wireguard plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:vm:
+    desc: Apply OPNsense Proxmox VM hardware OpenTofu stack
+    prompt: Apply OPNsense VM hardware OpenTofu changes?
+    cmds:
+      - tofu -chdir=opentofu/vm apply {{.CLI_ARGS}}
 
   apply:interfaces:
     desc: Apply OPNsense VLAN and VIP OpenTofu stack
