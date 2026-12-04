@@ -103,6 +103,15 @@
         - "smartmontools"
 
     - name: Harden OpenSSH daemon configuration
+      vars:
+        proxmox_ssh_match_addresses: >-
+          {{
+            (
+              ['127.0.0.1', '::1']
+              + (groups['nodes'] | map('extract', hostvars, 'ansible_host') | sort)
+              + (groups['nodes'] | map('extract', hostvars, 'proxmox_ipv6_address') | sort)
+            ) | join(',')
+          }}
       ansible.builtin.copy:
         dest: "/etc/ssh/sshd_config.d/99-homelab-hardening.conf"
         owner: "root"
@@ -113,7 +122,7 @@
           PasswordAuthentication no
           KbdInteractiveAuthentication no
 
-          Match Address {{ (['127.0.0.1', '::1'] + (groups['nodes'] | map('extract', hostvars, 'ansible_host') | sort)) | join(',') }}
+          Match Address {{ proxmox_ssh_match_addresses }}
               PermitRootLogin prohibit-password
         validate: "/usr/sbin/sshd -t -f %s"
       notify: Reload ssh
