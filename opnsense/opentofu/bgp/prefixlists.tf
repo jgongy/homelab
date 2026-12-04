@@ -68,24 +68,34 @@ resource "opnsense_quagga_bgp_prefixlist" "dns_anycast_v6_in" {
   description = "Permit DNS IPv6 Anycast VIP"
 }
 
-resource "opnsense_quagga_bgp_prefixlist" "kube_tenant_controller_v4_in" {
+moved {
+  from = opnsense_quagga_bgp_prefixlist.kube_tenant_controller_v4_in
+  to   = opnsense_quagga_bgp_prefixlist.kube_hcp_v4_in
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v4_in" {
   enabled     = true
-  name        = "KUBE_TENANT_CONTROLLER_V4_IN"
+  name        = "KUBE_HCP_V4_IN"
   number      = 10
   ip_version  = "IPv4"
   action      = "permit"
   network     = "10.16.16.128/26 le 32"
-  description = "Permit Kamaji tenant control plane IPv4 LoadBalancer VIPs."
+  description = "Permit Kamaji hosted control plane IPv4 LoadBalancer VIPs."
 }
 
-resource "opnsense_quagga_bgp_prefixlist" "kube_tenant_controller_v6_in" {
+moved {
+  from = opnsense_quagga_bgp_prefixlist.kube_tenant_controller_v6_in
+  to   = opnsense_quagga_bgp_prefixlist.kube_hcp_v6_in
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v6_in" {
   enabled     = true
-  name        = "KUBE_TENANT_CONTROLLER_V6_IN"
+  name        = "KUBE_HCP_V6_IN"
   number      = 10
   ip_version  = "IPv6"
   action      = "permit"
   network     = "fd0d:5283:9200:ca01::/120 le 128"
-  description = "Permit Kamaji tenant control plane IPv6 LoadBalancer VIPs."
+  description = "Permit Kamaji hosted control plane IPv6 LoadBalancer VIPs."
 }
 
 resource "opnsense_quagga_bgp_prefixlist" "vpc_int_v4_in" {

@@ -205,15 +205,15 @@ patches:
                   metric: 2048
 ---
 kind: Workers
-name: tenant-00
+name: hosted-control-plane-00
 systemExtensions:
   - siderolabs/qemu-guest-agent
   - siderolabs/gvisor
 machineClass:
-  name: kube-platform-tenant-00
+  name: kube-platform-hosted-control-plane-00
   size: 1
 patches:
-  - name: tenant-00-kube-node
+  - name: hosted-control-plane-00-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
@@ -222,16 +222,16 @@ patches:
           - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
-        network.homelab/tenant-bgp-speaker: "true"
-        role.homelab/pool: "tenant-controller"
+        network.homelab/hcp-bgp-speaker: "true"
+        role.homelab/pool: "hcp-controller"
       taints:
-        role.homelab/pool: "tenant-controller:NoSchedule"
-  - name: tenant-00-sysctls
+        role.homelab/pool: "hcp-controller:NoSchedule"
+  - name: hosted-control-plane-00-sysctls
     inline:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-  - name: tenant-00-network
+  - name: hosted-control-plane-00-network
     inline:
       machine:
         network:
@@ -250,15 +250,15 @@ patches:
                   metric: 2048
 ---
 kind: Workers
-name: tenant-01
+name: hosted-control-plane-01
 systemExtensions:
   - siderolabs/qemu-guest-agent
   - siderolabs/gvisor
 machineClass:
-  name: kube-platform-tenant-01
+  name: kube-platform-hosted-control-plane-01
   size: 1
 patches:
-  - name: tenant-01-kube-node
+  - name: hosted-control-plane-01-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
@@ -267,16 +267,16 @@ patches:
           - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
-        network.homelab/tenant-bgp-speaker: "true"
-        role.homelab/pool: "tenant-controller"
+        network.homelab/hcp-bgp-speaker: "true"
+        role.homelab/pool: "hcp-controller"
       taints:
-        role.homelab/pool: "tenant-controller:NoSchedule"
-  - name: tenant-01-sysctls
+        role.homelab/pool: "hcp-controller:NoSchedule"
+  - name: hosted-control-plane-01-sysctls
     inline:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-  - name: tenant-01-network
+  - name: hosted-control-plane-01-network
     inline:
       machine:
         network:

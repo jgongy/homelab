@@ -13,12 +13,12 @@ spec:
       - key: network.homelab/pool
         operator: NotIn
         values:
-          - tenant-controller
+          - hcp-controller
 ---
 apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:
-  name: kube-tenant-controller-lb-pool
+  name: kube-hcp-pool
 spec:
   blocks:
     - cidr: 10.16.16.128/26
@@ -26,12 +26,12 @@ spec:
   allowFirstLastIPs: "No"
   serviceSelector:
     matchLabels:
-      network.homelab/pool: tenant-controller
+      network.homelab/pool: hcp-controller
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPAdvertisement
 metadata:
-  name: kube-platform-lb-advert
+  name: kube-platform-lb-advertisement
   labels:
     bgp: kube-platform-lb
 spec:
@@ -45,14 +45,14 @@ spec:
           - key: network.homelab/pool
             operator: NotIn
             values:
-              - tenant-controller
+              - hcp-controller
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPAdvertisement
 metadata:
-  name: kube-tenant-controller-lb-advert
+  name: kube-hcp-advertisement
   labels:
-    bgp: kube-tenant-controller-lb
+    bgp: kube-hcp
 spec:
   advertisements:
     - advertisementType: Service
@@ -61,7 +61,7 @@ spec:
           - LoadBalancerIP
       selector:
         matchLabels:
-          network.homelab/pool: tenant-controller
+          network.homelab/pool: hcp-controller
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
@@ -104,7 +104,7 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
 metadata:
-  name: opnsense-tenant-controller-ipv4
+  name: opnsense-hcp-ipv4
 spec:
   timers:
     connectRetryTimeSeconds: 15
@@ -118,12 +118,12 @@ spec:
       safi: unicast
       advertisements:
         matchLabels:
-          bgp: kube-tenant-controller-lb
+          bgp: kube-hcp
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
 metadata:
-  name: opnsense-tenant-controller-ipv6
+  name: opnsense-hcp-ipv6
 spec:
   timers:
     connectRetryTimeSeconds: 15
@@ -137,7 +137,7 @@ spec:
       safi: unicast
       advertisements:
         matchLabels:
-          bgp: kube-tenant-controller-lb
+          bgp: kube-hcp
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
@@ -166,23 +166,23 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
 metadata:
-  name: kube-tenant-controller-bgp
+  name: kube-hcp-bgp
 spec:
   nodeSelector:
     matchLabels:
-      network.homelab/tenant-bgp-speaker: "true"
+      network.homelab/hcp-bgp-speaker: "true"
   bgpInstances:
     - name: kube-platform
       localASN: 64865
       localPort: 179
       peers:
-        - name: opnsense-tenant-controller-ipv4
+        - name: opnsense-hcp-ipv4
           peerASN: 64864
           peerAddress: 10.0.23.1
           peerConfigRef:
-            name: opnsense-tenant-controller-ipv4
-        - name: opnsense-tenant-controller-ipv6
+            name: opnsense-hcp-ipv4
+        - name: opnsense-hcp-ipv6
           peerASN: 64864
           peerAddress: fd0d:5283:9200:c101::1
           peerConfigRef:
-            name: opnsense-tenant-controller-ipv6
+            name: opnsense-hcp-ipv6

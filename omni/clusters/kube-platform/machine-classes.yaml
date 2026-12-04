@@ -132,7 +132,7 @@ spec:
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-tenant-00
+  id: kube-platform-hosted-control-plane-00
 spec:
   autoprovision:
     providerid: proxmox
@@ -160,12 +160,12 @@ spec:
         - kube-platform
         - talos
         - worker
-        - tenant-controller
+        - hcp-controller
 ---
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-tenant-01
+  id: kube-platform-hosted-control-plane-01
 spec:
   autoprovision:
     providerid: proxmox
@@ -193,7 +193,7 @@ spec:
         - kube-platform
         - talos
         - worker
-        - tenant-controller
+        - hcp-controller
 ---
 metadata:
   namespace: default

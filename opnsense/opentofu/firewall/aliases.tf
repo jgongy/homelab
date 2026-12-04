@@ -109,11 +109,16 @@ resource "opnsense_firewall_alias" "ipv6_ula" {
   description = "Private IPv6 Unique Local Address Range"
 }
 
-resource "opnsense_firewall_alias" "kube_tenant_controller_pool" {
-  name        = "Kube_Tenant_Controller_Pool"
+moved {
+  from = opnsense_firewall_alias.kube_tenant_controller_pool
+  to   = opnsense_firewall_alias.kube_hcp_pool
+}
+
+resource "opnsense_firewall_alias" "kube_hcp_pool" {
+  name        = "Kube_HCP_Pool"
   type        = "network"
   content     = ["10.16.16.128/26", "fd0d:5283:9200:ca01::/120"]
-  description = "Tenant Control Plane BGP LoadBalancer VIP Pool."
+  description = "Hosted Control Plane BGP LoadBalancer VIP Pool."
 }
 
 resource "opnsense_firewall_alias" "kube_tenant_vip_pool" {

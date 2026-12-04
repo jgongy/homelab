@@ -221,10 +221,15 @@ resource "opnsense_firewall_filter" "wireguard_to_kube_tenant" {
   }
 }
 
-resource "opnsense_firewall_filter" "wireguard_to_kube_tenant_controller_pool" {
+moved {
+  from = opnsense_firewall_filter.wireguard_to_kube_tenant_controller_pool
+  to   = opnsense_firewall_filter.wireguard_to_kube_hcp_pool
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_kube_hcp_pool" {
   enabled     = true
   sequence    = 252
-  description = "WireGuard Network to Tenant Control Plane LoadBalancer VIP Pool."
+  description = "WireGuard Network to Hosted Control Plane LoadBalancer VIP Pool."
 
   interface = {
     interface = [var.interfaces.wireguard]
@@ -243,7 +248,7 @@ resource "opnsense_firewall_filter" "wireguard_to_kube_tenant_controller_pool" {
     }
 
     destination = {
-      net = var.aliases.kube_tenant_controller_pool
+      net = var.aliases.kube_hcp_pool
     }
   }
 }

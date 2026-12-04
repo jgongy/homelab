@@ -108,10 +108,15 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bfd" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_tenant_to_tenant_controller_apiserver" {
+moved {
+  from = opnsense_firewall_filter.kube_tenant_to_tenant_controller_apiserver
+  to   = opnsense_firewall_filter.kube_tenant_to_hcp_apiserver
+}
+
+resource "opnsense_firewall_filter" "kube_tenant_to_hcp_apiserver" {
   enabled     = true
   sequence    = 355
-  description = "Tenant VPCs to Kamaji Tenant Control Plane API Server."
+  description = "Tenant VPCs to Kamaji Hosted Control Plane API Server."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -130,16 +135,21 @@ resource "opnsense_firewall_filter" "kube_tenant_to_tenant_controller_apiserver"
     }
 
     destination = {
-      net  = var.aliases.kube_tenant_controller_pool
+      net  = var.aliases.kube_hcp_pool
       port = "6443"
     }
   }
 }
 
-resource "opnsense_firewall_filter" "kube_tenant_to_tenant_controller_konnectivity" {
+moved {
+  from = opnsense_firewall_filter.kube_tenant_to_tenant_controller_konnectivity
+  to   = opnsense_firewall_filter.kube_tenant_to_hcp_konnectivity
+}
+
+resource "opnsense_firewall_filter" "kube_tenant_to_hcp_konnectivity" {
   enabled     = true
   sequence    = 356
-  description = "Tenant VPCs to Kamaji Tenant Control Plane Konnectivity."
+  description = "Tenant VPCs to Kamaji Hosted Control Plane Konnectivity."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -158,7 +168,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_tenant_controller_konnectivi
     }
 
     destination = {
-      net  = var.aliases.kube_tenant_controller_pool
+      net  = var.aliases.kube_hcp_pool
       port = "8132"
     }
   }

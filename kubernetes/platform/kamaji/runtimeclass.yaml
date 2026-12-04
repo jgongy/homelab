@@ -6,9 +6,9 @@ metadata:
 handler: runsc
 scheduling:
   nodeSelector:
-    role.homelab/pool: tenant-controller
+    role.homelab/pool: hcp-controller
   tolerations:
     - key: role.homelab/pool
       operator: Equal
-      value: tenant-controller
+      value: hcp-controller
       effect: NoSchedule

@@ -10,10 +10,10 @@
   value: worker-02.kube-platform.talos.internal.jackie.gg.
 '21':
   type: PTR
-  value: tenant-00.kube-platform.talos.internal.jackie.gg.
+  value: hosted-control-plane-00.kube-platform.talos.internal.jackie.gg.
 '22':
   type: PTR
-  value: tenant-01.kube-platform.talos.internal.jackie.gg.
+  value: hosted-control-plane-01.kube-platform.talos.internal.jackie.gg.
 '31':
   type: PTR
   value: gateway-00.kube-platform.talos.internal.jackie.gg.

@@ -251,8 +251,8 @@ COMMIT
 -A FORWARD -i net1 -o net2 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.dns.ipv4 }}/32 -p udp -m udp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.dns.ipv4 }}/32 -p tcp -m tcp --dport 53 -j ACCEPT
--A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.tenantControllerPool.ipv4 }} -p tcp -m tcp --dport 6443 -j ACCEPT
--A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.tenantControllerPool.ipv4 }} -p tcp -m tcp --dport 8132 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 6443 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 8132 -j ACCEPT
 -A FORWARD -i net2 -o net1 -d 10.0.0.0/8 -j DROP
 -A FORWARD -i net2 -o net1 -d 172.16.0.0/12 -j DROP
 -A FORWARD -i net2 -o net1 -d 192.168.0.0/16 -j DROP
@@ -288,8 +288,8 @@ COMMIT
 -A INPUT -i net1 -s {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 3784 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.dns.ipv6 }}/128 -p udp -m udp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.dns.ipv6 }}/128 -p tcp -m tcp --dport 53 -j ACCEPT
--A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.tenantControllerPool.ipv6 }} -p tcp -m tcp --dport 6443 -j ACCEPT
--A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.tenantControllerPool.ipv6 }} -p tcp -m tcp --dport 8132 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 6443 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 8132 -j ACCEPT
 -A FORWARD -i net2 -o net1 -d fc00::/7 -j DROP
 -A FORWARD -i net2 -o net1 -d fe80::/10 -j DROP
 -A FORWARD -i net2 -o net1 -d ff00::/8 -j DROP
@@ -297,8 +297,8 @@ COMMIT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d 2000::/3 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $root.Values.dns.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 53 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $root.Values.dns.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 53 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.tenantControllerPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 6443 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.tenantControllerPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 8132 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 6443 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 8132 -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type packet-too-big -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type destination-unreachable -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type time-exceeded -j ACCEPT

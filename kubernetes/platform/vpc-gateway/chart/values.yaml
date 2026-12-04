@@ -13,7 +13,7 @@ dns:
   ipv4: "10.16.0.53"
   ipv6: "fd0d:5283:9200:53::53"
 
-tenantControllerPool:
+hcpPool:
   ipv4: "10.16.16.128/26"
   ipv6: "fd0d:5283:9200:ca01::/120"
 
