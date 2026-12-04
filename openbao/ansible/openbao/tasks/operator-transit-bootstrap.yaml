@@ -1,0 +1,102 @@
+---
+- name: Read mounted secrets engines on operator
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - read
+      - -format=json
+      - sys/mounts
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  register: operator_mounts
+  changed_when: false
+
+- name: Enable Transit secrets engine
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - secrets
+      - enable
+      - transit
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  when: "'transit/' not in (operator_mounts.stdout | from_json).data.keys()"
+  changed_when: true
+
+- name: Check if autounseal Transit key exists
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - read
+      - transit/keys/autounseal-key
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  register: transit_key_check
+  failed_when: false
+  changed_when: false
+
+- name: Create autounseal Transit key
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - write
+      - -f
+      - transit/keys/autounseal-key
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  when: transit_key_check.rc != 0
+  changed_when: true
+
+- name: Write Transit autounseal policy
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -i
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - policy
+      - write
+      - autounseal
+      - "-"
+    stdin: "{{ lookup('file', configs_dir ~ '/transit-autounseal-policy.hcl') }}"
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  changed_when: true

@@ -35,20 +35,15 @@
           - "DNS:svc"
     env_vars:
       VAULT_ADDR: "{{ cluster_url }}"
+    cluster_root_token_file_path: "{{ ephemeral_secrets_dir }}/node-00_root_token.sops.yaml"
+    cluster_approle_secrets_path: "{{ secrets_dir }}/cluster_approle.sops.yaml"
 
   tasks:
-    - name: Look up dedicated rootless OpenBao user account
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ openbao_user }}"
-
-    - name: Derive rootless Podman environment facts
+    - name: Derive rootless Podman environment for OpenBao cluster setup
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-user-env.yaml
       vars:
-        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
-      ansible.builtin.set_fact:
-        podman_user_env:
-          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
-          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+        podman_user: "{{ openbao_user }}"
 
     - name: Query active Raft leader address from cluster node
       ansible.builtin.uri:
@@ -63,286 +58,32 @@
         env_vars:
           VAULT_ADDR: "{{ leader_status.json.leader_address if (leader_status.json.leader_address | default('') | length > 0) else cluster_url }}"
 
-    - name: Check if cluster root token file exists locally
-      delegate_to: localhost
-      ansible.builtin.stat:
-        path: "{{ ephemeral_secrets_dir }}/node-00_root_token.sops.yaml"
-      register: cluster_root_token_file
-
-    - name: Load cluster root token when present
-      ansible.builtin.set_fact:
-        cluster_root_token: "{{ lookup('community.sops.sops', ephemeral_secrets_dir ~ '/node-00_root_token.sops.yaml', extract='[\"root_token\"]') | trim }}"
-      when: cluster_root_token_file.stat.exists
-      no_log: true
-
-    - name: Check whether cluster root token is still valid
-      become: true
-      become_user: "{{ openbao_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - exec
-          - -e
-          - VAULT_ADDR
-          - -e
-          - VAULT_TOKEN
-          - openbao
-          - /usr/bin/bao
-          - token
-          - lookup
-      environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-      register: cluster_root_token_lookup
-      when: cluster_root_token_file.stat.exists
-      failed_when: false
-      changed_when: false
-      no_log: true
+    - name: Check cluster root token status
+      ansible.builtin.import_tasks:
+        file: tasks/check-root-token.yaml
+      vars:
+        openbao_root_token_file_path: "{{ cluster_root_token_file_path }}"
 
     - name: Bootstrap cluster admin policy, AppRole, and revoke root token
-      when: cluster_root_token_file.stat.exists and (cluster_root_token_lookup.rc | default(1)) == 0
+      when: openbao_root_token_valid | bool
       block:
-        - name: Write cluster admin policy
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -i
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - policy
-              - write
-              - admin
-              - "-"
-            stdin: "{{ lookup('file', configs_dir ~ '/policies/cluster-admin.hcl') }}"
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-          changed_when: true
-
-        - name: Read enabled auth methods on cluster
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - read
-              - -format=json
-              - sys/auth
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-          register: cluster_auths
-          changed_when: false
-
-        - name: Enable AppRole auth method on cluster
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - auth
-              - enable
-              - approle
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-          when: "'approle/' not in (cluster_auths.stdout | from_json).data.keys()"
-          changed_when: true
-
-        - name: Configure opentofu-admin AppRole on cluster
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - write
-              - auth/approle/role/opentofu-admin
-              - "token_policies=admin"
-              - "token_ttl=1h"
-              - "token_max_ttl=4h"
-              - "secret_id_ttl=0"
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-          changed_when: true
-
-        - name: Read opentofu-admin role_id on cluster
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - read
-              - -field=role_id
-              - auth/approle/role/opentofu-admin/role-id
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-          register: cluster_role_id
-          changed_when: false
-          no_log: true
-
-        - name: Generate opentofu-admin secret_id on cluster
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - write
-              - -f
-              - -field=secret_id
-              - auth/approle/role/opentofu-admin/secret-id
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-          register: cluster_secret_id
-          changed_when: true
-          no_log: true
-
-        - name: Save cluster AppRole credentials encrypted via SOPS
-          delegate_to: localhost
-          community.sops.sops_encrypt:
-            path: "{{ secrets_dir }}/cluster_approle.sops.yaml"
-            config_path: "{{ sops_config }}"
-            content_yaml:
-              role_id: "{{ cluster_role_id.stdout | trim }}"
-              secret_id: "{{ cluster_secret_id.stdout | trim }}"
-            mode: "0644"
-          no_log: true
-
-        - name: Verify AppRole login on cluster
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - openbao
-              - /usr/bin/bao
-              - write
-              - -format=json
-              - auth/approle/login
-              - "role_id={{ cluster_role_id.stdout | trim }}"
-              - "secret_id={{ cluster_secret_id.stdout | trim }}"
-          environment: "{{ podman_user_env | combine(env_vars) }}"
-          register: cluster_approle_verify
-          changed_when: false
-          no_log: true
-
-        - name: Assert AppRole token carries admin policy
-          ansible.builtin.assert:
-            that:
-              - "'admin' in (cluster_approle_verify.stdout | from_json).auth.policies"
-            fail_msg: "AppRole verification on cluster did not grant the admin policy."
-
-        - name: Revoke temporary AppRole verification token on cluster
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - token
-              - revoke
-              - -self
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': (cluster_approle_verify.stdout | from_json).auth.client_token}) }}"
-          changed_when: false
-          no_log: true
-
-        - name: Revoke cluster root token
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - token
-              - revoke
-              - -self
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_root_token}) }}"
-          changed_when: true
-          no_log: true
-
-        - name: Remove local cluster root token file
-          delegate_to: localhost
-          ansible.builtin.file:
-            path: "{{ ephemeral_secrets_dir }}/node-00_root_token.sops.yaml"
-            state: absent
+        - name: Bootstrap cluster admin AppRole and revoke root token
+          ansible.builtin.import_tasks:
+            file: tasks/bootstrap-approle.yaml
+          vars:
+            openbao_target_label: "cluster"
+            openbao_admin_policy_name: "admin"
+            openbao_admin_policy_file: "{{ configs_dir }}/policies/cluster-admin.hcl"
+            openbao_approle_secrets_path: "{{ cluster_approle_secrets_path }}"
+            openbao_root_token_file_path: "{{ cluster_root_token_file_path }}"
 
     - name: Configure OpenBao cluster PKI intermediate CAs via AppRole
       block:
-        - name: Load cluster AppRole credentials
-          ansible.builtin.set_fact:
-            cluster_approle: "{{ lookup('community.sops.sops', secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
-          no_log: true
-
         - name: Authenticate to cluster via AppRole
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - openbao
-              - /usr/bin/bao
-              - write
-              - -field=token
-              - auth/approle/login
-              - "role_id={{ cluster_approle.role_id }}"
-              - "secret_id={{ cluster_approle.secret_id }}"
-          environment: "{{ podman_user_env | combine(env_vars) }}"
-          register: cluster_approle_login
-          changed_when: false
-          no_log: true
-
-        - name: Store temporary cluster admin token
-          ansible.builtin.set_fact:
-            cluster_admin_token: "{{ cluster_approle_login.stdout | trim }}"
-          no_log: true
+          ansible.builtin.import_tasks:
+            file: tasks/approle-login.yaml
+          vars:
+            openbao_approle_secrets_path: "{{ cluster_approle_secrets_path }}"
 
         - name: Read current admin policy on cluster
           become: true
@@ -360,7 +101,7 @@
               - policy
               - read
               - admin
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
           register: current_admin_policy
           changed_when: false
 
@@ -383,7 +124,7 @@
               - admin
               - "-"
             stdin: "{{ lookup('file', configs_dir ~ '/policies/cluster-admin.hcl') }}"
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
           when: >-
             (current_admin_policy.stdout | trim)
             != (lookup('file', configs_dir ~ '/policies/cluster-admin.hcl') | trim)
@@ -405,12 +146,12 @@
               - read
               - -format=json
               - sys/mounts
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
           register: cluster_mounts
           changed_when: false
 
         - name: Configure split PKI intermediate CA mounts
-          ansible.builtin.include_tasks: setup-pki-mount.yaml
+          ansible.builtin.include_tasks: tasks/setup-pki-mount.yaml
           loop: "{{ openbao_pki_mounts }}"
           loop_control:
             loop_var: pki_mount
@@ -418,23 +159,5 @@
 
       always:
         - name: Revoke temporary cluster AppRole token
-          become: true
-          become_user: "{{ openbao_user }}"
-          ansible.builtin.command:
-            argv:
-              - podman
-              - exec
-              - -e
-              - VAULT_ADDR
-              - -e
-              - VAULT_TOKEN
-              - openbao
-              - /usr/bin/bao
-              - token
-              - revoke
-              - -self
-          environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
-          when: cluster_admin_token is defined
-          failed_when: false
-          changed_when: false
-          no_log: true
+          ansible.builtin.import_tasks:
+            file: tasks/token-revoke.yaml

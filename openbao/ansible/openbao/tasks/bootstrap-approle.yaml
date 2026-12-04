@@ -1,0 +1,212 @@
+---
+- name: "Write admin policy for {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -i
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - policy
+      - write
+      - "{{ openbao_admin_policy_name }}"
+      - "-"
+    stdin: "{{ lookup('file', openbao_admin_policy_file) }}"
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  changed_when: true
+
+- name: "Read enabled auth methods on {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - read
+      - -format=json
+      - sys/auth
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  register: openbao_auths
+  changed_when: false
+
+- name: "Enable AppRole auth method on {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - auth
+      - enable
+      - approle
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  when: "'approle/' not in (openbao_auths.stdout | from_json).data.keys()"
+  changed_when: true
+
+- name: "Configure opentofu-admin AppRole on {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - write
+      - auth/approle/role/opentofu-admin
+      - "token_policies={{ openbao_admin_policy_name }}"
+      - "token_ttl=1h"
+      - "token_max_ttl=4h"
+      - "secret_id_ttl=0"
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  changed_when: true
+
+- name: "Read opentofu-admin role_id on {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - read
+      - -field=role_id
+      - auth/approle/role/opentofu-admin/role-id
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  register: openbao_role_id
+  changed_when: false
+  no_log: true
+
+- name: "Generate opentofu-admin secret_id on {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - write
+      - -f
+      - -field=secret_id
+      - auth/approle/role/opentofu-admin/secret-id
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  register: openbao_secret_id
+  changed_when: true
+  no_log: true
+
+- name: "Save AppRole credentials encrypted via SOPS for {{ openbao_target_label }}"
+  delegate_to: localhost
+  community.sops.sops_encrypt:
+    path: "{{ openbao_approle_secrets_path }}"
+    config_path: "{{ sops_config }}"
+    content_yaml:
+      role_id: "{{ openbao_role_id.stdout | trim }}"
+      secret_id: "{{ openbao_secret_id.stdout | trim }}"
+    mode: "0644"
+  no_log: true
+
+- name: "Verify AppRole login on {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - openbao
+      - /usr/bin/bao
+      - write
+      - -format=json
+      - auth/approle/login
+      - "role_id={{ openbao_role_id.stdout | trim }}"
+      - "secret_id={{ openbao_secret_id.stdout | trim }}"
+  environment: "{{ podman_user_env | combine(env_vars) }}"
+  register: openbao_approle_verify
+  changed_when: false
+  no_log: true
+
+- name: "Assert AppRole token carries admin policy {{ openbao_admin_policy_name }}"
+  ansible.builtin.assert:
+    that:
+      - "openbao_admin_policy_name in (openbao_approle_verify.stdout | from_json).auth.policies"
+    fail_msg: >-
+      AppRole verification on {{ openbao_target_label }} did not grant the {{ openbao_admin_policy_name }} policy.
+
+- name: "Revoke temporary AppRole verification token on {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - token
+      - revoke
+      - -self
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': (openbao_approle_verify.stdout | from_json).auth.client_token}) }}"
+  changed_when: false
+  no_log: true
+
+- name: "Revoke root token for {{ openbao_target_label }}"
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - token
+      - revoke
+      - -self
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  changed_when: true
+  no_log: true
+
+- name: "Remove local root token file for {{ openbao_target_label }}"
+  delegate_to: localhost
+  ansible.builtin.file:
+    path: "{{ openbao_root_token_file_path }}"
+    state: absent

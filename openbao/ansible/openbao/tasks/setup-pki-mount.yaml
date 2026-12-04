@@ -17,7 +17,7 @@
       - "-path={{ pki_mount.path }}"
       - "-description={{ pki_mount.description }}"
       - pki
-  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
   when: "(pki_mount.path ~ '/') not in (cluster_mounts.stdout | from_json).data.keys()"
   changed_when: true
 
@@ -38,7 +38,7 @@
       - tune
       - "-max-lease-ttl={{ pki_mount.max_lease_ttl | default('26280h') }}"
       - "{{ pki_mount.path }}"
-  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
   changed_when: false
 
 - name: "Check existing PKI issuers on {{ pki_mount.path }}"
@@ -57,7 +57,7 @@
       - list
       - -format=json
       - "{{ pki_mount.path }}/issuers"
-  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
   register: pki_issuers
   failed_when: false
   changed_when: false
@@ -159,7 +159,7 @@
           - "{{ pki_mount.path }}/issuers/import/bundle"
           - "pem_bundle=-"
         stdin: "{{ openbao_ca_bundle }}"
-      environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+      environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
       register: imported_bundle
       failed_when: false
       changed_when: imported_bundle.rc == 0
@@ -196,5 +196,5 @@
             | map(attribute='key')
             | first
           }}
-      environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': cluster_admin_token}) }}"
+      environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
       changed_when: true

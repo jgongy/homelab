@@ -1,0 +1,101 @@
+---
+- name: Check if cluster autounseal token file exists locally
+  delegate_to: localhost
+  ansible.builtin.stat:
+    path: "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
+  register: autounseal_token_file
+
+- name: Load existing cluster autounseal token when present
+  ansible.builtin.set_fact:
+    existing_autounseal_token: >-
+      {{ lookup('community.sops.sops', autounseal_token_path, extract='["token"]') | trim }}
+  vars:
+    autounseal_token_path: "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
+  when: autounseal_token_file.stat.exists
+  no_log: true
+
+- name: Check whether existing cluster autounseal token is still valid
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - token
+      - lookup
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': existing_autounseal_token}) }}"
+  register: autounseal_token_lookup
+  when: autounseal_token_file.stat.exists
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: Mint and store new 720h Transit autounseal token
+  when: not autounseal_token_file.stat.exists or (autounseal_token_lookup.rc | default(1)) != 0
+  block:
+    - name: Ensure local ephemeral secrets directory exists
+      delegate_to: localhost
+      ansible.builtin.file:
+        path: "{{ ephemeral_secrets_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Create wrapped Transit autounseal token
+      become: true
+      become_user: "{{ openbao_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - -e
+          - VAULT_TOKEN
+          - openbao
+          - /usr/bin/bao
+          - token
+          - create
+          - -orphan
+          - "-policy=autounseal"
+          - "-wrap-ttl=120"
+          - "-period=720h"
+          - "-field=wrapping_token"
+      environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
+      register: wrapped_autounseal_token
+      changed_when: true
+      no_log: true
+
+    - name: Unwrap Transit autounseal token
+      become: true
+      become_user: "{{ openbao_user }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - -e
+          - VAULT_ADDR
+          - openbao
+          - /usr/bin/bao
+          - unwrap
+          - "-field=token"
+          - "{{ wrapped_autounseal_token.stdout | trim }}"
+      environment: "{{ podman_user_env | combine(env_vars) }}"
+      register: unwrapped_autounseal_token
+      changed_when: true
+      no_log: true
+
+    - name: Store Transit autounseal token encrypted via SOPS
+      delegate_to: localhost
+      community.sops.sops_encrypt:
+        path: "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
+        config_path: "{{ sops_config }}"
+        content_yaml:
+          token: "{{ unwrapped_autounseal_token.stdout | trim }}"
+        mode: "0600"
+      no_log: true

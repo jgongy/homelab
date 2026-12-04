@@ -1,0 +1,31 @@
+---
+- name: Load OpenBao AppRole credentials
+  ansible.builtin.set_fact:
+    openbao_approle: "{{ lookup('community.sops.sops', openbao_approle_secrets_path) | from_yaml }}"
+  no_log: true
+
+- name: Authenticate to OpenBao via AppRole
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - openbao
+      - /usr/bin/bao
+      - write
+      - -field=token
+      - auth/approle/login
+      - "role_id={{ openbao_approle.role_id }}"
+      - "secret_id={{ openbao_approle.secret_id }}"
+  environment: "{{ podman_user_env | combine(env_vars) }}"
+  register: openbao_approle_login
+  changed_when: false
+  no_log: true
+
+- name: Store temporary OpenBao admin token
+  ansible.builtin.set_fact:
+    openbao_admin_token: "{{ openbao_approle_login.stdout | trim }}"
+  no_log: true

@@ -1,0 +1,83 @@
+---
+- name: Template OpenBao configuration file
+  become: true
+  ansible.builtin.template:
+    src: "{{ configs_dir }}/{{ openbao_config_template }}"
+    dest: "/etc/openbao/openbao.hcl"
+    owner: "{{ openbao_user }}"
+    group: "{{ openbao_tls_group }}"
+    mode: "0600"
+  no_log: true
+  register: openbao_config
+
+- name: Install OpenBao rootless Podman Quadlet unit
+  become: true
+  ansible.builtin.template:
+    src: "{{ configs_dir }}/openbao.container.j2"
+    dest: "{{ podman_quadlet_dir }}/openbao.container"
+    owner: "{{ openbao_user }}"
+    group: "{{ openbao_tls_group }}"
+    mode: "0644"
+  register: openbao_quadlet
+  notify: Reload OpenBao user systemd
+
+- name: Flush user systemd reload handler before managing OpenBao service
+  ansible.builtin.meta: flush_handlers
+
+- name: Manage OpenBao rootless Quadlet service
+  become: true
+  become_user: "{{ openbao_user }}"
+  environment: "{{ podman_user_env }}"
+  block:
+    - name: Check whether OpenBao user service is active
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - openbao.service
+      register: openbao_service_active
+      changed_when: false
+      failed_when: false
+
+    - name: Start OpenBao service when inactive
+      ansible.builtin.systemd_service:
+        scope: user
+        name: openbao.service
+        state: started
+      when: openbao_service_active.rc != 0
+
+    - name: Restart OpenBao service when config or Quadlet changed
+      ansible.builtin.systemd_service:
+        scope: user
+        name: openbao.service
+        state: restarted
+      when:
+        - openbao_service_active.rc == 0
+        - openbao_config.changed or openbao_quadlet.changed
+
+- name: Wait for OpenBao port to listen
+  ansible.builtin.wait_for:
+    host: "{{ openbao_wait_host }}"
+    port: 8200
+    timeout: 60
+
+- name: Check if OpenBao is initialized
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - openbao
+      - /usr/bin/bao
+      - operator
+      - init
+      - -status
+  environment: "{{ podman_user_env | combine({'VAULT_ADDR': openbao_addr}) }}"
+  register: is_initialized
+  # Exit code 2 indicates uninitialized.
+  failed_when: is_initialized.rc == 1
+  changed_when: false

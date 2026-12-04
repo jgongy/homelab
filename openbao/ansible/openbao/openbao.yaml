@@ -30,31 +30,13 @@
         podman_user: "{{ openbao_user }}"
         podman_user_group: "{{ openbao_tls_group }}"
 
-    - name: Check whether pinned OpenBao container image is present locally
-      become: true
-      become_user: "{{ openbao_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - image
-          - exists
-          - "{{ openbao_image }}"
-      environment: "{{ podman_user_env }}"
-      register: openbao_image_exists
-      changed_when: false
-      failed_when: false
-
     - name: Pre-pull missing OpenBao container image
-      become: true
-      become_user: "{{ openbao_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - pull
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-pull-images.yaml
+      vars:
+        podman_user: "{{ openbao_user }}"
+        podman_images:
           - "{{ openbao_image }}"
-      environment: "{{ podman_user_env }}"
-      when: openbao_image_exists.rc != 0
-      changed_when: true
 
     - name: Ensure /homelab base directory is traversable
       become: true

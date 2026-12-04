@@ -1,0 +1,22 @@
+---
+- name: Revoke temporary OpenBao AppRole token
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - token
+      - revoke
+      - -self
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
+  when: openbao_admin_token is defined
+  failed_when: false
+  changed_when: false
+  no_log: true

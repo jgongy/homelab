@@ -1,0 +1,43 @@
+---
+- name: Check if OpenBao root token file exists locally
+  delegate_to: localhost
+  ansible.builtin.stat:
+    path: "{{ openbao_root_token_file_path }}"
+  register: openbao_root_token_file
+
+- name: Load OpenBao root token when present
+  ansible.builtin.set_fact:
+    openbao_root_token: >-
+      {{ lookup('community.sops.sops', openbao_root_token_file_path, extract='["root_token"]') | trim }}
+  when: openbao_root_token_file.stat.exists
+  no_log: true
+
+- name: Check whether OpenBao root token is still valid
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - token
+      - lookup
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_root_token}) }}"
+  register: openbao_root_token_lookup
+  when: openbao_root_token_file.stat.exists
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: Record OpenBao root token validity
+  ansible.builtin.set_fact:
+    openbao_root_token_valid: >-
+      {{
+        openbao_root_token_file.stat.exists
+        and (openbao_root_token_lookup.rc | default(1)) == 0
+      }}
