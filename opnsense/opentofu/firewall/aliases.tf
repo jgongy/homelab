@@ -14,7 +14,7 @@ resource "opnsense_firewall_alias" "haproxy_anycast" {
 resource "opnsense_firewall_alias" "certmate" {
   name        = "CertMate"
   type        = "host"
-  content     = ["10.0.14.24"]
+  content     = ["10.0.14.24", "fd0d:5283:9200:a000::24"]
   description = "CertMate Server"
 }
 
@@ -61,6 +61,9 @@ resource "opnsense_firewall_alias" "openbao" {
     "10.0.14.10",
     "10.0.14.11",
     "10.0.14.12",
+    "fd0d:5283:9200:a000::10",
+    "fd0d:5283:9200:a000::11",
+    "fd0d:5283:9200:a000::12",
   ]
   description = "OpenBao Cluster"
 }
@@ -75,6 +78,12 @@ resource "opnsense_firewall_alias" "proxmox" {
     "10.0.1.204",
     "10.0.1.205",
     "10.0.1.206",
+    "fd0d:5283:9200:1000::201",
+    "fd0d:5283:9200:1000::202",
+    "fd0d:5283:9200:1000::203",
+    "fd0d:5283:9200:1000::204",
+    "fd0d:5283:9200:1000::205",
+    "fd0d:5283:9200:1000::206",
   ]
   description = "Proxmox Hosts"
 }
