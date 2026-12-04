@@ -160,7 +160,7 @@ spec:
         - kube-platform
         - talos
         - worker
-        - tenant-cp
+        - tenant-controller
 ---
 metadata:
   namespace: default
@@ -193,4 +193,4 @@ spec:
         - kube-platform
         - talos
         - worker
-        - tenant-cp
+        - tenant-controller

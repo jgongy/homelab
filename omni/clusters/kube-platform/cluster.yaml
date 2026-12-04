@@ -223,21 +223,14 @@ patches:
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/tenant-bgp-speaker: "true"
-        role.homelab/pool: "tenant-cp"
+        role.homelab/pool: "tenant-controller"
+      taints:
+        role.homelab/pool: "tenant-controller:NoSchedule"
   - name: tenant-00-sysctls
     inline:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-  - name: tenant-00-taints
-    inline:
-      machine:
-        kubelet:
-          extraConfig:
-            registerWithTaints:
-              - key: role.homelab/pool
-                value: tenant-cp
-                effect: NoSchedule
   - name: tenant-00-network
     inline:
       machine:
@@ -275,21 +268,14 @@ patches:
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/tenant-bgp-speaker: "true"
-        role.homelab/pool: "tenant-cp"
+        role.homelab/pool: "tenant-controller"
+      taints:
+        role.homelab/pool: "tenant-controller:NoSchedule"
   - name: tenant-01-sysctls
     inline:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-  - name: tenant-01-taints
-    inline:
-      machine:
-        kubelet:
-          extraConfig:
-            registerWithTaints:
-              - key: role.homelab/pool
-                value: tenant-cp
-                effect: NoSchedule
   - name: tenant-01-network
     inline:
       machine:
