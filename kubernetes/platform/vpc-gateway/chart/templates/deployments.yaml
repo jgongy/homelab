@@ -10,7 +10,7 @@
 {{- $lanV4 := printf "10.100.0.%d" $lanOctet }}
 {{- $lanV6 := printf "%s::%d" $vpc.ipv6Base $lanOctet }}
 {{- $nets := list
-  (dict "name" "transit-vlan40" "ips" (list (printf "%s/24" $transitV4) (printf "%s/64" $transitV6)) "default-route" (list $.Values.transit.ipv4Gateway $.Values.transit.ipv6Gateway))
+  (dict "name" "transit-vlan40" "ips" (list (printf "%s/24" $transitV4) (printf "%s/64" $transitV6)))
   (dict "name" (printf "%s-lan" $vpc.name) "ips" (list (printf "%s/24" $lanV4) (printf "%s/64" $lanV6)))
 }}
 ---
@@ -87,6 +87,29 @@ spec:
             - name: firewall
               mountPath: /etc/vpc-firewall
               readOnly: true
+        - name: route-init
+          image: {{ $.Values.images.frr }}
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              ip route del default dev eth0 || true
+              ip route replace default via {{ $.Values.transit.ipv4Gateway }} dev net1
+              ip -6 route del default dev eth0 || true
+              ip -6 route replace default via {{ $.Values.transit.ipv6Gateway }} dev net1
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - NET_ADMIN
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
       containers:
         - name: frr
           image: {{ $.Values.images.frr }}
