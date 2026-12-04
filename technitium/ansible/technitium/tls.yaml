@@ -11,17 +11,11 @@
     technitium_node_fqdn: "{{ ansible_facts['hostname'] }}.{{ technitium_domain }}"
 
   tasks:
-    - name: Look up Technitium service user entry
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ technitium_user }}"
-
-    - name: Derive Technitium user systemd environment facts
-      ansible.builtin.set_fact:
-        technitium_user_home: "{{ ansible_facts.getent_passwd[technitium_user][4] }}"
-        technitium_user_env:
-          XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.getent_passwd[technitium_user][1] }}"
-          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ ansible_facts.getent_passwd[technitium_user][1] }}/bus"
+    - name: Derive rootless Podman environment for Technitium
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-user-env.yaml
+      vars:
+        podman_user: "{{ technitium_user }}"
 
     - name: Ensure OpenBao Agent and TLS directories exist
       become: true
@@ -34,8 +28,8 @@
       loop:
         - { path: "/etc/technitium", owner: "root", group: "{{ technitium_user }}", mode: "0750" }
         - { path: "{{ technitium_tls_dir }}", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0750" }
-        - { path: "{{ technitium_user_home }}/.config/systemd", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0700" }
-        - { path: "{{ technitium_user_home }}/.config/systemd/user", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0700" }
+        - { path: "{{ podman_user_home }}/.config/systemd", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0700" }
+        - { path: "{{ podman_user_home }}/.config/systemd/user", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0700" }
 
     - name: Deploy containerized OpenBao Agent for Technitium TLS certificate sync
       ansible.builtin.import_role:
@@ -64,7 +58,7 @@
       become: true
       ansible.builtin.copy:
         src: "{{ (playbook_dir ~ '/../../configs/' ~ item) | realpath }}"
-        dest: "{{ technitium_user_home }}/.config/systemd/user/{{ item }}"
+        dest: "{{ podman_user_home }}/.config/systemd/user/{{ item }}"
         owner: "{{ technitium_user }}"
         group: "{{ technitium_user }}"
         mode: "0644"
@@ -93,7 +87,7 @@
     - name: Convert PEM TLS bundle into PKCS#12 dns.pfx when missing or stale
       become: true
       become_user: "{{ technitium_user }}"
-      environment: "{{ technitium_user_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.systemd_service:
         name: technitium-pfx-sync.service
         scope: user
@@ -106,7 +100,7 @@
     - name: Ensure Technitium PKCS#12 sync path unit is enabled and started
       become: true
       become_user: "{{ technitium_user }}"
-      environment: "{{ technitium_user_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.systemd_service:
         name: technitium-pfx-sync.path
         scope: user
@@ -217,7 +211,7 @@
     - name: Reload Technitium user systemd
       become: true
       become_user: "{{ technitium_user }}"
-      environment: "{{ technitium_user_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.systemd_service:
         scope: user
         daemon_reload: true
@@ -225,7 +219,7 @@
     - name: Restart Technitium PKCS#12 sync path unit
       become: true
       become_user: "{{ technitium_user }}"
-      environment: "{{ technitium_user_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.systemd_service:
         name: technitium-pfx-sync.path
         scope: user

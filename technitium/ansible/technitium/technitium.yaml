@@ -7,21 +7,11 @@
     - vars.yaml
 
   tasks:
-    - name: Look up dedicated rootless Technitium user account
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ technitium_user }}"
-
-    - name: Derive rootless Podman paths and environment facts
+    - name: Derive rootless Podman environment for Technitium
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-user-env.yaml
       vars:
-        passwd_entry: "{{ ansible_facts.getent_passwd[technitium_user] }}"
-      ansible.builtin.set_fact:
-        podman_user_uid: "{{ passwd_entry[1] }}"
-        podman_user_home: "{{ passwd_entry[4] }}"
-        podman_quadlet_dir: "{{ passwd_entry[4] }}/.config/containers/systemd"
-        podman_user_env:
-          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
-          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+        podman_user: "{{ technitium_user }}"
 
     - name: Ensure Technitium persistent storage directories exist
       become: true
@@ -53,37 +43,14 @@
         mode: "0750"
       when: not mariadb_data_dir_stat.stat.exists
 
-    - name: Check whether pinned Technitium and MariaDB images are present locally
-      become: true
-      become_user: "{{ technitium_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - image
-          - exists
-          - "{{ item }}"
-      environment: "{{ podman_user_env }}"
-      loop:
-        - "{{ technitium_mariadb_image }}"
-        - "{{ technitium_image }}"
-      register: technitium_images_exists
-      changed_when: false
-      failed_when: false
-
     - name: Pre-pull missing Technitium and MariaDB container images
-      become: true
-      become_user: "{{ technitium_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - pull
-          - "{{ item.item }}"
-      environment: "{{ podman_user_env }}"
-      loop: "{{ technitium_images_exists.results }}"
-      loop_control:
-        label: "{{ item.item }}"
-      when: item.rc != 0
-      changed_when: true
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-pull-images.yaml
+      vars:
+        podman_user: "{{ technitium_user }}"
+        podman_images:
+          - "{{ technitium_mariadb_image }}"
+          - "{{ technitium_image }}"
 
     - name: Inspect MariaDB storage directory ownership inside rootless user namespace
       become: true

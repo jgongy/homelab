@@ -1,0 +1,92 @@
+---
+- name: Wait for Technitium web API port to listen
+  ansible.builtin.wait_for:
+    host: "127.0.0.1"
+    port: 5380
+    timeout: 60
+
+- name: Authenticate to Technitium with configured admin password
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/user/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      user: "admin"
+      pass: "{{ technitium_secrets.technitium_admin_password }}"
+    status_code: 200
+  register: login_resp
+  retries: 10
+  delay: 3
+  until:
+    - (login_resp.status | default(0)) == 200
+    - login_resp.json is defined
+  no_log: true
+
+- name: Fallback login with Technitium factory default password
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/user/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      user: "admin"
+      pass: "admin"
+    status_code: 200
+  register: default_login_resp
+  when: (login_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Rotate Technitium factory default admin password to configured secret
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/user/changePassword"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ default_login_resp.json.token | default(default_login_resp.json.response.token | default('')) }}"
+      pass: "admin"
+      newPass: "{{ technitium_secrets.technitium_admin_password }}"
+    status_code: 200
+  register: change_pass_resp
+  changed_when: true
+  failed_when: (change_pass_resp.json.status | default('')) != 'ok'
+  when:
+    - not (default_login_resp is skipped | default(true))
+    - (default_login_resp.json.status | default('')) == 'ok'
+  no_log: true
+
+- name: Re-authenticate with rotated Technitium admin password
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/user/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      user: "admin"
+      pass: "{{ technitium_secrets.technitium_admin_password }}"
+    status_code: 200
+  register: relogin_resp
+  when: not (change_pass_resp is skipped | default(true))
+  no_log: true
+
+- name: Capture active Technitium admin session token
+  ansible.builtin.set_fact:
+    technitium_session_token: >-
+      {{
+        (
+          relogin_resp.json.token
+          | default(relogin_resp.json.response.token | default(''))
+        )
+        if not (relogin_resp is skipped | default(true))
+        else (
+          login_resp.json.token
+          | default(login_resp.json.response.token | default(''))
+        )
+      }}
+  no_log: true
+
+- name: Ensure Technitium admin authentication succeeded
+  ansible.builtin.assert:
+    that:
+      - technitium_session_token | trim | length > 0
+    fail_msg: >-
+      Failed to authenticate as 'admin' against {{ technitium_api_base }}.
+      Verify technitium_admin_password in {{ technitium_secrets_file }}.
+  no_log: true

@@ -1,0 +1,125 @@
+---
+- name: List installed Technitium DNS apps
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/apps/list?token={{ technitium_session_token | urlencode }}"
+    method: GET
+    status_code: 200
+  register: apps_list_resp
+  failed_when: (apps_list_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Identify missing Technitium DNS apps
+  ansible.builtin.set_fact:
+    missing_technitium_apps: >-
+      {{
+        technitium_apps
+        | rejectattr(
+            'name',
+            'in',
+            apps_list_resp.json.response.apps | default([]) | map(attribute='name') | list
+          )
+        | list
+      }}
+  no_log: true
+
+- name: List Technitium DNS App Store catalog when any configured app is missing
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/apps/listStoreApps?token={{ technitium_session_token | urlencode }}"
+    method: GET
+    timeout: 60
+    status_code: 200
+  register: store_apps_resp
+  when: missing_technitium_apps | length > 0
+  no_log: true
+
+- name: Assert Technitium App Store catalog request succeeded
+  ansible.builtin.assert:
+    that:
+      - (store_apps_resp.json.status | default('')) == 'ok'
+    fail_msg: "{{ store_apps_resp.json.errorMessage | default(store_apps_resp.msg | default('listStoreApps failed')) }}"
+  when: not (store_apps_resp is skipped | default(true))
+
+- name: Install missing Technitium DNS apps from App Store
+  vars:
+    matching_store_apps: >-
+      {{
+        store_apps_resp.json.response.storeApps
+        | default([])
+        | selectattr('name', 'equalto', item.name)
+        | list
+      }}
+  ansible.builtin.uri:
+    url: >-
+      {{ technitium_api_base }}/api/apps/downloadAndInstall?token={{
+        technitium_session_token | urlencode
+      }}&name={{ item.name | urlencode }}&url={{
+        (matching_store_apps[0].url | default('')) | urlencode
+      }}
+    method: GET
+    timeout: 60
+    status_code: 200
+  loop: "{{ missing_technitium_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: install_apps_resp
+  changed_when: true
+  when:
+    - not (store_apps_resp is skipped | default(true))
+    - matching_store_apps | length > 0
+  no_log: true
+
+- name: Assert all missing Technitium DNS app downloads and installs succeeded
+  ansible.builtin.assert:
+    that:
+      - not (item is skipped | default(true))
+      - (item.json.status | default('')) == 'ok'
+    fail_msg: "{{ item.json.errorMessage | default(item.msg | default('downloadAndInstall failed')) }}"
+  loop: "{{ install_apps_resp.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when:
+    - not (store_apps_resp is skipped | default(true))
+    - missing_technitium_apps | length > 0
+  no_log: true
+
+- name: Read current configuration for managed Technitium DNS apps
+  ansible.builtin.uri:
+    url: >-
+      {{ technitium_api_base }}/api/apps/config/get?token={{
+        technitium_session_token | urlencode
+      }}&name={{ item.name | urlencode }}
+    method: GET
+    status_code: 200
+  loop: "{{ technitium_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: app_cfgs_resp
+  failed_when: (app_cfgs_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Configure managed Technitium DNS apps when configuration differs
+  vars:
+    current_app_cfg: >-
+      {{
+        (item.json.response.config | default('{}', true) | trim | from_json)
+        if (item.json.response.config | default('', true) | trim | length > 0)
+        else {}
+      }}
+  ansible.builtin.uri:
+    url: >-
+      {{ technitium_api_base }}/api/apps/config/set?token={{
+        technitium_session_token | urlencode
+      }}&name={{ item.item.name | urlencode }}
+    method: POST
+    body_format: form-urlencoded
+    body:
+      config: "{{ item.item.config | to_nice_json }}"
+    status_code: 200
+  loop: "{{ app_cfgs_resp.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: set_app_cfgs_resp
+  changed_when: true
+  failed_when: (set_app_cfgs_resp.json.status | default('')) != 'ok'
+  when: current_app_cfg != item.item.config
+  no_log: true

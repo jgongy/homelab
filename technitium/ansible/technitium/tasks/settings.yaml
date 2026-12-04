@@ -1,0 +1,85 @@
+---
+- name: Read current Technitium DNS server settings
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/settings/get?token={{ technitium_session_token | urlencode }}"
+    method: GET
+    status_code: 200
+  register: settings_resp
+  failed_when: (settings_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Evaluate desired DNS blocking and forwarder settings
+  ansible.builtin.set_fact:
+    current_blocking_enabled: "{{ settings_resp.json.response.enableBlocking | default(false) | bool }}"
+    current_blocklist_urls: "{{ settings_resp.json.response.blockListUrls | default([], true) }}"
+    current_forwarders: "{{ settings_resp.json.response.forwarders | default([], true) }}"
+    current_forwarder_protocol: "{{ settings_resp.json.response.forwarderProtocol | default('Udp', true) }}"
+    current_notify_allowed_networks: "{{ settings_resp.json.response.notifyAllowedNetworks | default([], true) }}"
+  no_log: true
+
+- name: Configure optional upstream DNS forwarders
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/settings/set"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      forwarders: "{{ technitium_forwarders | join(',') }}"
+      forwarderProtocol: "{{ technitium_forwarder_protocol }}"
+    status_code: 200
+  register: set_forwarders_resp
+  changed_when: true
+  failed_when: (set_forwarders_resp.json.status | default('')) != 'ok'
+  when:
+    - technitium_forwarders | length > 0
+    - >-
+      (current_forwarders | sort) != (technitium_forwarders | sort)
+      or (current_forwarder_protocol | lower) != (technitium_forwarder_protocol | lower)
+  no_log: true
+
+- name: Configure allowed networks for secondary zone DNS NOTIFY
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/settings/set"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      notifyAllowedNetworks: "{{ technitium_notify_allowed_networks | join(',') }}"
+    status_code: 200
+  register: set_notify_allowed_networks_resp
+  changed_when: true
+  failed_when: (set_notify_allowed_networks_resp.json.status | default('')) != 'ok'
+  when:
+    - technitium_notify_allowed_networks | length > 0
+    - >-
+      (
+        current_notify_allowed_networks
+        | map('regex_replace', '/(32|128)$', '')
+        | list
+      ) != (
+        technitium_notify_allowed_networks
+        | map('regex_replace', '/(32|128)$', '')
+        | list
+      )
+  no_log: true
+
+- name: Configure DNS blocking and Hagezi PRO blocklist
+  vars:
+    missing_blocklist_urls: "{{ technitium_blocklist_urls | reject('in', current_blocklist_urls) | list }}"
+    desired_blocklist_urls: "{{ (current_blocklist_urls + technitium_blocklist_urls) | unique | list }}"
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/settings/set"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      enableBlocking: "true"
+      blockListUrls: "{{ desired_blocklist_urls | join(',') }}"
+    status_code: 200
+  register: set_settings_resp
+  changed_when: true
+  failed_when: (set_settings_resp.json.status | default('')) != 'ok'
+  when: >-
+    not (current_blocking_enabled | bool)
+    or (missing_blocklist_urls | length > 0)
+  no_log: true
