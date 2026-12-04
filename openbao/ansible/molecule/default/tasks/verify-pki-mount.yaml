@@ -54,10 +54,10 @@
           'openssl',
           'verify',
           '-CAfile',
-          molecule_ca_cert_dir ~ '/root/ca.crt',
+          ca_cert_dir ~ '/root/ca.crt',
         ]
         + (
-          ['-untrusted', molecule_ca_cert_dir ~ '/intermediate/ca.crt']
+          ['-untrusted', ca_cert_dir ~ '/intermediate/ca.crt']
           if (pki_verify.parent_ca | default('intermediate')) == 'intermediate'
           else []
         )

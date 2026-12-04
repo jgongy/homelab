@@ -159,7 +159,7 @@
           - operator
           - raft
           - join
-          - "https://{{ hostvars[initial_node]['molecule_node_fqdn'] | default(hostvars[initial_node]['ansible_host']) }}:8200"
+          - "https://{{ hostvars[initial_node]['node_fqdn'] | default(hostvars[initial_node]['ansible_host']) }}:8200"
       environment: "{{ podman_user_env | combine({'VAULT_ADDR': 'https://' ~ node_fqdn ~ ':8200'}) }}"
       when:
         - groups['nodes'].index(inventory_hostname) != 0

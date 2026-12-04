@@ -244,7 +244,7 @@
 
     - name: Decrypt generated octoDNS SOPS secrets on localhost for token test
       ansible.builtin.set_fact:
-        verify_dns_secrets: "{{ lookup('community.sops.sops', molecule_technitium_octodns_secrets_file) | from_yaml }}"
+        verify_dns_secrets: "{{ lookup('community.sops.sops', technitium_octodns_secrets_file) | from_yaml }}"
       no_log: true
 
     - name: Extract minted octodns token for this node
@@ -362,7 +362,7 @@
   tasks:
     - name: Read encrypted octoDNS SOPS file text on disk
       ansible.builtin.set_fact:
-        encrypted_file_text: "{{ lookup('ansible.builtin.file', molecule_technitium_octodns_secrets_file) }}"
+        encrypted_file_text: "{{ lookup('ansible.builtin.file', technitium_octodns_secrets_file) }}"
 
     - name: Assert SOPS ciphertext marker and zero placeholders remain on disk
       ansible.builtin.assert:
@@ -384,7 +384,7 @@
         argv:
           - "sops"
           - "exec-env"
-          - "{{ molecule_technitium_octodns_secrets_file }}"
+          - "{{ technitium_octodns_secrets_file }}"
           - "{{ py_bin }} -c \"{{ py_check }}\""
       environment:
         GNUPGHOME: "/tmp/molecule-technitium/gnupg"

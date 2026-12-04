@@ -34,6 +34,8 @@ platforms:
 
 provisioner:
   name: ansible
+  options:
+    extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
   env:
     # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
     GNUPGHOME: /tmp/molecule-cert-sync/gnupg
@@ -42,19 +44,6 @@ provisioner:
     group_vars:
       all:
         ansible_user: admin
-        openbao_agent_cluster_url: "http://127.0.0.1:18200"
-        openbao_agent_mtls_url: "https://mtls.openbao.test:8202"
-        openbao_agent_render_interval: "5s"
-        molecule_cert_sync_proxmox_domain: "proxmox.test"
-        molecule_cert_sync_proxmox_endpoint: "https://proxmox.test:8006"
-        molecule_cert_sync_proxmox_nodes:
-          - node-01
-          - node-02
-        molecule_cert_sync_opnsense_domain: "router.test"
-        molecule_cert_sync_opnsense_endpoint: "https://router.test"
-        molecule_cert_sync_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
-        molecule_cert_sync_secrets_file: /tmp/molecule-cert-sync/cert-sync.sops.yaml
-        molecule_cert_sync_openbao_approle_secrets_file: /tmp/molecule-cert-sync/cluster_approle.sops.yaml
 
 verifier:
   name: ansible

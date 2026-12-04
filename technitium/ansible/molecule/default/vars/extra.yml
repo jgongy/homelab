@@ -1,0 +1,35 @@
+---
+technitium_secrets_file: /tmp/molecule-technitium/secrets.sops.yaml
+technitium_octodns_secrets_file: /tmp/molecule-technitium/dns-secrets.sops.yaml
+technitium_sops_config: /tmp/molecule-technitium/.sops.yaml
+technitium_forwarders:
+  - https://8.8.8.8/dns-query
+technitium_forwarder_protocol: Https
+technitium_secondary_zones: []
+technitium_notify_allowed_networks: []
+technitium_split_horizon_network_group_map:
+  "10.0.4.0/24": "vlan4"
+  "10.0.8.0/24": "vlan8"
+  "10.0.14.0/24": "vlan14"
+  "10.89.0.0/16": "molecule-vlan14"
+technitium_split_horizon_groups:
+  - name: "vlan4"
+    enabled: true
+    translateReverseLookups: true
+    externalToInternalTranslation:
+      "10.0.0.1": "10.0.4.1"
+  - name: "vlan8"
+    enabled: true
+    translateReverseLookups: true
+    externalToInternalTranslation:
+      "10.0.0.1": "10.0.8.1"
+  - name: "vlan14"
+    enabled: true
+    translateReverseLookups: true
+    externalToInternalTranslation:
+      "10.0.0.1": "10.0.14.1"
+  - name: "molecule-vlan14"
+    enabled: true
+    translateReverseLookups: true
+    externalToInternalTranslation:
+      "10.0.0.1": "10.0.14.1"

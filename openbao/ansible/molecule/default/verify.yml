@@ -7,7 +7,7 @@
     - ../../openbao/vars.yaml
 
   vars:
-    node_url: "https://{{ molecule_node_fqdn }}:8200"
+    node_url: "https://{{ node_fqdn }}:8200"
 
   tasks:
     - name: Look up dedicated rootless OpenBao user account
@@ -142,7 +142,7 @@
     - name: Verify openbao user can traverse and write OpenBao TLS directory
       become: true
       vars:
-        expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+        expected_cert_domain: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
       ansible.builtin.command:
         argv:
           - runuser
@@ -157,7 +157,7 @@
     - name: Inspect OpenBao TLS certificate directory metadata
       become: true
       vars:
-        expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+        expected_cert_domain: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
       ansible.builtin.stat:
         path: "/homelab/openbao/tls/{{ expected_cert_domain }}"
       register: tls_dir_stat
@@ -180,7 +180,7 @@
 
     - name: Assert openbao.hcl configures dual-listener mTLS and flattened TLS paths
       vars:
-        expected_cert_domain: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+        expected_cert_domain: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
         expected_cert_path: "/homelab/openbao/tls/{{ expected_cert_domain }}/fullchain.pem"
         hcl_text: "{{ openbao_hcl_raw.content | b64decode }}"
       ansible.builtin.assert:
@@ -203,7 +203,7 @@
           - -fsS
           - --max-time
           - "5"
-          - "https://{{ molecule_node_fqdn }}:8202/v1/sys/health"
+          - "https://{{ node_fqdn }}:8202/v1/sys/health"
       register: mtls_no_cert_resp
       failed_when: mtls_no_cert_resp.rc == 0
       changed_when: false
@@ -217,7 +217,7 @@
 
   vars:
     test_root: "/tmp/molecule-openbao"
-    cluster_approle: "{{ lookup('community.sops.sops', molecule_secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
+    cluster_approle: "{{ lookup('community.sops.sops', secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
 
   tasks:
     - name: Look up dedicated rootless OpenBao user account
@@ -237,7 +237,7 @@
       block:
         - name: Discover active Raft leader URL
           ansible.builtin.uri:
-            url: "https://{{ molecule_node_fqdn }}:8200/v1/sys/leader"
+            url: "https://{{ node_fqdn }}:8200/v1/sys/leader"
             method: GET
             status_code: 200
           register: leader_resp
@@ -407,14 +407,14 @@
     - name: List durable secret artifacts on localhost
       delegate_to: localhost
       ansible.builtin.find:
-        paths: "{{ molecule_secrets_dir }}"
+        paths: "{{ secrets_dir }}"
         file_type: file
       register: durable_secret_files
 
     - name: List ephemeral secret artifacts on localhost
       delegate_to: localhost
       ansible.builtin.find:
-        paths: "{{ molecule_ephemeral_secrets_dir }}"
+        paths: "{{ ephemeral_secrets_dir }}"
         file_type: file
       register: ephemeral_secret_files
 
@@ -436,9 +436,9 @@
         that:
           - "'ENC[AES256_GCM,' in lookup('file', item)"
       loop:
-        - "{{ molecule_secrets_dir }}/cluster_approle.sops.yaml"
-        - "{{ molecule_secrets_dir }}/operator_approle.sops.yaml"
-        - "{{ molecule_ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
+        - "{{ secrets_dir }}/cluster_approle.sops.yaml"
+        - "{{ secrets_dir }}/operator_approle.sops.yaml"
+        - "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
 
 - name: Verify sealed operator reboot recovery from PGP-encrypted unseal key
   hosts: operator-00
@@ -448,7 +448,7 @@
     - ../../openbao/vars.yaml
 
   vars:
-    op_url: "{{ molecule_operator_url }}"
+    op_url: "{{ operator_url }}"
 
   tasks:
     - name: Look up dedicated rootless OpenBao user account
@@ -475,7 +475,7 @@
 
     - name: Wait for OpenBao operator port after restart
       ansible.builtin.wait_for:
-        host: "{{ molecule_operator_fqdn }}"
+        host: "{{ operator_fqdn }}"
         port: 8200
         timeout: 60
 
@@ -505,7 +505,7 @@
       delegate_to: localhost
       ansible.builtin.shell: |
         set -o pipefail
-        base64 --decode < "{{ molecule_secrets_dir }}/operator-00_unseal.pgp.b64" | gpg --decrypt
+        base64 --decode < "{{ secrets_dir }}/operator-00_unseal.pgp.b64" | gpg --decrypt
       args:
         executable: /bin/bash
       register: test_unseal_key

@@ -20,11 +20,12 @@ platforms:
 
 provisioner:
   name: ansible
+  options:
+    extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
   inventory:
     group_vars:
       all:
         ansible_user: admin
-        molecule_haproxy_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
 
 verifier:
   name: ansible

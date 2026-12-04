@@ -60,6 +60,8 @@ platforms:
 
 provisioner:
   name: ansible
+  options:
+    extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
   env:
     # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
     GNUPGHOME: /tmp/molecule-openbao/gnupg
@@ -67,28 +69,6 @@ provisioner:
     group_vars:
       all:
         ansible_user: admin
-        molecule_openbao_domain: openbao.test
-        molecule_operator_fqdn: operator.openbao.test
-        molecule_cluster_url: https://node-00.openbao.test:8200
-        molecule_operator_url: https://operator.openbao.test:8200
-        molecule_cluster_health_delegate: node-00
-        molecule_secrets_dir: /tmp/molecule-openbao/secrets
-        molecule_ephemeral_secrets_dir: /tmp/molecule-openbao/ephemeral-secrets
-        molecule_sops_config: /tmp/molecule-openbao/.sops.yaml
-        molecule_ca_cert_dir: /tmp/molecule-openbao/ca-cert
-        molecule_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
-        molecule_openbao_pgp_key: /etc/openbao/molecule-pgp.pub.b64
-        molecule_certmate_enabled: false
-        molecule_certmate_secrets_file: /tmp/molecule-openbao/unused-certmate.sops.yaml
-    host_vars:
-      operator-00:
-        molecule_node_fqdn: operator.openbao.test
-      node-00:
-        molecule_node_fqdn: node-00.openbao.test
-      node-01:
-        molecule_node_fqdn: node-01.openbao.test
-      node-02:
-        molecule_node_fqdn: node-02.openbao.test
 
 verifier:
   name: ansible

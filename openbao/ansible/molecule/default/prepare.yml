@@ -282,7 +282,7 @@
   vars:
     test_root: "/tmp/molecule-openbao"
     tls_type: "{{ 'operator' if 'operators' in group_names else 'cluster' }}"
-    tls_subdir: "{{ molecule_operator_fqdn if 'operators' in group_names else molecule_openbao_domain }}"
+    tls_subdir: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
 
   tasks:
     - name: Populate /etc/hosts across all OpenBao containers

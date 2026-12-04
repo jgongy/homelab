@@ -32,6 +32,8 @@ platforms:
 
 provisioner:
   name: ansible
+  options:
+    extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
   env:
     # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
     GNUPGHOME: /tmp/molecule-technitium/gnupg
@@ -39,22 +41,6 @@ provisioner:
     group_vars:
       all:
         ansible_user: admin
-        molecule_technitium_secrets_file: /tmp/molecule-technitium/secrets.sops.yaml
-        molecule_technitium_octodns_secrets_file: /tmp/molecule-technitium/dns-secrets.sops.yaml
-        molecule_sops_config: /tmp/molecule-technitium/.sops.yaml
-        molecule_technitium_forwarders:
-          - https://8.8.8.8/dns-query
-        molecule_technitium_forwarder_protocol: Https
-        molecule_technitium_secondary_zones: []
-        molecule_technitium_notify_allowed_networks: []
-        molecule_technitium_split_horizon_extra_network_group_map:
-          "10.89.0.0/16": "molecule-vlan14"
-        molecule_technitium_split_horizon_extra_groups:
-          - name: "molecule-vlan14"
-            enabled: true
-            translateReverseLookups: true
-            externalToInternalTranslation:
-              "10.0.0.1": "10.0.14.1"
     host_vars:
       node0:
         octodns_token_key: TECHNITIUM_00_API_TOKEN

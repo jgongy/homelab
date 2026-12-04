@@ -13,9 +13,9 @@ technitium_openbao_agent_state_dir: "/etc/technitium/openbao-agent"
 technitium_openbao_approle_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath }}"
 
 technitium_api_base: "http://127.0.0.1:5380"
-technitium_secrets_file: "{{ molecule_technitium_secrets_file | default((playbook_dir ~ '/../../secrets.sops.yaml') | realpath) }}"
-technitium_octodns_secrets_file: "{{ molecule_technitium_octodns_secrets_file | default((playbook_dir ~ '/../../dns/secrets.sops.yaml') | realpath) }}"
-technitium_sops_config: "{{ molecule_sops_config | default((playbook_dir ~ '/../../../.sops.yaml') | realpath) }}"
+technitium_secrets_file: "{{ (playbook_dir ~ '/../../secrets.sops.yaml') | realpath }}"
+technitium_octodns_secrets_file: "{{ (playbook_dir ~ '/../../dns/secrets.sops.yaml') | realpath }}"
+technitium_sops_config: "{{ (playbook_dir ~ '/../../../.sops.yaml') | realpath }}"
 
 technitium_octodns_user: "octodns"
 technitium_octodns_display_name: "octoDNS"
@@ -24,8 +24,8 @@ technitium_octodns_token_name: "octodns"
 technitium_blocklist_urls:
   - "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt"
 
-technitium_forwarders: "{{ molecule_technitium_forwarders | default([]) }}"
-technitium_forwarder_protocol: "{{ molecule_technitium_forwarder_protocol | default('Udp') }}"
+technitium_forwarders: []
+technitium_forwarder_protocol: "Udp"
 
 technitium_query_logs_app_name: "Query Logs (MySQL)"
 technitium_query_logs_config:
@@ -62,8 +62,8 @@ technitium_split_horizon_config:
   networks: {}
   enableAddressTranslation: true
   domainGroupMap: {}
-  networkGroupMap: "{{ technitium_split_horizon_network_group_map | combine(molecule_technitium_split_horizon_extra_network_group_map | default({})) }}"
-  groups: "{{ technitium_split_horizon_groups + (molecule_technitium_split_horizon_extra_groups | default([])) }}"
+  networkGroupMap: "{{ technitium_split_horizon_network_group_map }}"
+  groups: "{{ technitium_split_horizon_groups }}"
 
 technitium_apps:
   - name: "{{ technitium_query_logs_app_name }}"
@@ -81,27 +81,16 @@ technitium_anycast_healthcheck_query: "router.internal.jackie.gg"
 technitium_anycast_healthcheck_interval: 2
 technitium_anycast_healthcheck_fail_threshold: 2
 technitium_anycast_healthcheck_pass_threshold: 2
-technitium_secondary_zones: >-
-  {{
-    molecule_technitium_secondary_zones
-    | default([
-      {
-        'name': 'platform.kube.internal.jackie.gg',
-        'primary_name_server_addresses': (
-          ['fd0d:5283:9200:ca00::53', '10.16.16.53']
-          if (technitium_unicast_ipv6 is defined)
-          else ['10.16.16.53']
-        ),
-        'zone_transfer_protocol': 'Tcp',
-      }
-    ])
-  }}
-technitium_notify_allowed_networks: >-
-  {{
-    molecule_technitium_notify_allowed_networks
-    | default([
-      'fd0d:5283:9200:c101::11/128',
-      'fd0d:5283:9200:c101::12/128',
-      'fd0d:5283:9200:c101::13/128',
-    ])
-  }}
+technitium_secondary_zones:
+  - name: "platform.kube.internal.jackie.gg"
+    primary_name_server_addresses: >-
+      {{
+        ['fd0d:5283:9200:ca00::53', '10.16.16.53']
+        if (technitium_unicast_ipv6 is defined)
+        else ['10.16.16.53']
+      }}
+    zone_transfer_protocol: "Tcp"
+technitium_notify_allowed_networks:
+  - "fd0d:5283:9200:c101::11/128"
+  - "fd0d:5283:9200:c101::12/128"
+  - "fd0d:5283:9200:c101::13/128"
