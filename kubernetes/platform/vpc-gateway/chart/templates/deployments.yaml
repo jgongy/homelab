@@ -58,7 +58,7 @@ spec:
             - labelSelector:
                 matchLabels:
                   vpc.homelab/name: {{ $vpc.name }}
-              topologyKey: kubernetes.kubernetes.io/hostname
+              topologyKey: kubernetes.io/hostname
       securityContext:
         sysctls:
           - name: net.ipv4.ip_forward
