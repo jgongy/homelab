@@ -13,7 +13,7 @@ spec:
   type: userpass
   description: Cluster human userpass login for OpenBao UI and OIDC
   config:
-    listingVisibility: unauth
+    listingVisibility: hidden
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: PasswordPolicy

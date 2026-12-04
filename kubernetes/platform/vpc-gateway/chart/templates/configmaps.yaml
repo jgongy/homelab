@@ -1,0 +1,30 @@
+{{- if .Values.vpc.name }}
+{{- range $idx := list 0 1 }}
+{{- $ctx := dict "root" $ "index" $idx }}
+{{- $instanceName := printf "%s-%d" $.Values.vpc.name $idx }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $instanceName }}-frr
+  namespace: {{ $.Release.Namespace }}
+data:
+{{ include "vpc-gateway.frrData" $ctx | indent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $instanceName }}-config
+  namespace: {{ $.Release.Namespace }}
+data:
+{{ include "vpc-gateway.configData" $ctx | indent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $instanceName }}-firewall
+  namespace: {{ $.Release.Namespace }}
+data:
+{{ include "vpc-gateway.firewallData" $ctx | indent 2 }}
+{{- end }}
+{{- end }}

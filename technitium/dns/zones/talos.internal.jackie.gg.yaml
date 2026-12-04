@@ -9,6 +9,16 @@ controller-00.kube-platform:
     value: 10.0.22.11
   - type: AAAA
     value: fd0d:5283:9200:c100::11
+gateway-00.kube-platform:
+  - type: A
+    value: 10.0.23.31
+  - type: AAAA
+    value: fd0d:5283:9200:c101::31
+gateway-01.kube-platform:
+  - type: A
+    value: 10.0.23.32
+  - type: AAAA
+    value: fd0d:5283:9200:c101::32
 omni:
   - type: A
     value: 10.0.14.80

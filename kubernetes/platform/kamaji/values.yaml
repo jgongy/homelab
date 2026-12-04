@@ -1,0 +1,30 @@
+image:
+  tag: "26.11.6-edge"
+  pullPolicy: IfNotPresent
+
+telemetry:
+  disabled: true
+
+nodeSelector:
+  role.homelab/pool: platform
+
+kamaji-etcd:
+  deploy: true
+  replicas: 3
+  nodeSelector:
+    role.homelab/pool: platform
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              application: kamaji-etcd
+          topologyKey: topology.kubernetes.io/zone
+  persistentVolumeClaim:
+    storageClassName: proxmox-zfs
+    size: 8Gi
+  jobs:
+    nodeSelector:
+      role.homelab/pool: platform
+  certManager:
+    enabled: true

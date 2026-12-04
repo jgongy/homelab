@@ -11,6 +11,7 @@ locals {
     software                    = "opt7"
     wireguard                   = "opt8"
     dns                         = "opt9"
+    kube_tenant                 = "opt10"
   }
 
   interface_ips = {
@@ -24,6 +25,7 @@ locals {
     software                    = "opt7ip"
     wireguard                   = "opt8ip"
     dns                         = "opt9ip"
+    kube_tenant                 = "opt10ip"
   }
 
   all_internal_interfaces = [
@@ -37,5 +39,6 @@ locals {
     local.interfaces.software,
     local.interfaces.wireguard,
     local.interfaces.dns,
+    local.interfaces.kube_tenant,
   ]
 }

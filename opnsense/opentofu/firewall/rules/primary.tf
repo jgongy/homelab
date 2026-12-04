@@ -338,3 +338,84 @@ resource "opnsense_firewall_filter" "primary_to_dns_anycast" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "primary_to_kube_tenant" {
+  enabled     = true
+  sequence    = 288
+  description = "Primary Network to Tenant VPC Transit Network."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interfaces.kube_tenant
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_tenant_controller_pool" {
+  enabled     = true
+  sequence    = 289
+  description = "Primary Network to Tenant Control Plane LoadBalancer VIP Pool."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.kube_tenant_controller_pool
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool" {
+  enabled     = true
+  sequence    = 290
+  description = "Primary Network to Tenant VPC LoadBalancer VIP Pool."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.kube_tenant_vip_pool
+    }
+  }
+}

@@ -1,0 +1,19 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-multus
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-cilium
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  # Never prune the NetworkAttachmentDefinition CRD automatically.
+  prune: false
+  path: ./kubernetes/platform/multus
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

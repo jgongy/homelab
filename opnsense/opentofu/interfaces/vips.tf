@@ -49,3 +49,10 @@ resource "opnsense_interfaces_vip" "dns_ipv6_ula" {
   network     = "fd0d:5283:9200:5300::1/64"
   description = "IPv6 ULA Subnet"
 }
+
+resource "opnsense_interfaces_vip" "kube_tenant_ipv6_ula" {
+  mode        = "ipalias"
+  interface   = "opt10"
+  network     = "fd0d:5283:9200:4000::1/64"
+  description = "IPv6 ULA Subnet"
+}

@@ -14,3 +14,9 @@
 '22':
   type: PTR
   value: tenant-01.kube-platform.talos.internal.jackie.gg.
+'31':
+  type: PTR
+  value: gateway-00.kube-platform.talos.internal.jackie.gg.
+'32':
+  type: PTR
+  value: gateway-01.kube-platform.talos.internal.jackie.gg.

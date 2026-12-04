@@ -13,4 +13,8 @@ resources:
   - platform-openbao.yaml
   - platform-gateway.yaml
   - platform-dns.yaml
+  - platform-multus.yaml
+  - platform-kamaji.yaml
+  - platform-vpc-gateway.yaml
   - platform-network-policies.yaml
+  - tenants.yaml

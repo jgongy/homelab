@@ -1,0 +1,19 @@
+{{- if .Values.vpc.name }}
+---
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: {{ .Values.vpc.name }}-lan
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- $cfg := dict
+    "cniVersion" "0.3.1"
+    "type" "vlan"
+    "master" .Values.trunk.masterInterface
+    "vlanId" (int .Values.vpc.vlanId)
+    "mtu" (int .Values.trunk.mtu)
+    "capabilities" (dict "ips" true)
+    "ipam" (dict "type" "static")
+  }}
+  config: {{ $cfg | toJson | quote }}
+{{- end }}

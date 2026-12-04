@@ -20,7 +20,10 @@ module "rules" {
     rfc_1918              = opnsense_firewall_alias.rfc_1918.name
     ruckus_aps            = opnsense_firewall_alias.ruckus_aps.name
     omni                  = opnsense_firewall_alias.omni.name
-    kube_platform_lb_pool = opnsense_firewall_alias.kube_platform_lb_pool.name
-    ipv6_ula              = opnsense_firewall_alias.ipv6_ula.name
+    kube_platform_lb_pool        = opnsense_firewall_alias.kube_platform_lb_pool.name
+    kube_tenant_controller_pool  = opnsense_firewall_alias.kube_tenant_controller_pool.name
+    kube_tenant_vip_pool         = opnsense_firewall_alias.kube_tenant_vip_pool.name
+    kube_tenant_vpc_ula          = opnsense_firewall_alias.kube_tenant_vpc_ula.name
+    ipv6_ula                     = opnsense_firewall_alias.ipv6_ula.name
   }
 }

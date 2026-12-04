@@ -67,3 +67,63 @@ resource "opnsense_quagga_bgp_prefixlist" "dns_anycast_v6_in" {
   network     = "fd0d:5283:9200:53::53/128"
   description = "Permit DNS IPv6 Anycast VIP"
 }
+
+resource "opnsense_quagga_bgp_prefixlist" "kube_tenant_controller_v4_in" {
+  enabled     = true
+  name        = "KUBE_TENANT_CONTROLLER_V4_IN"
+  number      = 10
+  ip_version  = "IPv4"
+  action      = "permit"
+  network     = "10.16.16.128/26 le 32"
+  description = "Permit Kamaji tenant control plane IPv4 LoadBalancer VIPs."
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "kube_tenant_controller_v6_in" {
+  enabled     = true
+  name        = "KUBE_TENANT_CONTROLLER_V6_IN"
+  number      = 10
+  ip_version  = "IPv6"
+  action      = "permit"
+  network     = "fd0d:5283:9200:ca01::/120 le 128"
+  description = "Permit Kamaji tenant control plane IPv6 LoadBalancer VIPs."
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "vpc_int_v4_in" {
+  enabled     = true
+  name        = "VPC_INT_V4_IN"
+  number      = 10
+  ip_version  = "IPv4"
+  action      = "permit"
+  network     = "10.16.32.0/24 le 32"
+  description = "Permit vpcint IPv4 LoadBalancer VIPs."
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "vpc_int_v6_in" {
+  enabled     = true
+  name        = "VPC_INT_V6_IN"
+  number      = 10
+  ip_version  = "IPv6"
+  action      = "permit"
+  network     = "fd0d:5283:9200:4101::/64 le 128"
+  description = "Permit vpcint IPv6 ULA subnet."
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "vpc_dmz_v4_in" {
+  enabled     = true
+  name        = "VPC_DMZ_V4_IN"
+  number      = 10
+  ip_version  = "IPv4"
+  action      = "permit"
+  network     = "10.16.33.0/24 le 32"
+  description = "Permit vpcdmz IPv4 LoadBalancer VIPs."
+}
+
+resource "opnsense_quagga_bgp_prefixlist" "vpc_dmz_v6_in" {
+  enabled     = true
+  name        = "VPC_DMZ_V6_IN"
+  number      = 10
+  ip_version  = "IPv6"
+  action      = "permit"
+  network     = "fd0d:5283:9200:4102::/64 le 128"
+  description = "Permit vpcdmz IPv6 ULA subnet."
+}

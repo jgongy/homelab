@@ -108,3 +108,24 @@ resource "opnsense_firewall_alias" "ipv6_ula" {
   content     = ["fc00::/7"]
   description = "Private IPv6 Unique Local Address Range"
 }
+
+resource "opnsense_firewall_alias" "kube_tenant_controller_pool" {
+  name        = "Kube_Tenant_Controller_Pool"
+  type        = "network"
+  content     = ["10.16.16.128/26", "fd0d:5283:9200:ca01::/120"]
+  description = "Tenant Control Plane BGP LoadBalancer VIP Pool."
+}
+
+resource "opnsense_firewall_alias" "kube_tenant_vip_pool" {
+  name        = "Kube_Tenant_VIP_Pool"
+  type        = "network"
+  content     = ["10.16.32.0/20", "fd0d:5283:9200:4101::/64", "fd0d:5283:9200:4102::/64"]
+  description = "Tenant VPC Routed IPv4 LoadBalancer VIP and IPv6 ULA Subnets."
+}
+
+resource "opnsense_firewall_alias" "kube_tenant_vpc_ula" {
+  name        = "Kube_Tenant_VPC_ULA"
+  type        = "network"
+  content     = ["fd0d:5283:9200:4101::/64", "fd0d:5283:9200:4102::/64"]
+  description = "Tenant VPC IPv6 ULA Subnets."
+}

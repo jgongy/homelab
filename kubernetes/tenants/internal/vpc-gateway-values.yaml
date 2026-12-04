@@ -1,0 +1,8 @@
+vpc:
+  name: vpc-internal
+  vlanId: 10
+  asn: 65101
+  transitBaseOctet: 11
+  ipv4VipPrefix: "10.16.32.0/24"
+  ipv6Base: "fd0d:5283:9200:4101"
+  vrrpVridBase: 11

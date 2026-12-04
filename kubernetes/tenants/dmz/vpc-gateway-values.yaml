@@ -1,0 +1,8 @@
+vpc:
+  name: vpc-dmz
+  vlanId: 20
+  asn: 65102
+  transitBaseOctet: 21
+  ipv4VipPrefix: "10.16.33.0/24"
+  ipv6Base: "fd0d:5283:9200:4102"
+  vrrpVridBase: 21
