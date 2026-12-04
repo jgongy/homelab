@@ -127,7 +127,7 @@ spec:
   endpointSelector:
     matchLabels:
       k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
-      kamaji.clastix.io/project: kamaji
+      kamaji.clastix.io/component: deployment
   ingress:
     - fromEntities:
         - host
