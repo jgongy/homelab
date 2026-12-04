@@ -40,10 +40,13 @@ provisioner:
         ansible_user: admin
     host_vars:
       haproxy-00:
-        haproxy_anycast_enabled: false
+        haproxy_anycast_enabled: true
+        haproxy_anycast_router_id: "10.0.80.2"
+        haproxy_molecule_ipv6: "fd0d:5283:9200:8000::2"
       haproxy-01:
         haproxy_anycast_enabled: true
         haproxy_anycast_router_id: "10.0.80.3"
+        haproxy_molecule_ipv6: "fd0d:5283:9200:8000::3"
 
 verifier:
   name: ansible

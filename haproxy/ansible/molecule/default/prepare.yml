@@ -1,6 +1,6 @@
 ---
-- name: Simulate dual-stack IPv6 interface routing on Anycast test node
-  hosts: haproxy-01
+- name: Simulate dual-stack IPv6 interface routing on Anycast test nodes
+  hosts: haproxy
   gather_facts: false
 
   tasks:
@@ -23,7 +23,7 @@
           - -6
           - addr
           - replace
-          - fd0d:5283:9200:8000::3/64
+          - "{{ haproxy_molecule_ipv6 }}/64"
           - dev
           - eth0
           - nodad

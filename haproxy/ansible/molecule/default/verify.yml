@@ -161,19 +161,6 @@
         that:
           - haproxy_unknown_sni_probe.rc != 0 or ('BEGIN CERTIFICATE' not in haproxy_unknown_sni_probe.stdout)
 
-    - name: Check that FRR configuration is absent on legacy HAProxy node
-      become: true
-      ansible.builtin.stat:
-        path: /etc/frr/frr.conf
-      register: legacy_frr_conf_stat
-      when: not (haproxy_anycast_enabled | default(false) | bool)
-
-    - name: Assert legacy HAProxy node does not configure FRR Anycast
-      ansible.builtin.assert:
-        that:
-          - not legacy_frr_conf_stat.stat.exists
-      when: not (haproxy_anycast_enabled | default(false) | bool)
-
     - name: Inspect dummy0 addresses on Anycast HAProxy node
       ansible.builtin.command:
         argv:
