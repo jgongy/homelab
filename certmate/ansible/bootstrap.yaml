@@ -8,6 +8,7 @@
   vars:
     internal_root_ca_path: "{{ (inventory_dir ~ '/../../ca-cert/root/ca.crt') | realpath }}"
     vm_dns_servers:
+      - "fd0d:5283:9200:53::53"
       - "10.16.0.53"
 
   tasks:
