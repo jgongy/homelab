@@ -14,20 +14,66 @@ includes:
   technitium:
     taskfile: ./technitium/ansible/Taskfile.yml
     dir: ./technitium/ansible
+  openbao:
+    taskfile: ./openbao/ansible/Taskfile.yml
+    dir: ./openbao/ansible
+  certmate:
+    taskfile: ./certmate/ansible/Taskfile.yml
+    dir: ./certmate/ansible
+  cert-sync:
+    taskfile: ./cert-sync/ansible/Taskfile.yml
+    dir: ./cert-sync/ansible
+  haproxy:
+    taskfile: ./haproxy/ansible/Taskfile.yml
+    dir: ./haproxy/ansible
+  tailscale:
+    taskfile: ./tailscale/ansible/Taskfile.yml
+    dir: ./tailscale/ansible
   omni:
     taskfile: ./omni/Taskfile.yml
     dir: ./omni
+  mikrotik:
+    taskfile: ./mikrotik/Taskfile.yml
+    dir: ./mikrotik
   kubernetes:
     taskfile: ./kubernetes/Taskfile.yml
     dir: ./kubernetes
 
 tasks:
+  lint:tofu:
+    desc: Check OpenTofu formatting across standalone infrastructure stacks
+    cmds:
+      - tofu fmt -check -recursive opentofu/vm/cloud-init
+      - tofu fmt -check -recursive openbao/opentofu
+      - tofu fmt -check -recursive openbao/configuration
+      - tofu fmt -check -recursive certmate/opentofu
+      - tofu fmt -check -recursive cert-sync/opentofu
+      - tofu fmt -check -recursive haproxy/opentofu
+      - tofu fmt -check -recursive technitium/opentofu
+      - tofu fmt -check -recursive tailscale/opentofu
+
   lint:
-    desc: Run validation and linters across DNS, Technitium, OPNsense, Proxmox, Omni, and Kubernetes
+    desc: Run validation and linters across DNS, Ansible, OpenTofu, Omni, and Kubernetes
     cmds:
       - task: dns:validate
       - task: technitium:lint
+      - task: openbao:lint
+      - task: certmate:lint
+      - task: cert-sync:lint
+      - task: haproxy:lint
+      - task: tailscale:lint
       - task: opnsense:lint
       - task: proxmox:lint
       - task: omni:lint
+      - task: mikrotik:lint
       - task: kubernetes:lint
+      - task: lint:tofu
+
+  test:
+    desc: Run all Podman Molecule integration test suites sequentially
+    cmds:
+      - task: haproxy:test
+      - task: technitium:test
+      - task: openbao:test
+      - task: cert-sync:test
+      - task: certmate:test
