@@ -1,15 +1,14 @@
 ---
 ? ''
-: type: ALIAS
-  value: node-00.haproxy.internal.jackie.gg.
-anycast:
-  - type: A
+: - type: A
     value: 10.16.0.80
   - type: AAAA
     value: fd0d:5283:9200:80::80
 node-00:
-  type: A
-  value: 10.0.14.2
+  - type: A
+    value: 10.0.80.2
+  - type: AAAA
+    value: fd0d:5283:9200:8000::2
 node-01:
   - type: A
     value: 10.0.80.3

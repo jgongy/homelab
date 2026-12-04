@@ -1,7 +1,4 @@
 ---
-'2':
-  type: PTR
-  value: node-00.haproxy.internal.jackie.gg.
 '10':
   type: PTR
   value: node-00.openbao.internal.jackie.gg.
