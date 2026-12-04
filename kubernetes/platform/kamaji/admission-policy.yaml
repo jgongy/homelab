@@ -1,0 +1,40 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: kamaji-service-local-traffic-policy
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        tenant.homelab/control-plane: "true"
+    objectSelector:
+      matchLabels:
+        network.homelab/pool: hcp-controller
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["services"]
+        scope: "Namespaced"
+  matchConditions:
+    - name: is-loadbalancer
+      expression: "object.spec.type == 'LoadBalancer'"
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: |
+          Object{
+            spec: Object.spec{
+              externalTrafficPolicy: "Local"
+            }
+          }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: kamaji-service-local-traffic-policy
+spec:
+  policyName: kamaji-service-local-traffic-policy

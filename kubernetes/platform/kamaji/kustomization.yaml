@@ -6,6 +6,7 @@ resources:
   - runtimeclass.yaml
   - helmrelease.yaml
   - networkpolicy.yaml
+  - admission-policy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
