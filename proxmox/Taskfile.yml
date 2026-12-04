@@ -36,11 +36,12 @@ tasks:
       - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
 
   plan:
-    desc: Run OpenTofu plan across Proxmox cluster, network, and SDN stacks
+    desc: Run OpenTofu plan across Proxmox cluster, network, SDN, and template stacks
     cmds:
       - task: plan:cluster
       - task: plan:network
       - task: plan:sdn
+      - task: plan:templates
 
   plan:cluster:
     desc: Plan Proxmox cluster and node OpenTofu stack
@@ -56,6 +57,11 @@ tasks:
     desc: Plan Proxmox SDN VXLAN OpenTofu stack
     cmds:
       - tofu -chdir=opentofu/sdn plan -detailed-exitcode {{.CLI_ARGS}}
+
+  plan:templates:
+    desc: Plan Proxmox Talos NoCloud template OpenTofu stack
+    cmds:
+      - tofu -chdir=opentofu/templates plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:cluster:
     desc: Apply Proxmox cluster and node OpenTofu stack
@@ -74,3 +80,9 @@ tasks:
     prompt: Apply Proxmox SDN VXLAN changes across all cluster nodes?
     cmds:
       - tofu -chdir=opentofu/sdn apply {{.CLI_ARGS}}
+
+  apply:templates:
+    desc: Apply Proxmox Talos NoCloud template OpenTofu stack
+    prompt: Apply Proxmox Talos NoCloud template changes?
+    cmds:
+      - tofu -chdir=opentofu/templates apply {{.CLI_ARGS}}

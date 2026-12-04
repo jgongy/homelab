@@ -6,6 +6,7 @@ resource "proxmox_virtual_environment_role" "opentofu" {
     "Datastore.AllocateTemplate",
     "Datastore.Audit",
     "Pool.Allocate",
+    "Pool.Audit",
     "SDN.Use",
     "Sys.AccessNetwork",
     "Sys.Audit",
@@ -191,5 +192,102 @@ resource "proxmox_acl" "kubernetes_csi_token" {
   path      = "/"
   token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-platform"
   role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_ccm_kube_internal_pool_token" {
+  path      = "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_ccm_kube_internal_nodes_token" {
+  path      = "/nodes"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_kube_internal_pool_token" {
+  path      = "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_kube_internal_storage_token" {
+  path      = "/storage/local-zfs"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_kube_internal_nodes_token" {
+  path      = "/nodes"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
+resource "proxmox_virtual_environment_role" "proxmox_capi" {
+  role_id = "ProxmoxCAPI"
+  privileges = [
+    "Datastore.Allocate",
+    "Datastore.AllocateSpace",
+    "Datastore.AllocateTemplate",
+    "Datastore.Audit",
+    "Pool.Allocate",
+    "Pool.Audit",
+    "SDN.Use",
+    "Sys.Audit",
+    "VM.Allocate",
+    "VM.Audit",
+    "VM.Clone",
+    "VM.Config.CDROM",
+    "VM.Config.CPU",
+    "VM.Config.Cloudinit",
+    "VM.Config.Disk",
+    "VM.Config.HWType",
+    "VM.Config.Memory",
+    "VM.Config.Network",
+    "VM.Config.Options",
+    "VM.GuestAgent.Audit",
+    "VM.PowerMgmt",
+  ]
+}
+
+resource "proxmox_virtual_environment_user" "kubernetes_capi" {
+  user_id = "kubernetes-capi@pve"
+  enabled = true
+  comment = "Cluster API Provider for Proxmox (CAPMOX)."
+}
+
+locals {
+  proxmox_capi_acl_paths = toset([
+    "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}",
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/storage/local-zfs",
+    "/storage/local",
+    "/sdn/zones/vpczone",
+    "/nodes",
+  ])
+}
+
+resource "proxmox_acl" "kubernetes_capi_user" {
+  for_each = local.proxmox_capi_acl_paths
+
+  path      = each.value
+  user_id   = proxmox_virtual_environment_user.kubernetes_capi.user_id
+  role_id   = proxmox_virtual_environment_role.proxmox_capi.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_capi_token" {
+  for_each = local.proxmox_capi_acl_paths
+
+  path      = each.value
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_capi.user_id}!kube-platform"
+  role_id   = proxmox_virtual_environment_role.proxmox_capi.role_id
   propagate = true
 }
