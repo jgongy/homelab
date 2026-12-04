@@ -1,0 +1,145 @@
+---
+- name: Set up rootless Podman host environment for omni-tls
+  ansible.builtin.import_tasks:
+    file: ../../../../ansible/vm/podman-rootless.yaml
+  vars:
+    podman_user: "{{ omni_tls_user }}"
+    podman_unprivileged_port_start: ""
+
+- name: Install host runtime packages for Omni
+  become: true
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - gnupg
+      - openssl
+      - podman
+    state: present
+
+- name: Install pinned omnictl binary on Omni host
+  become: true
+  ansible.builtin.get_url:
+    url: "{{ omni_omnictl_url }}"
+    dest: /usr/local/bin/omnictl
+    checksum: "sha256:{{ omni_omnictl_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Ensure Omni configuration and runtime directories exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "/etc/containers/systemd", owner: "root", group: "root", mode: "0755" }
+    - { path: "{{ omni_config_dir }}", owner: "root", group: "root", mode: "0755" }
+    - { path: "{{ omni_state_dir }}", owner: "root", group: "root", mode: "0755" }
+    - { path: "{{ omni_tls_dir }}", owner: "{{ omni_tls_user }}", group: "{{ omni_tls_user }}", mode: "0750" }
+    - { path: "{{ omni_data_dir }}", owner: "root", group: "root", mode: "0700" }
+
+- name: Write Omni key-rotator mTLS client certificate bundle
+  become: true
+  ansible.builtin.copy:
+    content: |
+      {{ omni_key_rotator_issued_cert.json.data.certificate | trim }}
+      {{ omni_key_rotator_issued_cert.json.data.issuing_ca | trim }}
+      {{ omni_key_rotator_issued_cert.json.data.private_key | trim }}
+    dest: "{{ omni_key_rotator_cert_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - omni_key_rotator_issued_cert is defined
+    - not (omni_key_rotator_issued_cert.skipped | default(false))
+  no_log: true
+
+- name: Deploy containerized OpenBao Agent for Omni TLS certificate sync
+  ansible.builtin.import_role:
+    name: openbao_agent
+  vars:
+    openbao_agent_user: "{{ omni_tls_user }}"
+    openbao_agent_group: "{{ omni_tls_user }}"
+    openbao_agent_state_dir: "{{ omni_bao_state_dir }}"
+    openbao_agent_approle_secrets_file: "{{ omni_openbao_approle_secrets_file }}"
+    openbao_agent_pki_role: "bao-client-omni"
+    openbao_agent_auth_role: "omni-cert-reader"
+    openbao_agent_common_name: "{{ omni_domain }}"
+    openbao_agent_volumes:
+      - "{{ omni_tls_dir }}:{{ omni_tls_dir }}:rw"
+    openbao_agent_templates:
+      - destination: "{{ omni_tls_dir }}/fullchain.pem"
+        perms: "0644"
+        secret_path: "certmate/data/certmate/certificates/{{ omni_domain }}"
+        file_keys:
+          - "fullchain.pem"
+      - destination: "{{ omni_tls_dir }}/privkey.pem"
+        perms: "0600"
+        secret_path: "certmate/data/certmate/certificates/{{ omni_domain }}"
+        file_keys:
+          - "privkey.pem"
+    openbao_agent_verify_files:
+      - "{{ omni_tls_dir }}/fullchain.pem"
+      - "{{ omni_tls_dir }}/privkey.pem"
+
+- name: Write Omni etcd GPG encryption key
+  become: true
+  ansible.builtin.copy:
+    content: "{{ omni_etcd_gpg_key }}"
+    dest: "{{ omni_config_dir }}/omni.asc"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart Omni
+
+- name: Write Omni environment file
+  become: true
+  ansible.builtin.copy:
+    content: |
+      OMNI_AUTH_OIDC_CLIENT_SECRET={{ omni_oidc_client_secret }}
+    dest: "{{ omni_config_dir }}/omni.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart Omni
+
+- name: Template Proxmox infrastructure provider configuration
+  become: true
+  ansible.builtin.template:
+    src: "{{ omni_configs_dir }}/proxmox-provider.yaml.j2"
+    dest: "{{ omni_config_dir }}/proxmox-provider.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart Proxmox provider
+
+- name: Install Omni TLS reload systemd units
+  become: true
+  ansible.builtin.copy:
+    src: "{{ omni_configs_dir }}/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - omni-cert-reload.service
+    - omni-cert-reload.path
+  notify: Reload systemd daemon
+
+- name: Template Omni Podman Quadlet unit
+  become: true
+  ansible.builtin.template:
+    src: "{{ omni_configs_dir }}/omni.container.j2"
+    dest: /etc/containers/systemd/omni.container
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart Omni

@@ -1,0 +1,162 @@
+---
+- name: Template steady-state Omni server configuration without initial service account
+  become: true
+  ansible.builtin.template:
+    src: "{{ omni_configs_dir }}/omni-config.yaml.j2"
+    dest: "{{ omni_config_dir }}/config.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    omni_bootstrap_initial_sa: false
+  notify: Restart Omni
+
+- name: Ensure temporary Omni bootstrap directory is absent
+  become: true
+  ansible.builtin.file:
+    path: "{{ omni_data_dir }}/bootstrap"
+    state: absent
+
+- name: Template Proxmox infrastructure provider Podman Quadlet unit
+  become: true
+  ansible.builtin.template:
+    src: "{{ omni_configs_dir }}/omni-infra-provider-proxmox.container.j2"
+    dest: /etc/containers/systemd/omni-infra-provider-proxmox.container
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart Proxmox provider
+
+- name: Template Omni key-rotator JSON configuration
+  become: true
+  ansible.builtin.template:
+    src: "{{ omni_configs_dir }}/key-rotator.json.j2"
+    dest: "{{ omni_config_dir }}/key-rotator.json"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install Omni key-rotator script
+  become: true
+  ansible.builtin.copy:
+    src: "{{ omni_configs_dir }}/omni-key-renew.py"
+    dest: /usr/local/sbin/omni-key-renew
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Install Omni key-rotator systemd units
+  become: true
+  ansible.builtin.copy:
+    src: "{{ omni_configs_dir }}/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - omni-key-renew.service
+    - omni-key-renew.timer
+  notify: Reload systemd daemon
+
+- name: Flush pending systemd reloads and service restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Omni TLS reload path unit
+  become: true
+  ansible.builtin.systemd_service:
+    name: omni-cert-reload.path
+    enabled: true
+    state: started
+
+- name: Ensure Omni service is running
+  become: true
+  ansible.builtin.systemd_service:
+    name: omni.service
+    state: started
+
+- name: Wait for Omni HTTPS API readiness
+  ansible.builtin.uri:
+    url: "https://{{ omni_domain }}/"
+    method: GET
+    status_code: [200]
+    validate_certs: true
+  register: omni_health
+  until: omni_health.status == 200
+  retries: 30
+  delay: 5
+
+- name: Read Omni key-rotator environment file for bootstrap cleanup
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ omni_config_dir }}/key-rotator.env"
+  register: omni_key_rotator_env_slurp
+  no_log: true
+
+- name: Extract Omni key-rotator service account key
+  ansible.builtin.set_fact:
+    omni_key_rotator_cleanup_key: >-
+      {{
+        (omni_key_rotator_env_slurp.content | b64decode).splitlines()
+        | select('match', '^OMNI_SERVICE_ACCOUNT_KEY=')
+        | map('regex_replace', '^OMNI_SERVICE_ACCOUNT_KEY=', '')
+        | first | default('') | trim
+      }}
+  no_log: true
+
+- name: Check whether temporary Omni bootstrap service account still exists
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv:
+      - omnictl
+      - get
+      - ServiceAccountStatuses.omni.sidero.dev
+      - "{{ omni_bootstrap_sa_name }}@serviceaccount.omni.sidero.dev"
+  environment:
+    OMNI_ENDPOINT: "https://{{ omni_domain }}"
+    OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_key_rotator_cleanup_key }}"
+  register: omni_bootstrap_sa_check
+  changed_when: false
+  failed_when: >-
+    omni_bootstrap_sa_check.rc != 0
+    and 'code = NotFound' not in omni_bootstrap_sa_check.stderr
+  no_log: true
+
+- name: Destroy temporary Omni bootstrap service account
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv:
+      - omnictl
+      - serviceaccount
+      - destroy
+      - "{{ omni_bootstrap_sa_name }}"
+  environment:
+    OMNI_ENDPOINT: "https://{{ omni_domain }}"
+    OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_key_rotator_cleanup_key }}"
+  when: omni_bootstrap_sa_check.rc == 0
+  changed_when: true
+  no_log: true
+
+- name: Ensure Proxmox infrastructure provider service is running
+  become: true
+  ansible.builtin.systemd_service:
+    name: omni-infra-provider-proxmox.service
+    state: started
+
+- name: Enable and start Omni key-rotator timer
+  become: true
+  ansible.builtin.systemd_service:
+    name: omni-key-renew.timer
+    enabled: true
+    state: started
+
+- name: Synchronize and check Omni managed service account keys
+  become: true
+  ansible.builtin.command:
+    argv:
+      - /usr/local/sbin/omni-key-renew
+  register: omni_key_renew_run
+  changed_when: omni_key_renew_run.rc == 0 and (omni_key_renew_run.stdout | from_json).changed | bool
