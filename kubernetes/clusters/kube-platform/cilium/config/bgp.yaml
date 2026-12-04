@@ -1,3 +1,4 @@
+---
 apiVersion: cilium.io/v2
 kind: CiliumLoadBalancerIPPool
 metadata:
@@ -7,11 +8,30 @@ spec:
     - cidr: 10.16.16.0/26
     - cidr: fd0d:5283:9200:ca00::/120
   allowFirstLastIPs: "No"
+  serviceSelector:
+    matchExpressions:
+      - key: network.homelab/pool
+        operator: NotIn
+        values:
+          - hcp-controller
+---
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: kube-hcp-pool
+spec:
+  blocks:
+    - cidr: 10.16.16.128/26
+    - cidr: fd0d:5283:9200:ca01::/120
+  allowFirstLastIPs: "No"
+  serviceSelector:
+    matchLabels:
+      network.homelab/pool: hcp-controller
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPAdvertisement
 metadata:
-  name: kube-platform-lb-advert
+  name: kube-platform-lb-advertisement
   labels:
     bgp: kube-platform-lb
 spec:
@@ -22,10 +42,26 @@ spec:
           - LoadBalancerIP
       selector:
         matchExpressions:
-          - key: somekey
+          - key: network.homelab/pool
             operator: NotIn
             values:
-              - never-used-value
+              - hcp-controller
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: kube-hcp-advertisement
+  labels:
+    bgp: kube-hcp
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchLabels:
+          network.homelab/pool: hcp-controller
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
@@ -66,6 +102,44 @@ spec:
           bgp: kube-platform-lb
 ---
 apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: opnsense-hcp-ipv4
+spec:
+  timers:
+    connectRetryTimeSeconds: 15
+    holdTimeSeconds: 90
+    keepAliveTimeSeconds: 30
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 120
+  families:
+    - afi: ipv4
+      safi: unicast
+      advertisements:
+        matchLabels:
+          bgp: kube-hcp
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: opnsense-hcp-ipv6
+spec:
+  timers:
+    connectRetryTimeSeconds: 15
+    holdTimeSeconds: 90
+    keepAliveTimeSeconds: 30
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 120
+  families:
+    - afi: ipv6
+      safi: unicast
+      advertisements:
+        matchLabels:
+          bgp: kube-hcp
+---
+apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
 metadata:
   name: kube-platform-bgp
@@ -88,3 +162,27 @@ spec:
           peerAddress: fd0d:5283:9200:c101::1
           peerConfigRef:
             name: opnsense-ipv6
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: kube-hcp-bgp
+spec:
+  nodeSelector:
+    matchLabels:
+      network.homelab/hcp-bgp-speaker: "true"
+  bgpInstances:
+    - name: kube-platform
+      localASN: 64865
+      localPort: 179
+      peers:
+        - name: opnsense-hcp-ipv4
+          peerASN: 64864
+          peerAddress: 10.0.23.1
+          peerConfigRef:
+            name: opnsense-hcp-ipv4
+        - name: opnsense-hcp-ipv6
+          peerASN: 64864
+          peerAddress: fd0d:5283:9200:c101::1
+          peerConfigRef:
+            name: opnsense-hcp-ipv6

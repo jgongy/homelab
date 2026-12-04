@@ -193,3 +193,143 @@ resource "opnsense_firewall_filter" "wireguard_to_kube_platform_lb_pool" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "wireguard_to_kube_tenant" {
+  enabled     = true
+  sequence    = 251
+  description = "WireGuard Network to Tenant VPC Transit Network."
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.interfaces.kube_tenant
+    }
+  }
+}
+
+moved {
+  from = opnsense_firewall_filter.wireguard_to_kube_tenant_controller_pool
+  to   = opnsense_firewall_filter.wireguard_to_kube_hcp_pool
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_kube_hcp_pool" {
+  enabled     = true
+  sequence    = 252
+  description = "WireGuard Network to Hosted Control Plane LoadBalancer VIP Pool."
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.aliases.kube_hcp_pool
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_kube_tenant_vip_pool" {
+  enabled     = true
+  sequence    = 253
+  description = "WireGuard Network to Tenant VPC LoadBalancer VIP Pool."
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.aliases.kube_tenant_vip_pool
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_haproxy" {
+  enabled     = true
+  sequence    = 254
+  description = "WireGuard Network to HAProxy Network."
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.interfaces.haproxy
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_haproxy_anycast" {
+  enabled     = true
+  sequence    = 255
+  description = "WireGuard Network to Anycast HAProxy VIPs."
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      net = var.aliases.haproxy_anycast
+    }
+  }
+}

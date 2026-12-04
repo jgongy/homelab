@@ -132,7 +132,7 @@ spec:
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-tenant-00
+  id: kube-platform-hosted-control-plane-00
 spec:
   autoprovision:
     providerid: proxmox
@@ -160,12 +160,12 @@ spec:
         - kube-platform
         - talos
         - worker
-        - tenant-controller
+        - hcp-controller
 ---
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-tenant-01
+  id: kube-platform-hosted-control-plane-01
 spec:
   autoprovision:
     providerid: proxmox
@@ -193,4 +193,82 @@ spec:
         - kube-platform
         - talos
         - worker
-        - tenant-controller
+        - hcp-controller
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-platform-gateway-00
+spec:
+  autoprovision:
+    providerid: proxmox
+    providerdata: |
+      node: hp-prodesk-600-1
+      cores: 2
+      sockets: 1
+      memory: 2048
+      disk_size: 24
+      storage_selector: 'name == "local-zfs"'
+      network_bridge: vmbr0
+      vlan: 23
+      network_firewall: false
+      additional_nics:
+        - bridge: vmbr0
+          vlan: 40
+          firewall: false
+        - bridge: vpctrunk
+          firewall: false
+      disk_ssd: true
+      disk_discard: true
+      disk_iothread: true
+      disk_cache: none
+      disk_aio: io_uring
+      cpu_type: x86-64-v2-AES
+      machine_type: q35
+      bios: ovmf
+      balloon: false
+      pool: kubernetes
+      tags:
+        - kube-platform
+        - talos
+        - worker
+        - vpc-gateway
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-platform-gateway-01
+spec:
+  autoprovision:
+    providerid: proxmox
+    providerdata: |
+      node: hp-prodesk-600-2
+      cores: 2
+      sockets: 1
+      memory: 2048
+      disk_size: 24
+      storage_selector: 'name == "local-zfs"'
+      network_bridge: vmbr0
+      vlan: 23
+      network_firewall: false
+      additional_nics:
+        - bridge: vmbr0
+          vlan: 40
+          firewall: false
+        - bridge: vpctrunk
+          firewall: false
+      disk_ssd: true
+      disk_discard: true
+      disk_iothread: true
+      disk_cache: none
+      disk_aio: io_uring
+      cpu_type: x86-64-v2-AES
+      machine_type: q35
+      bios: ovmf
+      balloon: false
+      pool: kubernetes
+      tags:
+        - kube-platform
+        - talos
+        - worker
+        - vpc-gateway

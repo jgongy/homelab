@@ -210,7 +210,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet"
+    ip_protocol = "inet46"
     protocol    = "TCP"
     log         = false
 
@@ -219,7 +219,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
     }
 
     destination = {
-      net  = var.aliases.haproxy
+      net  = "${var.aliases.haproxy},${var.aliases.haproxy_anycast}"
       port = "443"
     }
   }

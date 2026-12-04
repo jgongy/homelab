@@ -16,6 +16,7 @@ spec:
     - name: platform-gateway
     - name: platform-technitium
     - name: platform-external-dns
+    - name: platform-kamaji
   interval: 10m
   retryInterval: 1m
   timeout: 5m

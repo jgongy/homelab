@@ -47,7 +47,7 @@ resource "opnsense_firewall_filter" "dns_to_haproxy" {
     }
 
     destination = {
-      net = var.aliases.haproxy
+      net = "${var.aliases.haproxy},${var.aliases.haproxy_anycast}"
     }
   }
 }

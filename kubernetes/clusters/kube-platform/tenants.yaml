@@ -1,0 +1,38 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-internal
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-vpc-gateway
+    - name: platform-kamaji
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/tenants/internal
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-dmz
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-vpc-gateway
+    - name: platform-kamaji
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/tenants/dmz
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

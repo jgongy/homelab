@@ -1,0 +1,32 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vpc-internal-gateway
+  namespace: flux-system
+spec:
+  interval: 15m
+  releaseName: vpc-internal-gateway
+  targetNamespace: vpc-gateways
+  storageNamespace: vpc-gateways
+  chart:
+    spec:
+      chart: ./kubernetes/platform/vpc-gateway/chart
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+      interval: 10m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: vpc-gateway-platform-values
+    - kind: ConfigMap
+      name: vpc-internal-gateway-values
+      valuesKey: vpc-gateway-values.yaml

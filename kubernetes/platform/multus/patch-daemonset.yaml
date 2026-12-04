@@ -1,0 +1,48 @@
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kube-multus-ds
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      nodeSelector:
+        network.homelab/vpc-gateway: "true"
+      initContainers:
+        - name: install-cni-plugins
+          image: ghcr.io/k8snetworkplumbingwg/plugins:v1.6.2-update.1
+          command:
+            - /bin/cp
+            - --remove-destination
+            - /usr/src/cni/bin/macvlan
+            - /usr/src/cni/bin/vlan
+            - /usr/src/cni/bin/static
+            - /host/opt/cni/bin/
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "15Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+          securityContext:
+            privileged: true
+          terminationMessagePolicy: FallbackToLogsOnError
+          volumeMounts:
+            - name: cnibin
+              mountPath: /host/opt/cni/bin
+              mountPropagation: Bidirectional
+      containers:
+        - name: kube-multus
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "256Mi"
+      volumes:
+        - name: multus-conf-dir
+          hostPath:
+            path: /var/lib/cni/multus/net.d

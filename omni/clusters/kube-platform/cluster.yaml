@@ -205,15 +205,15 @@ patches:
                   metric: 2048
 ---
 kind: Workers
-name: tenant-00
+name: hosted-control-plane-00
 systemExtensions:
   - siderolabs/qemu-guest-agent
   - siderolabs/gvisor
 machineClass:
-  name: kube-platform-tenant-00
+  name: kube-platform-hosted-control-plane-00
   size: 1
 patches:
-  - name: tenant-00-kube-node
+  - name: hosted-control-plane-00-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
@@ -222,16 +222,16 @@ patches:
           - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
-        network.homelab/tenant-bgp-speaker: "true"
-        role.homelab/pool: "tenant-controller"
+        network.homelab/hcp-bgp-speaker: "true"
+        role.homelab/pool: "hcp-controller"
       taints:
-        role.homelab/pool: "tenant-controller:NoSchedule"
-  - name: tenant-00-sysctls
+        role.homelab/pool: "hcp-controller:NoSchedule"
+  - name: hosted-control-plane-00-sysctls
     inline:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-  - name: tenant-00-network
+  - name: hosted-control-plane-00-network
     inline:
       machine:
         network:
@@ -250,15 +250,15 @@ patches:
                   metric: 2048
 ---
 kind: Workers
-name: tenant-01
+name: hosted-control-plane-01
 systemExtensions:
   - siderolabs/qemu-guest-agent
   - siderolabs/gvisor
 machineClass:
-  name: kube-platform-tenant-01
+  name: kube-platform-hosted-control-plane-01
   size: 1
 patches:
-  - name: tenant-01-kube-node
+  - name: hosted-control-plane-01-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
@@ -267,16 +267,16 @@ patches:
           - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
-        network.homelab/tenant-bgp-speaker: "true"
-        role.homelab/pool: "tenant-controller"
+        network.homelab/hcp-bgp-speaker: "true"
+        role.homelab/pool: "hcp-controller"
       taints:
-        role.homelab/pool: "tenant-controller:NoSchedule"
-  - name: tenant-01-sysctls
+        role.homelab/pool: "hcp-controller:NoSchedule"
+  - name: hosted-control-plane-01-sysctls
     inline:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-  - name: tenant-01-network
+  - name: hosted-control-plane-01-network
     inline:
       machine:
         network:
@@ -293,3 +293,121 @@ patches:
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
+---
+kind: Workers
+name: gateway-00
+machineClass:
+  name: kube-platform-gateway-00
+  size: 1
+patches:
+  - name: gateway-00-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.23.0/24
+          - fd0d:5283:9200:c101::/64
+      labels:
+        network.homelab/vpc-gateway: "true"
+        role.homelab/pool: "vpc-gateway"
+      taints:
+        role.homelab/pool: "vpc-gateway:NoSchedule"
+  - name: gateway-00-kubelet
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeletConfig
+      config:
+        allowedUnsafeSysctls:
+          - net.ipv4.ip_forward
+          - net.ipv6.conf.all.forwarding
+          - net.ipv6.conf.all.accept_ra
+          - net.ipv6.conf.default.accept_ra
+  - name: gateway-00-sysctls
+    inline:
+      machine:
+        sysctls:
+          net.ipv6.conf.eth1.accept_ra: "0"
+          net.ipv6.conf.eth1.autoconf: "0"
+          net.ipv6.conf.eth2.accept_ra: "0"
+          net.ipv6.conf.eth2.autoconf: "0"
+  - name: gateway-00-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - interface: eth0
+              dhcp: false
+              addresses:
+                - 10.0.23.31/24
+                - fd0d:5283:9200:c101::31/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.23.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c101::1"
+                  metric: 2048
+            - interface: eth1
+              dhcp: false
+            - interface: eth2
+              dhcp: false
+              mtu: 1446
+---
+kind: Workers
+name: gateway-01
+machineClass:
+  name: kube-platform-gateway-01
+  size: 1
+patches:
+  - name: gateway-01-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - 10.0.23.0/24
+          - fd0d:5283:9200:c101::/64
+      labels:
+        network.homelab/vpc-gateway: "true"
+        role.homelab/pool: "vpc-gateway"
+      taints:
+        role.homelab/pool: "vpc-gateway:NoSchedule"
+  - name: gateway-01-kubelet
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeletConfig
+      config:
+        allowedUnsafeSysctls:
+          - net.ipv4.ip_forward
+          - net.ipv6.conf.all.forwarding
+          - net.ipv6.conf.all.accept_ra
+          - net.ipv6.conf.default.accept_ra
+  - name: gateway-01-sysctls
+    inline:
+      machine:
+        sysctls:
+          net.ipv6.conf.eth1.accept_ra: "0"
+          net.ipv6.conf.eth1.autoconf: "0"
+          net.ipv6.conf.eth2.accept_ra: "0"
+          net.ipv6.conf.eth2.autoconf: "0"
+  - name: gateway-01-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - interface: eth0
+              dhcp: false
+              addresses:
+                - 10.0.23.32/24
+                - fd0d:5283:9200:c101::32/64
+              routes:
+                - network: 0.0.0.0/0
+                  gateway: 10.0.23.1
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:c101::1"
+                  metric: 2048
+            - interface: eth1
+              dhcp: false
+            - interface: eth2
+              dhcp: false
+              mtu: 1446

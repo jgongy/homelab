@@ -11,6 +11,8 @@ module "rules" {
 
   aliases = {
     haproxy               = opnsense_firewall_alias.haproxy.name
+    haproxy_anycast       = opnsense_firewall_alias.haproxy_anycast.name
+    certmate              = opnsense_firewall_alias.certmate.name
     technitium            = opnsense_firewall_alias.technitium.name
     dns_anycast           = opnsense_firewall_alias.dns_anycast.name
     kube_platform_dns     = opnsense_firewall_alias.kube_platform_dns.name
@@ -21,6 +23,9 @@ module "rules" {
     ruckus_aps            = opnsense_firewall_alias.ruckus_aps.name
     omni                  = opnsense_firewall_alias.omni.name
     kube_platform_lb_pool = opnsense_firewall_alias.kube_platform_lb_pool.name
+    kube_hcp_pool         = opnsense_firewall_alias.kube_hcp_pool.name
+    kube_tenant_vip_pool  = opnsense_firewall_alias.kube_tenant_vip_pool.name
+    kube_tenant_vpc_ula   = opnsense_firewall_alias.kube_tenant_vpc_ula.name
     ipv6_ula              = opnsense_firewall_alias.ipv6_ula.name
   }
 }

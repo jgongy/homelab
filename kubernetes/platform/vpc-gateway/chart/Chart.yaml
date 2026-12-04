@@ -1,0 +1,6 @@
+apiVersion: v2
+name: vpc-gateway
+description: Active/active HA containerized VPC gateway for a single tenant VPC.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

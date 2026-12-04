@@ -1,0 +1,12 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - vpc-gateway.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: vpc-internal-gateway-values
+    namespace: flux-system
+    files:
+      - vpc-gateway-values.yaml

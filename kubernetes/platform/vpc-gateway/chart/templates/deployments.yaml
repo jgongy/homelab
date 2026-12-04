@@ -1,0 +1,208 @@
+{{- if .Values.vpc.name }}
+{{- range $idx := list 0 1 }}
+{{- $ctx := dict "root" $ "index" $idx }}
+{{- $vpc := $.Values.vpc }}
+{{- $instanceName := printf "%s-%d" $vpc.name $idx }}
+{{- $transitOctet := add (int $vpc.transitBaseOctet) $idx }}
+{{- $transitV4 := printf "%s.%d" $.Values.transit.ipv4SubnetPrefix $transitOctet }}
+{{- $transitV6 := printf "%s::%d" $.Values.transit.ipv6Prefix $transitOctet }}
+{{- $lanOctet := add 11 $idx }}
+{{- $lanV4 := printf "10.100.0.%d" $lanOctet }}
+{{- $lanV6 := printf "%s::%d" $vpc.ipv6Base $lanOctet }}
+{{- $nets := list
+  (dict "name" "transit-vlan40" "ips" (list (printf "%s/24" $transitV4) (printf "%s/64" $transitV6)) "default-route" (list $.Values.transit.ipv4Gateway $.Values.transit.ipv6Gateway))
+  (dict "name" (printf "%s-lan" $vpc.name) "ips" (list (printf "%s/24" $lanV4) (printf "%s/64" $lanV6)))
+}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $instanceName }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: vpc-gateway
+    app.kubernetes.io/instance: {{ $instanceName }}
+    vpc.homelab/name: {{ $vpc.name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vpc-gateway
+      app.kubernetes.io/instance: {{ $instanceName }}
+      vpc.homelab/name: {{ $vpc.name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vpc-gateway
+        app.kubernetes.io/instance: {{ $instanceName }}
+        vpc.homelab/name: {{ $vpc.name }}
+      annotations:
+        k8s.v1.cni.cncf.io/networks: {{ $nets | toJson | quote }}
+        checksum/frr: {{ include "vpc-gateway.frrData" $ctx | sha256sum }}
+        checksum/config: {{ include "vpc-gateway.configData" $ctx | sha256sum }}
+        checksum/firewall: {{ include "vpc-gateway.firewallData" $ctx | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        role.homelab/pool: vpc-gateway
+      tolerations:
+        - key: role.homelab/pool
+          operator: Equal
+          value: vpc-gateway
+          effect: NoSchedule
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  vpc.homelab/name: {{ $vpc.name }}
+              topologyKey: kubernetes.kubernetes.io/hostname
+      securityContext:
+        sysctls:
+          - name: net.ipv4.ip_forward
+            value: "1"
+          - name: net.ipv6.conf.all.forwarding
+            value: "1"
+          - name: net.ipv6.conf.all.accept_ra
+            value: "0"
+          - name: net.ipv6.conf.default.accept_ra
+            value: "0"
+      initContainers:
+        - name: firewall-init
+          image: {{ $.Values.images.iptables }}
+          command:
+            - /bin/sh
+            - -ec
+            - iptables-nft-restore < /etc/vpc-firewall/iptables.rules && ip6tables-nft-restore < /etc/vpc-firewall/ip6tables.rules
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+          volumeMounts:
+            - name: firewall
+              mountPath: /etc/vpc-firewall
+              readOnly: true
+      containers:
+        - name: frr
+          image: {{ $.Values.images.frr }}
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+                - NET_BIND_SERVICE
+                - SYS_ADMIN
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "vtysh -c 'show bgp summary' && vtysh -c 'show bfd peers'"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "vtysh -c 'show bgp summary' && vtysh -c 'show bfd peers'"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: frr
+              mountPath: /etc/frr
+              readOnly: true
+        - name: keepalived
+          image: {{ $.Values.images.keepalived }}
+          command:
+            - /usr/sbin/keepalived
+            - --dont-fork
+            - --log-console
+            - --no-syslog
+            - --use-file=/etc/vpc-config/keepalived.conf
+            - --pid=/tmp/keepalived.pid
+            - --vrrp_pid=/tmp/vrrp.pid
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+                - NET_BROADCAST
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "kill -0 $(cat /tmp/keepalived.pid)"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vpc-config
+              readOnly: true
+        - name: kea-dhcp4
+          image: {{ $.Values.images.keaDhcp4 }}
+          command: ["/usr/sbin/kea-dhcp4", "-c", "/etc/vpc-config/kea-dhcp4.conf"]
+          env:
+            - name: KEA_PIDFILE_DIR
+              value: /var/run/kea
+            - name: KEA_LOCKFILE_DIR
+              value: /var/run/kea
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+                - NET_BIND_SERVICE
+          livenessProbe:
+            exec:
+              command: ["pidof", "kea-dhcp4"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vpc-config
+              readOnly: true
+            - name: kea-lib
+              mountPath: /var/lib/kea
+            - name: kea-run
+              mountPath: /var/run/kea
+      volumes:
+        - name: frr
+          configMap:
+            name: {{ $instanceName }}-frr
+        - name: config
+          configMap:
+            name: {{ $instanceName }}-config
+        - name: firewall
+          configMap:
+            name: {{ $instanceName }}-firewall
+        - name: kea-lib
+          emptyDir: {}
+        - name: kea-run
+          emptyDir: {}
+{{- end }}
+{{- end }}

@@ -107,3 +107,30 @@ resource "opnsense_firewall_filter" "software_haproxy_to_proxied" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "software_to_haproxy" {
+  enabled     = true
+  sequence    = 697
+  description = "Software Network to HAProxy."
+
+  interface = {
+    interface = [var.interfaces.software]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.software
+    }
+
+    destination = {
+      net = "${var.aliases.haproxy},${var.aliases.haproxy_anycast}"
+    }
+  }
+}

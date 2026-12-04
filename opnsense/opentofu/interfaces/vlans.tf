@@ -72,6 +72,14 @@ resource "opnsense_interfaces_vlan" "dns" {
   description = "vlan0.53, DNS Network"
 }
 
+resource "opnsense_interfaces_vlan" "haproxy" {
+  parent      = "vtnet0"
+  tag         = 80
+  priority    = 0
+  device      = "vlan0.80"
+  description = "vlan0.80, HAProxy Network"
+}
+
 resource "opnsense_interfaces_vlan" "management" {
   parent      = "vtnet0"
   tag         = 99

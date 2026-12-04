@@ -1,0 +1,20 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-kamaji
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-cilium-config
+    - name: platform-proxmox-csi
+    - name: platform-cert-manager-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/kamaji
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

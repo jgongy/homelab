@@ -1,7 +1,21 @@
 resource "opnsense_firewall_alias" "haproxy" {
   name    = "HAProxy"
   type    = "host"
-  content = ["10.0.14.2"]
+  content = ["10.0.14.2", "10.0.80.3", "fd0d:5283:9200:8000::3"]
+}
+
+resource "opnsense_firewall_alias" "haproxy_anycast" {
+  name        = "HAProxy_Anycast"
+  type        = "host"
+  content     = ["10.16.0.80", "fd0d:5283:9200:80::80"]
+  description = "Anycast HAProxy VIPs"
+}
+
+resource "opnsense_firewall_alias" "certmate" {
+  name        = "CertMate"
+  type        = "host"
+  content     = ["10.0.14.24"]
+  description = "CertMate Server"
 }
 
 resource "opnsense_firewall_alias" "technitium" {
@@ -107,4 +121,30 @@ resource "opnsense_firewall_alias" "ipv6_ula" {
   type        = "network"
   content     = ["fc00::/7"]
   description = "Private IPv6 Unique Local Address Range"
+}
+
+moved {
+  from = opnsense_firewall_alias.kube_tenant_controller_pool
+  to   = opnsense_firewall_alias.kube_hcp_pool
+}
+
+resource "opnsense_firewall_alias" "kube_hcp_pool" {
+  name        = "Kube_HCP_Pool"
+  type        = "network"
+  content     = ["10.16.16.128/26", "fd0d:5283:9200:ca01::/120"]
+  description = "Hosted Control Plane BGP LoadBalancer VIP Pool."
+}
+
+resource "opnsense_firewall_alias" "kube_tenant_vip_pool" {
+  name        = "Kube_Tenant_VIP_Pool"
+  type        = "network"
+  content     = ["10.16.32.0/20", "fd0d:5283:9200:4101::/64", "fd0d:5283:9200:4102::/64"]
+  description = "Tenant VPC Routed IPv4 LoadBalancer VIP and IPv6 ULA Subnets."
+}
+
+resource "opnsense_firewall_alias" "kube_tenant_vpc_ula" {
+  name        = "Kube_Tenant_VPC_ULA"
+  type        = "network"
+  content     = ["fd0d:5283:9200:4101::/64", "fd0d:5283:9200:4102::/64"]
+  description = "Tenant VPC IPv6 ULA Subnets."
 }
