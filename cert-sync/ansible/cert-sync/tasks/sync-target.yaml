@@ -1,0 +1,117 @@
+---
+- name: "Set up rootless Podman host environment for {{ cert_sync_target_name }}"
+  ansible.builtin.import_tasks:
+    file: ../../../../ansible/vm/podman-rootless.yaml
+  vars:
+    podman_user: "{{ cert_sync_target_user }}"
+    podman_unprivileged_port_start: ""
+
+- name: "Install host runtime packages for {{ cert_sync_target_name }}"
+  become: true
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - openssl
+    state: present
+
+- name: "Ensure cert-sync directories exist for {{ cert_sync_target_name }}"
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "/etc/cert-sync", owner: "root", group: "root", mode: "0755" }
+    - { path: "{{ cert_sync_target_config_dir }}", owner: "root", group: "{{ cert_sync_target_user }}", mode: "0750" }
+    - { path: "/var/lib/cert-sync", owner: "root", group: "root", mode: "0755" }
+    - { path: "{{ cert_sync_target_tls_dir }}", owner: "{{ cert_sync_target_user }}", group: "{{ cert_sync_target_user }}", mode: "0750" }
+    - { path: "{{ podman_user_home }}/.config/systemd", owner: "{{ cert_sync_target_user }}", group: "{{ cert_sync_target_user }}", mode: "0700" }
+    - { path: "{{ podman_user_home }}/.config/systemd/user", owner: "{{ cert_sync_target_user }}", group: "{{ cert_sync_target_user }}", mode: "0700" }
+
+- name: "Write API curl configuration for {{ cert_sync_target_name }}"
+  become: true
+  ansible.builtin.copy:
+    dest: "{{ cert_sync_target_config_dir }}/curl.conf"
+    owner: "{{ cert_sync_target_user }}"
+    group: "{{ cert_sync_target_user }}"
+    mode: "0600"
+    content: "{{ cert_sync_target_curl_conf }}"
+  no_log: true
+
+- name: "Deploy containerized OpenBao Agent for {{ cert_sync_target_name }}"
+  ansible.builtin.import_role:
+    name: openbao_agent
+  vars:
+    openbao_agent_user: "{{ cert_sync_target_user }}"
+    openbao_agent_group: "{{ cert_sync_target_user }}"
+    openbao_agent_state_dir: "{{ cert_sync_target_bao_state_dir }}"
+    openbao_agent_approle_secrets_file: "{{ cert_sync_openbao_approle_secrets_file }}"
+    openbao_agent_pki_role: "{{ cert_sync_target_pki_role }}"
+    openbao_agent_auth_role: "{{ cert_sync_target_auth_role }}"
+    openbao_agent_common_name: "{{ cert_sync_target_common_name }}"
+    openbao_agent_volumes:
+      - "{{ cert_sync_target_tls_dir }}:{{ cert_sync_target_tls_dir }}:rw"
+    openbao_agent_verify_files:
+      - "{{ cert_sync_target_tls_dir }}/payload.json"
+      - "{{ cert_sync_target_tls_dir }}/fullchain.pem"
+
+- name: "Install TLS sync systemd path unit for {{ cert_sync_target_name }}"
+  become: true
+  ansible.builtin.copy:
+    src: "{{ cert_sync_configs_dir }}/{{ cert_sync_target_unit_prefix }}-cert-sync.path"
+    dest: "{{ podman_user_home }}/.config/systemd/user/{{ cert_sync_target_unit_prefix }}-cert-sync.path"
+    owner: "{{ cert_sync_target_user }}"
+    group: "{{ cert_sync_target_user }}"
+    mode: "0644"
+  register: cert_sync_path_unit
+
+- name: "Install TLS sync systemd service unit for {{ cert_sync_target_name }}"
+  become: true
+  ansible.builtin.template:
+    src: "{{ cert_sync_configs_dir }}/{{ cert_sync_target_unit_prefix }}-cert-sync.service.j2"
+    dest: "{{ podman_user_home }}/.config/systemd/user/{{ cert_sync_target_unit_prefix }}-cert-sync.service"
+    owner: "{{ cert_sync_target_user }}"
+    group: "{{ cert_sync_target_user }}"
+    mode: "0644"
+  register: cert_sync_service_unit
+
+- name: "Reload user systemd when TLS sync units changed for {{ cert_sync_target_name }}"
+  become: true
+  become_user: "{{ cert_sync_target_user }}"
+  environment: "{{ podman_user_env }}"
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true
+  when: cert_sync_path_unit.changed or cert_sync_service_unit.changed
+
+- name: "Ensure TLS sync path unit is enabled and active for {{ cert_sync_target_name }}"
+  become: true
+  become_user: "{{ cert_sync_target_user }}"
+  environment: "{{ podman_user_env }}"
+  ansible.builtin.systemd_service:
+    name: "{{ cert_sync_target_unit_prefix }}-cert-sync.path"
+    scope: user
+    enabled: true
+    state: "{{ 'restarted' if (cert_sync_path_unit.changed or cert_sync_service_unit.changed) else 'started' }}"
+
+- name: "Compute expected leaf SHA-256 fingerprint for {{ cert_sync_target_name }}"
+  become: true
+  become_user: "{{ cert_sync_target_user }}"
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -in
+      - "{{ cert_sync_target_tls_dir }}/fullchain.pem"
+      - -noout
+      - -fingerprint
+      - -sha256
+  register: cert_sync_target_fp_cmd
+  changed_when: false
+
+- name: "Extract uppercase expected SHA-256 fingerprint for {{ cert_sync_target_name }}"
+  ansible.builtin.set_fact:
+    cert_sync_target_expected_fp: "{{ cert_sync_target_fp_cmd.stdout.split('=', 1)[1] | trim | upper }}"
