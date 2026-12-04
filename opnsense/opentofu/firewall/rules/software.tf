@@ -81,33 +81,6 @@ resource "opnsense_firewall_filter" "software_to_gateway" {
   }
 }
 
-resource "opnsense_firewall_filter" "software_haproxy_to_proxied" {
-  enabled     = true
-  sequence    = 696
-  description = "HAProxy to Proxied Services"
-
-  interface = {
-    interface = [var.interfaces.software]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.aliases.haproxy
-    }
-
-    destination = {
-      net = "${var.aliases.openbao},${var.aliases.proxmox},${var.aliases.technitium}"
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "software_to_haproxy" {
   enabled     = true
   sequence    = 697

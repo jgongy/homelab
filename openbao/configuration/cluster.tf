@@ -592,7 +592,6 @@ resource "vault_policy" "pki_mtls_renew_omni_key_rotator" {
 
 locals {
   haproxy_bound_cidrs = [
-    "10.0.14.2/32",
     "10.0.80.2/32",
     "10.0.80.3/32",
     "fd0d:5283:9200:8000::2/128",

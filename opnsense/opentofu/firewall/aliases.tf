@@ -1,7 +1,7 @@
 resource "opnsense_firewall_alias" "haproxy" {
   name    = "HAProxy"
   type    = "host"
-  content = ["10.0.14.2", "10.0.80.2", "10.0.80.3", "fd0d:5283:9200:8000::2", "fd0d:5283:9200:8000::3"]
+  content = ["10.0.80.2", "10.0.80.3", "fd0d:5283:9200:8000::2", "fd0d:5283:9200:8000::3"]
 }
 
 resource "opnsense_firewall_alias" "haproxy_anycast" {
