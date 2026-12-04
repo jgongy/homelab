@@ -38,10 +38,12 @@ locals {
   haproxy_anycast_bgp_asn = 64880
 
   haproxy_anycast_ipv4_peers = {
+    haproxy_00 = { ip = "10.0.80.2", description = "haproxy-00 HAProxy Anycast IPv4." }
     haproxy_01 = { ip = "10.0.80.3", description = "haproxy-01 HAProxy Anycast IPv4." }
   }
 
   haproxy_anycast_ipv6_peers = {
+    haproxy_00 = { ip = "fd0d:5283:9200:8000::2", description = "haproxy-00 HAProxy Anycast IPv6." }
     haproxy_01 = { ip = "fd0d:5283:9200:8000::3", description = "haproxy-01 HAProxy Anycast IPv6." }
   }
 
