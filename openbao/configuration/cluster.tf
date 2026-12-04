@@ -591,6 +591,14 @@ resource "vault_policy" "pki_mtls_renew_omni_key_rotator" {
 }
 
 locals {
+  haproxy_bound_cidrs = [
+    "10.0.14.2/32",
+    "10.0.80.2/32",
+    "10.0.80.3/32",
+    "fd0d:5283:9200:8000::2/128",
+    "fd0d:5283:9200:8000::3/128",
+  ]
+
   omni_sa_approle_consumers = toset([
     "ansible",
   ])
@@ -612,7 +620,7 @@ resource "vault_cert_auth_backend_role" "certmate_cert_writer" {
   name                  = "certmate-cert-writer"
   certificate           = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
   allowed_common_names  = ["node-00.certmate.internal.jackie.gg"]
-  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
   token_policies        = [vault_policy.certmate_storage.name, vault_policy.pki_mtls_renew_certmate.name]
   token_ttl             = 43200
   token_max_ttl         = 4147200
@@ -630,7 +638,7 @@ resource "vault_cert_auth_backend_role" "openbao_cluster_cert_reader" {
     "node-01.openbao.internal.jackie.gg",
     "node-02.openbao.internal.jackie.gg",
   ]
-  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
   token_policies        = [vault_policy.cert_reader_openbao_cluster.name, vault_policy.pki_mtls_renew_openbao_cluster.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
@@ -644,7 +652,7 @@ resource "vault_cert_auth_backend_role" "openbao_operator_cert_reader" {
   name                  = "openbao-operator-cert-reader"
   certificate           = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
   allowed_common_names  = ["node-00.operator.openbao.internal.jackie.gg"]
-  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
   token_policies        = [vault_policy.cert_reader_openbao_operator.name, vault_policy.pki_mtls_renew_openbao_operator.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
@@ -660,7 +668,7 @@ resource "vault_cert_auth_backend_role" "proxmox_cert_reader" {
   allowed_common_names = [
     "proxmox.cert-sync.openbao.internal.jackie.gg",
   ]
-  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
   token_policies        = [vault_policy.cert_reader_proxmox.name, vault_policy.pki_mtls_renew_proxmox.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
@@ -677,7 +685,7 @@ resource "vault_cert_auth_backend_role" "technitium_cert_reader" {
     "technitium-00.dns.internal.jackie.gg",
     "technitium-01.dns.internal.jackie.gg",
   ]
-  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
   token_policies        = [vault_policy.cert_reader_technitium.name, vault_policy.pki_mtls_renew_technitium.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
@@ -693,7 +701,7 @@ resource "vault_cert_auth_backend_role" "opnsense_cert_reader" {
   allowed_common_names = [
     "opnsense.cert-sync.openbao.internal.jackie.gg",
   ]
-  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
   token_policies        = [vault_policy.cert_reader_opnsense.name, vault_policy.pki_mtls_renew_opnsense.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
@@ -709,7 +717,7 @@ resource "vault_cert_auth_backend_role" "omni_cert_reader" {
   allowed_common_names = [
     "omni.talos.internal.jackie.gg",
   ]
-  token_bound_cidrs     = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
   token_policies        = [vault_policy.cert_reader_omni.name, vault_policy.pki_mtls_renew_omni.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
@@ -725,7 +733,7 @@ resource "vault_cert_auth_backend_role" "omni_key_rotator" {
   allowed_common_names = [
     "key-rotator.omni.talos.internal.jackie.gg",
   ]
-  token_bound_cidrs = ["10.0.14.2/32"]
+  token_bound_cidrs = local.haproxy_bound_cidrs
   token_policies = [
     vault_policy.omni_sa_writer.name,
     vault_policy.pki_mtls_renew_omni_key_rotator.name,
@@ -744,7 +752,7 @@ resource "vault_approle_auth_backend_role" "omni_sa" {
   token_policies        = [vault_policy.omni_sa_reader[each.key].name]
   token_ttl             = 300
   token_max_ttl         = 900
-  token_bound_cidrs     = ["10.0.14.2/32"]
-  secret_id_bound_cidrs = ["10.0.14.2/32"]
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
   secret_id_ttl         = 0
 }

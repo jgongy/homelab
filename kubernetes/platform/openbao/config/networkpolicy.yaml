@@ -61,6 +61,8 @@ spec:
               protocol: TCP
     - toCIDR:
         - 10.0.14.2/32
+        - 10.16.0.80/32
+        - fd0d:5283:9200:80::80/128
       toPorts:
         - ports:
             - port: "443"
@@ -120,6 +122,8 @@ spec:
               protocol: TCP
     - toCIDR:
         - 10.0.14.2/32
+        - 10.16.0.80/32
+        - fd0d:5283:9200:80::80/128
       toPorts:
         - ports:
             - port: "443"
