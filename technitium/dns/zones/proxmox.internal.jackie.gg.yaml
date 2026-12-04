@@ -3,20 +3,32 @@
 : type: ALIAS
   value: haproxy.internal.jackie.gg.
 beelink-eq14-1:
-  type: A
-  value: 10.0.1.201
+  - type: A
+    value: 10.0.1.201
+  - type: AAAA
+    value: fd0d:5283:9200:1000::201
 beelink-eq14-2:
-  type: A
-  value: 10.0.1.202
+  - type: A
+    value: 10.0.1.202
+  - type: AAAA
+    value: fd0d:5283:9200:1000::202
 hp-envy:
-  type: A
-  value: 10.0.1.206
+  - type: A
+    value: 10.0.1.206
+  - type: AAAA
+    value: fd0d:5283:9200:1000::206
 hp-prodesk-600-1:
-  type: A
-  value: 10.0.1.203
+  - type: A
+    value: 10.0.1.203
+  - type: AAAA
+    value: fd0d:5283:9200:1000::203
 hp-prodesk-600-2:
-  type: A
-  value: 10.0.1.204
+  - type: A
+    value: 10.0.1.204
+  - type: AAAA
+    value: fd0d:5283:9200:1000::204
 hp-prodesk-600-3:
-  type: A
-  value: 10.0.1.205
+  - type: A
+    value: 10.0.1.205
+  - type: AAAA
+    value: fd0d:5283:9200:1000::205
