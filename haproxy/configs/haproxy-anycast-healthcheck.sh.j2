@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -u
+
+INTERVAL="{{ haproxy_anycast_healthcheck_interval }}"
+FAIL_THRESHOLD="{{ haproxy_anycast_healthcheck_fail_threshold }}"
+PASS_THRESHOLD="{{ haproxy_anycast_healthcheck_pass_threshold }}"
+LOCAL_ASN="{{ haproxy_anycast_local_asn }}"
+ANYCAST_V4="{{ haproxy_anycast_ipv4 }}"
+ANYCAST_V6="{{ haproxy_anycast_ipv6 }}"
+
+pass_count=0
+fail_count=0
+
+check_http() {
+  local family="$1"
+  local url="$2"
+  local code
+  code="$(curl "${family}" -sS --max-time 2 -o /dev/null -w '%{http_code}' "${url}" 2>/dev/null || true)"
+  [[ "${code}" == "301" ]]
+}
+
+check_tls_port() {
+  local family="$1"
+  local target="$2"
+  nc "${family}" -z -w 1 "${target}" 443 >/dev/null 2>&1
+}
+
+while true; do
+  if check_http -4 "http://127.0.0.1/" \
+    && check_http -6 "http://[::1]/" \
+    && check_tls_port -4 "127.0.0.1" \
+    && check_tls_port -6 "::1"; then
+    fail_count=0
+    if (( pass_count < PASS_THRESHOLD )); then
+      pass_count=$(( pass_count + 1 ))
+    fi
+  else
+    pass_count=0
+    if (( fail_count < FAIL_THRESHOLD )); then
+      fail_count=$(( fail_count + 1 ))
+    fi
+  fi
+
+  running_cfg="$(vtysh -c 'show running-config' 2>/dev/null || true)"
+  has_v4=0
+  has_v6=0
+  [[ "${running_cfg}" == *"network ${ANYCAST_V4}/32"* ]] && has_v4=1
+  [[ "${running_cfg}" == *"network ${ANYCAST_V6}/128"* ]] && has_v6=1
+
+  if (( pass_count >= PASS_THRESHOLD )) && (( has_v4 == 0 || has_v6 == 0 )); then
+    vtysh \
+      -c 'configure terminal' \
+      -c "router bgp ${LOCAL_ASN}" \
+      -c 'address-family ipv4 unicast' \
+      -c "network ${ANYCAST_V4}/32" \
+      -c 'exit-address-family' \
+      -c 'address-family ipv6 unicast' \
+      -c "network ${ANYCAST_V6}/128" \
+      -c 'exit-address-family' >/dev/null 2>&1 || true
+  elif (( fail_count >= FAIL_THRESHOLD )) && (( has_v4 == 1 || has_v6 == 1 )); then
+    vtysh \
+      -c 'configure terminal' \
+      -c "router bgp ${LOCAL_ASN}" \
+      -c 'address-family ipv4 unicast' \
+      -c "no network ${ANYCAST_V4}/32" \
+      -c 'exit-address-family' \
+      -c 'address-family ipv6 unicast' \
+      -c "no network ${ANYCAST_V6}/128" \
+      -c 'exit-address-family' >/dev/null 2>&1 || true
+  fi
+
+  sleep "${INTERVAL}"
+done

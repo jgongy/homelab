@@ -1,3 +1,6 @@
 ---
+- name: Configure Anycast networking and FRR
+  ansible.builtin.import_playbook: anycast.yaml
+
 - name: Install HAProxy
   ansible.builtin.import_playbook: haproxy.yaml

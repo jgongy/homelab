@@ -160,3 +160,172 @@
       ansible.builtin.assert:
         that:
           - haproxy_unknown_sni_probe.rc != 0 or ('BEGIN CERTIFICATE' not in haproxy_unknown_sni_probe.stdout)
+
+    - name: Check that FRR configuration is absent on legacy HAProxy node
+      become: true
+      ansible.builtin.stat:
+        path: /etc/frr/frr.conf
+      register: legacy_frr_conf_stat
+      when: not (haproxy_anycast_enabled | default(false) | bool)
+
+    - name: Assert legacy HAProxy node does not configure FRR Anycast
+      ansible.builtin.assert:
+        that:
+          - not legacy_frr_conf_stat.stat.exists
+      when: not (haproxy_anycast_enabled | default(false) | bool)
+
+    - name: Inspect dummy0 addresses on Anycast HAProxy node
+      ansible.builtin.command:
+        argv:
+          - ip
+          - addr
+          - show
+          - dev
+          - dummy0
+      register: anycast_dummy0_addrs
+      changed_when: false
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Assert dual-stack Anycast VIPs are assigned to dummy0
+      ansible.builtin.assert:
+        that:
+          - (haproxy_anycast_ipv4 ~ '/32') in anycast_dummy0_addrs.stdout
+          - (haproxy_anycast_ipv6 ~ '/128') in anycast_dummy0_addrs.stdout
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Read persistent dummy0 netdev configuration
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/systemd/network/10-dummy0.netdev
+      register: anycast_dummy0_netdev_slurp
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Read persistent dummy0 network configuration
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/systemd/network/10-dummy0.network
+      register: anycast_dummy0_network_slurp
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Assert persistent systemd-networkd dummy0 files match Anycast VIPs
+      vars:
+        netdev_text: "{{ anycast_dummy0_netdev_slurp.content | b64decode }}"
+        network_text: "{{ anycast_dummy0_network_slurp.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'Name=dummy0' in netdev_text"
+          - "'Kind=dummy' in netdev_text"
+          - "'Address=' ~ haproxy_anycast_ipv4 ~ '/32' in network_text"
+          - "'Address=' ~ haproxy_anycast_ipv6 ~ '/128' in network_text"
+          - "'LinkLocalAddressing=no' in network_text"
+          - "'IPv6AcceptRA=no' in network_text"
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Read Anycast nonlocal bind sysctl configuration
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/sysctl.d/99-haproxy-anycast.conf
+      register: anycast_sysctl_slurp
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Assert dual-stack nonlocal bind sysctls are enabled
+      vars:
+        anycast_sysctl_text: "{{ anycast_sysctl_slurp.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - anycast_sysctl_text is search('(?m)^net\.ipv4\.ip_nonlocal_bind\s*=\s*1$')
+          - anycast_sysctl_text is search('(?m)^net\.ipv6\.ip_nonlocal_bind\s*=\s*1$')
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Verify FRR and Anycast healthcheck systemd services are active
+      become: true
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - frr.service
+          - haproxy-anycast-healthcheck.service
+      changed_when: false
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Read rendered FRR configuration on Anycast HAProxy node
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/frr/frr.conf
+      register: anycast_frr_conf_slurp
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Assert FRR BGP and BFD configuration matches Anycast parameters
+      vars:
+        frr_conf_text: "{{ anycast_frr_conf_slurp.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - "'router bgp ' ~ (haproxy_anycast_local_asn | string) in frr_conf_text"
+          - "'remote-as ' ~ (haproxy_anycast_peer_asn | string) in frr_conf_text"
+          - "haproxy_anycast_bgp_peer_v4 in frr_conf_text"
+          - "haproxy_anycast_bgp_peer_v6 in frr_conf_text"
+          - "(haproxy_anycast_ipv4 ~ '/32') in frr_conf_text"
+          - "(haproxy_anycast_ipv6 ~ '/128') in frr_conf_text"
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Verify dual-stack HTTP port 80 issues a 301 redirect on loopback and Anycast VIPs
+      ansible.builtin.uri:
+        url: "{{ item }}"
+        method: GET
+        follow_redirects: none
+        status_code: 301
+      loop:
+        - "http://[::1]:80/healthcheck"
+        - "http://{{ haproxy_anycast_ipv4 }}:80/healthcheck"
+        - "http://[{{ haproxy_anycast_ipv6 }}]:80/healthcheck"
+      register: anycast_http_redirect_resp
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Assert dual-stack HTTP redirect targets use HTTPS
+      ansible.builtin.assert:
+        that:
+          - (item.location | default('')) is match('^https://')
+      loop: "{{ anycast_http_redirect_resp.results | default([]) }}"
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Probe dual-stack TLS port 443 with an unknown SNI hostname
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - "{{ item }}"
+          - -servername
+          - "unknown.example.com"
+        stdin: ""
+      loop:
+        - "[::1]:443"
+        - "{{ haproxy_anycast_ipv4 }}:443"
+        - "[{{ haproxy_anycast_ipv6 }}]:443"
+      register: anycast_unknown_sni_probes
+      changed_when: false
+      failed_when: false
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Assert dual-stack unknown SNI connections on port 443 are rejected
+      ansible.builtin.assert:
+        that:
+          - item.rc != 0 or ('BEGIN CERTIFICATE' not in item.stdout)
+      loop: "{{ anycast_unknown_sni_probes.results | default([]) }}"
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Wait for healthcheck to advertise dual-stack Anycast prefixes in FRR BGP
+      become: true
+      ansible.builtin.command:
+        argv:
+          - vtysh
+          - -c
+          - show running-config
+      register: anycast_vtysh_running
+      until: >-
+        ('network ' ~ haproxy_anycast_ipv4 ~ '/32') in anycast_vtysh_running.stdout
+        and ('network ' ~ haproxy_anycast_ipv6 ~ '/128') in anycast_vtysh_running.stdout
+      retries: 10
+      delay: 2
+      changed_when: false
+      when: haproxy_anycast_enabled | default(false) | bool

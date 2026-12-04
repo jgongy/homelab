@@ -1,0 +1,185 @@
+---
+- name: Configure Anycast dummy interface, FRR BGP and BFD, and HAProxy healthcheck
+  hosts: haproxy
+  gather_facts: true
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Allow binding sockets to nonlocal Anycast VIP addresses
+      become: true
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: "1"
+        sysctl_file: /etc/sysctl.d/99-haproxy-anycast.conf
+        state: present
+        reload: true
+      loop:
+        - net.ipv4.ip_nonlocal_bind
+        - net.ipv6.ip_nonlocal_bind
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Install FRR and Anycast healthcheck dependencies
+      become: true
+      ansible.builtin.apt:
+        name:
+          - curl
+          - frr
+          - netcat-openbsd
+        state: present
+        update_cache: true
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Configure persistent dummy0 netdev for Anycast VIPs
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/network/10-dummy0.netdev
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [NetDev]
+          Name=dummy0
+          Kind=dummy
+      when: haproxy_anycast_enabled | default(false) | bool
+      notify: Reload systemd-networkd
+
+    - name: Configure dual-stack Anycast VIP addresses on dummy0
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/network/10-dummy0.network
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Match]
+          Name=dummy0
+
+          [Network]
+          Address={{ haproxy_anycast_ipv4 }}/32
+          Address={{ haproxy_anycast_ipv6 }}/128
+          LinkLocalAddressing=no
+          IPv6AcceptRA=no
+      when: haproxy_anycast_enabled | default(false) | bool
+      notify: Reload systemd-networkd
+
+    - name: Ensure systemd-networkd is enabled and running
+      become: true
+      ansible.builtin.systemd_service:
+        name: systemd-networkd.service
+        enabled: true
+        state: started
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Flush systemd-networkd reload before checking dummy0 VIPs
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for dual-stack Anycast VIPs to be configured on dummy0
+      ansible.builtin.command:
+        argv:
+          - ip
+          - addr
+          - show
+          - dev
+          - dummy0
+      register: haproxy_dummy0_addrs
+      until: >-
+        (haproxy_anycast_ipv4 ~ '/32') in haproxy_dummy0_addrs.stdout
+        and (haproxy_anycast_ipv6 ~ '/128') in haproxy_dummy0_addrs.stdout
+      retries: 10
+      delay: 1
+      changed_when: false
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Enable FRR BGP and BFD daemons
+      become: true
+      ansible.builtin.lineinfile:
+        path: /etc/frr/daemons
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: "^bgpd=", line: "bgpd=yes" }
+        - { regexp: "^bfdd=", line: "bfdd=yes" }
+      when: haproxy_anycast_enabled | default(false) | bool
+      notify: Restart FRR
+
+    - name: Render FRR configuration
+      become: true
+      ansible.builtin.template:
+        src: "{{ haproxy_configs_dir }}/frr.conf.j2"
+        dest: /etc/frr/frr.conf
+        owner: frr
+        group: frr
+        mode: "0640"
+      when: haproxy_anycast_enabled | default(false) | bool
+      notify: Restart FRR
+
+    - name: Ensure FRR service is enabled and running
+      become: true
+      ansible.builtin.systemd_service:
+        name: frr.service
+        enabled: true
+        state: started
+      when: haproxy_anycast_enabled | default(false) | bool
+
+    - name: Install Anycast HAProxy healthcheck script
+      become: true
+      ansible.builtin.template:
+        src: "{{ haproxy_configs_dir }}/haproxy-anycast-healthcheck.sh.j2"
+        dest: /usr/local/sbin/haproxy-anycast-healthcheck.sh
+        owner: root
+        group: root
+        mode: "0755"
+      when: haproxy_anycast_enabled | default(false) | bool
+      notify: Restart HAProxy Anycast healthcheck
+
+    - name: Install Anycast HAProxy healthcheck systemd service unit
+      become: true
+      ansible.builtin.copy:
+        src: "{{ haproxy_configs_dir }}/haproxy-anycast-healthcheck.service"
+        dest: /etc/systemd/system/haproxy-anycast-healthcheck.service
+        owner: root
+        group: root
+        mode: "0644"
+      when: haproxy_anycast_enabled | default(false) | bool
+      notify:
+        - Reload systemd daemon
+        - Restart HAProxy Anycast healthcheck
+
+    - name: Flush daemon reloads and restarts before verifying healthcheck service state
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure Anycast HAProxy healthcheck service is enabled and running
+      become: true
+      ansible.builtin.systemd_service:
+        name: haproxy-anycast-healthcheck.service
+        enabled: true
+        state: started
+      when: haproxy_anycast_enabled | default(false) | bool
+
+  handlers:
+    - name: Reload systemd-networkd
+      become: true
+      ansible.builtin.command:
+        argv:
+          - networkctl
+          - reload
+      changed_when: true
+
+    - name: Reload systemd daemon
+      become: true
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart FRR
+      become: true
+      ansible.builtin.systemd_service:
+        name: frr.service
+        state: restarted
+
+    - name: Restart HAProxy Anycast healthcheck
+      become: true
+      ansible.builtin.systemd_service:
+        name: haproxy-anycast-healthcheck.service
+        state: restarted

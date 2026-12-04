@@ -3,3 +3,12 @@ haproxy_image: "docker.io/library/haproxy:3.2.27-alpine"
 haproxy_user: "haproxy"
 haproxy_config_dir: "/etc/haproxy"
 haproxy_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
+haproxy_anycast_ipv4: "10.16.0.80"
+haproxy_anycast_ipv6: "fd0d:5283:9200:80::80"
+haproxy_anycast_local_asn: 64880
+haproxy_anycast_peer_asn: 64864
+haproxy_anycast_bgp_peer_v4: "10.0.80.1"
+haproxy_anycast_bgp_peer_v6: "fd0d:5283:9200:8000::1"
+haproxy_anycast_healthcheck_interval: 2
+haproxy_anycast_healthcheck_fail_threshold: 2
+haproxy_anycast_healthcheck_pass_threshold: 2

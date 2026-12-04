@@ -128,6 +128,16 @@
         - 80
         - 443
 
+    - name: Wait for HAProxy IPv6 HTTP and HTTPS ports to listen
+      ansible.builtin.wait_for:
+        host: "::1"
+        port: "{{ item }}"
+        timeout: 30
+      loop:
+        - 80
+        - 443
+      when: haproxy_anycast_enabled | default(false) | bool
+
     - name: Wait for HAProxy container healthcheck to pass
       become: true
       become_user: "{{ haproxy_user }}"

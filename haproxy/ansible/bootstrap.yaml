@@ -5,8 +5,6 @@
     - debian_bootstrap
   vars:
     internal_root_ca_path: "../../ca-cert/root/ca.crt"
-    vm_dns_servers:
-      - "10.16.0.53"
   tasks:
     - name: Bootstrap Debian VM
       ansible.builtin.import_tasks:

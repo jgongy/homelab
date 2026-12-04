@@ -6,3 +6,13 @@ nodes:
   hosts:
     node0:
       ansible_host: node-00.haproxy.internal.jackie.gg
+      haproxy_anycast_enabled: false
+      vm_dns_servers:
+        - "10.16.0.53"
+    node1:
+      ansible_host: node-01.haproxy.internal.jackie.gg
+      haproxy_anycast_enabled: true
+      haproxy_anycast_router_id: "10.0.80.3"
+      vm_dns_servers:
+        - "fd0d:5283:9200:53::53"
+        - "10.16.0.53"

@@ -1,0 +1,55 @@
+frr defaults traditional
+hostname {{ ansible_facts['hostname'] }}
+log syslog informational
+service integrated-vtysh-config
+!
+ip prefix-list ANYCAST_V4_OUT seq 10 permit {{ haproxy_anycast_ipv4 }}/32
+ipv6 prefix-list ANYCAST_V6_OUT seq 10 permit {{ haproxy_anycast_ipv6 }}/128
+!
+route-map RM_DENY_ALL deny 10
+exit
+!
+route-map RM_ANYCAST_V4_OUT permit 10
+ match ip address prefix-list ANYCAST_V4_OUT
+exit
+!
+route-map RM_ANYCAST_V6_OUT permit 10
+ match ipv6 address prefix-list ANYCAST_V6_OUT
+exit
+!
+bfd
+ profile haproxy-anycast
+  detect-multiplier 3
+  transmit-interval 300
+  receive-interval 300
+ exit
+exit
+!
+router bgp {{ haproxy_anycast_local_asn }}
+ bgp router-id {{ haproxy_anycast_router_id }}
+ bgp log-neighbor-changes
+ neighbor {{ haproxy_anycast_bgp_peer_v4 }} remote-as {{ haproxy_anycast_peer_asn }}
+ neighbor {{ haproxy_anycast_bgp_peer_v4 }} description OPNsense Anycast HAProxy IPv4
+ neighbor {{ haproxy_anycast_bgp_peer_v4 }} timers 10 30
+ neighbor {{ haproxy_anycast_bgp_peer_v4 }} bfd
+ neighbor {{ haproxy_anycast_bgp_peer_v4 }} bfd profile haproxy-anycast
+ neighbor {{ haproxy_anycast_bgp_peer_v6 }} remote-as {{ haproxy_anycast_peer_asn }}
+ neighbor {{ haproxy_anycast_bgp_peer_v6 }} description OPNsense Anycast HAProxy IPv6
+ neighbor {{ haproxy_anycast_bgp_peer_v6 }} timers 10 30
+ neighbor {{ haproxy_anycast_bgp_peer_v6 }} bfd
+ neighbor {{ haproxy_anycast_bgp_peer_v6 }} bfd profile haproxy-anycast
+ !
+ address-family ipv4 unicast
+  no neighbor {{ haproxy_anycast_bgp_peer_v6 }} activate
+  neighbor {{ haproxy_anycast_bgp_peer_v4 }} activate
+  neighbor {{ haproxy_anycast_bgp_peer_v4 }} route-map RM_DENY_ALL in
+  neighbor {{ haproxy_anycast_bgp_peer_v4 }} route-map RM_ANYCAST_V4_OUT out
+ exit-address-family
+ !
+ address-family ipv6 unicast
+  neighbor {{ haproxy_anycast_bgp_peer_v6 }} activate
+  neighbor {{ haproxy_anycast_bgp_peer_v6 }} route-map RM_DENY_ALL in
+  neighbor {{ haproxy_anycast_bgp_peer_v6 }} route-map RM_ANYCAST_V6_OUT out
+ exit-address-family
+exit
+!
