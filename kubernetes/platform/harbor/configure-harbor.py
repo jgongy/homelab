@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Bootstrap Harbor OIDC auth, upstream registries, and proxy cache projects idempotently."""
+
+from __future__ import annotations
+
+import base64
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+@dataclass(frozen=True)
+class UpstreamSpec:
+    """Upstream container registry definition for a Harbor proxy cache project."""
+
+    registry_name: str
+    registry_type: str
+    url: str
+    project_name: str
+
+
+@dataclass(frozen=True)
+class ProjectSpec:
+    """Desired Harbor project configuration (local or pull-through proxy cache)."""
+
+    name: str
+    public: str
+    auto_scan: str
+    registry_name: str | None = None
+    retention_days: int | None = None
+
+
+UPSTREAMS = (
+    UpstreamSpec("dockerhub", "docker-hub", "https://hub.docker.com", "proxy-dockerhub"),
+    UpstreamSpec("ghcr", "github-ghcr", "https://ghcr.io", "proxy-ghcr"),
+    UpstreamSpec("quay", "quay", "https://quay.io", "proxy-quay"),
+    UpstreamSpec("registry-k8s", "docker-registry", "https://registry.k8s.io", "proxy-registry-k8s"),
+    UpstreamSpec("gcr", "google-gcr", "https://gcr.io", "proxy-gcr"),
+    UpstreamSpec("mcr", "docker-registry", "https://mcr.microsoft.com", "proxy-mcr"),
+    UpstreamSpec("factory-talos", "docker-registry", "https://factory.talos.dev", "proxy-factory-talos"),
+)
+
+LOCAL_PROJECTS = (
+    ProjectSpec(name="gitops", public="true", auto_scan="false"),
+    ProjectSpec(name="charts", public="true", auto_scan="false"),
+)
+
+
+@dataclass(frozen=True)
+class Config:
+    """Runtime settings loaded from ConfigMap env vars and mounted Secret files."""
+
+    api_base: str
+    admin_password: str
+    oidc_endpoint: str
+    oidc_client_id: str
+    oidc_client_secret: str
+    oidc_admin_group: str
+    retention_days: int
+    ready_attempts: int
+    ready_interval_seconds: int
+
+
+def require_env(name: str) -> str:
+    """Return a non-empty environment variable or raise a clear error."""
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
+def read_secret(path: str) -> str:
+    """Read a trimmed secret value from a mounted file."""
+    value = Path(path).read_text(encoding="utf-8").strip()
+    if not value:
+        raise RuntimeError(f"Secret file is empty: {path}")
+    return value
+
+
+def load_config() -> Config:
+    """Load runtime configuration from ConfigMap and Secret mounts."""
+    return Config(
+        api_base=require_env("HARBOR_API_BASE").rstrip("/"),
+        admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
+        oidc_endpoint=require_env("OIDC_ENDPOINT").rstrip("/"),
+        oidc_client_id=read_secret(require_env("OIDC_CLIENT_ID_PATH")),
+        oidc_client_secret=read_secret(require_env("OIDC_CLIENT_SECRET_PATH")),
+        oidc_admin_group=require_env("OIDC_ADMIN_GROUP"),
+        retention_days=int(require_env("PROXY_RETENTION_DAYS")),
+        ready_attempts=int(require_env("READY_ATTEMPTS")),
+        ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
+    )
+
+
+class HarborClient:
+    """Minimal stdlib HTTP JSON client for Harbor API v2.0."""
+
+    def __init__(self, base_url: str, admin_password: str) -> None:
+        self.base_url = base_url.rstrip("/")
+        creds = base64.b64encode(f"admin:{admin_password}".encode("utf-8")).decode("ascii")
+        self.auth_header = f"Basic {creds}"
+
+    def request(self, method: str, path: str, payload: dict | None = None, *, auth: bool = True) -> dict | list | None:
+        """Send an HTTP JSON request to Harbor and return decoded JSON if present."""
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        headers = {"Accept": "application/json"}
+        if auth:
+            headers["Authorization"] = self.auth_header
+        data: bytes | None = None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(payload).encode("utf-8")
+
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw = resp.read().decode("utf-8").strip()
+                return json.loads(raw) if raw else None
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Harbor {method} {path} failed ({exc.code}): {body}") from exc
+
+
+def wait_for_ready(client: HarborClient, cfg: Config) -> None:
+    """Wait until Harbor /api/v2.0/health reports all components healthy."""
+    last_error = "no response"
+    for attempt in range(1, cfg.ready_attempts + 1):
+        try:
+            health = client.request("GET", "/api/v2.0/health", auth=False)
+            if isinstance(health, dict) and health.get("status") == "healthy":
+                print(f"Harbor healthy on attempt {attempt}", flush=True)
+                return
+            last_error = f"health={health}"
+        except (urllib.error.URLError, RuntimeError, TimeoutError, OSError) as exc:
+            last_error = str(exc)
+
+        if attempt < cfg.ready_attempts:
+            time.sleep(cfg.ready_interval_seconds)
+
+    raise RuntimeError(f"Harbor did not become healthy after {cfg.ready_attempts} attempts: {last_error}")
+
+
+def reconcile_oidc(client: HarborClient, cfg: Config) -> None:
+    """Configure Harbor OIDC authentication against kube-platform OpenBao."""
+    current = client.request("GET", "/api/v2.0/configurations") or {}
+
+    def cur_val(key: str) -> object:
+        entry = current.get(key) if isinstance(current, dict) else None
+        return entry.get("value") if isinstance(entry, dict) else None
+
+    desired = {
+        "auth_mode": "oidc_auth",
+        "oidc_name": "OpenBao",
+        "oidc_endpoint": cfg.oidc_endpoint,
+        "oidc_client_id": cfg.oidc_client_id,
+        "oidc_client_secret": cfg.oidc_client_secret,
+        "oidc_scope": "openid,profile,email,groups",
+        "oidc_groups_claim": "groups",
+        "oidc_admin_group": cfg.oidc_admin_group,
+        "oidc_user_claim": "preferred_username",
+        "oidc_auto_onboard": True,
+        "oidc_verify_cert": True,
+    }
+    comparable_keys = [k for k in desired if k != "oidc_client_secret"]
+    if all(cur_val(k) == desired[k] for k in comparable_keys):
+        print("Harbor OIDC configuration already up to date", flush=True)
+        return
+
+    client.request("PUT", "/api/v2.0/configurations", desired)
+    print("Configured Harbor OIDC authentication via OpenBao", flush=True)
+
+
+def list_registries(client: HarborClient) -> dict[str, dict]:
+    """Return all configured Harbor registry endpoints keyed by name."""
+    items = client.request("GET", "/api/v2.0/registries?page=1&page_size=100") or []
+    return {r["name"]: r for r in items if isinstance(r, dict) and r.get("name")}
+
+
+def ensure_registries(client: HarborClient) -> dict[str, int]:
+    """Idempotently create upstream registry endpoints and return name -> id map."""
+    existing = list_registries(client)
+    created_any = False
+    for spec in UPSTREAMS:
+        current = existing.get(spec.registry_name)
+        if current is not None:
+            if current.get("url") != spec.url or current.get("type") != spec.registry_type or current.get("insecure"):
+                client.request(
+                    "PUT",
+                    f"/api/v2.0/registries/{current['id']}",
+                    {"name": spec.registry_name, "type": spec.registry_type, "url": spec.url, "insecure": False},
+                )
+                print(f"Updated upstream registry {spec.registry_name}", flush=True)
+            continue
+
+        client.request(
+            "POST",
+            "/api/v2.0/registries",
+            {"name": spec.registry_name, "type": spec.registry_type, "url": spec.url, "insecure": False},
+        )
+        print(f"Created upstream registry {spec.registry_name} ({spec.url})", flush=True)
+        created_any = True
+
+    if created_any:
+        existing = list_registries(client)
+
+    return {name: int(reg["id"]) for name, reg in existing.items()}
+
+
+def ensure_projects(client: HarborClient, specs: tuple[ProjectSpec, ...], registry_ids: dict[str, int]) -> None:
+    """Idempotently ensure each Harbor project exists with the desired metadata."""
+    for spec in specs:
+        query = urllib.parse.urlencode({"name": spec.name, "page": "1", "page_size": "100"})
+        found = client.request("GET", f"/api/v2.0/projects?{query}") or []
+        match = next((p for p in found if isinstance(p, dict) and p.get("name") == spec.name), None)
+
+        if match is None:
+            payload: dict[str, object] = {
+                "project_name": spec.name,
+                "metadata": {"public": spec.public, "auto_scan": spec.auto_scan},
+            }
+            if spec.registry_name is not None:
+                payload["registry_id"] = registry_ids[spec.registry_name]
+            if spec.retention_days is not None:
+                payload["retention_days"] = spec.retention_days
+            client.request("POST", "/api/v2.0/projects", payload)
+            print(f"Created project {spec.name}", flush=True)
+            continue
+
+        meta = match.get("metadata") or {}
+        if meta.get("public") != spec.public or meta.get("auto_scan") != spec.auto_scan:
+            updated_meta = dict(meta)
+            updated_meta["public"] = spec.public
+            updated_meta["auto_scan"] = spec.auto_scan
+            client.request(
+                "PUT",
+                f"/api/v2.0/projects/{match['project_id']}",
+                {"metadata": updated_meta},
+            )
+            print(f"Updated project metadata on {spec.name}", flush=True)
+        else:
+            print(f"Project {spec.name} already configured", flush=True)
+
+
+def main() -> int:
+    """Reconcile Harbor OIDC, upstream registries, and projects."""
+    cfg = load_config()
+    client = HarborClient(cfg.api_base, cfg.admin_password)
+    wait_for_ready(client, cfg)
+    reconcile_oidc(client, cfg)
+    registry_ids = ensure_registries(client)
+    proxy_specs = tuple(
+        ProjectSpec(
+            name=u.project_name,
+            public="true",
+            auto_scan="true",
+            registry_name=u.registry_name,
+            retention_days=cfg.retention_days,
+        )
+        for u in UPSTREAMS
+    )
+    ensure_projects(client, (*proxy_specs, *LOCAL_PROJECTS), registry_ids)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

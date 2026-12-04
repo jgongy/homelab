@@ -47,6 +47,60 @@ spec:
     }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PasswordPolicy
+metadata:
+  name: harbor-aes128
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: harbor-aes128
+  passwordPolicy: |
+    length = 16
+    rule "charset" {
+      charset   = "abcdefghijklmnopqrstuvwxyz"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "0123456789"
+      min-chars = 4
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PasswordPolicy
+metadata:
+  name: alphanumeric-32
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: alphanumeric-32
+  passwordPolicy: |
+    length = 32
+    rule "charset" {
+      charset   = "abcdefghijklmnopqrstuvwxyz"
+      min-chars = 6
+    }
+    rule "charset" {
+      charset   = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      min-chars = 6
+    }
+    rule "charset" {
+      charset   = "0123456789"
+      min-chars = 6
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
 kind: RandomSecret
 metadata:
   name: openbao-admin-password
@@ -102,6 +156,139 @@ spec:
   secretKey: secret
   secretFormat:
     passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: technitium-tsig-key-internal
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/technitium
+  name: tsig-internal
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret
+  secretFormat:
+    passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: harbor-admin-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/harbor
+  name: admin
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: harbor-secret-key
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/harbor
+  name: secret-key
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret
+  secretFormat:
+    passwordPolicyName: harbor-aes128
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: harbor-core-secret
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/harbor
+  name: core
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: harbor-jobservice-secret
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/harbor
+  name: jobservice
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: harbor-registry-secret
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/harbor
+  name: registry
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: harbor-db-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/harbor
+  name: db
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: UserpassAuthEngineUser
@@ -260,6 +447,27 @@ spec:
   key: ${cluster_name}
   redirectURIs:
     - https://flux.${cluster_domain}/oauth2/callback
+  assignments:
+    - allow_all
+  clientType: confidential
+  idTokenTTL: 30m
+  accessTokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCClient
+metadata:
+  name: harbor
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: harbor
+  key: ${cluster_name}
+  redirectURIs:
+    - https://harbor.${cluster_domain}/c/oidc/callback
   assignments:
     - allow_all
   clientType: confidential

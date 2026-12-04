@@ -20,10 +20,14 @@ class Config:
     api_base: str
     zone: str
     query_access: str
+    recursion: str
     allowed_record_types: str
     tsig_key_name: str
     tsig_algorithm: str
     tsig_secret: str
+    internal_tsig_key_name: str
+    internal_tsig_secret: str
+    internal_tsig_zone: str
     admin_password: str
     update_network_acl: str
     zone_transfer_network_acl: str
@@ -54,10 +58,14 @@ def load_config() -> Config:
         api_base=require_env("TECHNITIUM_API_BASE").rstrip("/"),
         zone=require_env("CLUSTER_DOMAIN"),
         query_access=require_env("QUERY_ACCESS"),
+        recursion=require_env("RECURSION"),
         allowed_record_types=require_env("ALLOWED_RECORD_TYPES"),
         tsig_key_name=require_env("TSIG_KEY_NAME"),
         tsig_algorithm=require_env("TSIG_ALGORITHM"),
         tsig_secret=read_secret(require_env("TSIG_SECRET_PATH")),
+        internal_tsig_key_name=require_env("INTERNAL_TSIG_KEY_NAME"),
+        internal_tsig_secret=read_secret(require_env("INTERNAL_TSIG_SECRET_PATH")),
+        internal_tsig_zone=require_env("INTERNAL_TSIG_ZONE"),
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
         update_network_acl=require_env("UPDATE_NETWORK_ACL"),
         zone_transfer_network_acl=require_env("ZONE_TRANSFER_NETWORK_ACL"),
@@ -172,56 +180,81 @@ def login_or_rotate_default(cfg: Config) -> str:
     return token
 
 
-def ensure_tsig_key(cfg: Config, token: str) -> None:
-    """Idempotently register the ExternalDNS TSIG key without clobbering other TSIG keys."""
+def ensure_server_settings(cfg: Config, token: str) -> None:
+    """Idempotently register ExternalDNS TSIG keys and server recursion policy."""
     settings_resp = require_ok(
         api_request(cfg.api_base, "GET", "/api/settings/get", params={"token": token}),
         "settings/get",
     )
-    existing = list((settings_resp.get("response") or {}).get("tsigKeys") or [])
-    desired_entry = {
-        "keyName": cfg.tsig_key_name,
-        "sharedSecret": cfg.tsig_secret,
-        "algorithmName": cfg.tsig_algorithm,
+    response = settings_resp.get("response") or {}
+    existing = list(response.get("tsigKeys") or [])
+    desired_by_lower = {
+        cfg.tsig_key_name.lower(): {
+            "keyName": cfg.tsig_key_name,
+            "sharedSecret": cfg.tsig_secret,
+            "algorithmName": cfg.tsig_algorithm,
+        },
+        cfg.internal_tsig_key_name.lower(): {
+            "keyName": cfg.internal_tsig_key_name,
+            "sharedSecret": cfg.internal_tsig_secret,
+            "algorithmName": cfg.tsig_algorithm,
+        },
     }
 
     updated: list[dict[str, str]] = []
-    found = False
-    changed = False
+    seen_lower: set[str] = set()
+    tsig_changed = False
     for entry in existing:
-        if str(entry.get("keyName", "")).lower() == cfg.tsig_key_name.lower():
-            found = True
+        lower_name = str(entry.get("keyName", "")).lower()
+        if lower_name in desired_by_lower:
+            seen_lower.add(lower_name)
+            desired_entry = desired_by_lower[lower_name]
             updated.append(desired_entry)
             if (
                 entry.get("keyName") != desired_entry["keyName"]
                 or entry.get("sharedSecret") != desired_entry["sharedSecret"]
                 or entry.get("algorithmName") != desired_entry["algorithmName"]
             ):
-                changed = True
+                tsig_changed = True
         else:
             updated.append(entry)
 
-    if not found:
-        updated.append(desired_entry)
-        changed = True
+    for lower_name, desired_entry in desired_by_lower.items():
+        if lower_name not in seen_lower:
+            updated.append(desired_entry)
+            tsig_changed = True
 
-    if not changed:
-        print(f"TSIG key {cfg.tsig_key_name} already configured")
+    current_recursion = str(response.get("recursion", ""))
+    recursion_changed = current_recursion != cfg.recursion
+
+    if not tsig_changed and not recursion_changed:
+        print(
+            f"TSIG keys ({cfg.tsig_key_name}, {cfg.internal_tsig_key_name}) "
+            f"and recursion={cfg.recursion} already configured"
+        )
         return
 
-    encoded = "|".join(
-        f"{item['keyName']}|{item['sharedSecret']}|{item['algorithmName']}" for item in updated
-    )
+    form: dict[str, str] = {"token": token}
+    if tsig_changed:
+        form["tsigKeys"] = "|".join(
+            f"{item['keyName']}|{item['sharedSecret']}|{item['algorithmName']}" for item in updated
+        )
+    if recursion_changed:
+        form["recursion"] = cfg.recursion
+
     require_ok(
         api_request(
             cfg.api_base,
             "POST",
             "/api/settings/set",
-            form={"token": token, "tsigKeys": encoded},
+            form=form,
         ),
         "settings/set",
     )
-    print(f"Configured TSIG key {cfg.tsig_key_name} ({cfg.tsig_algorithm})")
+    print(
+        f"Configured TSIG keys ({cfg.tsig_key_name}, {cfg.internal_tsig_key_name}) "
+        f"with recursion={cfg.recursion}"
+    )
 
 
 def ensure_primary_zone(cfg: Config, token: str) -> None:
@@ -253,6 +286,8 @@ def ensure_zone_options(cfg: Config, token: str) -> None:
         [
             f"{cfg.tsig_key_name}|{cfg.zone}|{cfg.allowed_record_types}",
             f"{cfg.tsig_key_name}|*.{cfg.zone}|{cfg.allowed_record_types}",
+            f"{cfg.internal_tsig_key_name}|{cfg.internal_tsig_zone}|{cfg.allowed_record_types}",
+            f"{cfg.internal_tsig_key_name}|*.{cfg.internal_tsig_zone}|{cfg.allowed_record_types}",
         ]
     )
     require_ok(
@@ -288,7 +323,7 @@ def main() -> int:
     wait_for_ready(cfg)
     token = login_or_rotate_default(cfg)
     try:
-        ensure_tsig_key(cfg, token)
+        ensure_server_settings(cfg, token)
         ensure_primary_zone(cfg, token)
         ensure_zone_options(cfg, token)
     finally:

@@ -33,3 +33,39 @@ spec:
       - group: ""
         kind: ConfigMap
         name: openbao-tls-ca
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: openbao-tenants
+  namespace: openbao
+spec:
+  parentRefs:
+    - name: tenant-platform-api
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - openbao-tenants.${cluster_domain}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/auth/approle
+        - path:
+            type: PathPrefix
+            value: /v1/auth/token
+        - path:
+            type: PathPrefix
+            value: /v1/transit
+        - path:
+            type: PathPrefix
+            value: /v1/pki-tenants
+        - path:
+            type: PathPrefix
+            value: /v1/sys/health
+        - path:
+            type: PathPrefix
+            value: /v1/sys/seal-status
+      backendRefs:
+        - name: openbao
+          port: 8200

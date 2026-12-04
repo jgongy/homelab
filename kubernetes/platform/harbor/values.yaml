@@ -1,0 +1,133 @@
+expose:
+  type: clusterIP
+  tls:
+    enabled: false
+
+externalURL: https://harbor.platform.kube.internal.jackie.gg
+
+ipFamily:
+  ipv4:
+    enabled: true
+  ipv6:
+    enabled: true
+
+updateStrategy:
+  type: Recreate
+
+existingSecretAdminPassword: harbor-admin-password
+existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
+existingSecretSecretKey: harbor-secret-key
+caBundleSecretName: harbor-db-ca
+
+persistence:
+  enabled: true
+  persistentVolumeClaim:
+    registry:
+      storageClass: proxmox-zfs
+      accessMode: ReadWriteOnce
+      size: 20Gi
+    jobservice:
+      jobLog:
+        storageClass: proxmox-zfs
+        accessMode: ReadWriteOnce
+        size: 1Gi
+    redis:
+      storageClass: proxmox-zfs
+      accessMode: ReadWriteOnce
+      size: 1Gi
+    trivy:
+      storageClass: proxmox-zfs
+      accessMode: ReadWriteOnce
+      size: 5Gi
+
+nginx:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+portal:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+core:
+  existingSecret: harbor-core-secret
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+jobservice:
+  existingSecret: harbor-jobservice-secret
+  existingSecretKey: JOBSERVICE_SECRET
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+registry:
+  registry:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+  controller:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+  existingSecret: harbor-registry-secret
+  existingSecretKey: REGISTRY_HTTP_SECRET
+
+trivy:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+database:
+  type: external
+  external:
+    host: harbor-db-rw.harbor.svc.cluster.local
+    port: "5432"
+    username: harbor
+    coreDatabase: registry
+    existingSecret: harbor-db-app
+    sslmode: verify-full
+  maxIdleConns: 25
+  maxOpenConns: 80
+
+redis:
+  type: internal
+  internal:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi

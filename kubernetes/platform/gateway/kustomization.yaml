@@ -6,4 +6,5 @@ resources:
   - gateway-class.yaml
   - tls.yaml
   - gateway.yaml
+  - tenant-platform-api.yaml
   - http-redirect.yaml

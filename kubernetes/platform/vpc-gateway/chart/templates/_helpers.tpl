@@ -29,6 +29,16 @@ staticd_options="-A 127.0.0.1"
 service integrated-vtysh-config
 {{- end -}}
 
+{{- define "vpc-gateway.dnsV4" -}}
+{{- $vpcDns := .Values.vpc.dns | default dict -}}
+{{- default .Values.dns.ipv4 $vpcDns.ipv4 -}}
+{{- end -}}
+
+{{- define "vpc-gateway.dnsV6" -}}
+{{- $vpcDns := .Values.vpc.dns | default dict -}}
+{{- default .Values.dns.ipv6 $vpcDns.ipv6 -}}
+{{- end -}}
+
 {{- define "vpc-gateway.frrConf" -}}
 {{- $root := .root -}}
 {{- $idx := int .index -}}
@@ -38,6 +48,7 @@ service integrated-vtysh-config
 {{- $transitV4 := printf "%s.%d" $root.Values.transit.ipv4SubnetPrefix $transitOctet -}}
 {{- $transitV6 := printf "%s::%d" $root.Values.transit.ipv6Prefix $transitOctet -}}
 {{- $vpcV6Prefix := printf "%s::/64" $vpc.ipv6Base -}}
+{{- $dnsV6 := include "vpc-gateway.dnsV6" $root -}}
 frr defaults traditional
 hostname {{ $instanceName }}
 log stdout notifications
@@ -48,12 +59,18 @@ interface net2
  ipv6 nd ra-lifetime 30
  ipv6 nd mtu {{ $root.Values.trunk.mtu }}
  ipv6 nd prefix {{ $vpcV6Prefix }} 300 60
- ipv6 nd rdnss {{ $root.Values.dns.ipv6 }} 300
+ ipv6 nd rdnss {{ $dnsV6 }} 300
  ipv6 nd router-preference medium
 !
+ip prefix-list PL_IN_V4 seq 10 permit {{ $vpc.ipv4VipPrefix }} le 32
 ip prefix-list PL_OUT_V4 seq 10 permit {{ $vpc.ipv4VipPrefix }} le 32
+ipv6 prefix-list PL_IN_V6 seq 10 permit {{ $vpc.ipv6VipPrefix }} le 128
 ipv6 prefix-list PL_OUT_V6 seq 10 permit {{ $vpcV6Prefix }} le 128
 route-map RM_DENY_ALL deny 10
+route-map RM_IN_V4 permit 10
+ match ip address prefix-list PL_IN_V4
+route-map RM_IN_V6 permit 10
+ match ipv6 address prefix-list PL_IN_V6
 route-map RM_OUT_V4 permit 10
  match ip address prefix-list PL_OUT_V4
 route-map RM_OUT_V6 permit 10
@@ -80,11 +97,23 @@ router bgp {{ $vpc.asn }}
  neighbor {{ $root.Values.transit.ipv6Gateway }} remote-as {{ $root.Values.transit.upstreamAsn }}
  neighbor {{ $root.Values.transit.ipv6Gateway }} timers 10 30
  neighbor {{ $root.Values.transit.ipv6Gateway }} bfd
+ neighbor WORKERS_V4 peer-group
+ neighbor WORKERS_V4 remote-as {{ $vpc.workerAsn }}
+ neighbor WORKERS_V4 timers 10 30
+ neighbor WORKERS_V6 peer-group
+ neighbor WORKERS_V6 remote-as {{ $vpc.workerAsn }}
+ neighbor WORKERS_V6 timers 10 30
+ bgp listen range 10.100.0.0/24 peer-group WORKERS_V4
+ bgp listen range {{ $vpcV6Prefix }} peer-group WORKERS_V6
  address-family ipv4 unicast
   neighbor {{ $root.Values.transit.ipv4Gateway }} activate
   neighbor {{ $root.Values.transit.ipv4Gateway }} route-map RM_DENY_ALL in
   neighbor {{ $root.Values.transit.ipv4Gateway }} route-map RM_OUT_V4 out
   no neighbor {{ $root.Values.transit.ipv6Gateway }} activate
+  neighbor WORKERS_V4 activate
+  neighbor WORKERS_V4 route-map RM_IN_V4 in
+  neighbor WORKERS_V4 route-map RM_DENY_ALL out
+  neighbor WORKERS_V4 maximum-prefix 64
  exit-address-family
  address-family ipv6 unicast
   network {{ $vpcV6Prefix }}
@@ -92,6 +121,10 @@ router bgp {{ $vpc.asn }}
   neighbor {{ $root.Values.transit.ipv6Gateway }} route-map RM_DENY_ALL in
   neighbor {{ $root.Values.transit.ipv6Gateway }} route-map RM_OUT_V6 out
   no neighbor {{ $root.Values.transit.ipv4Gateway }} activate
+  neighbor WORKERS_V6 activate
+  neighbor WORKERS_V6 route-map RM_IN_V6 in
+  neighbor WORKERS_V6 route-map RM_DENY_ALL out
+  neighbor WORKERS_V6 maximum-prefix 64
  exit-address-family
 {{- end -}}
 
@@ -104,8 +137,12 @@ router bgp {{ $vpc.asn }}
 {{- $peerLanOctet := sub 12 $idx -}}
 {{- $lanV4 := printf "10.100.0.%d" $lanOctet -}}
 {{- $peerLanV4 := printf "10.100.0.%d" $peerLanOctet -}}
+{{- $lanV6 := printf "%s::%d" $vpc.ipv6Base $lanOctet -}}
+{{- $peerLanV6 := printf "%s::%d" $vpc.ipv6Base $peerLanOctet -}}
 {{- $vrid1 := int $vpc.vrrpVridBase -}}
 {{- $vrid2 := add $vrid1 1 -}}
+{{- $vrid1V6 := add $vrid1 100 -}}
+{{- $vrid2V6 := add $vrid2 100 -}}
 {{- $vi1State := ternary "MASTER" "BACKUP" (eq $idx 0) -}}
 {{- $vi1Prio := ternary "150" "100" (eq $idx 0) -}}
 {{- $vi2State := ternary "BACKUP" "MASTER" (eq $idx 0) -}}
@@ -146,11 +183,44 @@ vrrp_instance VI_2 {
         10.100.0.2/24 dev net2
     }
 }
+
+vrrp_instance VI_1_V6 {
+    version 3
+    state {{ $vi1State }}
+    interface net2
+    virtual_router_id {{ $vrid1V6 }}
+    priority {{ $vi1Prio }}
+    advert_int 1
+    unicast_src_ip {{ $lanV6 }}
+    unicast_peer {
+        {{ $peerLanV6 }}
+    }
+    virtual_ipaddress {
+        {{ $vpc.ipv6Base }}::1/64 dev net2
+    }
+}
+
+vrrp_instance VI_2_V6 {
+    version 3
+    state {{ $vi2State }}
+    interface net2
+    virtual_router_id {{ $vrid2V6 }}
+    priority {{ $vi2Prio }}
+    advert_int 1
+    unicast_src_ip {{ $lanV6 }}
+    unicast_peer {
+        {{ $peerLanV6 }}
+    }
+    virtual_ipaddress {
+        {{ $vpc.ipv6Base }}::2/64 dev net2
+    }
+}
 {{- end -}}
 
 {{- define "vpc-gateway.keaDhcp4Conf" -}}
 {{- $root := .root -}}
 {{- $idx := int .index -}}
+{{- $dnsV4 := include "vpc-gateway.dnsV4" $root -}}
 {{- $lanOctet := add 11 $idx -}}
 {{- $lanV4 := printf "10.100.0.%d" $lanOctet -}}
 {{- $keaPool := ternary "10.100.0.100 - 10.100.0.149" "10.100.0.150 - 10.100.0.199" (eq $idx 0) -}}
@@ -188,7 +258,7 @@ vrrp_instance VI_2 {
           },
           {
             "name": "domain-name-servers",
-            "data": {{ $root.Values.dns.ipv4 | quote }}
+            "data": {{ $dnsV4 | quote }}
           },
           {
             "name": "interface-mtu",
@@ -216,6 +286,7 @@ vrrp_instance VI_2 {
 {{- $root := .root -}}
 {{- $idx := int .index -}}
 {{- $vpc := $root.Values.vpc -}}
+{{- $dnsV4 := include "vpc-gateway.dnsV4" $root -}}
 {{- $transitOctet := add (int $vpc.transitBaseOctet) $idx -}}
 {{- $transitV4 := printf "%s.%d" $root.Values.transit.ipv4SubnetPrefix $transitOctet -}}
 *mangle
@@ -247,12 +318,21 @@ COMMIT
 {{- end }}
 -A INPUT -i net2 -s 10.100.0.0/24 -p 112 -j ACCEPT
 -A INPUT -i net2 -s 10.100.0.0/24 -p icmp -j ACCEPT
+-A INPUT -i net2 -s 10.100.0.0/24 -p tcp -m tcp --dport 179 -j ACCEPT
 -A INPUT -i net2 -p udp -m udp --dport 67 -j ACCEPT
 -A FORWARD -i net1 -o net2 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
--A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.dns.ipv4 }}/32 -p udp -m udp --dport 53 -j ACCEPT
--A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.dns.ipv4 }}/32 -p tcp -m tcp --dport 53 -j ACCEPT
+-A FORWARD -i net1 -o net2 -d {{ $vpc.ipv4VipPrefix }} -j ACCEPT
+-A FORWARD -i net2 -o net1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+{{- range $cidr := (default $root.Values.adminIcmpCidrs $root.Values.adminV4Cidrs) }}
+-A FORWARD -i net2 -o net1 -s {{ $vpc.ipv4VipPrefix }} -d {{ $cidr }} -p tcp -m tcp ! --syn -j ACCEPT
+{{- end }}
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $dnsV4 }}/32 -p udp -m udp --dport 53 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $dnsV4 }}/32 -p tcp -m tcp --dport 53 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.transit.ipv4Gateway }}/32 -p udp -m udp --dport 123 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 6443 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 8132 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 50001 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -d {{ $root.Values.tenantPlatformApi.ipv4 }}/32 -p tcp -m tcp --dport 443 -j ACCEPT
 -A FORWARD -i net2 -o net1 -d 10.0.0.0/8 -j DROP
 -A FORWARD -i net2 -o net1 -d 172.16.0.0/12 -j DROP
 -A FORWARD -i net2 -o net1 -d 192.168.0.0/16 -j DROP
@@ -260,13 +340,16 @@ COMMIT
 -A FORWARD -i net2 -o net1 -d 169.254.0.0/16 -j DROP
 -A FORWARD -i net2 -o net1 -d 127.0.0.0/8 -j DROP
 -A FORWARD -i net2 -o net1 -d 224.0.0.0/4 -j DROP
+{{- if $vpc.enableInternetEgress }}
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/24 -j ACCEPT
+{{- end }}
 COMMIT
 {{- end -}}
 
 {{- define "vpc-gateway.ip6tablesRules" -}}
 {{- $root := .root -}}
 {{- $vpc := $root.Values.vpc -}}
+{{- $dnsV6 := include "vpc-gateway.dnsV6" $root -}}
 {{- $vpcV6Prefix := printf "%s::/64" $vpc.ipv6Base -}}
 *mangle
 :PREROUTING ACCEPT [0:0]
@@ -286,26 +369,44 @@ COMMIT
 -A INPUT -i net2 -p ipv6-icmp -j ACCEPT
 -A INPUT -i net1 -s {{ $root.Values.transit.ipv6Gateway }}/128 -p tcp -m tcp --dport 179 -j ACCEPT
 -A INPUT -i net1 -s {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 3784 -j ACCEPT
--A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.dns.ipv6 }}/128 -p udp -m udp --dport 53 -j ACCEPT
--A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.dns.ipv6 }}/128 -p tcp -m tcp --dport 53 -j ACCEPT
+-A INPUT -i net2 -s {{ $vpcV6Prefix }} -p 112 -j ACCEPT
+-A INPUT -i net2 -s {{ $vpcV6Prefix }} -p tcp -m tcp --dport 179 -j ACCEPT
+-A FORWARD -i net2 -o net1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+{{- range $cidr := $root.Values.adminV6Cidrs }}
+-A FORWARD -i net2 -o net1 -s {{ $vpc.ipv6VipPrefix }} -d {{ $cidr }} -p tcp -m tcp ! --syn -j ACCEPT
+{{- end }}
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $dnsV6 }}/128 -p udp -m udp --dport 53 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $dnsV6 }}/128 -p tcp -m tcp --dport 53 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 123 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 6443 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 8132 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 50001 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.tenantPlatformApi.ipv6 }}/128 -p tcp -m tcp --dport 443 -j ACCEPT
 -A FORWARD -i net2 -o net1 -d fc00::/7 -j DROP
 -A FORWARD -i net2 -o net1 -d fe80::/10 -j DROP
 -A FORWARD -i net2 -o net1 -d ff00::/8 -j DROP
 -A FORWARD -i net2 -o net1 -d ::1/128 -j DROP
+{{- if $vpc.enableInternetEgress }}
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d 2000::/3 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.dns.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 53 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.dns.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 53 -j ACCEPT
+{{- end }}
+-A FORWARD -i net1 -o net2 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A FORWARD -i net1 -o net2 -d {{ $vpc.ipv6VipPrefix }} -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 53 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 53 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $root.Values.transit.ipv6Gateway }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 123 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 6443 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 8132 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 50001 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $root.Values.tenantPlatformApi.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 443 -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type packet-too-big -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type destination-unreachable -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type time-exceeded -j ACCEPT
 -A FORWARD -i net1 -o net2 -s fc00::/7 -j DROP
 -A FORWARD -i net1 -o net2 -s fe80::/10 -j DROP
 -A FORWARD -i net1 -o net2 -s ff00::/8 -j DROP
+{{- if $vpc.enableInternetEgress }}
 -A FORWARD -i net1 -o net2 -s 2000::/3 -d {{ $vpcV6Prefix }} -j ACCEPT
+{{- end }}
 COMMIT
 {{- end -}}
 

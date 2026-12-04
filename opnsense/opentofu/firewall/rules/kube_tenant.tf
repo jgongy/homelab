@@ -258,34 +258,6 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_api" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_tenant_to_egress_proxy" {
-  enabled     = true
-  sequence    = 359
-  description = "Tenant VPCs to Platform Allowlisted Egress Proxy."
-
-  interface = {
-    interface = [var.interfaces.kube_tenant]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "TCP"
-    log         = false
-
-    source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
-    }
-
-    destination = {
-      net  = var.aliases.kube_platform_egress_proxy
-      port = "3128"
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "kube_tenant_to_platform_dns" {
   enabled     = true
   sequence    = 360

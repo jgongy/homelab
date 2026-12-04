@@ -24,12 +24,16 @@ configMapGenerator:
       - CLUSTER_DOMAIN=${cluster_domain}
       - TECHNITIUM_API_BASE=http://${cluster_name}-technitium.dns.svc.cluster.local:5380
       - QUERY_ACCESS=Allow
+      - RECURSION=Deny
       - ALLOWED_RECORD_TYPES=A,AAAA,TXT,CNAME
       - TSIG_KEY_NAME=external-dns.${cluster_domain}
       - TSIG_ALGORITHM=hmac-sha256
       - TSIG_SECRET_PATH=/run/secrets/technitium/tsig-secret
+      - INTERNAL_TSIG_KEY_NAME=external-dns.internal.tenants.${cluster_domain}
+      - INTERNAL_TSIG_SECRET_PATH=/run/secrets/technitium/tsig-internal-secret
+      - INTERNAL_TSIG_ZONE=internal.tenants.${cluster_domain}
       - ADMIN_PASSWORD_PATH=/run/secrets/technitium/admin-password
-      - UPDATE_NETWORK_ACL=fd00:172:20::/48,172.20.0.0/16,::1,127.0.0.0/8
+      - UPDATE_NETWORK_ACL=fd00:172:20::/48,172.20.0.0/16,10.0.40.0/24,fd0d:5283:9200:4000::/64,fd0d:5283:9200:4101::/64,::1,127.0.0.0/8
       - ZONE_TRANSFER_NETWORK_ACL=fd0d:5283:9200:5300::5,10.0.53.5,fd0d:5283:9200:5300::6,10.0.53.6,fd00:172:20::/48,172.20.0.0/16
       - NOTIFY_NAME_SERVERS=fd0d:5283:9200:5300::5,fd0d:5283:9200:5300::6
       - READY_ATTEMPTS=40

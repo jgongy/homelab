@@ -1,0 +1,20 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-harbor-db
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-cnpg
+    - name: platform-proxmox-csi
+    - name: platform-openbao-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/harbor/db
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

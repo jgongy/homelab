@@ -9,9 +9,12 @@ resources:
   - platform-external-secrets.yaml
   - platform-proxmox-ccm.yaml
   - platform-proxmox-csi.yaml
+  - platform-cnpg.yaml
   - platform-cert-manager.yaml
   - platform-openbao.yaml
   - platform-gateway.yaml
+  - platform-harbor-db.yaml
+  - platform-harbor.yaml
   - platform-dns.yaml
   - platform-multus.yaml
   - platform-kamaji.yaml

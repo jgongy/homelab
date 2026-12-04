@@ -35,6 +35,8 @@ class Config:
     locality: str
     organization: str
     ou: str
+    ca_common_name: str
+    max_path_length: str
     sa_token_path: Path
     internal_cacert_path: Path
     approle_dir: Path
@@ -45,8 +47,9 @@ class Config:
     def from_env(cls) -> Config:
         """Build configuration from environment variables."""
         extra = tuple(d.strip() for d in os.environ["EXTRA_PERMITTED_DOMAINS"].split(",") if d.strip())
+        cluster_name = os.environ["CLUSTER_NAME"]
         return cls(
-            cluster_name=os.environ["CLUSTER_NAME"],
+            cluster_name=cluster_name,
             cluster_domain=os.environ["CLUSTER_DOMAIN"],
             extra_permitted_domains=extra,
             internal_addr=os.environ["INTERNAL_OPENBAO_ADDR"],
@@ -64,6 +67,8 @@ class Config:
             locality=os.environ["CA_LOCALITY"],
             organization=os.environ["CA_ORGANIZATION"],
             ou=os.environ["CA_OU"],
+            ca_common_name=os.environ.get("CA_COMMON_NAME", "").strip() or f"{cluster_name} Workload Intermediate CA",
+            max_path_length=os.environ.get("MAX_PATH_LENGTH", "0").strip() or "0",
             sa_token_path=Path(os.environ["SA_TOKEN_PATH"]),
             internal_cacert_path=Path(os.environ["INTERNAL_CACERT_PATH"]),
             approle_dir=Path(os.environ["APPROLE_DIR"]),
@@ -74,7 +79,7 @@ class Config:
     @property
     def common_name(self) -> str:
         """Return the intermediate CA Common Name."""
-        return f"{self.cluster_name} Workload Intermediate CA"
+        return self.ca_common_name
 
     @property
     def permitted_dns_domains(self) -> str:
@@ -182,14 +187,23 @@ def connect_internal(cfg: Config) -> OpenBaoClient:
     raise RuntimeError("Timed out waiting for in-cluster OpenBao readiness.")
 
 
+def fetch_parent_ca_pem(cfg: Config) -> str:
+    """Fetch the active parent CA certificate PEM from VLAN 14 OpenBao."""
+    url = f"{cfg.external_addr.rstrip('/')}/v1/{cfg.external_pki_mount.strip('/')}/ca/pem"
+    req = urllib.request.Request(url, headers={"Accept": "application/x-pem-file"}, method="GET")
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read().decode("utf-8").strip()
+
+
 def ca_needs_renewal(internal: OpenBaoClient, cfg: Config) -> bool:
-    """Return True unless the default issuer exists and has sufficient remaining lifetime."""
+    """Return True unless the default issuer exists, matches parent CA, and has sufficient lifetime."""
     try:
         resp = internal.get(f"/v1/{cfg.internal_pki_mount}/issuer/default")
     except RuntimeError:
         return True
 
-    issuer_name = ((resp.get("data") or {}).get("issuer_name")) or ""
+    data = resp.get("data") or {}
+    issuer_name = data.get("issuer_name") or ""
     if not issuer_name.startswith("exp-"):
         return True
     try:
@@ -198,18 +212,27 @@ def ca_needs_renewal(internal: OpenBaoClient, cfg: Config) -> bool:
         return True
 
     remaining = exp_epoch - int(time.time())
-    if remaining >= cfg.renew_before_seconds:
+    if remaining < cfg.renew_before_seconds:
         print(
-            f"Existing default issuer {issuer_name} valid for {remaining // 86400} more days; skipping re-sign.",
+            f"Existing default issuer {issuer_name} has {remaining // 86400} days remaining; rotating CA.",
             flush=True,
         )
-        return False
+        return True
+
+    chain_pems = {cert.strip() for cert in (data.get("ca_chain") or []) if isinstance(cert, str) and cert.strip()}
+    parent_pem = fetch_parent_ca_pem(cfg)
+    if parent_pem and parent_pem not in chain_pems:
+        print(
+            f"Issuer {issuer_name} chain does not include current {cfg.external_pki_mount} CA; rotating CA.",
+            flush=True,
+        )
+        return True
 
     print(
-        f"Existing default issuer {issuer_name} has {remaining // 86400} days remaining; rotating CA.",
+        f"Existing default issuer {issuer_name} valid for {remaining // 86400} more days; skipping re-sign.",
         flush=True,
     )
-    return True
+    return False
 
 
 def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
@@ -237,7 +260,7 @@ def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
                 "csr": csr,
                 "format": "pem",
                 "ttl": cfg.ca_ttl,
-                "max_path_length": "0",
+                "max_path_length": cfg.max_path_length,
                 "permitted_dns_domains": cfg.permitted_dns_domains,
                 "use_csr_values": "false",
                 **cfg.subject_payload(),

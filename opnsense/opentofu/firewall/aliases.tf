@@ -164,10 +164,3 @@ resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
   content     = ["10.16.16.11", "fd0d:5283:9200:ca00::11"]
   description = "Platform Kubernetes Tenant API Gateway VIPs (Harbor and Tenant OpenBao)."
 }
-
-resource "opnsense_firewall_alias" "kube_platform_egress_proxy" {
-  name        = "Kube_Platform_Egress_Proxy"
-  type        = "host"
-  content     = ["10.16.16.12", "fd0d:5283:9200:ca00::12"]
-  description = "Platform Kubernetes Allowlisted Egress Proxy VIPs."
-}

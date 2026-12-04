@@ -1,0 +1,35 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secrets.yaml
+  - helmrelease.yaml
+  - httproute.yaml
+  - bootstrap-job.yaml
+  - networkpolicy.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: harbor-values
+    namespace: flux-system
+    files:
+      - values.yaml
+  - name: harbor-bootstrap-script
+    namespace: harbor
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - configure-harbor.py
+  - name: harbor-bootstrap-config
+    namespace: harbor
+    literals:
+      - HARBOR_API_BASE=http://harbor.harbor.svc.cluster.local
+      - ADMIN_PASSWORD_PATH=/run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
+      - OIDC_CLIENT_ID_PATH=/run/secrets/harbor-oidc/client_id
+      - OIDC_CLIENT_SECRET_PATH=/run/secrets/harbor-oidc/client_secret
+      - OIDC_ENDPOINT=https://openbao.${cluster_domain}/v1/identity/oidc/provider/${cluster_name}
+      - OIDC_ADMIN_GROUP=cluster-admins
+      - PROXY_RETENTION_DAYS=30
+      - READY_ATTEMPTS=60
+      - READY_INTERVAL_SECONDS=5

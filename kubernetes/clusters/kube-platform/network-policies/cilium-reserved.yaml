@@ -64,6 +64,15 @@ spec:
         - fd0d:5283:9200:2000::/64
         - 10.0.30.0/24
         - fd0d:5283:9200:3000::/64
+    - fromCIDR:
+        - 10.0.40.0/24
+        - fd0d:5283:9200:4000::/64
+        - fd0d:5283:9200:4101::/64
+        - fd0d:5283:9200:4102::/64
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - fromEntities:
         - host
         - remote-node
@@ -71,6 +80,15 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
             app.kubernetes.io/name: flux-operator
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app: harbor
+            component: core
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:
@@ -78,6 +96,8 @@ spec:
     - toCIDR:
         - 10.16.16.10/32
         - fd0d:5283:9200:ca00::10/128
+        - 10.16.16.11/32
+        - fd0d:5283:9200:ca00::11/128
       toPorts:
         - ports:
             - port: "443"
