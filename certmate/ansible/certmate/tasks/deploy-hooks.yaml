@@ -1,0 +1,48 @@
+---
+- name: Read current CertMate deploy hook configuration
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/deploy/config"
+    method: GET
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  register: deploy_config_resp
+  no_log: true
+
+- name: Configure CertMate Ansible deploy hooks
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/deploy/config"
+    method: POST
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      enabled: true
+      domain_hooks: "{{ desired_domain_hooks }}"
+    status_code: 200
+  when: >-
+    not (deploy_config_resp.json.enabled | default(false) | bool)
+    or (deploy_config_resp.json.domain_hooks | default({})) != desired_domain_hooks
+  no_log: true
+
+- name: Inspect active Caddy TLS issuer
+  become: true
+  ansible.builtin.command:
+    argv:
+      - "openssl"
+      - "x509"
+      - "-in"
+      - "{{ certmate_tls_dir }}/fullchain.pem"
+      - "-noout"
+      - "-issuer"
+  register: caddy_cert_issuer
+  changed_when: false
+
+- name: Deploy Let's Encrypt certificate to local Caddy when still using bootstrap cert
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/certificates/{{ certmate_domain }}/deploy"
+    method: POST
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  register: caddy_deploy_resp
+  failed_when: not (caddy_deploy_resp.json.ok | default(false) | bool)
+  when: "'CN=' ~ certmate_domain in caddy_cert_issuer.stdout"
+  no_log: true

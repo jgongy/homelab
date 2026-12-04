@@ -1,0 +1,135 @@
+---
+- name: Read configured CertMate DNS accounts
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/dns/accounts"
+    method: GET
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  register: dns_accounts_resp
+  no_log: true
+
+- name: Create default Porkbun DNS account in CertMate
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/dns/accounts"
+    method: POST
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      name: "porkbun"
+      provider: "porkbun"
+      config:
+        api_key: "{{ certmate_secrets.porkbun_dns_api_key }}"
+        secret_key: "{{ certmate_secrets.porkbun_dns_secret_api_key }}"
+      set_as_default: true
+    status_code:
+      - 200
+      - 201
+      - 409
+  when: >-
+    not (
+      (dns_accounts_resp.json | default([]))
+      | selectattr('provider', 'equalto', 'porkbun')
+      | selectattr('account_id', 'equalto', 'porkbun')
+      | selectattr('configured', 'equalto', true)
+      | list
+      | length > 0
+    )
+  no_log: true
+
+- name: Read current CertMate settings
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/settings"
+    method: GET
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  register: settings_resp
+  no_log: true
+
+- name: Set default DNS provider and ACME email in CertMate settings
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/settings"
+    method: POST
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      dns_provider: "porkbun"
+      email: "{{ certmate_acme_email }}"
+    status_code: 200
+  when: >-
+    (settings_resp.json.dns_provider | default('')) != 'porkbun'
+    or (settings_resp.json.email | default('')) != certmate_acme_email
+  no_log: true
+
+- name: Read currently managed CertMate certificates
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/certificates"
+    method: GET
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  register: existing_certs_resp
+  no_log: true
+
+- name: Determine missing managed certificate domains
+  ansible.builtin.set_fact:
+    existing_cert_domains: "{{ existing_certs_resp.json | default([]) | map(attribute='domain') | list }}"
+
+- name: Queue missing Let's Encrypt certificate issuances
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/certificates/create"
+    method: POST
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      domain: "{{ item.domain }}"
+      san_domains: "{{ item.san_domains }}"
+      dns_provider: "porkbun"
+      account_id: "porkbun"
+      async: true
+    status_code:
+      - 201
+      - 202
+  loop: "{{ certmate_managed_certs | rejectattr('domain', 'in', existing_cert_domains) | list }}"
+  register: queued_cert_jobs
+  no_log: true
+
+- name: Poll async certificate issuance jobs until completed
+  ansible.builtin.uri:
+    url: "{{ api_base }}{{ item.json.status_url }}"
+    method: GET
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  loop: "{{ queued_cert_jobs.results | default([]) }}"
+  when:
+    - item.status | default(0) == 202
+    - item.json.status_url is defined
+  register: job_poll_results
+  until: (job_poll_results.json.status | default('')) in ['succeeded', 'failed']
+  retries: 90
+  delay: 5
+  failed_when: (job_poll_results.json.status | default('')) != 'succeeded'
+  no_log: true
+
+- name: Build existing managed certificate metadata lookup map
+  ansible.builtin.set_fact:
+    existing_cert_map: >-
+      {{
+        dict(
+          existing_certs_resp.json | default([]) | map(attribute='domain')
+          | zip(existing_certs_resp.json | default([]))
+        )
+      }}
+
+- name: Sync certificate deployment port metadata
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/certificates/{{ item.domain }}"
+    method: PATCH
+    headers: "{{ auth_headers | combine({'Content-Type': 'application/json'}) }}"
+    body_format: raw
+    body: "{{ {'deployment_port': (item.deployment_port | int)} | to_json }}"
+    status_code: 200
+  loop: "{{ certmate_managed_certs | selectattr('deployment_port', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.domain }}:{{ item.deployment_port }}"
+  when: ((existing_cert_map[item.domain] | default({})).deployment_port | default(none)) != (item.deployment_port | int)
+  changed_when: true
+  no_log: true

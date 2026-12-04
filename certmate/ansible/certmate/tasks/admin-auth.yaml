@@ -1,0 +1,50 @@
+---
+- name: Read CertMate authentication configuration
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/auth/config"
+    method: GET
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  register: auth_config_resp
+  no_log: true
+
+- name: Create initial CertMate administrator account
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/users"
+    method: POST
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      username: "{{ certmate_admin_username }}"
+      password: "{{ certmate_secrets.certmate_admin_password }}"
+      role: "admin"
+      email: "{{ certmate_acme_email }}"
+    status_code:
+      - 201
+      - 409
+  when: not (auth_config_resp.json.has_users | default(false) | bool)
+  register: create_admin_resp
+  changed_when: create_admin_resp.status == 201
+  no_log: true
+
+- name: Re-read CertMate authentication configuration after admin bootstrap
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/auth/config"
+    method: GET
+    headers: "{{ auth_headers }}"
+    status_code: 200
+  register: auth_config_after_resp
+  no_log: true
+
+- name: Enable CertMate local authentication
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/auth/config"
+    method: POST
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      local_auth_enabled: true
+    status_code: 200
+  when: not (auth_config_after_resp.json.local_auth_enabled | default(false) | bool)
+  changed_when: true
+  no_log: true

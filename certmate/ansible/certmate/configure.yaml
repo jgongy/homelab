@@ -6,6 +6,21 @@
   vars_files:
     - vars.yaml
 
+  vars:
+    api_base: "http://127.0.0.1:8000"
+    auth_headers:
+      Authorization: "Bearer {{ certmate_secrets.certmate_api_bearer_token }}"
+    desired_domain_hooks:
+      certmate.internal.jackie.gg:
+        - id: "hook-certmate-caddy"
+          name: "Deploy CertMate TLS to local Caddy"
+          command: "{{ certmate_deploy_dir }}/deploy-caddy.sh"
+          enabled: true
+          timeout: 60
+          on_events:
+            - created
+            - renewed
+
   tasks:
     - name: Decrypt CertMate SOPS secrets locally
       ansible.builtin.set_fact:
@@ -21,60 +36,9 @@
 
     - name: Provision initial CertMate administrator account and enable local auth
       when: (certmate_secrets.certmate_admin_password | default('REPLACE_ME')) not in ['', 'REPLACE_ME']
-      vars:
-        api_base: "http://127.0.0.1:8000"
-        auth_headers:
-          Authorization: "Bearer {{ certmate_secrets.certmate_api_bearer_token }}"
       block:
-        - name: Read CertMate authentication configuration
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/auth/config"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: auth_config_resp
-          no_log: true
-
-        - name: Create initial CertMate administrator account
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/users"
-            method: POST
-            headers: "{{ auth_headers }}"
-            body_format: json
-            body:
-              username: "{{ certmate_admin_username }}"
-              password: "{{ certmate_secrets.certmate_admin_password }}"
-              role: "admin"
-              email: "{{ certmate_acme_email }}"
-            status_code:
-              - 201
-              - 409
-          when: not (auth_config_resp.json.has_users | default(false) | bool)
-          register: create_admin_resp
-          changed_when: create_admin_resp.status == 201
-          no_log: true
-
-        - name: Re-read CertMate authentication configuration after admin bootstrap
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/auth/config"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: auth_config_after_resp
-          no_log: true
-
-        - name: Enable CertMate local authentication
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/auth/config"
-            method: POST
-            headers: "{{ auth_headers }}"
-            body_format: json
-            body:
-              local_auth_enabled: true
-            status_code: 200
-          when: not (auth_config_after_resp.json.local_auth_enabled | default(false) | bool)
-          changed_when: true
-          no_log: true
+        - name: Provision CertMate admin user and enable local auth
+          ansible.builtin.import_tasks: tasks/admin-auth.yaml
 
     - name: Skip CertMate API configuration while Porkbun keys are placeholders
       ansible.builtin.debug:
@@ -89,287 +53,18 @@
       when:
         - certmate_secrets.porkbun_dns_api_key != 'REPLACE_ME'
         - certmate_secrets.porkbun_dns_secret_api_key != 'REPLACE_ME'
-      vars:
-        api_base: "http://127.0.0.1:8000"
-        auth_headers:
-          Authorization: "Bearer {{ certmate_secrets.certmate_api_bearer_token }}"
-        desired_domain_hooks:
-          certmate.internal.jackie.gg:
-            - id: "hook-certmate-caddy"
-              name: "Deploy CertMate TLS to local Caddy"
-              command: "{{ certmate_deploy_dir }}/deploy-caddy.sh"
-              enabled: true
-              timeout: 60
-              on_events:
-                - created
-                - renewed
       block:
-        - name: Read configured CertMate DNS accounts
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/dns/accounts"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: dns_accounts_resp
-          no_log: true
+        - name: Configure Porkbun DNS account and managed certificates
+          ansible.builtin.import_tasks: tasks/dns-and-certs.yaml
 
-        - name: Create default Porkbun DNS account in CertMate
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/dns/accounts"
-            method: POST
-            headers: "{{ auth_headers }}"
-            body_format: json
-            body:
-              name: "porkbun"
-              provider: "porkbun"
-              config:
-                api_key: "{{ certmate_secrets.porkbun_dns_api_key }}"
-                secret_key: "{{ certmate_secrets.porkbun_dns_secret_api_key }}"
-              set_as_default: true
-            status_code:
-              - 200
-              - 201
-              - 409
-          when: >-
-            not (
-              (dns_accounts_resp.json | default([]))
-              | selectattr('provider', 'equalto', 'porkbun')
-              | selectattr('account_id', 'equalto', 'porkbun')
-              | selectattr('configured', 'equalto', true)
-              | list
-              | length > 0
-            )
-          no_log: true
+        - name: Derive rootless Podman environment for CertMate
+          ansible.builtin.import_tasks:
+            file: ../../../ansible/vm/podman-user-env.yaml
+          vars:
+            podman_user: "{{ certmate_user }}"
 
-        - name: Read current CertMate settings
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/settings"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: settings_resp
-          no_log: true
+        - name: Migrate certificates and configure OpenBao KV v2 storage backend
+          ansible.builtin.import_tasks: tasks/storage-openbao.yaml
 
-        - name: Set default DNS provider and ACME email in CertMate settings
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/settings"
-            method: POST
-            headers: "{{ auth_headers }}"
-            body_format: json
-            body:
-              dns_provider: "porkbun"
-              email: "{{ certmate_acme_email }}"
-            status_code: 200
-          when: >-
-            (settings_resp.json.dns_provider | default('')) != 'porkbun'
-            or (settings_resp.json.email | default('')) != certmate_acme_email
-          no_log: true
-
-        - name: Read currently managed CertMate certificates
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/certificates"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: existing_certs_resp
-          no_log: true
-
-        - name: Determine missing managed certificate domains
-          ansible.builtin.set_fact:
-            existing_cert_domains: "{{ existing_certs_resp.json | default([]) | map(attribute='domain') | list }}"
-
-        - name: Queue missing Let's Encrypt certificate issuances
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/certificates/create"
-            method: POST
-            headers: "{{ auth_headers }}"
-            body_format: json
-            body:
-              domain: "{{ item.domain }}"
-              san_domains: "{{ item.san_domains }}"
-              dns_provider: "porkbun"
-              account_id: "porkbun"
-              async: true
-            status_code:
-              - 201
-              - 202
-          loop: "{{ certmate_managed_certs | rejectattr('domain', 'in', existing_cert_domains) | list }}"
-          register: queued_cert_jobs
-          no_log: true
-
-        - name: Poll async certificate issuance jobs until completed
-          ansible.builtin.uri:
-            url: "{{ api_base }}{{ item.json.status_url }}"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          loop: "{{ queued_cert_jobs.results | default([]) }}"
-          when:
-            - item.status | default(0) == 202
-            - item.json.status_url is defined
-          register: job_poll_results
-          until: (job_poll_results.json.status | default('')) in ['succeeded', 'failed']
-          retries: 90
-          delay: 5
-          failed_when: (job_poll_results.json.status | default('')) != 'succeeded'
-          no_log: true
-
-        - name: Build existing managed certificate metadata lookup map
-          ansible.builtin.set_fact:
-            existing_cert_map: >-
-              {{
-                dict(
-                  existing_certs_resp.json | default([]) | map(attribute='domain')
-                  | zip(existing_certs_resp.json | default([]))
-                )
-              }}
-
-        - name: Sync certificate deployment port metadata
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/certificates/{{ item.domain }}"
-            method: PATCH
-            headers: "{{ auth_headers | combine({'Content-Type': 'application/json'}) }}"
-            body_format: raw
-            body: "{{ {'deployment_port': (item.deployment_port | int)} | to_json }}"
-            status_code: 200
-          loop: "{{ certmate_managed_certs | selectattr('deployment_port', 'defined') | list }}"
-          loop_control:
-            label: "{{ item.domain }}:{{ item.deployment_port }}"
-          when: ((existing_cert_map[item.domain] | default({})).deployment_port | default(none)) != (item.deployment_port | int)
-          changed_when: true
-          no_log: true
-
-        - name: Look up dedicated CertMate user UID
-          ansible.builtin.getent:
-            database: passwd
-            key: "{{ certmate_user }}"
-
-        - name: Read current CertMate storage backend status
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/storage/info"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: storage_info_resp
-          no_log: true
-
-        - name: Migrate certificates and switch storage backend to OpenBao
-          when: (storage_info_resp.json.current_backend | default('')) != 'hashicorp_vault'
-          block:
-            - name: Read all managed certificates before OpenBao migration
-              ansible.builtin.uri:
-                url: "{{ api_base }}/api/certificates"
-                method: GET
-                headers: "{{ auth_headers }}"
-                status_code: 200
-              register: certs_to_migrate_resp
-              no_log: true
-
-            - name: Read live OpenBao Proxy token from runtime sink
-              become: true
-              ansible.builtin.slurp:
-                path: "/run/user/{{ ansible_facts.getent_passwd[certmate_user][1] }}/certmate-bao-proxy/token"
-              register: live_proxy_token_slurp
-              no_log: true
-
-            - name: Migrate existing certificates to OpenBao KV v2 backend
-              ansible.builtin.uri:
-                url: "{{ api_base }}/api/storage/migrate"
-                method: POST
-                headers: "{{ auth_headers }}"
-                body_format: json
-                body:
-                  source_backend: "local_filesystem"
-                  target_backend: "hashicorp_vault"
-                  target_config:
-                    vault_url: "{{ certmate_bao_proxy_url }}"
-                    vault_token: "{{ live_proxy_token_slurp.content | b64decode | trim }}"
-                    mount_point: "{{ certmate_bao_mount_point }}"
-                    engine_version: "v2"
-                status_code: 200
-              when: (certs_to_migrate_resp.json | default([]) | length) > 0
-              register: storage_migrate_resp
-              failed_when: >-
-                not (storage_migrate_resp.json.success | default(false) | bool)
-                or (storage_migrate_resp.json.failed_count | default(1) | int) != 0
-              changed_when: (storage_migrate_resp.json.migrated_count | default(0) | int) > 0
-              no_log: true
-
-            - name: Configure CertMate storage backend to use OpenBao Proxy token file
-              ansible.builtin.uri:
-                url: "{{ api_base }}/api/storage/config"
-                method: POST
-                headers: "{{ auth_headers }}"
-                body_format: json
-                body:
-                  backend: "hashicorp_vault"
-                  hashicorp_vault:
-                    vault_url: "{{ certmate_bao_proxy_url }}"
-                    vault_token_file: "{{ certmate_bao_token_file }}"
-                    mount_point: "{{ certmate_bao_mount_point }}"
-                    engine_version: "v2"
-                status_code: 200
-              register: storage_config_resp
-              failed_when: not (storage_config_resp.json.success | default(false) | bool)
-              changed_when: true
-              no_log: true
-
-            - name: Verify CertMate active storage backend switched to hashicorp_vault
-              ansible.builtin.uri:
-                url: "{{ api_base }}/api/storage/info"
-                method: GET
-                headers: "{{ auth_headers }}"
-                status_code: 200
-              register: storage_info_verify
-              until: (storage_info_verify.json.current_backend | default('')) == 'hashicorp_vault'
-              retries: 5
-              delay: 2
-              no_log: true
-
-        - name: Read current CertMate deploy hook configuration
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/deploy/config"
-            method: GET
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: deploy_config_resp
-          no_log: true
-
-        - name: Configure CertMate Ansible deploy hooks
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/deploy/config"
-            method: POST
-            headers: "{{ auth_headers }}"
-            body_format: json
-            body:
-              enabled: true
-              domain_hooks: "{{ desired_domain_hooks }}"
-            status_code: 200
-          when: >-
-            not (deploy_config_resp.json.enabled | default(false) | bool)
-            or (deploy_config_resp.json.domain_hooks | default({})) != desired_domain_hooks
-          no_log: true
-
-        - name: Inspect active Caddy TLS issuer
-          become: true
-          ansible.builtin.command:
-            argv:
-              - "openssl"
-              - "x509"
-              - "-in"
-              - "{{ certmate_tls_dir }}/fullchain.pem"
-              - "-noout"
-              - "-issuer"
-          register: caddy_cert_issuer
-          changed_when: false
-
-        - name: Deploy Let's Encrypt certificate to local Caddy when still using bootstrap cert
-          ansible.builtin.uri:
-            url: "{{ api_base }}/api/certificates/{{ certmate_domain }}/deploy"
-            method: POST
-            headers: "{{ auth_headers }}"
-            status_code: 200
-          register: caddy_deploy_resp
-          failed_when: not (caddy_deploy_resp.json.ok | default(false) | bool)
-          when: "'CN=' ~ certmate_domain in caddy_cert_issuer.stdout"
-          no_log: true
+        - name: Configure CertMate deploy hooks and deploy local Caddy certificate
+          ansible.builtin.import_tasks: tasks/deploy-hooks.yaml

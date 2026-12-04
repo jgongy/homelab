@@ -123,38 +123,15 @@
         mode: "0644"
       register: caddyfile_config
 
-    - name: Check whether pinned CertMate, Caddy, and OpenBao images are present locally
-      become: true
-      become_user: "{{ certmate_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - image
-          - exists
-          - "{{ item }}"
-      environment: "{{ podman_user_env }}"
-      loop:
-        - "{{ certmate_image }}"
-        - "{{ certmate_caddy_image }}"
-        - "{{ certmate_openbao_image }}"
-      register: certmate_images_exists
-      changed_when: false
-      failed_when: false
-
     - name: Pre-pull missing CertMate, Caddy, and OpenBao container images
-      become: true
-      become_user: "{{ certmate_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - pull
-          - "{{ item.item }}"
-      environment: "{{ podman_user_env }}"
-      loop: "{{ certmate_images_exists.results }}"
-      loop_control:
-        label: "{{ item.item }}"
-      when: item.rc != 0
-      changed_when: true
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-pull-images.yaml
+      vars:
+        podman_user: "{{ certmate_user }}"
+        podman_images:
+          - "{{ certmate_image }}"
+          - "{{ certmate_caddy_image }}"
+          - "{{ certmate_openbao_image }}"
 
     - name: Template OpenBao Proxy and Agent configurations for CertMate
       become: true
