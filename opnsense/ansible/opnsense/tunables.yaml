@@ -8,34 +8,10 @@
     - vars.yaml
 
   tasks:
-    - name: Decrypt OpenBao AppRole credentials locally
-      ansible.builtin.set_fact:
-        opnsense_openbao_approle: "{{ lookup('community.sops.sops', opnsense_openbao_approle_secrets_file) | from_yaml }}"
-      no_log: true
-
     - name: Reconcile OPNsense system tunables
       block:
-        - name: Authenticate to OpenBao cluster via AppRole
-          ansible.builtin.uri:
-            url: "{{ opnsense_openbao_url }}/v1/auth/approle/login"
-            method: POST
-            body_format: json
-            body:
-              role_id: "{{ opnsense_openbao_approle.role_id }}"
-              secret_id: "{{ opnsense_openbao_approle.secret_id }}"
-            return_content: true
-          register: opnsense_openbao_login
-          no_log: true
-
-        - name: Read OPNsense iac-admin API credentials from OpenBao
-          ansible.builtin.uri:
-            url: "{{ opnsense_openbao_url }}/v1/{{ opnsense_iac_secret_path }}"
-            method: GET
-            headers:
-              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
-            return_content: true
-          register: opnsense_iac_secret
-          no_log: true
+        - name: Authenticate to OpenBao and fetch OPNsense API credentials
+          ansible.builtin.import_tasks: tasks/openbao_auth.yaml
 
         - name: Search existing OPNsense system tunables
           ansible.builtin.uri:
@@ -145,13 +121,4 @@
             ((opnsense_tunables_reconfigure.json.status | default(opnsense_tunables_reconfigure.json.result | default(''))) | lower) != 'ok'
       always:
         - name: Revoke temporary OpenBao token
-          ansible.builtin.uri:
-            url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
-            method: POST
-            headers:
-              X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
-            status_code: [200, 204]
-          when:
-            - opnsense_openbao_login is defined
-            - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
-          no_log: true
+          ansible.builtin.import_tasks: tasks/openbao_revoke.yaml

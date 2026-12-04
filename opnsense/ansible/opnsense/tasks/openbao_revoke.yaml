@@ -1,0 +1,12 @@
+---
+- name: Revoke temporary OpenBao token
+  ansible.builtin.uri:
+    url: "{{ opnsense_openbao_url }}/v1/auth/token/revoke-self"
+    method: POST
+    headers:
+      X-Vault-Token: "{{ opnsense_openbao_login.json.auth.client_token }}"
+    status_code: [200, 204]
+  when:
+    - opnsense_openbao_login is defined
+    - ((opnsense_openbao_login.json.auth.client_token | default('')) | length) > 0
+  no_log: true
