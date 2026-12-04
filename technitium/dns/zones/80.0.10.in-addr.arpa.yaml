@@ -1,0 +1,4 @@
+---
+'3':
+  type: PTR
+  value: node-01.haproxy.internal.jackie.gg.

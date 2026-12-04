@@ -77,3 +77,6 @@ zones:
   53.0.10.in-addr.arpa.:
     sources: [config]
     targets: [technitium-00, technitium-01]
+  80.0.10.in-addr.arpa.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
