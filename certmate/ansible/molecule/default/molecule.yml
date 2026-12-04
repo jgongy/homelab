@@ -1,0 +1,63 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: podman
+
+platforms:
+  - name: certmate-mocks
+    hostname: mocks.certmate.test
+    image: certmate-molecule-mocks:trixie
+    dockerfile: Dockerfile.mocks
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: certmate-molecule
+    published_ports:
+      - "127.0.0.1:18201:8200/tcp"
+    groups:
+      - certmate_mocks
+
+  - name: certmate-00
+    hostname: certmate-00
+    image: certmate-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: certmate-molecule
+    groups:
+      - certmate
+
+provisioner:
+  name: ansible
+  options:
+    extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
+  env:
+    # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
+    GNUPGHOME: /tmp/molecule-certmate/gnupg
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/../../ansible/roles"
+  inventory:
+    group_vars:
+      all:
+        ansible_user: admin
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - cleanup
+    - destroy

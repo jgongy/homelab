@@ -1,0 +1,3 @@
+---
+- name: Converge CertMate rootless Podman pod and configuration
+  ansible.builtin.import_playbook: ../../certmate/bootstrap.yaml

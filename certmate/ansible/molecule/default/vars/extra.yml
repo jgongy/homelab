@@ -1,0 +1,7 @@
+---
+certmate_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
+certmate_secrets_file: /tmp/molecule-certmate/certmate.sops.yaml
+certmate_openbao_secrets_file: /tmp/molecule-certmate/cluster_approle.sops.yaml
+certmate_openbao_url: "http://127.0.0.1:18201"
+certmate_openbao_mtls_url: "https://mtls.openbao.test:8202"
+certmate_managed_certs: []

@@ -1,0 +1,646 @@
+---
+- name: Prepare isolated GPG, SOPS, and PKI fixtures on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-certmate"
+
+  tasks:
+    - name: Reset Molecule temporary fixture directory
+      ansible.builtin.file:
+        path: "{{ test_root }}"
+        state: absent
+
+    - name: Create Molecule fixture subdirectories
+      ansible.builtin.file:
+        path: "{{ test_root }}/{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "gnupg", mode: "0700" }
+        - { path: "pki/root", mode: "0755" }
+        - { path: "pki/mtls-ca", mode: "0755" }
+        - { path: "pki/servers", mode: "0755" }
+        - { path: "pki/certmate", mode: "0755" }
+
+    - name: Generate passphraseless throwaway GPG key for Molecule tests
+      ansible.builtin.command:
+        argv:
+          - "gpg"
+          - "--batch"
+          - "--gen-key"
+        stdin: |
+          %echo Generating throwaway Molecule PGP key
+          %no-protection
+          Key-Type: RSA
+          Key-Length: 2048
+          Key-Usage: cert,sign
+          Subkey-Type: RSA
+          Subkey-Length: 2048
+          Subkey-Usage: encrypt
+          Name-Real: CertMate Molecule Test
+          Name-Email: molecule@certmate.test
+          Expire-Date: 7d
+          %commit
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      changed_when: true
+
+    - name: Read throwaway GPG primary fingerprint
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }'
+      args:
+        executable: /bin/bash
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      register: test_gpg_fpr
+      changed_when: false
+
+    - name: Write isolated .sops.yaml for Molecule tests
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/.sops.yaml"
+        content: |
+          creation_rules:
+            - pgp: "{{ test_gpg_fpr.stdout | trim }}"
+        mode: "0644"
+
+    - name: Encrypt Molecule CertMate credentials via SOPS
+      community.sops.sops_encrypt:
+        path: "{{ test_root }}/certmate.sops.yaml"
+        config_path: "{{ test_root }}/.sops.yaml"
+        content_yaml:
+          certmate_api_bearer_token: "CmMolTst9xKqR7vWpN4zYbJ2mLfH8cDgT5sVkX3n"
+          certmate_flask_secret_key: "FkMolTst6pWrV8yQnL3xZbK5jMdG9cFhR2vTmY4w"
+          certmate_backup_passphrase: "BkMolTst7qXtW9zRpM4yAcL6kNeH3dGjS5uVnZ8x"
+          certmate_admin_password: "MoleculeTestAdmin#2026!"
+          porkbun_dns_api_key: "pk1_molecule_dummy_key"
+          porkbun_dns_secret_api_key: "sk1_molecule_dummy_secret"
+        mode: "0600"
+      no_log: true
+
+    - name: Generate Molecule test Root CA private key
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/root/ca.key"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate Molecule test Root CA CSR
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        common_name: "Molecule Test Root CA"
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+        basic_constraints_critical: true
+        key_usage:
+          - "digitalSignature"
+          - "keyCertSign"
+          - "cRLSign"
+        key_usage_critical: true
+      register: test_root_csr
+
+    - name: Self-sign Molecule test Root CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/root/ca.crt"
+        provider: selfsigned
+        csr_content: "{{ test_root_csr.csr }}"
+        privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        selfsigned_not_after: "+90d"
+        selfsigned_create_subject_key_identifier: create_if_not_provided
+        mode: "0644"
+
+    - name: Generate Molecule test mTLS CA private key
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/mtls-ca/ca.key"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate Molecule test mTLS CA CSR
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/mtls-ca/ca.key"
+        common_name: "Molecule Test mTLS CA"
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+        basic_constraints_critical: true
+        key_usage:
+          - "digitalSignature"
+          - "keyCertSign"
+          - "cRLSign"
+        key_usage_critical: true
+      register: test_mtls_ca_csr
+
+    - name: Self-sign Molecule test mTLS CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/mtls-ca/ca.crt"
+        provider: selfsigned
+        csr_content: "{{ test_mtls_ca_csr.csr }}"
+        privatekey_path: "{{ test_root }}/pki/mtls-ca/ca.key"
+        selfsigned_not_after: "+90d"
+        selfsigned_create_subject_key_identifier: create_if_not_provided
+        mode: "0644"
+
+    - name: Generate TLS private key for mock OpenBao mTLS server
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/servers/mtls-server.privkey.pem"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate TLS CSR for mock OpenBao mTLS server
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/servers/mtls-server.privkey.pem"
+        common_name: "mtls.openbao.test"
+        subject_alt_name:
+          - "DNS:mtls.openbao.test"
+        key_usage:
+          - "digitalSignature"
+          - "keyEncipherment"
+        extended_key_usage:
+          - "serverAuth"
+      register: mtls_server_csr
+
+    - name: Sign mock OpenBao mTLS server certificate with test Root CA
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/servers/mtls-server.fullchain.pem"
+        provider: ownca
+        csr_content: "{{ mtls_server_csr.csr }}"
+        ownca_path: "{{ test_root }}/pki/root/ca.crt"
+        ownca_privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        ownca_not_after: "+30d"
+        mode: "0644"
+
+    - name: Generate private key for seeded CertMate managed certificate
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/certmate/privkey.pem"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate CSR for seeded CertMate managed certificate
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/certmate/privkey.pem"
+        common_name: "certmate.internal.jackie.gg"
+        subject_alt_name:
+          - "DNS:certmate.internal.jackie.gg"
+          - "DNS:node-00.certmate.internal.jackie.gg"
+        key_usage:
+          - "digitalSignature"
+          - "keyEncipherment"
+        extended_key_usage:
+          - "serverAuth"
+      register: certmate_leaf_csr
+
+    - name: Sign seeded CertMate leaf certificate with test Root CA
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/certmate/cert.pem"
+        provider: ownca
+        csr_content: "{{ certmate_leaf_csr.csr }}"
+        ownca_path: "{{ test_root }}/pki/root/ca.crt"
+        ownca_privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        ownca_not_after: "+30d"
+        mode: "0644"
+
+    - name: Copy test Root CA certificate as CertMate chain.pem
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/root/ca.crt"
+        dest: "{{ test_root }}/pki/certmate/chain.pem"
+        mode: "0644"
+
+    - name: Assemble seeded CertMate fullchain.pem bundle
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/pki/certmate/fullchain.pem"
+        content: |
+          {{ lookup('ansible.builtin.file', test_root ~ '/pki/certmate/cert.pem') | trim }}
+          {{ lookup('ansible.builtin.file', test_root ~ '/pki/root/ca.crt') | trim }}
+        mode: "0644"
+
+- name: Configure ephemeral OpenBao mock container
+  hosts: certmate_mocks
+  gather_facts: true
+
+  vars:
+    test_root: "/tmp/molecule-certmate"
+    openbao_local_url: "http://127.0.0.1:18201"
+
+  tasks:
+    - name: Ensure mock configuration directory exists
+      become: true
+      ansible.builtin.file:
+        path: /etc/molecule-mocks
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install Molecule test Root CA into mocks container trust store
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/root/ca.crt"
+        dest: /usr/local/share/ca-certificates/molecule-test-root.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update mock CA trust bundle
+
+    - name: Flush mock CA trust handler
+      ansible.builtin.meta: flush_handlers
+
+    - name: Copy PKI material for OpenBao mock server
+      become: true
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: "{{ test_root }}/pki/mtls-ca/ca.crt", dest: "/etc/molecule-mocks/pki-mtls-ca.crt", mode: "0644" }
+        - { src: "{{ test_root }}/pki/servers/mtls-server.fullchain.pem", dest: "/etc/molecule-mocks/mtls-server.fullchain.pem", mode: "0644" }
+        - { src: "{{ test_root }}/pki/servers/mtls-server.privkey.pem", dest: "/etc/molecule-mocks/mtls-server.privkey.pem", mode: "0600" }
+      no_log: true
+
+    - name: Write ephemeral OpenBao mock server configuration
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/molecule-mocks/openbao.hcl
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          ui            = false
+          disable_mlock = true
+
+          storage "inmem" {}
+
+          listener "tcp" {
+            address     = "0.0.0.0:8200"
+            tls_disable = true
+          }
+
+          listener "tcp" {
+            address                            = "0.0.0.0:8202"
+            tls_cert_file                      = "/etc/molecule-mocks/mtls-server.fullchain.pem"
+            tls_key_file                       = "/etc/molecule-mocks/mtls-server.privkey.pem"
+            tls_client_ca_file                 = "/etc/molecule-mocks/pki-mtls-ca.crt"
+            tls_require_and_verify_client_cert = true
+          }
+
+          api_addr = "https://mtls.openbao.test:8202"
+
+    - name: Install systemd service unit for ephemeral OpenBao server
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/molecule-openbao.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Ephemeral OpenBao server for CertMate Molecule tests
+          After=network-online.target
+
+          [Service]
+          ExecStart=/usr/local/bin/bao server -config=/etc/molecule-mocks/openbao.hcl
+          Restart=always
+          RestartSec=2
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd and start ephemeral OpenBao service
+      become: true
+      ansible.builtin.systemd_service:
+        name: molecule-openbao.service
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: Wait for OpenBao ports inside certmate-mocks container
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: "{{ item }}"
+        timeout: 30
+      loop:
+        - 8200
+        - 8202
+
+    - name: Wait for OpenBao HTTP listener from localhost
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/health"
+        method: GET
+        status_code: [200, 429, 472, 473, 501, 503]
+      register: bao_health_wait
+      until: bao_health_wait.status in [200, 429, 472, 473, 501, 503]
+      retries: 20
+      delay: 1
+
+    - name: Initialize ephemeral OpenBao instance
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/init"
+        method: PUT
+        body_format: json
+        body:
+          secret_shares: 1
+          secret_threshold: 1
+        status_code: 200
+      register: bao_init_resp
+      no_log: true
+
+    - name: Save ephemeral OpenBao root token locally for verify stage
+      delegate_to: localhost
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/root_token"
+        content: "{{ bao_init_resp.json.root_token }}\n"
+        mode: "0600"
+      no_log: true
+
+    - name: Unseal ephemeral OpenBao instance
+      delegate_to: localhost
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/unseal"
+        method: PUT
+        body_format: json
+        body:
+          key: "{{ bao_init_resp.json['keys'][0] }}"
+        status_code: 200
+      no_log: true
+
+    - name: Bootstrap OpenBao PKI, CertMate KV v2, cert auth, and AppRole
+      delegate_to: localhost
+      vars:
+        bao_headers:
+          X-Vault-Token: "{{ bao_init_resp.json.root_token }}"
+        mtls_ca_cert_pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/mtls-ca/ca.crt') }}"
+        mtls_ca_key_pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/mtls-ca/ca.key') }}"
+      no_log: true
+      block:
+        - name: Enable pki-mtls secrets engine
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/mounts/pki-mtls"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              type: "pki"
+              config:
+                max_lease_ttl: "94608000s"
+            status_code: [200, 204]
+
+        - name: Upload test mTLS CA bundle to pki-mtls mount
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/pki-mtls/config/ca"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              pem_bundle: "{{ (mtls_ca_cert_pem | trim) ~ '\n' ~ (mtls_ca_key_pem | trim) }}"
+            status_code: [200, 204]
+
+        - name: Create pki-mtls role for CertMate mTLS client certificates
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/pki-mtls/roles/bao-client-certmate"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              allowed_domains:
+                - "node-00.certmate.internal.jackie.gg"
+              allow_bare_domains: true
+              allow_subdomains: false
+              client_flag: true
+              server_flag: false
+              key_type: "ec"
+              key_bits: 256
+              ttl: "2592000"
+              max_ttl: "2592000"
+            status_code: [200, 204]
+
+        - name: Mount KV v2 secrets engine at certmate
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/mounts/certmate"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              type: "kv"
+              options:
+                version: "2"
+            status_code: [200, 204]
+
+        - name: Enable cert and approle auth backends
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/auth/{{ item.path }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body: "{{ item.payload }}"
+            status_code: [200, 204]
+          loop:
+            - path: cert
+              payload:
+                type: "cert"
+                config:
+                  max_lease_ttl: "1152h"
+            - path: approle
+              payload:
+                type: "approle"
+
+        - name: Write OpenBao ACL policies for CertMate Molecule tests
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/policies/acl/{{ item.name }}"
+            method: PUT
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              policy: "{{ item.policy }}"
+            status_code: [200, 204]
+          loop:
+            - name: cluster-admin
+              policy: |
+                path "pki-mtls/issue/*" {
+                  capabilities = ["create", "update"]
+                }
+            - name: certmate-storage
+              policy: |
+                path "certmate/data/certmate/certificates/*" {
+                  capabilities = ["create", "read", "update", "delete"]
+                }
+
+                path "certmate/metadata/certmate/certificates" {
+                  capabilities = ["list"]
+                }
+
+                path "certmate/metadata/certmate/certificates/*" {
+                  capabilities = ["read", "list", "delete"]
+                }
+
+                path "auth/token/renew-self" {
+                  capabilities = ["update"]
+                }
+            - name: pki-mtls-renew-certmate
+              policy: |
+                path "pki-mtls/issue/bao-client-certmate" {
+                  capabilities = ["create", "update"]
+                }
+
+        - name: Register cert auth role for certmate-cert-writer
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/cert/certs/certmate-cert-writer"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              certificate: "{{ mtls_ca_cert_pem }}"
+              allowed_common_names:
+                - "node-00.certmate.internal.jackie.gg"
+              token_policies:
+                - "certmate-storage"
+                - "pki-mtls-renew-certmate"
+              token_ttl: 43200
+              token_max_ttl: 4147200
+            status_code: [200, 204]
+
+        - name: Create cluster-admin AppRole for initial client certificate enrollment
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              token_policies:
+                - "cluster-admin"
+              token_ttl: 300
+              token_max_ttl: 600
+            status_code: [200, 204]
+
+        - name: Read cluster-admin AppRole role_id
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin/role-id"
+            method: GET
+            headers: "{{ bao_headers }}"
+            status_code: 200
+          register: approle_role_id_resp
+
+        - name: Generate cluster-admin AppRole secret_id
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin/secret-id"
+            method: POST
+            headers: "{{ bao_headers }}"
+            status_code: 200
+          register: approle_secret_id_resp
+
+        - name: Encrypt Molecule cluster AppRole credentials via SOPS
+          community.sops.sops_encrypt:
+            path: "{{ test_root }}/cluster_approle.sops.yaml"
+            config_path: "{{ test_root }}/.sops.yaml"
+            content_yaml:
+              role_id: "{{ approle_role_id_resp.json.data.role_id }}"
+              secret_id: "{{ approle_secret_id_resp.json.data.secret_id }}"
+            mode: "0600"
+
+  handlers:
+    - name: Update mock CA trust bundle
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "update-ca-certificates"
+      changed_when: true
+
+- name: Configure CertMate container DNS and trusted Root CA
+  hosts: certmate
+  gather_facts: true
+
+  vars:
+    test_root: "/tmp/molecule-certmate"
+
+  tasks:
+    - name: Populate /etc/hosts with mock OpenBao address
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        # Write in place because /etc/hosts is a bind mount inside containers.
+        unsafe_writes: true
+        marker: "# {mark} MOLECULE CERTMATE HOSTS."
+        block: |
+          {{ hostvars['certmate-mocks']['ansible_facts']['default_ipv4']['address'] }} mtls.openbao.test mocks.certmate.test
+
+    - name: Install Molecule test Root CA into CertMate container trust store
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/root/ca.crt"
+        dest: /usr/local/share/ca-certificates/molecule-test-root.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update CertMate CA trust bundle
+
+    - name: Flush CertMate CA trust handler
+      ansible.builtin.meta: flush_handlers
+
+    - name: Create seeded local certificate directory on CertMate host
+      become: true
+      ansible.builtin.file:
+        path: /var/lib/certmate/certificates/certmate.internal.jackie.gg
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Seed initial CertMate TLS files on host for OpenBao migration and Caddy deploy
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/certmate/{{ item }}"
+        dest: "/var/lib/certmate/certificates/certmate.internal.jackie.gg/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - cert.pem
+        - chain.pem
+        - fullchain.pem
+        - privkey.pem
+      no_log: true
+
+    - name: Seed initial CertMate certificate metadata on host
+      become: true
+      ansible.builtin.copy:
+        dest: /var/lib/certmate/certificates/certmate.internal.jackie.gg/metadata.json
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {
+            "account_id": "porkbun",
+            "ca_account_id": null,
+            "ca_provider": "letsencrypt",
+            "challenge_type": "dns-01",
+            "created_at": "2026-12-03T00:00:00.000000",
+            "dns_provider": "porkbun",
+            "domain": "certmate.internal.jackie.gg",
+            "email": "gongjackiegong@gmail.com",
+            "metadata_schema_version": 1,
+            "san_domains": [
+              "node-00.certmate.internal.jackie.gg"
+            ],
+            "staging": false
+          }
+
+  handlers:
+    - name: Update CertMate CA trust bundle
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "update-ca-certificates"
+      changed_when: true

@@ -1,0 +1,251 @@
+---
+- name: Verify CertMate rootless pod, OpenBao storage, API config, and Caddy TLS deployment
+  hosts: certmate
+  gather_facts: false
+
+  vars_files:
+    - ../../certmate/vars.yaml
+
+  tasks:
+    - name: Decrypt CertMate Molecule SOPS secrets for API verification
+      ansible.builtin.set_fact:
+        verify_secrets: "{{ lookup('community.sops.sops', certmate_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Look up dedicated rootless CertMate user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ certmate_user }}"
+
+    - name: Derive rootless Podman environment facts for CertMate user
+      vars:
+        certmate_uid: "{{ ansible_facts.getent_passwd[certmate_user][1] }}"
+      ansible.builtin.set_fact:
+        verify_certmate_uid: "{{ certmate_uid }}"
+        verify_podman_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ certmate_uid }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ certmate_uid }}/bus"
+
+    - name: Check user systemd pod, service, and path units are active
+      become: true
+      become_user: "{{ certmate_user }}"
+      environment: "{{ verify_podman_env }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - certmate-pod.service
+          - certmate-bao-proxy.service
+          - certmate-bao-agent.service
+          - certmate.service
+          - certmate-caddy.service
+          - certmate-bao-reload.path
+      register: verify_units_active
+      until: verify_units_active.rc == 0
+      retries: 10
+      delay: 3
+      changed_when: false
+
+    - name: Check OpenBao client cert reload path unit is enabled
+      become: true
+      become_user: "{{ certmate_user }}"
+      environment: "{{ verify_podman_env }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-enabled
+          - certmate-bao-reload.path
+      changed_when: false
+
+    - name: Verify Podman healthchecks pass for CertMate pod containers
+      become: true
+      become_user: "{{ certmate_user }}"
+      environment: "{{ verify_podman_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - "{{ item }}"
+      loop:
+        - certmate-bao-proxy
+        - certmate
+        - certmate-caddy
+      register: verify_healthchecks
+      until: verify_healthchecks.rc == 0
+      retries: 5
+      delay: 2
+      changed_when: false
+
+    - name: Inspect all CertMate pod containers for security hardening
+      become: true
+      become_user: "{{ certmate_user }}"
+      environment: "{{ verify_podman_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - inspect
+          - "{{ item }}"
+      loop:
+        - certmate-bao-proxy
+        - certmate-bao-agent
+        - certmate
+        - certmate-caddy
+      register: verify_inspect_cmds
+      changed_when: false
+
+    - name: Assert all CertMate pod containers run read-only with dropped capabilities
+      vars:
+        container_inspect: "{{ (item.stdout | from_json)[0] }}"
+      ansible.builtin.assert:
+        that:
+          - container_inspect.HostConfig.ReadonlyRootfs | bool
+          - not (container_inspect.HostConfig.Privileged | bool)
+          - (container_inspect.HostConfig.CapAdd | default([]) | length) == 0
+          - >-
+            ('ALL' in (container_inspect.HostConfig.CapDrop | default([])))
+            or ('CAP_ALL' in (container_inspect.HostConfig.CapDrop | default([])))
+            or ('CAP_NET_BIND_SERVICE' in (container_inspect.HostConfig.CapDrop | default([])))
+          - >-
+            'no-new-privileges' in (
+              (container_inspect.HostConfig.SecurityOpt | default([])) | join(' ')
+            )
+      loop: "{{ verify_inspect_cmds.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Stat sensitive CertMate, OpenBao, and Caddy TLS files
+      become: true
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - { path: "/etc/certmate/certmate.env", owner: "root", group: "{{ certmate_user }}", mode: "0640" }
+        - { path: "{{ certmate_bao_state_dir }}/client.pem", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0600" }
+        - { path: "/run/user/{{ verify_certmate_uid }}/certmate-bao-proxy/token", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "" }
+        - { path: "{{ certmate_tls_dir }}/fullchain.pem", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0644" }
+        - { path: "{{ certmate_tls_dir }}/privkey.pem", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0640" }
+      loop_control:
+        label: "{{ item.path }}"
+      register: verify_file_stats
+
+    - name: Assert CertMate files exist with expected ownership and permissions
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.size > 0
+          - item.stat.pw_name == item.item.owner
+          - item.stat.gr_name == item.item.group
+          - (item.item.mode | length == 0) or (item.stat.mode == item.item.mode)
+      loop: "{{ verify_file_stats.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Verify CertMate HTTP API state, auth, OpenBao backend, hooks, and seeded certificate
+      vars:
+        api_base: "http://127.0.0.1:8000"
+        auth_headers:
+          Authorization: "Bearer {{ verify_secrets.certmate_api_bearer_token }}"
+      no_log: true
+      block:
+        - name: Check CertMate HTTP health endpoint
+          ansible.builtin.uri:
+            url: "{{ api_base }}/health"
+            method: GET
+            status_code: 200
+
+        - name: Read CertMate auth configuration via API
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/auth/config"
+            method: GET
+            headers: "{{ auth_headers }}"
+            status_code: 200
+          register: verify_auth_cfg
+
+        - name: Read CertMate storage backend status via API
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/storage/info"
+            method: GET
+            headers: "{{ auth_headers }}"
+            status_code: 200
+          register: verify_storage_info
+
+        - name: Read CertMate deploy hook configuration via API
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/deploy/config"
+            method: GET
+            headers: "{{ auth_headers }}"
+            status_code: 200
+          register: verify_deploy_cfg
+
+        - name: Read CertMate managed certificates from OpenBao KV v2 via API
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/certificates"
+            method: GET
+            headers: "{{ auth_headers }}"
+            status_code: 200
+          register: verify_certs_resp
+
+        - name: Assert CertMate API reports active admin auth, OpenBao storage, Caddy hook, and seeded certificate
+          vars:
+            domain_hooks: "{{ (verify_deploy_cfg.json.domain_hooks | default({})).get(certmate_domain, []) }}"
+            cert_domains: "{{ verify_certs_resp.json | default([]) | map(attribute='domain') | list }}"
+          ansible.builtin.assert:
+            that:
+              - verify_auth_cfg.json.has_users | default(false) | bool
+              - verify_auth_cfg.json.local_auth_enabled | default(false) | bool
+              - (verify_storage_info.json.current_backend | default('')) == 'hashicorp_vault'
+              - verify_deploy_cfg.json.enabled | default(false) | bool
+              - "'hook-certmate-caddy' in (domain_hooks | map(attribute='id') | list)"
+              - certmate_domain in cert_domains
+
+    - name: Verify Caddy serves CertMate /health over HTTPS on port 443
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:443/health"
+        method: GET
+        headers:
+          Host: "{{ certmate_domain }}"
+        validate_certs: false
+        status_code: 200
+
+    - name: Verify Caddy HTTPS certificate on port 443 is signed by Molecule Test Root CA
+      ansible.builtin.shell: |
+        set -o pipefail
+        openssl s_client -connect 127.0.0.1:443 \
+          -servername {{ certmate_domain }} \
+          -CAfile /usr/local/share/ca-certificates/molecule-test-root.crt \
+          -verify_return_error </dev/null 2>/dev/null \
+          | openssl x509 -noout -subject -issuer
+      args:
+        executable: /bin/bash
+      register: caddy_tls_verify
+      changed_when: false
+
+    - name: Assert live Caddy TLS certificate matches deployed Molecule CA certificate
+      ansible.builtin.assert:
+        that:
+          - "'Molecule Test Root CA' in caddy_tls_verify.stdout"
+          - "certmate_domain in caddy_tls_verify.stdout"
+
+    - name: Read migrated CertMate certificate directly from OpenBao KV v2
+      delegate_to: localhost
+      vars:
+        root_token: "{{ lookup('ansible.builtin.file', '/tmp/molecule-certmate/root_token') | trim }}"
+      ansible.builtin.uri:
+        url: "{{ certmate_openbao_url }}/v1/certmate/data/certmate/certificates/{{ certmate_domain }}"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ root_token }}"
+        status_code: 200
+      register: verify_openbao_migrated
+      no_log: true
+
+    - name: Assert CertMate migrated fullchain and privkey into OpenBao KV v2
+      vars:
+        migrated_files: "{{ verify_openbao_migrated.json.data.data.files | default({}) }}"
+      ansible.builtin.assert:
+        that:
+          - (migrated_files['fullchain.pem'] | default('') | length) > 0
+          - (migrated_files['privkey.pem'] | default('') | length) > 0
+      no_log: true
