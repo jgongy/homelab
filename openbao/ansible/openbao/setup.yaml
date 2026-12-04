@@ -22,7 +22,7 @@
         description: "Kubernetes workload PKI intermediate certificate authority"
         common_name: "OpenBao Kubernetes Intermediate CA"
         parent_ca: "root"
-        pathlen: 1
+        pathlen: 2
         validity_days: 1825
         max_lease_ttl: "43800h"
         extended_key_usage:

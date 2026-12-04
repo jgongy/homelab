@@ -62,8 +62,47 @@
   failed_when: false
   changed_when: false
 
+- name: "Read current default CA certificate for {{ pki_mount.path }}"
+  when: pki_issuers.rc == 0 and (pki_issuers.stdout | from_json | length) > 0
+  become: true
+  become_user: "{{ openbao_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - -e
+      - VAULT_ADDR
+      - -e
+      - VAULT_TOKEN
+      - openbao
+      - /usr/bin/bao
+      - read
+      - -field=certificate
+      - "{{ pki_mount.path }}/issuer/default"
+  environment: "{{ podman_user_env | combine(env_vars, {'VAULT_TOKEN': openbao_admin_token}) }}"
+  register: pki_default_cert
+  failed_when: false
+  changed_when: false
+
+- name: "Inspect current default CA extensions locally for {{ pki_mount.path }}"
+  when: pki_default_cert is not skipped and pki_default_cert.rc == 0
+  delegate_to: localhost
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -noout
+      - -text
+    stdin: "{{ pki_default_cert.stdout }}"
+  register: pki_default_ca_text
+  changed_when: false
+
 - name: "Generate and sign intermediate CA certificate locally for {{ pki_mount.path }}"
-  when: pki_issuers.rc != 0 or (pki_issuers.stdout | from_json | length) == 0
+  when: >-
+    pki_issuers.rc != 0
+    or (pki_issuers.stdout | from_json | length) == 0
+    or pki_default_cert.rc | default(1) != 0
+    or pki_default_ca_text.stdout | default('') is not search('CA:TRUE, pathlen:' ~ (pki_mount.pathlen | default(0)) ~ '(?!\d)')
   block:
     - name: "Generate intermediate CA private key in memory for {{ pki_mount.path }}"
       delegate_to: localhost

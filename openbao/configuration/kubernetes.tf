@@ -59,6 +59,22 @@ resource "vault_policy" "kube_platform_eso_rotator" {
     path "auth/approle/role/kube-platform-gateway-tls/secret-id" {
       capabilities = ["create", "update"]
     }
+
+    path "auth/approle/role/kube-platform-capi-proxmox/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-platform-tenant-internal-ccm/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-platform-tenant-internal-csi/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-platform-openbao-tenants-ca-signer/secret-id" {
+      capabilities = ["create", "update"]
+    }
   EOT
 }
 
@@ -198,6 +214,88 @@ resource "vault_approle_auth_backend_role" "kube_platform_gateway_tls" {
   token_policies        = [vault_policy.kube_platform_gateway_tls.name]
   token_ttl             = 30
   token_max_ttl         = 60
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+locals {
+  kube_platform_kv_approles = {
+    capi_proxmox = {
+      name        = "kube-platform-capi-proxmox"
+      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-platform/capi-proxmox"
+    }
+    tenant_internal_ccm = {
+      name        = "kube-platform-tenant-internal-ccm"
+      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-ccm"
+    }
+    tenant_internal_csi = {
+      name        = "kube-platform-tenant-internal-csi"
+      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-csi"
+    }
+  }
+}
+
+resource "vault_policy" "kube_platform_kv_approles" {
+  for_each = local.kube_platform_kv_approles
+
+  name = each.value.name
+
+  policy = <<-EOT
+    path "${each.value.secret_path}" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_kv_approles" {
+  for_each = local.kube_platform_kv_approles
+
+  backend               = "approle"
+  role_name             = each.value.name
+  token_policies        = [vault_policy.kube_platform_kv_approles[each.key].name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_platform_openbao_tenants_ca_signer" {
+  name = "kube-platform-openbao-tenants-ca-signer"
+
+  policy = <<-EOT
+    path "${vault_mount.pki_kube.path}/root/sign-intermediate" {
+      capabilities        = ["update"]
+      required_parameters = ["csr", "max_path_length", "permitted_dns_domains"]
+      allowed_parameters = {
+        "csr"                   = []
+        "common_name"           = ["kube-platform Tenants Intermediate CA"]
+        "format"                = ["pem"]
+        "ttl"                   = ["26280h"]
+        "max_path_length"       = [1, "1"]
+        "permitted_dns_domains" = ["tenants.platform.kube.internal.jackie.gg,tenants.platform.kube.dmz.jackie.gg,cluster.local,svc"]
+        "use_csr_values"        = [false, "false"]
+        "country"               = ["US"]
+        "province"              = ["NY"]
+        "locality"              = ["NY"]
+        "organization"          = ["Homelab"]
+        "ou"                    = ["Homelab CA"]
+      }
+    }
+
+    path "${vault_mount.pki_kube.path}/cert/ca_chain" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_openbao_tenants_ca_signer" {
+  backend               = "approle"
+  role_name             = "kube-platform-openbao-tenants-ca-signer"
+  token_policies        = [vault_policy.kube_platform_openbao_tenants_ca_signer.name]
+  token_ttl             = 60
+  token_max_ttl         = 120
   token_bound_cidrs     = local.haproxy_bound_cidrs
   secret_id_bound_cidrs = local.haproxy_bound_cidrs
   secret_id_ttl         = 172800

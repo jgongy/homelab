@@ -343,7 +343,7 @@
                 - "TLS Web Server Authentication"
             - path: "pki-kube"
               parent_ca: "root"
-              pathlen: 1
+              pathlen: 2
               expected_chain_len: 2
               expected_ekus:
                 - "TLS Web Server Authentication"

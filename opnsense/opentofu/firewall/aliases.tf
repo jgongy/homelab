@@ -147,13 +147,27 @@ resource "opnsense_firewall_alias" "kube_hcp_pool" {
 resource "opnsense_firewall_alias" "kube_tenant_vip_pool" {
   name        = "Kube_Tenant_VIP_Pool"
   type        = "network"
-  content     = ["10.16.32.0/20", "fd0d:5283:9200:4101::/64", "fd0d:5283:9200:4102::/64"]
+  content     = ["10.16.32.0/20", "fd0d:5283:9200:4100::/56"]
   description = "Tenant VPC Routed IPv4 LoadBalancer VIP and IPv6 ULA Subnets."
 }
 
 resource "opnsense_firewall_alias" "kube_tenant_vpc_ula" {
   name        = "Kube_Tenant_VPC_ULA"
   type        = "network"
-  content     = ["fd0d:5283:9200:4101::/64", "fd0d:5283:9200:4102::/64"]
+  content     = ["fd0d:5283:9200:4100::/56"]
   description = "Tenant VPC IPv6 ULA Subnets."
+}
+
+resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
+  name        = "Kube_Platform_Tenant_API"
+  type        = "host"
+  content     = ["10.16.16.11", "fd0d:5283:9200:ca00::11"]
+  description = "Platform Kubernetes Tenant API Gateway VIPs (Harbor and Tenant OpenBao)."
+}
+
+resource "opnsense_firewall_alias" "kube_platform_egress_proxy" {
+  name        = "Kube_Platform_Egress_Proxy"
+  type        = "host"
+  content     = ["10.16.16.12", "fd0d:5283:9200:ca00::12"]
+  description = "Platform Kubernetes Allowlisted Egress Proxy VIPs."
 }

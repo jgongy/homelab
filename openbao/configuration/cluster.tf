@@ -365,7 +365,7 @@ resource "vault_pki_secret_backend_role" "bao_client_omni_key_rotator" {
   ou                 = ["Homelab mTLS"]
 }
 
-# Kubernetes workload pathlen:1 PKI intermediate CA mount.
+# Kubernetes workload pathlen:2 PKI intermediate CA mount.
 resource "vault_mount" "pki_kube" {
   depends_on = [vault_policy.cluster_admin]
 
