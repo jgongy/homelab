@@ -44,31 +44,13 @@
       register: haproxy_quadlet_file
       notify: Reload HAProxy user systemd
 
-    - name: Check whether pinned HAProxy image is present locally
-      become: true
-      become_user: "{{ haproxy_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - image
-          - exists
+    - name: Pre-pull missing HAProxy container image
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-pull-images.yaml
+      vars:
+        podman_user: "{{ haproxy_user }}"
+        podman_images:
           - "{{ haproxy_image }}"
-      environment: "{{ podman_user_env }}"
-      register: haproxy_image_exists
-      changed_when: false
-      failed_when: false
-
-    - name: Pre-pull pinned HAProxy container image
-      become: true
-      become_user: "{{ haproxy_user }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - pull
-          - "{{ haproxy_image }}"
-      environment: "{{ podman_user_env }}"
-      when: haproxy_image_exists.rc != 0
-      changed_when: true
 
     - name: Validate HAProxy configuration inside container image
       become: true

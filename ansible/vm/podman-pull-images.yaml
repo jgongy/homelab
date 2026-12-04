@@ -1,0 +1,30 @@
+---
+- name: Check whether pinned container images are present locally
+  become: true
+  become_user: "{{ podman_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - image
+      - exists
+      - "{{ item }}"
+  environment: "{{ podman_user_env }}"
+  loop: "{{ podman_images }}"
+  register: podman_images_exists
+  changed_when: false
+  failed_when: false
+
+- name: Pre-pull missing pinned container images
+  become: true
+  become_user: "{{ podman_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - pull
+      - "{{ item.item }}"
+  environment: "{{ podman_user_env }}"
+  loop: "{{ podman_images_exists.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0
+  changed_when: true

@@ -1,0 +1,16 @@
+---
+- name: Look up dedicated rootless Podman user account
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ podman_user }}"
+
+- name: Derive rootless Podman paths and environment facts
+  vars:
+    passwd_entry: "{{ ansible_facts.getent_passwd[podman_user] }}"
+  ansible.builtin.set_fact:
+    podman_user_uid: "{{ passwd_entry[1] }}"
+    podman_user_home: "{{ passwd_entry[4] }}"
+    podman_quadlet_dir: "{{ passwd_entry[4] }}/.config/containers/systemd"
+    podman_user_env:
+      XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
+      DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
