@@ -235,6 +235,72 @@
               no_log: true
               failed_when: (opnsense_ddclient_del.json.result | default('')) != 'deleted'
 
+            - name: Check whether Porkbun DNS records already exist for Dynamic DNS accounts
+              vars:
+                porkbun_type: "{{ 'AAAA' if item.checkip == 'if6' else 'A' }}"
+                porkbun_subdomain: >-
+                  {{
+                    '' if item.hostnames == item.zone
+                    else (
+                      item.hostnames[:-(item.zone | length + 1)]
+                      if item.hostnames.endswith('.' ~ item.zone)
+                      else item.hostnames
+                    )
+                  }}
+              ansible.builtin.uri:
+                url: >-
+                  {{
+                    'https://api.porkbun.com/api/json/v3/dns/retrieveByNameType/'
+                    ~ item.zone ~ '/' ~ porkbun_type
+                    ~ ('/' ~ (porkbun_subdomain | trim) if (porkbun_subdomain | trim | length) > 0 else '')
+                  }}
+                method: POST
+                body_format: json
+                body:
+                  apikey: "{{ ddclient_api_key }}"
+                  secretapikey: "{{ ddclient_secret_api_key }}"
+                return_content: true
+              loop: "{{ opnsense_ddclient_accounts | selectattr('service', 'equalto', 'porkbun') | list }}"
+              loop_control:
+                label: "{{ item.description }}"
+              register: opnsense_porkbun_records_check
+              changed_when: false
+              no_log: true
+              failed_when: (opnsense_porkbun_records_check.json.status | default('')) != 'SUCCESS'
+
+            - name: Seed missing Porkbun DNS records so OPNsense Dynamic DNS can update them
+              vars:
+                porkbun_type: "{{ 'AAAA' if item.item.checkip == 'if6' else 'A' }}"
+                porkbun_subdomain: >-
+                  {{
+                    '' if item.item.hostnames == item.item.zone
+                    else (
+                      item.item.hostnames[:-(item.item.zone | length + 1)]
+                      if item.item.hostnames.endswith('.' ~ item.item.zone)
+                      else item.item.hostnames
+                    )
+                  }}
+              ansible.builtin.uri:
+                url: "https://api.porkbun.com/api/json/v3/dns/create/{{ item.item.zone }}"
+                method: POST
+                body_format: json
+                body:
+                  apikey: "{{ ddclient_api_key }}"
+                  secretapikey: "{{ ddclient_secret_api_key }}"
+                  name: "{{ porkbun_subdomain | trim }}"
+                  type: "{{ porkbun_type }}"
+                  content: "{{ '2001:db8::1' if item.item.checkip == 'if6' else '192.0.2.1' }}"
+                  ttl: "600"
+                return_content: true
+              loop: "{{ opnsense_porkbun_records_check.results | default([]) }}"
+              loop_control:
+                label: "{{ item.item.description }}"
+              when: (item.json.records | default([]) | length) == 0
+              register: opnsense_porkbun_records_seed
+              changed_when: true
+              no_log: true
+              failed_when: (opnsense_porkbun_records_seed.json.status | default('')) != 'SUCCESS'
+
             - name: Reconfigure OPNsense Dynamic DNS service when settings changed
               ansible.builtin.uri:
                 url: "{{ opnsense_url }}/api/dyndns/service/reconfigure"
@@ -250,6 +316,7 @@
                 or (opnsense_ddclient_add_list | length) > 0
                 or (opnsense_ddclient_update_list | length) > 0
                 or (opnsense_ddclient_delete_list | length) > 0
+                or (opnsense_porkbun_records_seed is changed)
               register: opnsense_ddclient_reconfigure
               changed_when: true
               no_log: true
