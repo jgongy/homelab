@@ -1,2 +1,4 @@
 ---
 auth_key: ""
+tailscale_auth_key_file: ""
+tailscale_login_server: ""

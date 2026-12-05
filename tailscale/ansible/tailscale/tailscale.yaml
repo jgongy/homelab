@@ -22,7 +22,8 @@
       ansible.builtin.deb822_repository:
         name: tailscale
         types: [deb]
-        architectures: [amd64]
+        architectures:
+          - "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
         uris: "https://pkgs.tailscale.com/stable/debian"
         signed_by: "https://pkgs.tailscale.com/stable/debian/bookworm.noarmor.gpg"
         suites: [bookworm]
@@ -93,13 +94,32 @@
           Approve the machine in the Tailscale Admin Console and re-run.
       when: tailscale_backend_state == 'NeedsMachineAuth'
 
+    - name: Initialize effective Tailscale auth key
+      ansible.builtin.set_fact:
+        tailscale_effective_auth_key: "{{ auth_key | default('') | trim }}"
+      no_log: true
+
+    - name: Load Tailscale auth key from SOPS file when node needs login
+      ansible.builtin.set_fact:
+        tailscale_effective_auth_key: >-
+          {{
+            (lookup('community.sops.sops', tailscale_auth_key_file) | from_yaml).auth_key
+            | default('') | trim
+          }}
+      when:
+        - tailscale_backend_state in ['NeedsLogin', 'NoState', 'Unknown']
+        - tailscale_effective_auth_key | length == 0
+        - tailscale_auth_key_file | default('') | length > 0
+      no_log: true
+
     - name: Ensure auth_key is provided when Tailscale needs login
       ansible.builtin.assert:
         that:
-          - auth_key | default('') | length > 0
+          - tailscale_effective_auth_key | default('') | length > 0
         fail_msg: >-
           Tailscale node {{ inventory_hostname }} is in state '{{ tailscale_backend_state }}'
-          and requires authentication. Re-run with `-e auth_key=tskey-auth-...`.
+          and requires authentication. Re-run with `-e auth_key=tskey-auth-...`
+          or `-e tailscale_auth_key_file=/path/to/auth_key.sops.yaml`.
       when: tailscale_backend_state in ['NeedsLogin', 'NoState', 'Unknown']
 
     - name: Bring up Tailscale on unauthenticated or stopped node
@@ -111,15 +131,43 @@
         tailscale_up_argv: >-
           {{
             ['tailscale', 'up']
-            + (['--auth-key=' ~ auth_key] if (auth_key | default('') | length > 0) else [])
+            + (['--login-server=' ~ tailscale_login_server] if (tailscale_login_server | default('') | length > 0) else [])
+            + (['--auth-key=' ~ tailscale_effective_auth_key] if (tailscale_effective_auth_key | default('') | length > 0) else [])
             + [
                 '--advertise-routes=' ~ (tailscale_advertise_routes | default([]) | join(',')),
                 '--advertise-exit-node=' ~ tailscale_exit_node_flag,
               ]
           }}
-      no_log: "{{ auth_key | default('') | length > 0 }}"
+      no_log: "{{ tailscale_effective_auth_key | default('') | length > 0 }}"
       when: tailscale_backend_state != 'Running'
       changed_when: true
+
+    - name: Read current Tailscale daemon preferences
+      become: true
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - debug
+          - prefs
+      register: tailscale_prefs_raw
+      changed_when: false
+      when: tailscale_backend_state == 'Running'
+
+    - name: Compute current and desired advertised Tailscale routes
+      ansible.builtin.set_fact:
+        tailscale_current_advertise_routes: >-
+          {{
+            ((tailscale_prefs_raw.stdout | from_json).AdvertiseRoutes | default([], true))
+            | unique | sort
+          }}
+        tailscale_desired_advertise_routes: >-
+          {{
+            (
+              (tailscale_advertise_routes | default([]))
+              + (['0.0.0.0/0', '::/0'] if (tailscale_advertise_exit_node | default(false) | bool) else [])
+            ) | unique | sort
+          }}
+      when: tailscale_backend_state == 'Running'
 
     - name: Update Tailscale routing and exit node preferences on running node
       become: true
@@ -129,5 +177,7 @@
           - set
           - "--advertise-routes={{ tailscale_advertise_routes | default([]) | join(',') }}"
           - "--advertise-exit-node={{ 'true' if (tailscale_advertise_exit_node | default(false) | bool) else 'false' }}"
-      when: tailscale_backend_state == 'Running'
+      when:
+        - tailscale_backend_state == 'Running'
+        - tailscale_current_advertise_routes != tailscale_desired_advertise_routes
       changed_when: true

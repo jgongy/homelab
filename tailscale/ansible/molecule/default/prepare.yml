@@ -1,0 +1,426 @@
+---
+- name: Prepare Headscale container hostname resolution and directories
+  hosts: tailscale_mocks
+  gather_facts: true
+
+  tasks:
+    - name: Ensure Headscale configuration and state directories exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "/etc/headscale", mode: "0755" }
+        - { path: "/var/lib/headscale", mode: "0750" }
+
+    - name: Populate /etc/hosts with Headscale mock hostname
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        # Write in place because /etc/hosts is a bind mount inside containers.
+        unsafe_writes: true
+        marker: "# {mark} MOLECULE HEADSCALE HOSTS."
+        block: |
+          {{ ansible_facts['default_ipv4']['address'] }} headscale.tailscale.test
+
+- name: Prepare isolated GPG, SOPS, and TLS PKI fixtures on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-tailscale"
+
+  tasks:
+    - name: Reset Molecule temporary fixture directory
+      ansible.builtin.file:
+        path: "{{ test_root }}"
+        state: absent
+
+    - name: Create Molecule fixture subdirectories
+      ansible.builtin.file:
+        path: "{{ test_root }}/{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "gnupg", mode: "0700" }
+        - { path: "pki/root", mode: "0755" }
+        - { path: "pki/headscale", mode: "0755" }
+
+    - name: Generate passphraseless throwaway GPG key for Molecule tests
+      ansible.builtin.command:
+        argv:
+          - "gpg"
+          - "--batch"
+          - "--gen-key"
+        stdin: |
+          %echo Generating throwaway Molecule PGP key
+          %no-protection
+          Key-Type: RSA
+          Key-Length: 2048
+          Key-Usage: cert,sign
+          Subkey-Type: RSA
+          Subkey-Length: 2048
+          Subkey-Usage: encrypt
+          Name-Real: Tailscale Molecule Test
+          Name-Email: molecule@tailscale.test
+          Expire-Date: 7d
+          %commit
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      changed_when: true
+
+    - name: Read throwaway GPG primary fingerprint
+      ansible.builtin.shell: |
+        set -o pipefail
+        gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }'
+      args:
+        executable: /bin/bash
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      register: test_gpg_fpr
+      changed_when: false
+
+    - name: Write isolated .sops.yaml for Molecule tests
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/.sops.yaml"
+        content: |
+          creation_rules:
+            - pgp: "{{ test_gpg_fpr.stdout | trim }}"
+        mode: "0644"
+
+    - name: Generate Molecule test Root CA private key
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/root/ca.key"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate Molecule test Root CA CSR
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        common_name: "Molecule Test Root CA"
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+        basic_constraints_critical: true
+        key_usage:
+          - "digitalSignature"
+          - "keyCertSign"
+          - "cRLSign"
+        key_usage_critical: true
+      register: test_root_csr
+
+    - name: Self-sign Molecule test Root CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/root/ca.crt"
+        provider: selfsigned
+        csr_content: "{{ test_root_csr.csr }}"
+        privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        selfsigned_not_after: "+90d"
+        selfsigned_create_subject_key_identifier: create_if_not_provided
+        mode: "0644"
+
+    - name: Generate Headscale mock server TLS private key
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/headscale/headscale.privkey.pem"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate Headscale mock server TLS CSR
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/headscale/headscale.privkey.pem"
+        common_name: "headscale.tailscale.test"
+        subject_alt_name:
+          - "DNS:headscale.tailscale.test"
+          - "IP:{{ hostvars['tailscale-mocks']['ansible_facts']['default_ipv4']['address'] }}"
+        key_usage:
+          - "digitalSignature"
+          - "keyEncipherment"
+        extended_key_usage:
+          - "serverAuth"
+      register: headscale_csr
+
+    - name: Sign Headscale mock server TLS certificate with test Root CA
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/headscale/headscale.fullchain.pem"
+        provider: ownca
+        csr_content: "{{ headscale_csr.csr }}"
+        ownca_path: "{{ test_root }}/pki/root/ca.crt"
+        ownca_privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        ownca_not_after: "+30d"
+        mode: "0644"
+
+- name: Configure and start ephemeral Headscale mock control plane
+  hosts: tailscale_mocks
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-tailscale"
+    headscale_ip: "{{ hostvars['tailscale-mocks']['ansible_facts']['default_ipv4']['address'] }}"
+
+  handlers:
+    - name: Update mock CA trust bundle
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "update-ca-certificates"
+      changed_when: true
+
+  tasks:
+    - name: Install Molecule test Root CA into Headscale container trust store
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/root/ca.crt"
+        dest: /usr/local/share/ca-certificates/molecule-test-root.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update mock CA trust bundle
+
+    - name: Flush mock CA trust handler
+      ansible.builtin.meta: flush_handlers
+
+    - name: Copy Headscale TLS certificate and private key
+      become: true
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: "{{ test_root }}/pki/headscale/headscale.fullchain.pem", dest: "/etc/headscale/headscale.fullchain.pem", mode: "0644" }
+        - { src: "{{ test_root }}/pki/headscale/headscale.privkey.pem", dest: "/etc/headscale/headscale.privkey.pem", mode: "0600" }
+      no_log: true
+
+    - name: Write ephemeral Headscale configuration file
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/headscale/config.yaml
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          server_url: https://headscale.tailscale.test:443
+          listen_addr: 0.0.0.0:443
+          metrics_listen_addr: 127.0.0.1:9090
+          grpc_listen_addr: 127.0.0.1:50443
+          grpc_allow_insecure: false
+
+          noise:
+            private_key_path: /var/lib/headscale/noise_private.key
+
+          prefixes:
+            v4: 100.64.0.0/10
+            v6: fd7a:115c:a1e0::/48
+            allocation: sequential
+
+          derp:
+            server:
+              enabled: true
+              region_id: 999
+              region_code: "headscale"
+              region_name: "Headscale Embedded DERP"
+              verify_clients: true
+              stun_listen_addr: "0.0.0.0:3478"
+              private_key_path: /var/lib/headscale/derp_server_private.key
+              automatically_add_embedded_derp_region: true
+              ipv4: "{{ headscale_ip }}"
+            urls: []
+            paths: []
+            auto_update_enabled: false
+            update_frequency: 3h
+
+          disable_check_updates: true
+
+          database:
+            type: sqlite
+            sqlite:
+              path: /var/lib/headscale/db.sqlite
+              write_ahead_log: true
+              wal_autocheckpoint: 1000
+
+          tls_cert_path: /etc/headscale/headscale.fullchain.pem
+          tls_key_path: /etc/headscale/headscale.privkey.pem
+
+          log:
+            level: info
+            format: text
+
+          policy:
+            mode: file
+            path: ""
+
+          dns:
+            magic_dns: false
+            base_domain: ""
+            override_local_dns: false
+            nameservers:
+              global: []
+              split: {}
+            search_domains: []
+            extra_records: []
+
+          unix_socket: /var/run/headscale/headscale.sock
+          unix_socket_permission: "0770"
+
+          logtail:
+            enabled: false
+
+          taildrop:
+            enabled: false
+
+          auto_update:
+            enabled: false
+
+    - name: Install systemd service unit for ephemeral Headscale mock server
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/molecule-headscale.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Ephemeral Headscale control plane for Molecule tests
+          After=network-online.target
+
+          [Service]
+          RuntimeDirectory=headscale
+          RuntimeDirectoryMode=0755
+          ExecStart=/usr/local/bin/headscale serve -c /etc/headscale/config.yaml
+          Restart=always
+          RestartSec=2
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd and start ephemeral Headscale service
+      become: true
+      ansible.builtin.systemd_service:
+        name: molecule-headscale.service
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: Wait for Headscale HTTPS port inside mock container
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: 443
+        timeout: 30
+
+    - name: Wait for Headscale CLI Unix socket inside mock container
+      become: true
+      ansible.builtin.wait_for:
+        path: /var/run/headscale/headscale.sock
+        timeout: 30
+
+    - name: Create Molecule Headscale user
+      become: true
+      ansible.builtin.command:
+        argv:
+          - headscale
+          - -c
+          - /etc/headscale/config.yaml
+          - users
+          - create
+          - molecule
+          - -o
+          - json
+      register: headscale_user_cmd
+      changed_when: true
+
+    - name: Mint reusable Headscale preauth key for Molecule nodes
+      become: true
+      vars:
+        headscale_user_id: "{{ ((headscale_user_cmd.stdout | from_json).id) | string }}"
+      ansible.builtin.command:
+        argv:
+          - headscale
+          - -c
+          - /etc/headscale/config.yaml
+          - preauthkeys
+          - create
+          - --user
+          - "{{ headscale_user_id }}"
+          - --reusable
+          - --expiration
+          - "1h"
+          - -o
+          - json
+      register: headscale_preauth_cmd
+      changed_when: true
+      no_log: true
+
+    - name: Encrypt Headscale preauth key into temporary Molecule SOPS file
+      delegate_to: localhost
+      become: false
+      vars:
+        headscale_preauth_key: "{{ (headscale_preauth_cmd.stdout | from_json).key }}"
+      community.sops.sops_encrypt:
+        path: "{{ test_root }}/auth_key.sops.yaml"
+        config_path: "{{ test_root }}/.sops.yaml"
+        content_yaml:
+          auth_key: "{{ headscale_preauth_key }}"
+        mode: "0600"
+      environment:
+        GNUPGHOME: "{{ test_root }}/gnupg"
+      no_log: true
+
+- name: Configure Tailscale test containers for IPv6, mock DNS, and trusted Root CA
+  hosts: tailscale
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-tailscale"
+    headscale_ip: "{{ hostvars['tailscale-mocks']['ansible_facts']['default_ipv4']['address'] }}"
+
+  handlers:
+    - name: Update tailscale CA trust bundle
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "update-ca-certificates"
+      changed_when: true
+
+  tasks:
+    - name: Ensure IPv6 is enabled on Tailscale test container interfaces
+      become: true
+      ansible.builtin.command:
+        argv:
+          - sysctl
+          - -w
+          - net.ipv6.conf.all.disable_ipv6=0
+          - net.ipv6.conf.default.disable_ipv6=0
+          - net.ipv6.conf.eth0.disable_ipv6=0
+      changed_when: true
+
+    - name: Populate /etc/hosts with Headscale mock control-plane address
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        # Write in place because /etc/hosts is a bind mount inside containers.
+        unsafe_writes: true
+        marker: "# {mark} MOLECULE TAILSCALE HOSTS."
+        block: |
+          {{ headscale_ip }} headscale.tailscale.test
+
+    - name: Install Molecule test Root CA into Tailscale container trust store
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/root/ca.crt"
+        dest: /usr/local/share/ca-certificates/molecule-test-root.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update tailscale CA trust bundle
+
+    - name: Flush tailscale CA trust handler
+      ansible.builtin.meta: flush_handlers

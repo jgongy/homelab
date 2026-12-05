@@ -1,0 +1,3 @@
+---
+- name: Converge Tailscale Ansible playbooks
+  ansible.builtin.import_playbook: ../../tailscale/bootstrap.yaml

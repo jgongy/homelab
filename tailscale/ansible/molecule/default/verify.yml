@@ -1,0 +1,330 @@
+---
+- name: Verify Tailscale repository, service, sysctl, enrollment, and preferences
+  hosts: tailscale
+  gather_facts: true
+
+  tasks:
+    - name: Read Tailscale APT deb822 source configuration
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/tailscale.sources
+      register: tailscale_sources_slurp
+
+    - name: Assert Tailscale APT source matches bookworm and host architecture
+      vars:
+        sources_text: "{{ tailscale_sources_slurp.content | b64decode }}"
+        expected_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+      ansible.builtin.assert:
+        that:
+          - "'pkgs.tailscale.com/stable/debian' in sources_text"
+          - "'bookworm' in sources_text"
+          - "expected_arch in sources_text"
+
+    - name: Verify tailscaled systemd service is active and enabled
+      become: true
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - "{{ item }}"
+          - tailscaled.service
+      loop:
+        - is-active
+        - is-enabled
+      changed_when: false
+
+    - name: Stat Tailscale IP forwarding sysctl file
+      become: true
+      ansible.builtin.stat:
+        path: /etc/sysctl.d/99-tailscale.conf
+      register: tailscale_sysctl_stat
+
+    - name: Read Tailscale IP forwarding sysctl file
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/sysctl.d/99-tailscale.conf
+      register: tailscale_sysctl_slurp
+
+    - name: Read live kernel IP forwarding sysctl values
+      become: true
+      ansible.builtin.command:
+        argv:
+          - sysctl
+          - -n
+          - "{{ item }}"
+      loop:
+        - net.ipv4.ip_forward
+        - net.ipv6.conf.all.forwarding
+      register: tailscale_live_sysctl
+      changed_when: false
+
+    - name: Assert persistent and live IP forwarding sysctls are enabled
+      vars:
+        sysctl_text: "{{ tailscale_sysctl_slurp.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - tailscale_sysctl_stat.stat.exists
+          - tailscale_sysctl_stat.stat.mode == '0644'
+          - tailscale_sysctl_stat.stat.pw_name == 'root'
+          - tailscale_sysctl_stat.stat.gr_name == 'root'
+          - "sysctl_text is search('(?m)^net\\.ipv4\\.ip_forward\\s*=\\s*1$')"
+          - "sysctl_text is search('(?m)^net\\.ipv6\\.conf\\.all\\.forwarding\\s*=\\s*1$')"
+          - (tailscale_live_sysctl.results[0].stdout | trim) == '1'
+          - (tailscale_live_sysctl.results[1].stdout | trim) == '1'
+
+    - name: Read Tailscale status JSON and wait for peer synchronization
+      become: true
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - status
+          - --json
+      register: tailscale_status_cmd
+      vars:
+        parsed_status: >-
+          {{
+            tailscale_status_cmd.stdout | from_json
+            if (tailscale_status_cmd.stdout | default('') | trim).startswith('{')
+            else {}
+          }}
+        peer_host: "{{ 'tailscale-01' if inventory_hostname == 'tailscale-00' else 'tailscale-00' }}"
+        online_peers: >-
+          {{
+            (parsed_status.Peer | default({}, true)).values()
+            | selectattr('Online', 'defined')
+            | selectattr('Online', 'equalto', true)
+            | map(attribute='HostName')
+            | list
+          }}
+      until: >-
+        (parsed_status.BackendState | default('')) == 'Running'
+        and ((parsed_status.Self | default({})).Online | default(false) | bool)
+        and peer_host in online_peers
+      retries: 15
+      delay: 2
+      changed_when: false
+
+    - name: Assert self identity, dual-stack tailnet IPs, and online peer visibility
+      vars:
+        status_json: "{{ tailscale_status_cmd.stdout | from_json }}"
+        peer_host: "{{ 'tailscale-01' if inventory_hostname == 'tailscale-00' else 'tailscale-00' }}"
+        tailscale_ips: "{{ status_json.Self.TailscaleIPs | default([], true) }}"
+        online_peers: >-
+          {{
+            (status_json.Peer | default({}, true)).values()
+            | selectattr('Online', 'defined')
+            | selectattr('Online', 'equalto', true)
+            | map(attribute='HostName')
+            | list
+          }}
+      ansible.builtin.assert:
+        that:
+          - status_json.BackendState == 'Running'
+          - status_json.Self.Online | bool
+          - status_json.Self.HostName == inventory_hostname
+          - (tailscale_ips | select('match', '^100[.]') | list | length) > 0
+          - (tailscale_ips | select('match', '^fd7a:115c:a1e0:') | list | length) > 0
+          - peer_host in online_peers
+
+    - name: Record Tailscale IPv4 tailnet address for live mesh ping tests
+      vars:
+        status_json: "{{ tailscale_status_cmd.stdout | from_json }}"
+      ansible.builtin.set_fact:
+        tailscale_verify_ipv4: >-
+          {{
+            (status_json.Self.TailscaleIPs | default([], true))
+            | select('match', '^100[.]')
+            | first
+          }}
+
+    - name: Read Tailscale daemon debug preferences
+      become: true
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - debug
+          - prefs
+      register: tailscale_prefs_cmd
+      changed_when: false
+
+    - name: Assert control URL, running intent, and advertised routes match configuration
+      vars:
+        prefs_json: "{{ tailscale_prefs_cmd.stdout | from_json }}"
+        sorted_routes: "{{ (prefs_json.AdvertiseRoutes | default([], true)) | unique | sort }}"
+      ansible.builtin.assert:
+        that:
+          - prefs_json.ControlURL == 'https://headscale.tailscale.test:443'
+          - prefs_json.WantRunning | bool
+          - sorted_routes == ['0.0.0.0/0', '10.0.0.0/8', '::/0']
+
+- name: Verify Headscale control-plane registration and approve HA routes
+  hosts: tailscale_mocks
+  gather_facts: false
+
+  tasks:
+    - name: List registered nodes on Headscale mock control plane
+      become: true
+      ansible.builtin.command:
+        argv:
+          - headscale
+          - -c
+          - /etc/headscale/config.yaml
+          - nodes
+          - list
+          - -o
+          - json
+      register: headscale_nodes_list_cmd
+      changed_when: false
+
+    - name: Assert both Tailscale nodes are online and advertising expected routes
+      vars:
+        nodes_json: "{{ headscale_nodes_list_cmd.stdout | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - (nodes_json | length) == 2
+          - >-
+            ['tailscale-00', 'tailscale-01'] | difference(
+              nodes_json | map(attribute='given_name') | list
+            ) | length == 0
+          - >-
+            (nodes_json | selectattr('online', 'equalto', true) | list | length) == 2
+          - >-
+            nodes_json | rejectattr('available_routes', 'undefined')
+            | list | length == 2
+
+    - name: Assert both nodes advertise subnet and exit routes in available_routes
+      vars:
+        nodes_json: "{{ headscale_nodes_list_cmd.stdout | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - "'10.0.0.0/8' in (item.available_routes | default([], true))"
+          - "'0.0.0.0/0' in (item.available_routes | default([], true))"
+          - "'::/0' in (item.available_routes | default([], true))"
+      loop: "{{ nodes_json }}"
+      loop_control:
+        label: "{{ item.given_name }}"
+
+    - name: Approve advertised subnet and exit routes on both Tailscale nodes
+      become: true
+      vars:
+        nodes_json: "{{ headscale_nodes_list_cmd.stdout | from_json }}"
+      ansible.builtin.command:
+        argv:
+          - headscale
+          - -c
+          - /etc/headscale/config.yaml
+          - nodes
+          - approve-routes
+          - --identifier
+          - "{{ item.id }}"
+          - --routes
+          - "10.0.0.0/8,0.0.0.0/0,::/0"
+      loop: "{{ nodes_json }}"
+      loop_control:
+        label: "{{ item.given_name }}"
+      changed_when: false
+
+    - name: Re-read registered nodes on Headscale after route approval
+      become: true
+      ansible.builtin.command:
+        argv:
+          - headscale
+          - -c
+          - /etc/headscale/config.yaml
+          - nodes
+          - list
+          - -o
+          - json
+      register: headscale_nodes_approved_cmd
+      changed_when: false
+
+    - name: Assert approved_routes contains subnet and exit routes on both nodes
+      vars:
+        nodes_json: "{{ headscale_nodes_approved_cmd.stdout | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - "'10.0.0.0/8' in (item.approved_routes | default([], true))"
+          - "'0.0.0.0/0' in (item.approved_routes | default([], true))"
+          - "'::/0' in (item.approved_routes | default([], true))"
+      loop: "{{ nodes_json }}"
+      loop_control:
+        label: "{{ item.given_name }}"
+
+- name: Verify post-approval HA primary routes and live Tailscale mesh ping
+  hosts: tailscale
+  gather_facts: false
+
+  tasks:
+    - name: Poll tailscale status until exit node and HA primary route are active
+      become: true
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - status
+          - --json
+      register: tailscale_ha_status_cmd
+      vars:
+        status_json: >-
+          {{
+            tailscale_ha_status_cmd.stdout | from_json
+            if (tailscale_ha_status_cmd.stdout | default('') | trim).startswith('{')
+            else {}
+          }}
+        self_primary: "{{ (status_json.Self | default({})).PrimaryRoutes | default([], true) }}"
+        peer_primary: >-
+          {{
+            (status_json.Peer | default({}, true)).values()
+            | map(attribute='PrimaryRoutes', default=[])
+            | reject('none')
+            | flatten
+          }}
+      until: >-
+        ((status_json.Self | default({})).ExitNodeOption | default(false) | bool)
+        and ('10.0.0.0/8' in (self_primary + peer_primary))
+      retries: 15
+      delay: 2
+      changed_when: false
+
+    - name: Ping peer Tailscale IPv4 address over live encrypted mesh
+      become: true
+      vars:
+        peer_host: "{{ 'tailscale-01' if inventory_hostname == 'tailscale-00' else 'tailscale-00' }}"
+        peer_ipv4: "{{ hostvars[peer_host]['tailscale_verify_ipv4'] }}"
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - ping
+          - --timeout=15s
+          - -c
+          - "1"
+          - "{{ peer_ipv4 }}"
+      register: tailscale_ping_cmd
+      until: tailscale_ping_cmd.rc == 0
+      retries: 5
+      delay: 2
+      changed_when: false
+
+- name: Verify SOPS ciphertext hygiene on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    sops_auth_key_path: "/tmp/molecule-tailscale/auth_key.sops.yaml"
+
+  tasks:
+    - name: Read encrypted Tailscale SOPS file text on disk
+      ansible.builtin.set_fact:
+        encrypted_file_text: "{{ lookup('ansible.builtin.file', sops_auth_key_path) }}"
+
+    - name: Decrypt Tailscale SOPS file to verify key is ciphertext-only on disk
+      ansible.builtin.set_fact:
+        decrypted_auth_key: "{{ (lookup('community.sops.sops', sops_auth_key_path) | from_yaml).auth_key }}"
+      no_log: true
+
+    - name: Assert SOPS ciphertext marker and zero plaintext auth key on disk
+      ansible.builtin.assert:
+        that:
+          - "'ENC[AES256_GCM,' in encrypted_file_text"
+          - decrypted_auth_key | length > 0
+          - decrypted_auth_key not in encrypted_file_text
+      no_log: true

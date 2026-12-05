@@ -1,0 +1,3 @@
+---
+tailscale_login_server: "https://headscale.tailscale.test:443"
+tailscale_auth_key_file: "/tmp/molecule-tailscale/auth_key.sops.yaml"

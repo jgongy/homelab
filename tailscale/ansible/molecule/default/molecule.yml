@@ -1,0 +1,85 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: podman
+
+platforms:
+  - name: tailscale-mocks
+    hostname: headscale.tailscale.test
+    image: tailscale-molecule-mocks:trixie
+    dockerfile: Dockerfile.mocks
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: tailscale-molecule
+    groups:
+      - tailscale_mocks
+
+  - name: tailscale-00
+    hostname: tailscale-00
+    image: tailscale-molecule-debian:bookworm
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: tailscale-molecule
+    devices:
+      - "/dev/net/tun:/dev/net/tun"
+    groups:
+      - tailscale
+
+  - name: tailscale-01
+    hostname: tailscale-01
+    image: tailscale-molecule-debian:bookworm
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: tailscale-molecule
+    devices:
+      - "/dev/net/tun:/dev/net/tun"
+    groups:
+      - tailscale
+
+provisioner:
+  name: ansible
+  options:
+    extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
+  env:
+    # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
+    GNUPGHOME: /tmp/molecule-tailscale/gnupg
+  inventory:
+    group_vars:
+      all:
+        ansible_user: admin
+    host_vars:
+      tailscale-00:
+        tailscale_advertise_routes:
+          - 10.0.0.0/8
+        tailscale_advertise_exit_node: true
+      tailscale-01:
+        tailscale_advertise_routes:
+          - 10.0.0.0/8
+        tailscale_advertise_exit_node: true
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - cleanup
+    - destroy

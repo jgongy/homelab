@@ -1,0 +1,11 @@
+---
+- name: Clean up isolated Molecule test artifacts
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Remove temporary Molecule GPG and SOPS fixtures
+      ansible.builtin.file:
+        path: /tmp/molecule-tailscale
+        state: absent

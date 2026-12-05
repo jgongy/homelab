@@ -77,3 +77,4 @@ tasks:
       - task: openbao:test
       - task: cert-sync:test
       - task: certmate:test
+      - task: tailscale:test
