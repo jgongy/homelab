@@ -23,7 +23,7 @@ variable "admin_username" {
 }
 
 variable "enable_userpass_mfa" {
-  description = "Enable TOTP MFA login enforcement on the cluster Userpass auth backend after enrolling the authenticator."
+  description = "Enable TOTP MFA login enforcement on the cluster Userpass auth backend; force to false if bootstrapping to allow enrollment of the authenticator."
   type        = bool
-  default     = false
+  default     = true
 }
