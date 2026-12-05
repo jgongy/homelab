@@ -40,7 +40,7 @@ UPSTREAMS = (
     UpstreamSpec("ghcr", "github-ghcr", "https://ghcr.io", "proxy-ghcr"),
     UpstreamSpec("quay", "quay", "https://quay.io", "proxy-quay"),
     UpstreamSpec("registry-k8s", "docker-registry", "https://registry.k8s.io", "proxy-registry-k8s"),
-    UpstreamSpec("gcr", "google-gcr", "https://gcr.io", "proxy-gcr"),
+    UpstreamSpec("gcr", "docker-registry", "https://gcr.io", "proxy-gcr"),
     UpstreamSpec("mcr", "docker-registry", "https://mcr.microsoft.com", "proxy-mcr"),
     UpstreamSpec("factory-talos", "docker-registry", "https://factory.talos.dev", "proxy-factory-talos"),
 )
