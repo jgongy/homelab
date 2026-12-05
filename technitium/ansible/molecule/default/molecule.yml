@@ -44,8 +44,10 @@ provisioner:
     host_vars:
       node0:
         octodns_token_key: TECHNITIUM_00_API_TOKEN
+        technitium_molecule_ipv6: "fd0d:5283:9200:a000::25"
       node1:
         octodns_token_key: TECHNITIUM_01_API_TOKEN
+        technitium_molecule_ipv6: "fd0d:5283:9200:a000::26"
 
 verifier:
   name: ansible

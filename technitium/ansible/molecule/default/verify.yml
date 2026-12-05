@@ -280,11 +280,13 @@
         - "certmate.internal.jackie.gg"
         - "router.internal.jackie.gg"
         - "14.0.10.in-addr.arpa"
+        - "0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
+        - "0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
       register: create_zones_resp
       failed_when: (create_zones_resp.json.status | default('')) != 'ok'
       no_log: true
 
-    - name: Create A, ANAME, and PTR records using least-privilege octodns token
+    - name: Create A, AAAA, ANAME, and PTR records using least-privilege octodns token
       ansible.builtin.uri:
         url: "{{ api_base }}/api/zones/records/add"
         method: POST
@@ -307,11 +309,21 @@
           type: "A"
           ttl: 3600
           ipAddress: "10.0.14.24"
+        - domain: "node-00.certmate.internal.jackie.gg"
+          zone: "certmate.internal.jackie.gg"
+          type: "AAAA"
+          ttl: 3600
+          ipAddress: "fd0d:5283:9200:a000::24"
         - domain: "opnsense-00.router.internal.jackie.gg"
           zone: "router.internal.jackie.gg"
           type: "A"
           ttl: 3600
           ipAddress: "10.0.0.1"
+        - domain: "opnsense-00.router.internal.jackie.gg"
+          zone: "router.internal.jackie.gg"
+          type: "AAAA"
+          ttl: 3600
+          ipAddress: "fd0d:5283:9200:1000::1"
         - domain: "router.internal.jackie.gg"
           zone: "router.internal.jackie.gg"
           type: "ANAME"
@@ -319,6 +331,16 @@
           aname: "opnsense-00.router.internal.jackie.gg"
         - domain: "24.14.0.10.in-addr.arpa"
           zone: "14.0.10.in-addr.arpa"
+          type: "PTR"
+          ttl: 3600
+          ptrName: "node-00.certmate.internal.jackie.gg"
+        - domain: "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
+          zone: "0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
+          type: "PTR"
+          ttl: 3600
+          ptrName: "opnsense-00.router.internal.jackie.gg"
+        - domain: "4.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
+          zone: "0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
           type: "PTR"
           ttl: 3600
           ptrName: "node-00.certmate.internal.jackie.gg"
@@ -340,6 +362,20 @@
           argv: ["dig", "+short", "@127.0.0.1", "opnsense-00.router.internal.jackie.gg", "A"]
         - name: split_router_aname
           argv: ["dig", "+short", "@127.0.0.1", "router.internal.jackie.gg", "A"]
+        - name: node_aaaa
+          argv: ["dig", "+short", "@127.0.0.1", "node-00.certmate.internal.jackie.gg", "AAAA"]
+        - name: node_ptr_v6
+          argv: ["dig", "+short", "@127.0.0.1", "-x", "fd0d:5283:9200:a000::24"]
+        - name: split_router_aaaa
+          argv: ["dig", "+short", "@127.0.0.1", "opnsense-00.router.internal.jackie.gg", "AAAA"]
+        - name: split_router_aname_aaaa
+          argv: ["dig", "+short", "@127.0.0.1", "router.internal.jackie.gg", "AAAA"]
+        - name: split_router_ptr_v6
+          argv: ["dig", "+short", "@127.0.0.1", "-x", "fd0d:5283:9200:a000::1"]
+        - name: split_router_v6_src_a
+          argv: ["dig", "+short", "@::1", "router.internal.jackie.gg", "A"]
+        - name: split_router_v6_src_aaaa
+          argv: ["dig", "+short", "@::1", "router.internal.jackie.gg", "AAAA"]
       register: dig_results
       changed_when: false
 
@@ -353,6 +389,17 @@
           - "'10.0.0.1' not in (dig_results.results[3].stdout_lines)"
           - "'10.0.14.1' in (dig_results.results[4].stdout_lines)"
           - "'10.0.0.1' not in (dig_results.results[4].stdout_lines)"
+          - "'fd0d:5283:9200:a000::24' in (dig_results.results[5].stdout_lines)"
+          - "'node-00.certmate.internal.jackie.gg.' in (dig_results.results[6].stdout_lines)"
+          - "'fd0d:5283:9200:a000::1' in (dig_results.results[7].stdout_lines)"
+          - "'fd0d:5283:9200:1000::1' not in (dig_results.results[7].stdout_lines)"
+          - "'fd0d:5283:9200:a000::1' in (dig_results.results[8].stdout_lines)"
+          - "'fd0d:5283:9200:1000::1' not in (dig_results.results[8].stdout_lines)"
+          - "'opnsense-00.router.internal.jackie.gg.' in (dig_results.results[9].stdout_lines)"
+          - "'10.0.14.1' in (dig_results.results[10].stdout_lines)"
+          - "'10.0.0.1' not in (dig_results.results[10].stdout_lines)"
+          - "'fd0d:5283:9200:a000::1' in (dig_results.results[11].stdout_lines)"
+          - "'fd0d:5283:9200:1000::1' not in (dig_results.results[11].stdout_lines)"
 
 - name: Verify SOPS ciphertext hygiene and sops exec-env integration on localhost
   hosts: localhost

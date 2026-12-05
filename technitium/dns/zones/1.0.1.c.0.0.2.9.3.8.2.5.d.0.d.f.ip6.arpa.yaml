@@ -1,0 +1,22 @@
+---
+'1.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: worker-00.kube-platform.talos.internal.jackie.gg.
+'1.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: hosted-control-plane-00.kube-platform.talos.internal.jackie.gg.
+'1.3.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: gateway-00.kube-platform.talos.internal.jackie.gg.
+'2.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: worker-01.kube-platform.talos.internal.jackie.gg.
+'2.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: hosted-control-plane-01.kube-platform.talos.internal.jackie.gg.
+'2.3.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: gateway-01.kube-platform.talos.internal.jackie.gg.
+'3.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: worker-02.kube-platform.talos.internal.jackie.gg.

@@ -1,0 +1,7 @@
+---
+'5.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: technitium-00.dns.internal.jackie.gg.
+'6.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: technitium-01.dns.internal.jackie.gg.

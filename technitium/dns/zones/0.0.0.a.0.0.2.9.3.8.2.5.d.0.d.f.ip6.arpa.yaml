@@ -1,0 +1,22 @@
+---
+'0.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: node-00.openbao.internal.jackie.gg.
+'0.8.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: omni.talos.internal.jackie.gg.
+'1.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: node-01.openbao.internal.jackie.gg.
+'2.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: node-02.openbao.internal.jackie.gg.
+'4.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: node-00.certmate.internal.jackie.gg.
+'5.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: cert-sync.openbao.internal.jackie.gg.
+'7.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: node-00.operator.openbao.internal.jackie.gg.
