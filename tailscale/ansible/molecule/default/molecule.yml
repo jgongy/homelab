@@ -61,10 +61,12 @@ provisioner:
       tailscale-00:
         tailscale_advertise_routes:
           - 10.0.0.0/8
+          - fd0d:5283:9200::/48
         tailscale_advertise_exit_node: true
       tailscale-01:
         tailscale_advertise_routes:
           - 10.0.0.0/8
+          - fd0d:5283:9200::/48
         tailscale_advertise_exit_node: true
 
 verifier:

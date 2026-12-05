@@ -230,7 +230,7 @@
           - prefs_json.ControlURL == 'https://headscale.tailscale.test:443'
           - not (prefs_json.CorpDNS | bool)
           - prefs_json.WantRunning | bool
-          - sorted_routes == ['0.0.0.0/0', '10.0.0.0/8', '::/0']
+          - sorted_routes == ['0.0.0.0/0', '10.0.0.0/8', '::/0', 'fd0d:5283:9200::/48']
 
 - name: Verify Headscale control-plane registration and approve HA routes
   hosts: tailscale_mocks
@@ -273,6 +273,7 @@
       ansible.builtin.assert:
         that:
           - "'10.0.0.0/8' in (item.available_routes | default([], true))"
+          - "'fd0d:5283:9200::/48' in (item.available_routes | default([], true))"
           - "'0.0.0.0/0' in (item.available_routes | default([], true))"
           - "'::/0' in (item.available_routes | default([], true))"
       loop: "{{ nodes_json }}"
@@ -293,7 +294,7 @@
           - --identifier
           - "{{ item.id }}"
           - --routes
-          - "10.0.0.0/8,0.0.0.0/0,::/0"
+          - "10.0.0.0/8,fd0d:5283:9200::/48,0.0.0.0/0,::/0"
       loop: "{{ nodes_json }}"
       loop_control:
         label: "{{ item.given_name }}"
@@ -319,6 +320,7 @@
       ansible.builtin.assert:
         that:
           - "'10.0.0.0/8' in (item.approved_routes | default([], true))"
+          - "'fd0d:5283:9200::/48' in (item.approved_routes | default([], true))"
           - "'0.0.0.0/0' in (item.approved_routes | default([], true))"
           - "'::/0' in (item.approved_routes | default([], true))"
       loop: "{{ nodes_json }}"
@@ -363,6 +365,7 @@
       until: >-
         ((status_json.Self | default({})).ExitNodeOption | default(false) | bool)
         and ('10.0.0.0/8' in (self_primary + peer_primary))
+        and ('fd0d:5283:9200::/48' in (self_primary + peer_primary))
       retries: 15
       delay: 2
       changed_when: false
