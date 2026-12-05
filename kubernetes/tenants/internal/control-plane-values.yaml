@@ -1,0 +1,11 @@
+stage: controlPlane
+clusterName: kube-internal
+kubernetesVersion: v1.37.3
+proxmoxPool: kube-internal
+
+controlPlane:
+  replicas: 2
+  dataStoreName: default
+  apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
+  apiIPv4: 10.16.16.130
+  apiIPv6: "fd0d:5283:9200:ca01::130"

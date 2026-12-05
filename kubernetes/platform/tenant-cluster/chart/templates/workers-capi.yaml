@@ -1,0 +1,146 @@
+{{- if eq .Values.stage "workers" -}}
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta1
+kind: TalosConfigTemplate
+metadata:
+  name: {{ .Values.clusterName }}-worker
+  namespace: {{ .Release.Namespace }}
+spec:
+  template:
+    spec:
+      generateType: worker
+      talosVersion: {{ .Values.talos.version }}
+      strategicPatches:
+        - |
+          apiVersion: v1alpha1
+          kind: DiscoveryServiceConfig
+          name: default
+          $patch: delete
+        - |
+          apiVersion: v1alpha1
+          kind: TimeSyncConfig
+          ntp:
+            servers:
+{{- toYaml .Values.network.ntpServers | nindent 14 }}
+        - |
+          apiVersion: v1alpha1
+          kind: KubeletConfig
+          image: {{ .Values.talos.kubeletImage }}
+          extraArgs:
+            cloud-provider: external
+            rotate-server-certificates: "true"
+        - |
+          apiVersion: v1alpha1
+          kind: KubeNodeConfig
+          nodeIP:
+            validSubnets:
+{{- toYaml .Values.network.nodeValidSubnets | nindent 14 }}
+        - |
+          apiVersion: v1alpha1
+          kind: KubeNetworkConfig
+          podSubnets:
+{{- toYaml .Values.network.podCidrs | nindent 12 }}
+          serviceSubnets:
+{{- toYaml .Values.network.serviceCidrs | nindent 12 }}
+        - |
+          apiVersion: v1alpha1
+          kind: ResolverConfig
+          nameservers:
+{{- range .Values.network.dnsServers }}
+            - address: {{ . }}
+{{- end }}
+          hostDNS:
+            enabled: true
+            forwardKubeDNSToHost: true
+{{- range .Values.harbor.mirrors }}
+        - |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: {{ .host }}
+          endpoints:
+            - url: {{ $.Values.harbor.baseUrl }}/v2/{{ .proxyProject }}
+              overridePath: true
+{{- end }}
+        - |
+          machine:
+            sysctls:
+              net.ipv6.conf.all.accept_ra: "2"
+              net.ipv6.conf.default.accept_ra: "2"
+              net.ipv6.conf.all.forwarding: "1"
+              net.ipv6.conf.default.forwarding: "1"
+{{- range $idx, $zone := .Values.workers.zones }}
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxMachineTemplate
+metadata:
+  name: {{ $.Values.clusterName }}-worker-{{ $idx }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  template:
+    spec:
+      sourceNode: {{ $zone }}
+      allowedNodes:
+        - {{ $zone }}
+      templateSelector:
+        matchTags:
+{{- range $.Values.templateTagsBase }}
+          - {{ . | quote }}
+{{- end }}
+          - {{ $zone | quote }}
+      pool: {{ $.Values.proxmoxPool }}
+      storage: {{ $.Values.storage }}
+      full: true
+      numSockets: {{ $.Values.workers.numSockets }}
+      numCores: {{ $.Values.workers.numCores }}
+      memoryMiB: {{ $.Values.workers.memoryMiB }}
+      disks:
+        bootVolume:
+          disk: scsi0
+          sizeGb: {{ $.Values.workers.bootDiskSizeGb }}
+      metadataSettings:
+        providerIDInjection: true
+      checks:
+        skipCloudInitStatus: true
+        skipQemuGuestAgent: false
+      network:
+        networkDevices:
+          - name: net0
+            bridge: {{ $.Values.network.bridge }}
+            vlan: {{ $.Values.network.vlan }}
+            model: virtio
+            mtu: {{ $.Values.network.mtu }}
+            defaultIPv4: true
+            defaultIPv6: true
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: {{ $.Values.clusterName }}-worker-{{ $idx }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  clusterName: {{ $.Values.clusterName }}
+  replicas: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: {{ $.Values.clusterName }}
+      cluster.x-k8s.io/deployment-name: {{ $.Values.clusterName }}-worker-{{ $idx }}
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: {{ $.Values.clusterName }}
+        cluster.x-k8s.io/deployment-name: {{ $.Values.clusterName }}-worker-{{ $idx }}
+    spec:
+      clusterName: {{ $.Values.clusterName }}
+      version: {{ $.Values.kubernetesVersion }}
+      failureDomain: {{ $zone }}
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: TalosConfigTemplate
+          name: {{ $.Values.clusterName }}-worker
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: ProxmoxMachineTemplate
+        name: {{ $.Values.clusterName }}-worker-{{ $idx }}
+{{- end }}
+{{- end -}}

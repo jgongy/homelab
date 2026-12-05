@@ -1,0 +1,147 @@
+{{- if eq .Values.stage "controlPlane" -}}
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: {{ .Values.clusterName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  clusterNetwork:
+    pods:
+      cidrBlocks:
+{{- toYaml .Values.network.podCidrs | nindent 8 }}
+    services:
+      cidrBlocks:
+{{- toYaml .Values.network.serviceCidrs | nindent 8 }}
+    serviceDomain: {{ .Values.network.serviceDomain }}
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KamajiControlPlane
+    name: {{ .Values.clusterName }}
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: ProxmoxCluster
+    name: {{ .Values.clusterName }}
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1alpha2
+kind: ProxmoxCluster
+metadata:
+  name: {{ .Values.clusterName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  externalManagedControlPlane: true
+  allowedNodes:
+{{- toYaml .Values.workers.zones | nindent 4 }}
+  dnsServers:
+{{- toYaml .Values.network.dnsServers | nindent 4 }}
+  ipv4Config:
+    addresses:
+{{- toYaml .Values.network.ipamV4Pool | nindent 6 }}
+    gateway: {{ .Values.network.gatewayV4 }}
+    prefix: {{ .Values.network.nodeV4Prefix }}
+  ipv6Config:
+    addresses:
+{{- toYaml .Values.network.ipamV6Pool | nindent 6 }}
+    gateway: {{ .Values.network.gatewayV6 | quote }}
+    prefix: {{ .Values.network.nodeV6Prefix }}
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1alpha2
+kind: KamajiControlPlane
+metadata:
+  name: {{ .Values.clusterName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  dataStoreName: {{ .Values.controlPlane.dataStoreName }}
+  version: {{ .Values.kubernetesVersion }}
+  replicas: {{ .Values.controlPlane.replicas }}
+  addons:
+    coreDNS: {}
+    konnectivity: {}
+  controllerManager:
+    extraArgs:
+      - --node-cidr-mask-size-ipv4={{ .Values.network.nodeV4Prefix }}
+      - --node-cidr-mask-size-ipv6={{ .Values.network.nodeV6Prefix }}
+  network:
+    serviceType: LoadBalancer
+    serviceLabels:
+      network.homelab/pool: hcp-controller
+    serviceAnnotations:
+      lbipam.cilium.io/ips: {{ printf "%s,%s" .Values.controlPlane.apiIPv4 .Values.controlPlane.apiIPv6 | quote }}
+      external-dns.alpha.kubernetes.io/hostname: {{ .Values.controlPlane.apiHostname }}
+    certSANs:
+      - {{ .Values.controlPlane.apiHostname }}
+      - {{ .Values.controlPlane.apiIPv4 }}
+      - {{ .Values.controlPlane.apiIPv6 }}
+    additionalServicePorts:
+      - name: talos-csr-signer
+        port: 50001
+        targetPort: 50001
+        protocol: TCP
+  deployment:
+    runtimeClassName: gvisor
+    nodeSelector:
+{{- toYaml .Values.controlPlane.nodeSelector | nindent 6 }}
+    tolerations:
+{{- toYaml .Values.controlPlane.tolerations | nindent 6 }}
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            kamaji.clastix.io/name: {{ .Values.clusterName }}
+    podSecurityContext:
+{{ include "tenant-cluster.podSecurityContext" . | indent 6 }}
+    containerSecurityContexts:
+      apiServer:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      controllerManager:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      scheduler:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+    extraContainers:
+      - name: talos-csr-signer
+        image: {{ .Values.talos.csrSignerImage }}
+        imagePullPolicy: IfNotPresent
+        ports:
+          - name: grpc
+            containerPort: 50001
+            protocol: TCP
+        env:
+          - name: TALOS_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.clusterName }}-talos-secrets
+                key: token
+        securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 10 }}
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        volumeMounts:
+          - name: talos-ca
+            mountPath: /etc/talos-ca
+            readOnly: true
+          - name: talos-server-crt
+            mountPath: /etc/talos-server-crt
+            readOnly: true
+    extraVolumes:
+      - name: talos-ca
+        secret:
+          secretName: {{ .Values.clusterName }}-talos-ca
+      - name: talos-server-crt
+        secret:
+          secretName: {{ .Values.clusterName }}-talos-csr-signer-tls
+{{- end -}}

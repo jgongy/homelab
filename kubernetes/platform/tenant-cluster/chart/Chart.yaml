@@ -1,0 +1,6 @@
+apiVersion: v2
+name: tenant-cluster
+description: Shared chart for multi-tenant Kamaji + CAPI + Talos clusters anchored on kube-platform.
+type: application
+version: 0.1.0
+appVersion: "1.37.3"

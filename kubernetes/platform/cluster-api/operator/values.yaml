@@ -1,0 +1,23 @@
+---
+nodeSelector:
+  role.homelab/pool: platform
+
+podLabels:
+  network.homelab/l7-dns: "true"
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  manager:
+    allowPrivilegeEscalation: false
+    runAsNonRoot: true
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault

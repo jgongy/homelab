@@ -1,0 +1,285 @@
+{{- if eq .Values.stage "workers" -}}
+{{- $proxmoxComponents := list
+  (dict "name" "proxmox-ccm" "cfg" .Values.proxmox.ccm "desc" "Allow management-hosted proxmox-ccm access to tenant API server and Proxmox API via HAProxy.")
+  (dict "name" "proxmox-csi" "appLabel" "proxmox-csi-controller" "cfg" .Values.proxmox.csi "desc" "Allow management-hosted proxmox-csi-controller access to tenant API server and Proxmox API via HAProxy.")
+-}}
+{{- range $item := $proxmoxComponents }}
+{{- $appLabel := default $item.name $item.appLabel }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $item.name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: {{ $item.cfg.secretStore }}
+  target:
+    name: {{ $item.name }}
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        config.yaml: |
+          features:
+            provider: capmox
+          clusters:
+            - url: {{ $.Values.proxmox.apiUrl }}
+              insecure: false
+              token_id: {{ printf "{{ .token_id | quote }}" }}
+              token_secret: {{ printf "{{ .token_secret | quote }}" }}
+              region: {{ $.Values.proxmox.region }}
+  data:
+    - secretKey: token_id
+      remoteRef:
+        key: {{ $item.cfg.secretKey }}
+        property: token_id
+    - secretKey: token_secret
+      remoteRef:
+        key: {{ $item.cfg.secretKey }}
+        property: token_secret
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ $appLabel }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  description: {{ $item.desc }}
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $appLabel }}
+  egress:
+{{ include "tenant-cluster.proxmoxEgressRules" $ | indent 4 }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxmox-ccm
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: proxmox-ccm
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: proxmox-ccm
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+{{ include "tenant-cluster.podSecurityContext" . | indent 8 }}
+      containers:
+        - name: proxmox-cloud-controller-manager
+          image: {{ .Values.proxmox.ccm.image }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --v=2
+            - --cloud-provider=proxmox
+            - --cloud-config=/etc/proxmox/config.yaml
+            - --controllers=cloud-node,cloud-node-lifecycle
+            - --leader-elect=true
+            - --leader-elect-resource-name=cloud-controller-manager-proxmox
+            - --leader-elect-resource-namespace=kube-system
+            - --use-service-account-credentials=false
+            - --kubeconfig=/etc/kubernetes/kubeconfig
+            - --authentication-kubeconfig=/etc/kubernetes/kubeconfig
+            - --authorization-kubeconfig=/etc/kubernetes/kubeconfig
+            - --secure-port=10258
+            - --authorization-always-allow-paths=/healthz,/livez,/readyz,/metrics
+          ports:
+            - name: https
+              containerPort: 10258
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 10258
+              scheme: HTTPS
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: kubeconfig
+              mountPath: /etc/kubernetes/kubeconfig
+              subPath: admin.svc
+              readOnly: true
+            - name: proxmox-config
+              mountPath: /etc/proxmox
+              readOnly: true
+      volumes:
+        - name: kubeconfig
+          secret:
+            secretName: {{ .Values.clusterName }}-admin-kubeconfig
+        - name: proxmox-config
+          secret:
+            secretName: proxmox-ccm
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxmox-csi-controller
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: proxmox-csi-controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: proxmox-csi-controller
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+{{ include "tenant-cluster.podSecurityContext" . | indent 8 }}
+      containers:
+        - name: proxmox-csi-controller
+          image: {{ .Values.proxmox.csi.image }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -v=2
+            - --csi-address=unix:///csi/csi.sock
+            - --cloud-config=/etc/proxmox/config.yaml
+          env:
+            - name: KUBECONFIG
+              value: /etc/kubernetes/kubeconfig
+          securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: csi-socket
+              mountPath: /csi
+            - name: kubeconfig
+              mountPath: /etc/kubernetes/kubeconfig
+              subPath: admin.svc
+              readOnly: true
+            - name: proxmox-config
+              mountPath: /etc/proxmox
+              readOnly: true
+        - name: csi-attacher
+          image: {{ .Values.proxmox.csi.attacherImage }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -v=2
+            - --csi-address=unix:///csi/csi.sock
+            - --kubeconfig=/etc/kubernetes/kubeconfig
+            - --timeout=3m
+            - --leader-election
+            - --leader-election-namespace=kube-system
+            - --default-fstype=ext4
+          securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: csi-socket
+              mountPath: /csi
+            - name: kubeconfig
+              mountPath: /etc/kubernetes/kubeconfig
+              subPath: admin.svc
+              readOnly: true
+        - name: csi-provisioner
+          image: {{ .Values.proxmox.csi.provisionerImage }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -v=2
+            - --csi-address=unix:///csi/csi.sock
+            - --kubeconfig=/etc/kubernetes/kubeconfig
+            - --timeout=3m
+            - --leader-election
+            - --leader-election-namespace=kube-system
+            - --enable-capacity=false
+            - --default-fstype=ext4
+          securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: csi-socket
+              mountPath: /csi
+            - name: kubeconfig
+              mountPath: /etc/kubernetes/kubeconfig
+              subPath: admin.svc
+              readOnly: true
+        - name: csi-resizer
+          image: {{ .Values.proxmox.csi.resizerImage }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - -v=2
+            - --csi-address=unix:///csi/csi.sock
+            - --kubeconfig=/etc/kubernetes/kubeconfig
+            - --timeout=3m
+            - --handle-volume-inuse-error=false
+            - --leader-election
+            - --leader-election-namespace=kube-system
+          securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: csi-socket
+              mountPath: /csi
+            - name: kubeconfig
+              mountPath: /etc/kubernetes/kubeconfig
+              subPath: admin.svc
+              readOnly: true
+        - name: liveness-probe
+          image: {{ .Values.proxmox.csi.livenessProbeImage }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --csi-address=unix:///csi/csi.sock
+          securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 12 }}
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: csi-socket
+              mountPath: /csi
+      volumes:
+        - name: csi-socket
+          emptyDir: {}
+        - name: kubeconfig
+          secret:
+            secretName: {{ .Values.clusterName }}-admin-kubeconfig
+        - name: proxmox-config
+          secret:
+            secretName: proxmox-csi
+{{- end -}}

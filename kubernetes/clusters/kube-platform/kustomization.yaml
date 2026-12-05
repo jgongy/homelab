@@ -20,4 +20,6 @@ resources:
   - platform-kamaji.yaml
   - platform-vpc-gateway.yaml
   - platform-network-policies.yaml
+  - platform-cluster-api-operator.yaml
+  - platform-cluster-api-providers.yaml
   - tenants.yaml

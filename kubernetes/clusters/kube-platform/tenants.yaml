@@ -8,12 +8,32 @@ spec:
   dependsOn:
     - name: platform-vpc-gateway
     - name: platform-kamaji
+    - name: platform-cluster-api-providers
+    - name: platform-openbao-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/tenants/internal
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-internal-workers
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: tenant-internal
   interval: 10m
   retryInterval: 1m
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/tenants/internal
+  path: ./kubernetes/tenants/internal-workers
   sourceRef:
     kind: GitRepository
     name: flux-system

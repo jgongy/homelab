@@ -6,6 +6,7 @@ resources:
   - oidc.yaml
   - gateway.yaml
   - ca-signer.yaml
+  - tenants.yaml
   - networkpolicy.yaml
 generatorOptions:
   disableNameSuffixHash: true

@@ -1,0 +1,95 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PasswordPolicy
+metadata:
+  name: lowercase-alnum-32
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: lowercase-alnum-32
+  passwordPolicy: |
+    length = 32
+    rule "charset" {
+      charset   = "abcdefghijklmnopqrstuvwxyz0123456789"
+      min-chars = 32
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: kube-internal-trustd-token
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/tenants/kube-internal
+  name: trustd-token
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: value
+  secretFormat:
+    passwordPolicyName: lowercase-alnum-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: kube-internal-bootstrap-token
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/tenants/kube-internal
+  name: bootstrap-token
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: value
+  secretFormat:
+    passwordPolicyName: lowercase-alnum-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: kube-internal-cluster-id
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/tenants/kube-internal
+  name: cluster-id
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: value
+  secretFormat:
+    passwordPolicyName: lowercase-alnum-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: kube-internal-cluster-secret
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/tenants/kube-internal
+  name: cluster-secret
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: value
+  secretFormat:
+    passwordPolicyName: lowercase-alnum-32

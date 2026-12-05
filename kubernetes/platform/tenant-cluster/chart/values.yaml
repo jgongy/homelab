@@ -1,0 +1,112 @@
+# Stage controls whether control-plane resources ("controlPlane") or
+# worker/CCM/CSI resources ("workers") are rendered for a tenant release.
+stage: controlPlane
+
+clusterName: kube-internal
+kubernetesVersion: v1.37.3
+proxmoxPool: kube-internal
+storage: local-zfs
+templateTagsBase:
+  - talos
+  - nocloud
+  - v1.14.7
+
+network:
+  serviceDomain: cluster.local
+  podCidrs:
+    - 172.22.0.0/16
+    - fd00:172:22::/56
+  serviceCidrs:
+    - 172.23.0.0/18
+    - fd00:172:23::/112
+  nodeV4Prefix: 24
+  nodeV6Prefix: 64
+  gatewayV4: 10.100.0.1
+  gatewayV6: "fd0d:5283:9200:4101::1"
+  ipamV4Pool:
+    - 10.100.0.20-10.100.0.99
+  ipamV6Pool:
+    - "fd0d:5283:9200:4101::20-fd0d:5283:9200:4101::99"
+  nodeValidSubnets:
+    - 10.100.0.0/24
+    - "fd0d:5283:9200:4101::/64"
+  dnsServers:
+    - 10.16.16.53
+    - "fd0d:5283:9200:ca00::53"
+  ntpServers:
+    - 10.0.40.1
+    - "fd0d:5283:9200:4000::1"
+  vlan: 10
+  bridge: vpctrunk
+  mtu: 1440
+
+harbor:
+  baseUrl: https://harbor.platform.kube.internal.jackie.gg
+  mirrors:
+    - host: docker.io
+      proxyProject: proxy-dockerhub
+    - host: ghcr.io
+      proxyProject: proxy-ghcr
+    - host: quay.io
+      proxyProject: proxy-quay
+    - host: registry.k8s.io
+      proxyProject: proxy-registry-k8s
+    - host: gcr.io
+      proxyProject: proxy-gcr
+    - host: mcr.microsoft.com
+      proxyProject: proxy-mcr
+    - host: factory.talos.dev
+      proxyProject: proxy-factory-talos
+
+controlPlane:
+  replicas: 2
+  dataStoreName: default
+  apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
+  apiIPv4: 10.16.16.130
+  apiIPv6: "fd0d:5283:9200:ca01::130"
+  nodeSelector:
+    role.homelab/pool: hcp-controller
+  tolerations:
+    - key: role.homelab/pool
+      operator: Equal
+      value: hcp-controller
+      effect: NoSchedule
+
+talos:
+  version: v1.14
+  kubeletImage: ghcr.io/siderolabs/kubelet:v1.37.3
+  csrSignerImage: ghcr.io/clastix/talos-csr-signer@sha256:827b62b5fc2859d66f06f5c1f8d2473ab7109d0600d551269d8ddb98e4a39a18
+  openbaoSecretStore: openbao-apps
+  syncImage: python:3.13-alpine
+
+workers:
+  numSockets: 1
+  numCores: 2
+  memoryMiB: 4096
+  bootDiskSizeGb: 32
+  zones:
+    - hp-prodesk-600-1
+    - hp-prodesk-600-2
+    - hp-prodesk-600-3
+
+proxmox:
+  apiUrl: https://proxmox.internal.jackie.gg/api2/json
+  haproxyV4: 10.16.0.80/32
+  haproxyV6: fd0d:5283:9200:80::80/128
+  region: homelab
+  ccm:
+    secretStore: openbao-tenant-internal-ccm
+    secretKey: kubernetes/kube-internal/proxmox-ccm
+    image: ghcr.io/sergelogvinov/proxmox-cloud-controller-manager:v0.16.1
+  csi:
+    secretStore: openbao-tenant-internal-csi
+    secretKey: kubernetes/kube-internal/proxmox-csi
+    image: ghcr.io/sergelogvinov/proxmox-csi-controller:v0.23.0
+    attacherImage: registry.k8s.io/sig-storage/csi-attacher:v4.13.0
+    provisionerImage: registry.k8s.io/sig-storage/csi-provisioner:v6.4.0
+    resizerImage: registry.k8s.io/sig-storage/csi-resizer:v2.3.0
+    livenessProbeImage: registry.k8s.io/sig-storage/livenessprobe:v2.19.0
+
+hcpPool:
+  ipv4Cidr: 10.16.16.128/26
+  ipv6Cidr: fd0d:5283:9200:ca01::/120
