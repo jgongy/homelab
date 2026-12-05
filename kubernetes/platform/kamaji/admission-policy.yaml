@@ -63,15 +63,21 @@ spec:
     - name: is-loadbalancer
       expression: "object.spec.type == 'LoadBalancer'"
   mutations:
-    - patchType: ApplyConfiguration
-      applyConfiguration:
+    - patchType: JSONPatch
+      jsonPatch:
         expression: |
-          Object{
-            spec: Object.spec{
-              ipFamilyPolicy: "RequireDualStack",
-              ipFamilies: ["IPv4", "IPv6"]
+          [
+            JSONPatch{
+              op: "add",
+              path: "/spec/ipFamilyPolicy",
+              value: "RequireDualStack"
+            },
+            JSONPatch{
+              op: "add",
+              path: "/spec/ipFamilies",
+              value: ["IPv4", "IPv6"]
             }
-          }
+          ]
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicyBinding
