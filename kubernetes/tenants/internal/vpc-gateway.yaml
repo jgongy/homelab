@@ -26,7 +26,5 @@ spec:
       retries: 3
   valuesFrom:
     - kind: ConfigMap
-      name: vpc-gateway-platform-values
-    - kind: ConfigMap
       name: vpc-internal-gateway-values
       valuesKey: vpc-gateway-values.yaml

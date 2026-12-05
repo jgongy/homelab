@@ -67,7 +67,7 @@ spec:
       network.homelab/pool: hcp-controller
     serviceAnnotations:
       lbipam.cilium.io/ips: {{ printf "%s,%s" .Values.controlPlane.apiIPv4 .Values.controlPlane.apiIPv6 | quote }}
-      external-dns.alpha.kubernetes.io/hostname: {{ .Values.controlPlane.apiHostname }}
+      external-dns.kubernetes.io/hostname: {{ .Values.controlPlane.apiHostname }}
     certSANs:
       - {{ .Values.controlPlane.apiHostname }}
       - {{ .Values.controlPlane.apiIPv4 }}

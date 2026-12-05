@@ -4,10 +4,3 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - transit-network-attachment.yaml
-generatorOptions:
-  disableNameSuffixHash: true
-configMapGenerator:
-  - name: vpc-gateway-platform-values
-    namespace: flux-system
-    files:
-      - values.yaml
