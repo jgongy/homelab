@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       curl \
       dbus \
       iproute2 \
+      nftables \
       openssl \
       procps \
       python3 \

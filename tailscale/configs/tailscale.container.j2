@@ -14,6 +14,9 @@ AddDevice=/dev/net/tun
 ReadOnly=true
 NoNewPrivileges=true
 Environment=TS_USERSPACE=false
+# Use native netlink nftables mode so IPv6 exit-node MASQUERADE works on Debian 13
+# without requiring legacy ip6table_nat kernel modules inside the hardened container.
+Environment=TS_DEBUG_FIREWALL_MODE=nftables
 Environment=TS_STATE_DIR={{ tailscale_state_dir }}
 Environment=TS_SOCKET={{ tailscale_socket }}
 Environment=TS_KUBE_SECRET=

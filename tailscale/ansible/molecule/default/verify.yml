@@ -367,6 +367,47 @@
       delay: 2
       changed_when: false
 
+    - name: Read Tailscale container startup logs to verify firewall mode
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - logs
+          - tailscale
+      register: tailscale_logs_cmd
+      changed_when: false
+
+    - name: Assert Tailscale is running in native nftables mode with IPv6 enabled
+      vars:
+        combined_logs: "{{ (tailscale_logs_cmd.stdout | default('')) ~ '\n' ~ (tailscale_logs_cmd.stderr | default('')) }}"
+      ansible.builtin.assert:
+        that:
+          - "'netfilter running in nftables mode, v6 = true' in combined_logs"
+
+    - name: Inspect host IPv4 and IPv6 nftables NAT tables managed by Tailscale
+      become: true
+      ansible.builtin.command:
+        argv:
+          - nft
+          - list
+          - table
+          - "{{ item }}"
+          - nat
+      loop:
+        - ip
+        - ip6
+      register: tailscale_nft_nat_cmd
+      changed_when: false
+
+    - name: Assert dual-stack nftables ts-postrouting masquerade rules exist
+      ansible.builtin.assert:
+        that:
+          - "'chain ts-postrouting' in item.stdout"
+          - "'masquerade' in item.stdout"
+      loop: "{{ tailscale_nft_nat_cmd.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
     - name: Restart tailscale container service without auth key file on disk
       become: true
       ansible.builtin.systemd_service:
