@@ -38,7 +38,7 @@ class ProjectSpec:
 UPSTREAMS = (
     UpstreamSpec("dockerhub", "docker-hub", "https://hub.docker.com", "proxy-dockerhub"),
     UpstreamSpec("ghcr", "github-ghcr", "https://ghcr.io", "proxy-ghcr"),
-    UpstreamSpec("quay", "quay", "https://quay.io", "proxy-quay"),
+    UpstreamSpec("quay", "docker-registry", "https://quay.io", "proxy-quay"),
     UpstreamSpec("registry-k8s", "docker-registry", "https://registry.k8s.io", "proxy-registry-k8s"),
     UpstreamSpec("gcr", "docker-registry", "https://gcr.io", "proxy-gcr"),
     UpstreamSpec("mcr", "docker-registry", "https://mcr.microsoft.com", "proxy-mcr"),
@@ -188,14 +188,21 @@ def ensure_registries(client: HarborClient) -> dict[str, int]:
     for spec in UPSTREAMS:
         current = existing.get(spec.registry_name)
         if current is not None:
-            if current.get("url") != spec.url or current.get("type") != spec.registry_type or current.get("insecure"):
-                client.request(
-                    "PUT",
-                    f"/api/v2.0/registries/{current['id']}",
-                    {"name": spec.registry_name, "type": spec.registry_type, "url": spec.url, "insecure": False},
+            if current.get("type") != spec.registry_type:
+                client.request("DELETE", f"/api/v2.0/registries/{current['id']}")
+                print(
+                    f"Deleted upstream registry {spec.registry_name} (type {current.get('type')} -> {spec.registry_type})",
+                    flush=True,
                 )
-                print(f"Updated upstream registry {spec.registry_name}", flush=True)
-            continue
+            else:
+                if current.get("url") != spec.url or current.get("insecure"):
+                    client.request(
+                        "PUT",
+                        f"/api/v2.0/registries/{current['id']}",
+                        {"name": spec.registry_name, "type": spec.registry_type, "url": spec.url, "insecure": False},
+                    )
+                    print(f"Updated upstream registry {spec.registry_name}", flush=True)
+                continue
 
         client.request(
             "POST",
