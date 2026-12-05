@@ -80,15 +80,10 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
             app.kubernetes.io/name: flux-operator
-    - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: harbor
             app: harbor
             component: core
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:

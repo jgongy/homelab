@@ -127,6 +127,12 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - toCIDR:
         - 10.16.16.10/32
         - fd0d:5283:9200:ca00::10/128
