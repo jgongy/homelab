@@ -1,20 +1,18 @@
-FROM docker.io/library/debian:bookworm-slim
+FROM docker.io/library/debian:trixie-slim
 
 ENV container=docker
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install systemd, Python, python3-debian, sudo, and networking tools matching Debian 12 VMs.
+# Install systemd, Python, sudo, and core utilities matching Debian 13 VMs.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       apt-utils \
       ca-certificates \
       curl \
       dbus \
-      gnupg \
       iproute2 \
-      iptables \
+      openssl \
       procps \
       python3 \
-      python3-debian \
       sudo \
       systemd \
       systemd-sysv \

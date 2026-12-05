@@ -1,4 +1,11 @@
 ---
+tailscale_version: "1.106.4"
+tailscale_image: "ghcr.io/tailscale/tailscale:v{{ tailscale_version }}"
+tailscale_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
+tailscale_config_dir: "/etc/tailscale"
+tailscale_state_dir: "/var/lib/tailscale"
+tailscale_run_dir: "/run/tailscale"
+tailscale_socket: "{{ tailscale_run_dir }}/tailscaled.sock"
+tailscale_auth_key_file: "{{ (inventory_dir ~ '/../../secrets/tailscale/auth_key.sops.yaml') | realpath }}"
 auth_key: ""
-tailscale_auth_key_file: ""
 tailscale_login_server: ""

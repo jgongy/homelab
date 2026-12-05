@@ -1,0 +1,56 @@
+[Unit]
+Description=Tailscale subnet router and exit node container
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=tailscale
+Image={{ tailscale_image }}
+Network=host
+DropCapability=ALL
+AddCapability=NET_ADMIN
+AddCapability=NET_RAW
+AddDevice=/dev/net/tun
+ReadOnly=true
+NoNewPrivileges=true
+Environment=TS_USERSPACE=false
+Environment=TS_STATE_DIR={{ tailscale_state_dir }}
+Environment=TS_SOCKET={{ tailscale_socket }}
+Environment=TS_KUBE_SECRET=
+Environment=TS_HOSTNAME={{ inventory_hostname }}
+Environment=TS_ACCEPT_DNS=false
+Environment=TS_AUTH_ONCE=true
+Environment=TS_ENABLE_HEALTH_CHECK=true
+Environment=TS_LOCAL_ADDR_PORT=127.0.0.1:9002
+{% if (tailscale_advertise_routes | default([])) | length > 0 %}
+Environment=TS_ROUTES={{ tailscale_advertise_routes | join(',') }}
+{% endif %}
+{% set tailscale_extra_args = [] %}
+{% if tailscale_advertise_exit_node | default(false) | bool %}
+{% set _ = tailscale_extra_args.append('--advertise-exit-node') %}
+{% endif %}
+{% if (tailscale_login_server | default('') | length) > 0 %}
+{% set _ = tailscale_extra_args.append('--login-server=' ~ tailscale_login_server) %}
+{% endif %}
+{% if tailscale_extra_args | length > 0 %}
+Environment="TS_EXTRA_ARGS={{ tailscale_extra_args | join(' ') }}"
+{% endif %}
+PodmanArgs=--env=TS_AUTHKEY
+Volume={{ tailscale_state_dir }}:{{ tailscale_state_dir }}:rw
+Volume={{ tailscale_run_dir }}:{{ tailscale_run_dir }}:rw
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+Mount=type=tmpfs,dst=/tmp,tmpfs-size=16777216,tmpfs-mode=1777
+Mount=type=tmpfs,dst=/run,tmpfs-size=16777216,tmpfs-mode=0755
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:9002/healthz
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+
+[Service]
+EnvironmentFile=-{{ tailscale_config_dir }}/auth.env
+Restart=always
+RestartSec=5s
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

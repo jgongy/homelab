@@ -20,7 +20,7 @@ platforms:
 
   - name: tailscale-00
     hostname: tailscale-00
-    image: tailscale-molecule-debian:bookworm
+    image: tailscale-molecule-debian:trixie
     dockerfile: Dockerfile
     pre_build_image: false
     privileged: true
@@ -34,7 +34,7 @@ platforms:
 
   - name: tailscale-01
     hostname: tailscale-01
-    image: tailscale-molecule-debian:bookworm
+    image: tailscale-molecule-debian:trixie
     dockerfile: Dockerfile
     pre_build_image: false
     privileged: true

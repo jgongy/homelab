@@ -7,6 +7,11 @@
     - vars.yaml
 
   handlers:
+    - name: Reload systemd daemon
+      become: true
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
     - name: Reload Tailscale sysctl
       become: true
       ansible.builtin.command:
@@ -17,30 +22,13 @@
       changed_when: true
 
   tasks:
-    - name: Add Tailscale package repository
-      become: true
-      ansible.builtin.deb822_repository:
-        name: tailscale
-        types: [deb]
-        architectures:
-          - "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
-        uris: "https://pkgs.tailscale.com/stable/debian"
-        signed_by: "https://pkgs.tailscale.com/stable/debian/bookworm.noarmor.gpg"
-        suites: [bookworm]
-        components:
-          - main
-        state: present
-        enabled: true
-
-    - name: Install Tailscale
+    - name: Install Podman for Tailscale container
       become: true
       ansible.builtin.apt:
-        name: "{{ packages }}"
+        name:
+          - podman
         state: present
         update_cache: true
-      vars:
-        packages:
-          - tailscale
 
     - name: Enable IP forwarding for subnet router and exit node
       become: true
@@ -60,30 +48,215 @@
     - name: Apply pending sysctl changes before configuring Tailscale
       ansible.builtin.meta: flush_handlers
 
-    - name: Ensure tailscaled service is enabled and running
+    - name: Ensure Tailscale Quadlet, config, state, and runtime directories exist
       become: true
-      ansible.builtin.service:
-        name: tailscaled
-        state: started
-        enabled: true
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "/etc/containers/systemd", mode: "0755" }
+        - { path: "{{ tailscale_config_dir }}", mode: "0750" }
+        - { path: "{{ tailscale_state_dir }}", mode: "0700" }
+        - { path: "{{ tailscale_run_dir }}", mode: "0755" }
 
-    - name: Check current Tailscale status
+    - name: Configure systemd-tmpfiles for Tailscale runtime directory
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/tailscale.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          d {{ tailscale_run_dir }} 0755 root root -
+
+    - name: Check whether Tailscale container image is already pulled
       become: true
       ansible.builtin.command:
         argv:
-          - tailscale
-          - status
-          - --json
-      register: tailscale_status_raw
+          - podman
+          - image
+          - exists
+          - "{{ tailscale_image }}"
+      register: tailscale_image_check
       changed_when: false
       failed_when: false
 
-    - name: Parse Tailscale backend state
+    - name: Pull Tailscale container image
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - pull
+          - "{{ tailscale_image }}"
+      when: tailscale_image_check.rc != 0
+      changed_when: true
+
+    - name: Check whether Tailscale state file already exists
+      become: true
+      ansible.builtin.stat:
+        path: "{{ tailscale_state_dir }}/tailscaled.state"
+      register: tailscale_state_stat
+
+    - name: Check whether Tailscale systemd service is active
+      become: true
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - tailscale.service
+      register: tailscale_service_active
+      changed_when: false
+      failed_when: false
+
+    - name: Check current Tailscale status before updating service
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
+          - status
+          - --json
+      register: tailscale_pre_status_raw
+      changed_when: false
+      failed_when: false
+      when: tailscale_service_active.rc == 0
+
+    - name: Determine whether Tailscale node requires authentication
+      vars:
+        pre_stdout: "{{ (tailscale_pre_status_raw.stdout | default('')) | trim }}"
+      ansible.builtin.set_fact:
+        tailscale_pre_backend_state: >-
+          {{
+            ((pre_stdout | from_json).BackendState | default('Unknown'))
+            if (tailscale_service_active.rc == 0 and pre_stdout.startswith('{'))
+            else 'Unknown'
+          }}
+
+    - name: Set authentication requirement flag for Tailscale node
+      ansible.builtin.set_fact:
+        tailscale_needs_auth: >-
+          {{
+            (not tailscale_state_stat.stat.exists)
+            or (tailscale_pre_backend_state in ['NeedsLogin', 'NoState', 'Unknown'])
+          }}
+
+    - name: Initialize effective Tailscale auth key
+      ansible.builtin.set_fact:
+        tailscale_effective_auth_key: "{{ auth_key | default('') | trim }}"
+      no_log: true
+
+    - name: Resolve Tailscale auth key from SOPS file when node requires enrollment
+      when:
+        - tailscale_needs_auth | bool
+        - tailscale_effective_auth_key | length == 0
+        - tailscale_auth_key_file | default('') | length > 0
+      block:
+        - name: Check whether Tailscale SOPS auth key file exists locally
+          delegate_to: localhost
+          become: false
+          ansible.builtin.stat:
+            path: "{{ tailscale_auth_key_file }}"
+          register: tailscale_auth_key_stat
+
+        - name: Load Tailscale auth key from SOPS file when node needs login
+          ansible.builtin.set_fact:
+            tailscale_effective_auth_key: >-
+              {{
+                (lookup('community.sops.sops', tailscale_auth_key_file) | from_yaml).auth_key
+                | default('') | trim
+              }}
+          when: tailscale_auth_key_stat.stat.exists | default(false)
+          no_log: true
+
+    - name: Ensure auth_key is provided when Tailscale needs enrollment
+      ansible.builtin.assert:
+        that:
+          - tailscale_effective_auth_key | default('') | length > 0
+        fail_msg: >-
+          Tailscale node {{ inventory_hostname }} is unauthenticated
+          (state '{{ tailscale_pre_backend_state }}') and requires an auth key.
+          Populate {{ tailscale_auth_key_file }} or pass `-e auth_key=tskey-auth-...`.
+      when: tailscale_needs_auth | bool
+
+    - name: Write temporary Tailscale enrollment auth key environment file
+      become: true
+      ansible.builtin.copy:
+        dest: "{{ tailscale_config_dir }}/auth.env"
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          TS_AUTHKEY={{ tailscale_effective_auth_key }}
+      register: tailscale_auth_env_file
+      when: tailscale_needs_auth | bool
+      no_log: true
+
+    - name: Install Tailscale rootful Podman Quadlet unit
+      become: true
+      ansible.builtin.template:
+        src: "{{ tailscale_configs_dir }}/tailscale.container.j2"
+        dest: /etc/containers/systemd/tailscale.container
+        owner: root
+        group: root
+        mode: "0644"
+      register: tailscale_quadlet_file
+      notify: Reload systemd daemon
+
+    - name: Apply systemd daemon reload before starting Tailscale container
+      ansible.builtin.meta: flush_handlers
+
+    - name: Start or restart Tailscale container service
+      become: true
+      ansible.builtin.systemd_service:
+        name: tailscale.service
+        state: "{{ 'restarted' if ((tailscale_quadlet_file is changed) or (tailscale_auth_env_file is changed)) else 'started' }}"
+
+    - name: Wait for Tailscale backend to leave startup state
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
+          - status
+          - --json
+      register: tailscale_post_status_raw
+      vars:
+        post_stdout: "{{ (tailscale_post_status_raw.stdout | default('')) | trim }}"
+        post_state: >-
+          {{
+            ((post_stdout | from_json).BackendState | default(''))
+            if post_stdout.startswith('{')
+            else ''
+          }}
+      until: >-
+        post_stdout.startswith('{')
+        and (
+          post_state in ['Running', 'NeedsMachineAuth']
+          if (tailscale_needs_auth | bool)
+          else (post_state not in ['', 'NoState', 'Starting'])
+        )
+      retries: 30
+      delay: 2
+      changed_when: false
+      failed_when: false
+
+    - name: Parse post-start Tailscale backend state
+      vars:
+        post_stdout: "{{ (tailscale_post_status_raw.stdout | default('')) | trim }}"
       ansible.builtin.set_fact:
         tailscale_backend_state: >-
           {{
-            (tailscale_status_raw.stdout | from_json).BackendState
-            if (tailscale_status_raw.stdout | default('') | trim).startswith('{')
+            ((post_stdout | from_json).BackendState | default('Unknown'))
+            if post_stdout.startswith('{')
             else 'Unknown'
           }}
 
@@ -94,64 +267,47 @@
           Approve the machine in the Tailscale Admin Console and re-run.
       when: tailscale_backend_state == 'NeedsMachineAuth'
 
-    - name: Initialize effective Tailscale auth key
-      ansible.builtin.set_fact:
-        tailscale_effective_auth_key: "{{ auth_key | default('') | trim }}"
-      no_log: true
-
-    - name: Load Tailscale auth key from SOPS file when node needs login
-      ansible.builtin.set_fact:
-        tailscale_effective_auth_key: >-
-          {{
-            (lookup('community.sops.sops', tailscale_auth_key_file) | from_yaml).auth_key
-            | default('') | trim
-          }}
-      when:
-        - tailscale_backend_state in ['NeedsLogin', 'NoState', 'Unknown']
-        - tailscale_effective_auth_key | length == 0
-        - tailscale_auth_key_file | default('') | length > 0
-      no_log: true
-
-    - name: Ensure auth_key is provided when Tailscale needs login
+    - name: Assert Tailscale container reached Running state
       ansible.builtin.assert:
         that:
-          - tailscale_effective_auth_key | default('') | length > 0
+          - tailscale_backend_state == 'Running'
         fail_msg: >-
-          Tailscale node {{ inventory_hostname }} is in state '{{ tailscale_backend_state }}'
-          and requires authentication. Re-run with `-e auth_key=tskey-auth-...`
-          or `-e tailscale_auth_key_file=/path/to/auth_key.sops.yaml`.
-      when: tailscale_backend_state in ['NeedsLogin', 'NoState', 'Unknown']
+          Tailscale node {{ inventory_hostname }} entered unexpected state '{{ tailscale_backend_state }}'.
 
-    - name: Bring up Tailscale on unauthenticated or stopped node
+    - name: Remove temporary Tailscale enrollment auth key environment file
+      become: true
+      ansible.builtin.file:
+        path: "{{ tailscale_config_dir }}/auth.env"
+        state: absent
+      no_log: true
+
+    - name: Wait for Tailscale container healthcheck to pass
       become: true
       ansible.builtin.command:
-        argv: "{{ tailscale_up_argv }}"
-      vars:
-        tailscale_exit_node_flag: "{{ 'true' if (tailscale_advertise_exit_node | default(false) | bool) else 'false' }}"
-        tailscale_up_argv: >-
-          {{
-            ['tailscale', 'up']
-            + (['--login-server=' ~ tailscale_login_server] if (tailscale_login_server | default('') | length > 0) else [])
-            + (['--auth-key=' ~ tailscale_effective_auth_key] if (tailscale_effective_auth_key | default('') | length > 0) else [])
-            + [
-                '--advertise-routes=' ~ (tailscale_advertise_routes | default([]) | join(',')),
-                '--advertise-exit-node=' ~ tailscale_exit_node_flag,
-              ]
-          }}
-      no_log: "{{ tailscale_effective_auth_key | default('') | length > 0 }}"
-      when: tailscale_backend_state != 'Running'
-      changed_when: true
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - tailscale
+      register: tailscale_healthcheck_cmd
+      until: tailscale_healthcheck_cmd.rc == 0
+      retries: 15
+      delay: 2
+      changed_when: false
 
     - name: Read current Tailscale daemon preferences
       become: true
       ansible.builtin.command:
         argv:
+          - podman
+          - exec
           - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
           - debug
           - prefs
       register: tailscale_prefs_raw
       changed_when: false
-      when: tailscale_backend_state == 'Running'
 
     - name: Compute current and desired advertised Tailscale routes
       ansible.builtin.set_fact:
@@ -167,17 +323,18 @@
               + (['0.0.0.0/0', '::/0'] if (tailscale_advertise_exit_node | default(false) | bool) else [])
             ) | unique | sort
           }}
-      when: tailscale_backend_state == 'Running'
 
-    - name: Update Tailscale routing and exit node preferences on running node
+    - name: Update Tailscale routing and exit node preferences on running container
       become: true
       ansible.builtin.command:
         argv:
+          - podman
+          - exec
           - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
           - set
           - "--advertise-routes={{ tailscale_advertise_routes | default([]) | join(',') }}"
           - "--advertise-exit-node={{ 'true' if (tailscale_advertise_exit_node | default(false) | bool) else 'false' }}"
-      when:
-        - tailscale_backend_state == 'Running'
-        - tailscale_current_advertise_routes != tailscale_desired_advertise_routes
+      when: tailscale_current_advertise_routes != tailscale_desired_advertise_routes
       changed_when: true

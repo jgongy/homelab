@@ -1,36 +1,103 @@
 ---
-- name: Verify Tailscale repository, service, sysctl, enrollment, and preferences
+- name: Verify Tailscale container service, hardening, sysctl, enrollment, and prefs
   hosts: tailscale
-  gather_facts: true
+  gather_facts: false
+
+  vars_files:
+    - ../../tailscale/vars.yaml
 
   tasks:
-    - name: Read Tailscale APT deb822 source configuration
-      become: true
-      ansible.builtin.slurp:
-        src: /etc/apt/sources.list.d/tailscale.sources
-      register: tailscale_sources_slurp
-
-    - name: Assert Tailscale APT source matches bookworm and host architecture
-      vars:
-        sources_text: "{{ tailscale_sources_slurp.content | b64decode }}"
-        expected_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
-      ansible.builtin.assert:
-        that:
-          - "'pkgs.tailscale.com/stable/debian' in sources_text"
-          - "'bookworm' in sources_text"
-          - "expected_arch in sources_text"
-
-    - name: Verify tailscaled systemd service is active and enabled
+    - name: Verify tailscale Quadlet systemd service is active
       become: true
       ansible.builtin.command:
         argv:
           - systemctl
-          - "{{ item }}"
-          - tailscaled.service
-      loop:
-        - is-active
-        - is-enabled
+          - is-active
+          - tailscale.service
       changed_when: false
+
+    - name: Verify Tailscale container healthcheck passes
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - tailscale
+      changed_when: false
+
+    - name: Verify Tailscale loopback healthz endpoint returns HTTP 200
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9002/healthz"
+        method: GET
+        status_code: 200
+
+    - name: Inspect running Tailscale container security configuration
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - inspect
+          - tailscale
+      register: tailscale_inspect_cmd
+      changed_when: false
+
+    - name: Assert Tailscale container runs hardened read-only with minimal caps and TUN
+      vars:
+        inspect_data: "{{ (tailscale_inspect_cmd.stdout | from_json)[0] }}"
+        host_cfg: "{{ inspect_data.HostConfig }}"
+        cap_add: "{{ host_cfg.CapAdd | default([]) }}"
+        cap_drop: "{{ host_cfg.CapDrop | default([]) }}"
+        sec_opt: "{{ (host_cfg.SecurityOpt | default([])) | join(' ') }}"
+        devices: "{{ host_cfg.Devices | default([]) | map(attribute='PathOnHost') | list }}"
+      ansible.builtin.assert:
+        that:
+          - host_cfg.ReadonlyRootfs | bool
+          - not (host_cfg.Privileged | bool)
+          - host_cfg.NetworkMode == 'host'
+          - "'no-new-privileges' in sec_opt"
+          - >-
+            'ALL' in cap_drop
+            or 'CAP_ALL' in cap_drop
+            or 'CAP_NET_BIND_SERVICE' in cap_drop
+          - (cap_add | length) == 2
+          - "'NET_ADMIN' in cap_add or 'CAP_NET_ADMIN' in cap_add"
+          - "'NET_RAW' in cap_add or 'CAP_NET_RAW' in cap_add"
+          - "'/dev/net/tun' in devices"
+
+    - name: Verify temporary auth key environment file was scrubbed
+      become: true
+      ansible.builtin.stat:
+        path: "{{ tailscale_config_dir }}/auth.env"
+      register: tailscale_auth_env_stat
+
+    - name: Assert /etc/tailscale/auth.env does not exist on disk
+      ansible.builtin.assert:
+        that:
+          - not tailscale_auth_env_stat.stat.exists
+
+    - name: Stat systemd-tmpfiles Tailscale runtime configuration
+      become: true
+      ansible.builtin.stat:
+        path: /etc/tmpfiles.d/tailscale.conf
+      register: tailscale_tmpfiles_stat
+
+    - name: Read systemd-tmpfiles Tailscale runtime configuration
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/tmpfiles.d/tailscale.conf
+      register: tailscale_tmpfiles_slurp
+
+    - name: Assert systemd-tmpfiles configures /run/tailscale cleanly
+      vars:
+        tmpfiles_text: "{{ tailscale_tmpfiles_slurp.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - tailscale_tmpfiles_stat.stat.exists
+          - tailscale_tmpfiles_stat.stat.mode == '0644'
+          - tailscale_tmpfiles_stat.stat.pw_name == 'root'
+          - tailscale_tmpfiles_stat.stat.gr_name == 'root'
+          - tailscale_run_dir in tmpfiles_text
 
     - name: Stat Tailscale IP forwarding sysctl file
       become: true
@@ -71,11 +138,15 @@
           - (tailscale_live_sysctl.results[0].stdout | trim) == '1'
           - (tailscale_live_sysctl.results[1].stdout | trim) == '1'
 
-    - name: Read Tailscale status JSON and wait for peer synchronization
+    - name: Read containerized Tailscale status JSON and wait for peer sync
       become: true
       ansible.builtin.command:
         argv:
+          - podman
+          - exec
           - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
           - status
           - --json
       register: tailscale_status_cmd
@@ -136,23 +207,28 @@
             | first
           }}
 
-    - name: Read Tailscale daemon debug preferences
+    - name: Read containerized Tailscale daemon debug preferences
       become: true
       ansible.builtin.command:
         argv:
+          - podman
+          - exec
           - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
           - debug
           - prefs
       register: tailscale_prefs_cmd
       changed_when: false
 
-    - name: Assert control URL, running intent, and advertised routes match configuration
+    - name: Assert control URL, disabled CorpDNS, running intent, and advertised routes
       vars:
         prefs_json: "{{ tailscale_prefs_cmd.stdout | from_json }}"
         sorted_routes: "{{ (prefs_json.AdvertiseRoutes | default([], true)) | unique | sort }}"
       ansible.builtin.assert:
         that:
           - prefs_json.ControlURL == 'https://headscale.tailscale.test:443'
+          - not (prefs_json.CorpDNS | bool)
           - prefs_json.WantRunning | bool
           - sorted_routes == ['0.0.0.0/0', '10.0.0.0/8', '::/0']
 
@@ -249,16 +325,23 @@
       loop_control:
         label: "{{ item.given_name }}"
 
-- name: Verify post-approval HA primary routes and live Tailscale mesh ping
+- name: Verify HA routes, container restart persistence without auth key, and ping
   hosts: tailscale
   gather_facts: false
+
+  vars_files:
+    - ../../tailscale/vars.yaml
 
   tasks:
     - name: Poll tailscale status until exit node and HA primary route are active
       become: true
       ansible.builtin.command:
         argv:
+          - podman
+          - exec
           - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
           - status
           - --json
       register: tailscale_ha_status_cmd
@@ -284,6 +367,64 @@
       delay: 2
       changed_when: false
 
+    - name: Restart tailscale container service without auth key file on disk
+      become: true
+      ansible.builtin.systemd_service:
+        name: tailscale.service
+        state: restarted
+      changed_when: false
+
+    - name: Confirm temporary auth.env remains absent after container restart
+      become: true
+      ansible.builtin.stat:
+        path: "{{ tailscale_config_dir }}/auth.env"
+      register: tailscale_restart_auth_env_stat
+
+    - name: Assert /etc/tailscale/auth.env is still absent after restart
+      ansible.builtin.assert:
+        that:
+          - not tailscale_restart_auth_env_stat.stat.exists
+
+    - name: Wait for Tailscale container healthcheck after restart
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - tailscale
+      register: tailscale_restart_healthcheck
+      until: tailscale_restart_healthcheck.rc == 0
+      retries: 15
+      delay: 2
+      changed_when: false
+
+    - name: Confirm restarted Tailscale container reconnects with persisted state
+      become: true
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
+          - status
+          - --json
+      register: tailscale_restart_status_cmd
+      vars:
+        status_json: >-
+          {{
+            tailscale_restart_status_cmd.stdout | from_json
+            if (tailscale_restart_status_cmd.stdout | default('') | trim).startswith('{')
+            else {}
+          }}
+      until: >-
+        (status_json.BackendState | default('')) == 'Running'
+        and ((status_json.Self | default({})).Online | default(false) | bool)
+      retries: 15
+      delay: 2
+      changed_when: false
+
     - name: Ping peer Tailscale IPv4 address over live encrypted mesh
       become: true
       vars:
@@ -291,7 +432,11 @@
         peer_ipv4: "{{ hostvars[peer_host]['tailscale_verify_ipv4'] }}"
       ansible.builtin.command:
         argv:
+          - podman
+          - exec
           - tailscale
+          - tailscale
+          - "--socket={{ tailscale_socket }}"
           - ping
           - --timeout=15s
           - -c
