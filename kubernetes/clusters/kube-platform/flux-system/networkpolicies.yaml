@@ -123,10 +123,13 @@ spec:
         - matchName: quay.io
         - matchPattern: "*.quay.io"
         - matchName: helm.cilium.io
+        - matchName: helm.goharbor.io
         - matchName: charts.external-secrets.io
         - matchName: external-secrets.io
         - matchName: redhat-cop.github.io
         - matchName: kubernetes-sigs.github.io
+        - matchName: cloudnative-pg.github.io
+        - matchName: clastix.github.io
       toPorts:
         - ports:
             - port: "443"
