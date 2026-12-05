@@ -25,6 +25,8 @@ gatewayAPI:
   enabled: true
 hubble:
   enabled: true
+  ui:
+    enabled: true
   relay:
     enabled: true
     tolerations:

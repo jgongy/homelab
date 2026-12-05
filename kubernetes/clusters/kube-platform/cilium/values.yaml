@@ -3,3 +3,7 @@ cluster:
   id: 1
 socketLB:
   hostNamespaceOnly: true
+hubble:
+  ui:
+    nodeSelector:
+      role.homelab/pool: platform

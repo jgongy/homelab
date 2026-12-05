@@ -14,6 +14,9 @@ spec:
             app: harbor
             component: core
         - matchLabels:
+            app: harbor
+            component: jobservice
+        - matchLabels:
             cnpg.io/cluster: harbor-db
       toPorts:
         - ports:
