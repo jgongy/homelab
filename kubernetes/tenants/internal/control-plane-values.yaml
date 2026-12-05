@@ -7,5 +7,5 @@ controlPlane:
   replicas: 2
   dataStoreName: default
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
-  apiIPv4: 10.16.16.130
-  apiIPv6: "fd0d:5283:9200:ca01::130"
+  apiIPv4: 10.16.17.10
+  apiIPv6: "fd0d:5283:9200:ca01::10"

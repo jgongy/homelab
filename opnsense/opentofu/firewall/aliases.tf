@@ -121,7 +121,7 @@ moved {
 resource "opnsense_firewall_alias" "kube_platform_lb_pool" {
   name        = "Kube_Platform_LB_Pool"
   type        = "network"
-  content     = ["10.16.16.0/26", "fd0d:5283:9200:ca00::/120"]
+  content     = ["10.16.16.0/24", "fd0d:5283:9200:ca00::/112"]
   description = "Platform Kubernetes BGP LoadBalancer VIP Pool"
 }
 
@@ -140,7 +140,7 @@ moved {
 resource "opnsense_firewall_alias" "kube_hcp_pool" {
   name        = "Kube_HCP_Pool"
   type        = "network"
-  content     = ["10.16.16.128/26", "fd0d:5283:9200:ca01::/120"]
+  content     = ["10.16.17.0/24", "fd0d:5283:9200:ca01::/112"]
   description = "Hosted Control Plane BGP LoadBalancer VIP Pool."
 }
 

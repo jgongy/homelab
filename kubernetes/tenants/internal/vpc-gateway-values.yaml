@@ -6,7 +6,7 @@ vpc:
   transitBaseOctet: 11
   ipv4VipPrefix: "10.16.32.0/24"
   ipv6Base: "fd0d:5283:9200:4101"
-  ipv6VipPrefix: "fd0d:5283:9200:4101:ca00::/120"
+  ipv6VipPrefix: "fd0d:5283:9200:4101:ca00::/112"
   vrrpVridBase: 11
   enableInternetEgress: false
   dns:

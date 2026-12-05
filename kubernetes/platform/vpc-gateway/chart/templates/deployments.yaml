@@ -8,10 +8,11 @@
 {{- $transitV6 := printf "%s::%d" $.Values.transit.ipv6Prefix $transitOctet }}
 {{- $lanOctet := add 11 $idx }}
 {{- $lanV4 := printf "10.100.0.%d" $lanOctet }}
+{{- $lanV4Prefix := int ($vpc.lanIpv4Prefix | default 16) }}
 {{- $lanV6 := printf "%s::%d" $vpc.ipv6Base $lanOctet }}
 {{- $nets := list
   (dict "name" "transit-vlan40" "ips" (list (printf "%s/24" $transitV4) (printf "%s/64" $transitV6)))
-  (dict "name" (printf "%s-lan" $vpc.name) "ips" (list (printf "%s/24" $lanV4) (printf "%s/64" $lanV6)))
+  (dict "name" (printf "%s-lan" $vpc.name) "ips" (list (printf "%s/%d" $lanV4 $lanV4Prefix) (printf "%s/64" $lanV6)))
 }}
 ---
 apiVersion: apps/v1

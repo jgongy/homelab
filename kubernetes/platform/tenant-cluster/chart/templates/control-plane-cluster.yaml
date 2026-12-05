@@ -59,8 +59,8 @@ spec:
     konnectivity: {}
   controllerManager:
     extraArgs:
-      - --node-cidr-mask-size-ipv4={{ .Values.network.nodeV4Prefix }}
-      - --node-cidr-mask-size-ipv6={{ .Values.network.nodeV6Prefix }}
+      - --node-cidr-mask-size-ipv4={{ .Values.network.podNodeV4Mask }}
+      - --node-cidr-mask-size-ipv6={{ .Values.network.podNodeV6Mask }}
   network:
     serviceType: LoadBalancer
     serviceLabels:

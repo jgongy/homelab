@@ -5,8 +5,8 @@ metadata:
   name: kube-platform-lb-pool
 spec:
   blocks:
-    - cidr: 10.16.16.0/26
-    - cidr: fd0d:5283:9200:ca00::/120
+    - cidr: 10.16.16.0/24
+    - cidr: fd0d:5283:9200:ca00::/112
   allowFirstLastIPs: "No"
   serviceSelector:
     matchExpressions:
@@ -21,8 +21,8 @@ metadata:
   name: kube-hcp-pool
 spec:
   blocks:
-    - cidr: 10.16.16.128/26
-    - cidr: fd0d:5283:9200:ca01::/120
+    - cidr: 10.16.17.0/24
+    - cidr: fd0d:5283:9200:ca01::/112
   allowFirstLastIPs: "No"
   serviceSelector:
     matchLabels:

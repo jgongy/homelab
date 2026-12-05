@@ -14,21 +14,23 @@ templateTagsBase:
 network:
   serviceDomain: cluster.local
   podCidrs:
-    - 172.22.0.0/16
-    - fd00:172:22::/56
+    - 10.128.0.0/11
+    - "fd00:10:128::/48"
+  podNodeV4Mask: 24
+  podNodeV6Mask: 64
   serviceCidrs:
-    - 172.23.0.0/18
-    - fd00:172:23::/112
-  nodeV4Prefix: 24
+    - 10.160.0.0/16
+    - "fd00:10:160::/112"
+  nodeV4Prefix: 16
   nodeV6Prefix: 64
   gatewayV4: 10.100.0.1
   gatewayV6: "fd0d:5283:9200:4101::1"
   ipamV4Pool:
-    - 10.100.0.20-10.100.0.99
+    - 10.100.1.1-10.100.31.254
   ipamV6Pool:
-    - "fd0d:5283:9200:4101::20-fd0d:5283:9200:4101::99"
+    - "fd0d:5283:9200:4101:1::1-fd0d:5283:9200:4101:1::1fff"
   nodeValidSubnets:
-    - 10.100.0.0/24
+    - 10.100.0.0/16
     - "fd0d:5283:9200:4101::/64"
   dnsServers:
     - 10.16.16.53
@@ -62,8 +64,8 @@ controlPlane:
   replicas: 2
   dataStoreName: default
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
-  apiIPv4: 10.16.16.130
-  apiIPv6: "fd0d:5283:9200:ca01::130"
+  apiIPv4: 10.16.17.10
+  apiIPv6: "fd0d:5283:9200:ca01::10"
   nodeSelector:
     role.homelab/pool: hcp-controller
   tolerations:
@@ -108,5 +110,5 @@ proxmox:
     livenessProbeImage: registry.k8s.io/sig-storage/livenessprobe:v2.19.0
 
 hcpPool:
-  ipv4Cidr: 10.16.16.128/26
-  ipv6Cidr: fd0d:5283:9200:ca01::/120
+  ipv4Cidr: 10.16.17.0/24
+  ipv6Cidr: fd0d:5283:9200:ca01::/112

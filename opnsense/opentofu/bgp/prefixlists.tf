@@ -9,7 +9,7 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_platform_lb_v4_in" {
   number      = 10
   ip_version  = "IPv4"
   action      = "permit"
-  network     = "10.16.16.0/26 le 32"
+  network     = "10.16.16.0/24 le 32"
   description = "Permit kube-platform IPv4 LoadBalancer VIPs"
 }
 
@@ -24,7 +24,7 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_platform_lb_v6_in" {
   number      = 10
   ip_version  = "IPv6"
   action      = "permit"
-  network     = "fd0d:5283:9200:ca00::/120 le 128"
+  network     = "fd0d:5283:9200:ca00::/112 le 128"
   description = "Permit kube-platform worker IPv6 LoadBalancer VIPs"
 }
 
@@ -79,7 +79,7 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v4_in" {
   number      = 10
   ip_version  = "IPv4"
   action      = "permit"
-  network     = "10.16.16.128/26 le 32"
+  network     = "10.16.17.0/24 le 32"
   description = "Permit Kamaji hosted control plane IPv4 LoadBalancer VIPs."
 }
 
@@ -94,7 +94,7 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v6_in" {
   number      = 10
   ip_version  = "IPv6"
   action      = "permit"
-  network     = "fd0d:5283:9200:ca01::/120 le 128"
+  network     = "fd0d:5283:9200:ca01::/112 le 128"
   description = "Permit Kamaji hosted control plane IPv6 LoadBalancer VIPs."
 }
 

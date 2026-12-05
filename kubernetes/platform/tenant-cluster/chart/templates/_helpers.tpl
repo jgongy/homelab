@@ -110,3 +110,108 @@ volumes:
         - port: "443"
           protocol: TCP
 {{- end -}}
+
+{{- define "tenant-cluster.talosConfigTemplateSpec" -}}
+{{- $baseUrl := .Values.harbor.baseUrl -}}
+template:
+  spec:
+    generateType: worker
+    talosVersion: {{ .Values.talos.version }}
+    strategicPatches:
+      - |
+        apiVersion: v1alpha1
+        kind: DiscoveryServiceConfig
+        name: default
+        $patch: delete
+      - |
+        apiVersion: v1alpha1
+        kind: TimeSyncConfig
+        ntp:
+          servers:
+{{- toYaml .Values.network.ntpServers | nindent 12 }}
+      - |
+        apiVersion: v1alpha1
+        kind: KubeletConfig
+        image: {{ .Values.talos.kubeletImage }}
+        extraArgs:
+          cloud-provider: external
+          rotate-server-certificates: "true"
+      - |
+        apiVersion: v1alpha1
+        kind: KubeNodeConfig
+        nodeIP:
+          validSubnets:
+{{- toYaml .Values.network.nodeValidSubnets | nindent 12 }}
+      - |
+        apiVersion: v1alpha1
+        kind: KubeNetworkConfig
+        podSubnets:
+{{- toYaml .Values.network.podCidrs | nindent 10 }}
+        serviceSubnets:
+{{- toYaml .Values.network.serviceCidrs | nindent 10 }}
+      - |
+        apiVersion: v1alpha1
+        kind: ResolverConfig
+        nameservers:
+{{- range .Values.network.dnsServers }}
+          - address: {{ . }}
+{{- end }}
+        hostDNS:
+          enabled: true
+          forwardKubeDNSToHost: true
+{{- range .Values.harbor.mirrors }}
+      - |
+        apiVersion: v1alpha1
+        kind: RegistryMirrorConfig
+        name: {{ .host }}
+        endpoints:
+          - url: {{ $baseUrl }}/v2/{{ .proxyProject }}
+            overridePath: true
+{{- end }}
+      - |
+        machine:
+          sysctls:
+            net.ipv6.conf.all.accept_ra: "2"
+            net.ipv6.conf.default.accept_ra: "2"
+            net.ipv6.conf.all.forwarding: "1"
+            net.ipv6.conf.default.forwarding: "1"
+{{- end -}}
+
+{{- define "tenant-cluster.proxmoxMachineTemplateSpec" -}}
+{{- $root := .root -}}
+{{- $zone := .zone -}}
+template:
+  spec:
+    allowedNodes:
+      - {{ $zone }}
+    templateSelector:
+      matchTags:
+{{- range $root.Values.templateTagsBase }}
+        - {{ . | quote }}
+{{- end }}
+        - {{ $zone | quote }}
+    pool: {{ $root.Values.proxmoxPool }}
+    storage: {{ $root.Values.storage }}
+    full: true
+    numSockets: {{ $root.Values.workers.numSockets }}
+    numCores: {{ $root.Values.workers.numCores }}
+    memoryMiB: {{ $root.Values.workers.memoryMiB }}
+    disks:
+      bootVolume:
+        disk: scsi0
+        sizeGb: {{ $root.Values.workers.bootDiskSizeGb }}
+    metadataSettings:
+      providerIDInjection: true
+    checks:
+      skipCloudInitStatus: true
+      skipQemuGuestAgent: false
+    network:
+      networkDevices:
+        - name: net0
+          bridge: {{ $root.Values.network.bridge }}
+          vlan: {{ $root.Values.network.vlan }}
+          model: virtio
+          mtu: {{ $root.Values.network.mtu }}
+          defaultIPv4: true
+          defaultIPv6: true
+{{- end -}}

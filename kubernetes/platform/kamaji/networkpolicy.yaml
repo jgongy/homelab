@@ -41,8 +41,8 @@ spec:
             - port: "6443"
               protocol: TCP
     - toCIDR:
-        - 10.16.16.128/26
-        - fd0d:5283:9200:ca01::/120
+        - 10.16.17.0/24
+        - fd0d:5283:9200:ca01::/112
       toPorts:
         - ports:
             - port: "6443"
