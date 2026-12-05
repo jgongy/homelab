@@ -162,7 +162,7 @@ def reconcile_oidc(client: HarborClient, cfg: Config) -> None:
         "oidc_scope": "openid,profile,email,groups",
         "oidc_groups_claim": "groups",
         "oidc_admin_group": cfg.oidc_admin_group,
-        "oidc_user_claim": "preferred_username",
+        "oidc_user_claim": "email",
         "oidc_auto_onboard": True,
         "oidc_verify_cert": True,
     }
