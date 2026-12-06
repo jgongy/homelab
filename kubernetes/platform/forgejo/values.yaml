@@ -104,8 +104,8 @@ gitea:
       adminGroup: cluster-admins
   config:
     server:
-      DOMAIN: git.platform.kube.internal.jackie.gg
-      ROOT_URL: https://git.platform.kube.internal.jackie.gg/
+      DOMAIN: forgejo.platform.kube.internal.jackie.gg
+      ROOT_URL: https://forgejo.platform.kube.internal.jackie.gg/
       DISABLE_SSH: true
       START_SSH_SERVER: false
       LANDING_PAGE: login

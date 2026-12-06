@@ -331,7 +331,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: UserpassAuthEngineUser
 metadata:
-  name: admin
+  name: platform-admin
   namespace: openbao
 spec:
   authentication:
@@ -340,7 +340,7 @@ spec:
     serviceAccount:
       name: vault-config-operator-controller-manager
   path: userpass
-  name: admin
+  name: platform-admin
   passwordCredentials:
     randomSecret:
       name: openbao-admin-password
@@ -350,7 +350,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Entity
 metadata:
-  name: admin
+  name: platform-admin
   namespace: openbao
 spec:
   authentication:
@@ -358,16 +358,16 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  name: admin
+  name: platform-admin
   policies:
     - cluster-admin
   metadata:
-    email: admin@${cluster_domain}
+    email: platform-admin@${cluster_domain}
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: EntityAlias
 metadata:
-  name: admin-userpass
+  name: platform-admin-userpass
   namespace: openbao
 spec:
   authentication:
@@ -376,8 +376,8 @@ spec:
     serviceAccount:
       name: vault-config-operator-controller-manager
   authEngineMountPath: userpass
-  entityName: admin
-  name: admin
+  entityName: platform-admin
+  name: platform-admin
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Group
@@ -392,7 +392,7 @@ spec:
       name: vault-config-operator-controller-manager
   name: cluster-admins
   memberEntityNames:
-    - admin
+    - platform-admin
   policies:
     - cluster-admin
 ---
@@ -526,7 +526,7 @@ spec:
   name: forgejo
   key: ${cluster_name}
   redirectURIs:
-    - https://git.${cluster_domain}/user/oauth2/OpenBao/callback
+    - https://forgejo.${cluster_domain}/user/oauth2/OpenBao/callback
   assignments:
     - allow_all
   clientType: confidential

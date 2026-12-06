@@ -10,7 +10,7 @@ spec:
       namespace: gateway-system
       sectionName: https
   hostnames:
-    - git.${cluster_domain}
+    - forgejo.${cluster_domain}
   rules:
     - backendRefs:
         - name: forgejo-http
