@@ -50,22 +50,19 @@
       failed_when: is_unsealed.rc == 1
       changed_when: false
 
-    # If missing the GPG key from keybase, retrieve from keybase.io and
-    # import via 'gpg --import /tmp/keybase.gpg' containing the private key.
-    - name: Decode unseal key
-      delegate_to: localhost
-      # Pipe decoded bytes directly to gpg because Ansible does not handle
-      # binary stdin from b64decode cleanly.
-      ansible.builtin.shell: |
-        set -o pipefail
-        base64 --decode < "{{ secrets_dir }}/{{ inventory_hostname }}_unseal.pgp.b64" | gpg --decrypt
-      args:
-        executable: /bin/bash
-      register: decrypted_unseal_key
-      changed_when: false
-      no_log: true
+    - name: Decrypt operator unseal key via SOPS
+      ansible.builtin.set_fact:
+        decrypted_unseal_key: >-
+          {{
+            lookup(
+              'community.sops.sops',
+              secrets_dir ~ '/' ~ inventory_hostname ~ '_unseal.sops.yaml',
+              extract='["unseal_key"]',
+            ) | trim
+          }}
       # Exit code 2 indicates the node is sealed.
       when: is_unsealed.rc == 2
+      no_log: true
 
     - name: Unseal the node
       become: true
@@ -80,7 +77,7 @@
           - /usr/bin/bao
           - operator
           - unseal
-          - "{{ decrypted_unseal_key.stdout | trim }}"
+          - "{{ decrypted_unseal_key }}"
       environment: "{{ podman_user_env | combine(env_vars) }}"
       register: unseal_status
       when: is_unsealed.rc == 2

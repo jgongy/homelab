@@ -18,7 +18,7 @@ spec:
   renewBefore: 240h
   privateKey:
     algorithm: ECDSA
-    size: 256
+    size: 384
     rotationPolicy: Always
   commonName: openbao.openbao-tenants.svc.cluster.local
   dnsNames:

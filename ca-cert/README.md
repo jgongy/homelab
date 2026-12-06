@@ -5,8 +5,8 @@ Files used for generating an internal root certificate authority certificate.
 ## Generating the root/ca.key and intermediate/ca.key
 
 ```
-openssl genpkey -aes256 -algorithm rsa -out root/ca.key
-openssl genpkey -aes256 -algorithm rsa -out intermediate/ca.key
+openssl genpkey -aes256 -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out root/ca.key
+openssl genpkey -aes256 -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out intermediate/ca.key
 ```
 
 ## Generating and viewing the root and intermediate certificates

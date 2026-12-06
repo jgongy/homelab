@@ -14,7 +14,7 @@ terraform {
 
 provider "sops" {}
 
-# Decrypt SOPS-encrypted admin passwords and AppRole credentials via local gpg-agent and pinentry-mac.
+# Decrypt SOPS-encrypted admin passwords and AppRole credentials via SOPS hybrid PQ age (sops-age-key).
 data "sops_file" "openbao" {
   source_file = "${path.module}/../secrets.sops.yaml"
 }

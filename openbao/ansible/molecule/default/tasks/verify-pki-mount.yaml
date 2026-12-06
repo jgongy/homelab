@@ -20,7 +20,7 @@
 - name: "Assert PKI CA key type, BasicConstraints, KeyUsage, EKU, and NameConstraints for {{ pki_verify.path }}"
   ansible.builtin.assert:
     that:
-      - "'prime256v1' in pki_ca_text.stdout"
+      - "'secp384r1' in pki_ca_text.stdout"
       - "('CA:TRUE, pathlen:' ~ (pki_verify.pathlen | default(0))) in pki_ca_text.stdout"
       - "'Digital Signature, Certificate Sign, CRL Sign' in pki_ca_text.stdout"
       - "'Subject Alternative Name' not in pki_ca_text.stdout"

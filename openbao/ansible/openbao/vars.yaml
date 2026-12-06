@@ -9,7 +9,6 @@ cluster_url: "https://{{ openbao_domain }}"
 openbao_mtls_url: "https://mtls.{{ openbao_domain }}"
 operator_url: "https://{{ operator_fqdn }}:8200"
 cluster_health_delegate: "localhost"
-openbao_pgp_key: "keybase:jcgong"
 openbao_tls_directory: "/homelab/openbao/tls"
 openbao_agent_state_dir: "/etc/openbao/agent"
 certmate_enabled: true

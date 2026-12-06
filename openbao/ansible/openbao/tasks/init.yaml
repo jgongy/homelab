@@ -29,7 +29,6 @@
       - -format=json
       - "-{{ 'key' if 'operators' in group_names else 'recovery' }}-shares=1"
       - "-{{ 'key' if 'operators' in group_names else 'recovery' }}-threshold=1"
-      - "-{{ '' if 'operators' in group_names else 'recovery-' }}pgp-keys={{ openbao_pgp_key }}"
   environment: "{{ podman_user_env | combine({'VAULT_ADDR': bao_addr | default('https://' ~ node_fqdn ~ ':8200')}) }}"
   register: init_output
   changed_when: init_output.rc == 0
@@ -43,11 +42,12 @@
     key_field: "{{ 'unseal_keys_b64' if 'operators' in group_names else 'recovery_keys_b64' }}"
   no_log: true
 
-- name: Store OpenPGP-encrypted unseal or recovery key
+- name: Store SOPS-encrypted unseal or recovery key
   delegate_to: localhost
-  ansible.builtin.copy:
-    content: "{{ unseal_or_recovery_token }}"
-    dest: "{{ secrets_dir }}/{{ inventory_hostname }}_{{ 'unseal' if 'operators' in group_names else 'recovery' }}.pgp.b64"
+  community.sops.sops_encrypt:
+    path: "{{ secrets_dir }}/{{ inventory_hostname }}_{{ 'unseal' if 'operators' in group_names else 'recovery' }}.sops.yaml"
+    config_path: "{{ sops_config }}"
+    content_yaml: "{{ {'unseal_key': unseal_or_recovery_token} if 'operators' in group_names else {'recovery_key': unseal_or_recovery_token} }}"
     mode: "0644"
   no_log: true
 

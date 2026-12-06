@@ -52,6 +52,26 @@ tasks:
       - tofu fmt -check -recursive technitium/opentofu
       - tofu fmt -check -recursive tailscale/opentofu
 
+  lint:scripts:
+    desc: Validate repository Python helper scripts
+    cmds:
+      - python3 -m py_compile scripts/sops-age-key.py
+
+  sops:unlock:
+    desc: Unlock ~/.config/sops/age/keys.txt.age into the RAM-only SOPS age agent
+    cmds:
+      - ./scripts/sops-age-key.py --unlock
+
+  sops:lock:
+    desc: Lock and clear the RAM-only SOPS age agent
+    cmds:
+      - ./scripts/sops-age-key.py --lock
+
+  sops:status:
+    desc: Check whether the RAM-only SOPS age agent is unlocked
+    cmds:
+      - ./scripts/sops-age-key.py --status
+
   lint:
     desc: Run validation and linters across DNS, Ansible, OpenTofu, Omni, and Kubernetes
     cmds:
@@ -68,6 +88,7 @@ tasks:
       - task: mikrotik:lint
       - task: kubernetes:lint
       - task: lint:tofu
+      - task: lint:scripts
 
   test:
     desc: Run all Podman Molecule integration test suites sequentially

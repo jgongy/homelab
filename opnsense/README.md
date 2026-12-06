@@ -70,7 +70,7 @@ If OPNsense or OpenBao's `infra/` mount is rebuilt:
 
 ### OpenTofu (`opnsense/opentofu/{vm,interfaces,dhcp,firewall,bgp,wireguard}/`)
 
-Run from `/Users/jackie/github/homelab` (using `opentofu/proxmox.sops.yaml` for `vm` and `openbao/secrets/cluster_approle.sops.yaml` for the OPNsense API stacks, decrypted locally via `pinentry-mac` / GPG):
+Run from `/Users/jackie/github/homelab` (using `opentofu/proxmox.sops.yaml` for `vm` and `openbao/secrets/cluster_approle.sops.yaml` for the OPNsense API stacks, decrypted locally via `sops-age-key` and `pinentry-mac`):
 
 ```bash
 for stack in vm interfaces dhcp firewall bgp wireguard; do
@@ -81,7 +81,7 @@ done
 
 ### Ansible (`opnsense/ansible/`)
 
-Run from `/Users/jackie/github/homelab/opnsense/ansible` (decrypts `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG):
+Run from `/Users/jackie/github/homelab/opnsense/ansible` (decrypts `openbao/secrets/cluster_approle.sops.yaml` locally via `sops-age-key` and `pinentry-mac`):
 
 ```bash
 # Reconcile users, plugins, and OPNsense service settings

@@ -472,23 +472,29 @@
           - >-
             (durable_secret_files.files | map(attribute='path') | map('basename') | sort) == [
               'cluster_approle.sops.yaml',
-              'node-00_recovery.pgp.b64',
-              'operator-00_unseal.pgp.b64',
+              'node-00_recovery.sops.yaml',
+              'operator-00_unseal.sops.yaml',
               'operator_approle.sops.yaml',
             ]
           - "(ephemeral_secret_files.files | map(attribute='path') | map('basename') | sort) == ['cluster_autounseal.sops.yaml']"
 
-    - name: Assert SOPS ciphertext marker in all generated .sops.yaml files
+    - name: Assert SOPS PQ age ciphertext and absence of PGP markers in all generated .sops.yaml files
       delegate_to: localhost
+      vars:
+        sops_file_content: "{{ lookup('file', item) }}"
       ansible.builtin.assert:
         that:
-          - "'ENC[AES256_GCM,' in lookup('file', item)"
+          - "'ENC[AES256_GCM,' in sops_file_content"
+          - "'age1pq1' in sops_file_content"
+          - "'pgp:' not in sops_file_content"
       loop:
         - "{{ secrets_dir }}/cluster_approle.sops.yaml"
         - "{{ secrets_dir }}/operator_approle.sops.yaml"
+        - "{{ secrets_dir }}/operator-00_unseal.sops.yaml"
+        - "{{ secrets_dir }}/node-00_recovery.sops.yaml"
         - "{{ ephemeral_secrets_dir }}/cluster_autounseal.sops.yaml"
 
-- name: Verify sealed operator reboot recovery from PGP-encrypted unseal key
+- name: Verify sealed operator reboot recovery from SOPS PQ age unseal key
   hosts: operator-00
   gather_facts: false
 
@@ -549,15 +555,16 @@
         that:
           - "sealed_status.rc == 2"
 
-    - name: Decrypt operator unseal key from PGP ciphertext in memory
-      delegate_to: localhost
-      ansible.builtin.shell: |
-        set -o pipefail
-        base64 --decode < "{{ secrets_dir }}/operator-00_unseal.pgp.b64" | gpg --decrypt
-      args:
-        executable: /bin/bash
-      register: test_unseal_key
-      changed_when: false
+    - name: Decrypt operator unseal key from SOPS PQ age ciphertext in memory
+      ansible.builtin.set_fact:
+        test_unseal_key: >-
+          {{
+            lookup(
+              'community.sops.sops',
+              secrets_dir ~ '/operator-00_unseal.sops.yaml',
+              extract='["unseal_key"]',
+            ) | trim
+          }}
       no_log: true
 
     - name: Unseal operator node
@@ -573,7 +580,7 @@
           - /usr/bin/bao
           - operator
           - unseal
-          - "{{ test_unseal_key.stdout | trim }}"
+          - "{{ test_unseal_key }}"
       environment: "{{ podman_user_env | combine({'VAULT_ADDR': op_url}) }}"
       changed_when: true
       no_log: true

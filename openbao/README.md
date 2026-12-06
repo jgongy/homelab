@@ -20,7 +20,7 @@ tofu -chdir=openbao/opentofu apply
 
 ## 2. Day-0 Bootstrap (Ansible)
 
-Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openbao/openbao-distroless:2.7.3`, configures a rootless user systemd `logrotate` timer (`openbao-logrotate.timer`) for declarative HCL file audit logging (`/var/log/openbao/audit.log`), pulls initial TLS certificates via the CertMate REST API into `/homelab/openbao/tls` (with `tls_auto_reload`; ongoing renewals are synced from OpenBao KV `certmate/` by containerized `openbao-agent` after configuration below), deploys `openbao.container` Quadlets under the `openbao` user, initializes/unseals `operator-00`, creates AppRole credentials, revokes both root tokens, mints a `720h` transit auto-unseal token, joins the 3 Raft nodes, and generates/signs two separate ECDSA P-256 Intermediate CAs **locally in memory** (`pki-tls/` for server TLS and `pki-mtls/` for client mTLS) via `community.crypto` + SOPS before importing each PEM bundle into `<mount>/issuers/import/bundle`.
+Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openbao/openbao-distroless:2.7.3`, configures a rootless user systemd `logrotate` timer (`openbao-logrotate.timer`) for declarative HCL file audit logging (`/var/log/openbao/audit.log`), pulls initial TLS certificates via the CertMate REST API into `/homelab/openbao/tls` (with `tls_auto_reload`; ongoing renewals are synced from OpenBao KV `certmate/` by containerized `openbao-agent` after configuration below), deploys `openbao.container` Quadlets under the `openbao` user, initializes/unseals `operator-00`, creates AppRole credentials, revokes both root tokens, mints a `720h` transit auto-unseal token, joins the 3 Raft nodes, and generates/signs three separate ECDSA P-384 Intermediate CAs **locally in memory** (`pki-tls/` for server TLS, `pki-mtls/` for client mTLS, and `pki-kube/` for Kubernetes workloads) via `community.crypto` + SOPS before importing each PEM bundle into `<mount>/issuers/import/bundle`.
 
 ```bash
 /Users/jackie/.venv/ansible/bin/ansible-playbook \
@@ -28,7 +28,7 @@ Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openba
   openbao/ansible/bootstrap.yaml
 ```
 
-*(Ensure CertMate is healthy before running on fresh VMs, and unlock GPG via `pinentry-mac` when prompted.)*
+*(Ensure CertMate is healthy before running on fresh VMs, and unlock the SOPS PQ `age` agent via `sops-unlock` or `pinentry-mac` when prompted.)*
 
 ---
 
@@ -92,7 +92,7 @@ sudo -iu openbao sh -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user stat
 
 ### Rotating Admin Passwords
 
-Admin passwords live PGP-encrypted in `openbao/secrets.sops.yaml`:
+Admin passwords live encrypted in `openbao/secrets.sops.yaml`:
 
 ```bash
 sops openbao/secrets.sops.yaml
@@ -101,21 +101,22 @@ tofu -chdir=openbao/configuration apply
 
 ### Post-Reboot Recovery (Operator + Cluster)
 
-Because `operator-00` uses Shamir/PGP sealing (one unseal key in `openbao/secrets/operator-00_unseal.pgp.b64`), re-running `openbao/ansible/openbao/bootstrap.yaml` after a power outage or reboot will:
-1. Unseal `operator-00` using your GPG key.
+Because `operator-00` uses Shamir sealing (one unseal key encrypted with SOPS PQ `age` in `openbao/secrets/operator-00_unseal.sops.yaml`), re-running `openbao/ansible/openbao/bootstrap.yaml` after a power outage or reboot will:
+1. Unseal `operator-00` using SOPS (`sops-age-key`).
 2. Check whether `secrets/openbao/cluster_autounseal.sops.yaml` is still valid via AppRole, and mint a fresh `720h` SOPS-encrypted token if expired (updating `nodes.hcl.j2` and restarting the cluster nodes if needed).
 
 ---
 
 ## 5. Break-Glass Root Token Generation
 
-If an operation ever requires a root token (which `admin` / `operator-admin` deny, such as `sys/raw/*` or `sys/rekey*`), generate a temporary root token using your PGP recovery/unseal key and revoke it immediately afterward:
+If an operation ever requires a root token (which `admin` / `operator-admin` deny, such as `sys/raw/*` or `sys/rekey*`), generate a temporary root token using your SOPS-encrypted recovery/unseal key and a one-time password (`-generate-otp`) and revoke it immediately afterward:
 
 ```bash
 # Main cluster example (requires VAULT_ADDR / BAO_ADDR set).
-bao operator generate-root -init -pgp-key="keybase:jcgong"
-# Enter the decrypted recovery key when prompted.
-base64 --decode < openbao/secrets/node-00_recovery.pgp.b64 | gpg --decrypt
+bao operator generate-root -generate-otp
+bao operator generate-root -init -otp="<OTP>"
+# Enter the decrypted recovery key when prompted:
+#   sops -d --extract '["recovery_key"]' openbao/secrets/node-00_recovery.sops.yaml
 bao operator generate-root -nonce="<NONCE>"
 bao operator generate-root -decode="<ENCODED_TOKEN>" -otp="<OTP>"
 # Revoke when finished.
@@ -124,9 +125,9 @@ BAO_TOKEN="<ROOT_TOKEN>" bao token revoke -self
 
 ---
 
-## 6. Testing (`molecule` + Podman & `ansible-lint`)
+## 6. Testing (`molecule` + Podman and `ansible-lint`)
 
-The Day-0 Ansible playbooks include a greenfield Podman integration test suite under `openbao/ansible/molecule/default/` using 4 systemd-enabled Debian Trixie containers running nested rootless OpenBao Podman Quadlets and completely isolated throwaway GPG/SOPS/CA/TLS fixtures:
+The Day-0 Ansible playbooks include a greenfield Podman integration test suite under `openbao/ansible/molecule/default/` using 4 systemd-enabled Debian Trixie containers running nested rootless OpenBao Podman Quadlets and completely isolated throwaway PQ `age`/SOPS/CA/TLS fixtures:
 
 ```bash
 # Lint playbooks and Molecule scenario at the production profile.

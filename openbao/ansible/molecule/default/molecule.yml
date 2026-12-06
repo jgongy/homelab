@@ -63,8 +63,9 @@ provisioner:
   options:
     extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
   env:
-    # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
-    GNUPGHOME: /tmp/molecule-openbao/gnupg
+    # Isolate SOPS PQ age state from the user's real ~/.config/sops/age and pinentry-mac.
+    SOPS_AGE_KEY_FILE: /tmp/molecule-openbao/age/keys.txt
+    SOPS_AGE_KEY_CMD: /usr/bin/true
   inventory:
     group_vars:
       all:

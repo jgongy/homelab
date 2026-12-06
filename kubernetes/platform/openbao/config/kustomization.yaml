@@ -42,7 +42,7 @@ configMapGenerator:
       - CRL_EXPIRY=72h # 3 days
       - RENEW_BEFORE_SECONDS=7776000 # 3 months
       - CA_KEY_TYPE=ec
-      - CA_KEY_BITS=256
+      - CA_KEY_BITS=384
       - CA_COUNTRY=US
       - CA_PROVINCE=NY
       - CA_LOCALITY=NY
@@ -70,7 +70,7 @@ configMapGenerator:
       - CRL_EXPIRY=72h # 3 days
       - RENEW_BEFORE_SECONDS=7776000 # 3 months
       - CA_KEY_TYPE=ec
-      - CA_KEY_BITS=256
+      - CA_KEY_BITS=384
       - CA_COUNTRY=US
       - CA_PROVINCE=NY
       - CA_LOCALITY=NY

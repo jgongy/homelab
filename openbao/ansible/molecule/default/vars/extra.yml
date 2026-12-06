@@ -9,7 +9,6 @@ ephemeral_secrets_dir: /tmp/molecule-openbao/ephemeral-secrets
 sops_config: /tmp/molecule-openbao/.sops.yaml
 ca_cert_dir: /tmp/molecule-openbao/ca-cert
 configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
-openbao_pgp_key: /etc/openbao/molecule-pgp.pub.b64
 certmate_enabled: false
 certmate_secrets_file: /tmp/molecule-openbao/unused-certmate.sops.yaml
 node_fqdn: "{{ 'operator.openbao.test' if inventory_hostname == 'operator-00' else inventory_hostname ~ '.openbao.test' }}"

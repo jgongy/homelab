@@ -166,7 +166,7 @@ spec:
   serverFlag: true
   clientFlag: false
   keyType: ec
-  keyBits: 256
+  keyBits: 384
   TTL: 720h
   maxTTL: 2160h
   country: US

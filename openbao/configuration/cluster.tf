@@ -168,7 +168,7 @@ resource "vault_pki_secret_backend_role" "openbao_self" {
   max_ttl            = "7776000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -209,7 +209,7 @@ resource "vault_pki_secret_backend_role" "bao_client_certmate" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -232,7 +232,7 @@ resource "vault_pki_secret_backend_role" "bao_client_openbao_cluster" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -251,7 +251,7 @@ resource "vault_pki_secret_backend_role" "bao_client_openbao_operator" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -272,7 +272,7 @@ resource "vault_pki_secret_backend_role" "bao_client_proxmox" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -294,7 +294,7 @@ resource "vault_pki_secret_backend_role" "bao_client_technitium" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -315,7 +315,7 @@ resource "vault_pki_secret_backend_role" "bao_client_opnsense" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -336,7 +336,7 @@ resource "vault_pki_secret_backend_role" "bao_client_omni" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]
@@ -357,7 +357,7 @@ resource "vault_pki_secret_backend_role" "bao_client_omni_key_rotator" {
   max_ttl            = "2592000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]

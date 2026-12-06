@@ -37,8 +37,9 @@ provisioner:
   options:
     extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
   env:
-    # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
+    # Isolate GPG and SOPS age state from the user's real ~/.gnupg, ~/.config/sops/age, and pinentry-mac.
     GNUPGHOME: /tmp/molecule-cert-sync/gnupg
+    SOPS_AGE_KEY_CMD: /usr/bin/true
     ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/../../ansible/roles"
   inventory:
     group_vars:

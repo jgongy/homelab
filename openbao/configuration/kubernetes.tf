@@ -95,7 +95,7 @@ resource "vault_pki_secret_backend_role" "kube_platform_openbao_server" {
   max_ttl            = "7776000"
   ttl                = "2592000"
   key_type           = "ec"
-  key_bits           = 256
+  key_bits           = 384
   country            = ["US"]
   province           = ["NY"]
   locality           = ["NY"]

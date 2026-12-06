@@ -108,7 +108,7 @@
       delegate_to: localhost
       community.crypto.openssl_privatekey_pipe:
         type: ECC
-        curve: secp256r1
+        curve: secp384r1
       register: openbao_intermediate_key
       no_log: true
 

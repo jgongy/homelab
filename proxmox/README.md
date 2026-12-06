@@ -57,7 +57,7 @@ Proxmox OpenTofu automation uses two separate accounts so VM provisioning never 
 
 ### OpenTofu (`proxmox/opentofu/{cluster,network}/`)
 
-Run from `/Users/jackie/github/homelab` (decrypts `openbao/secrets/cluster_approle.sops.yaml` locally via `pinentry-mac` / GPG to read `infra/proxmox/iac-cluster`). Apply `network/` intentionally and inspect plans carefully before approving any interface reload on live cluster hosts:
+Run from `/Users/jackie/github/homelab` (decrypts `openbao/secrets/cluster_approle.sops.yaml` locally via `sops-age-key` and `pinentry-mac` to read `infra/proxmox/iac-cluster`). Apply `network/` intentionally and inspect plans carefully before approving any interface reload on live cluster hosts:
 
 ```bash
 tofu -chdir=proxmox/opentofu/cluster init

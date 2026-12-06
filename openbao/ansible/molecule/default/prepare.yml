@@ -1,5 +1,5 @@
 ---
-- name: Prepare isolated GPG, SOPS, CA, and TLS fixtures on localhost
+- name: Prepare isolated PQ age, SOPS, CA, and TLS fixtures on localhost
   hosts: localhost
   connection: local
   gather_facts: false
@@ -21,7 +21,7 @@
         state: directory
         mode: "{{ item.mode }}"
       loop:
-        - { path: "gnupg", mode: "0700" }
+        - { path: "age", mode: "0700" }
         - { path: "secrets", mode: "0755" }
         - { path: "ephemeral-secrets", mode: "0700" }
         - { path: "ca-cert/root", mode: "0755" }
@@ -29,38 +29,22 @@
         - { path: "tls/operator", mode: "0755" }
         - { path: "tls/cluster", mode: "0755" }
 
-    - name: Generate passphraseless throwaway GPG key for Molecule tests
+    - name: Generate passphraseless throwaway PQ age key for Molecule tests
       ansible.builtin.command:
         argv:
-          - "gpg"
-          - "--batch"
-          - "--gen-key"
-        stdin: |
-          %echo Generating throwaway Molecule PGP key
-          %no-protection
-          Key-Type: RSA
-          Key-Length: 2048
-          Key-Usage: cert,sign
-          Subkey-Type: RSA
-          Subkey-Length: 2048
-          Subkey-Usage: encrypt
-          Name-Real: OpenBao Molecule Test
-          Name-Email: molecule@openbao.test
-          Expire-Date: 7d
-          %commit
-      environment:
-        GNUPGHOME: "{{ test_root }}/gnupg"
+          - "age-keygen"
+          - "-pq"
+          - "-o"
+          - "{{ test_root }}/age/keys.txt"
       changed_when: true
 
-    - name: Read throwaway GPG primary fingerprint
-      ansible.builtin.shell: |
-        set -o pipefail
-        gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }'
-      args:
-        executable: /bin/bash
-      environment:
-        GNUPGHOME: "{{ test_root }}/gnupg"
-      register: test_gpg_fpr
+    - name: Extract throwaway PQ age public recipient for Molecule tests
+      ansible.builtin.command:
+        argv:
+          - "age-keygen"
+          - "-y"
+          - "{{ test_root }}/age/keys.txt"
+      register: test_age_pubkey
       changed_when: false
 
     - name: Write isolated .sops.yaml for Molecule tests
@@ -68,30 +52,13 @@
         dest: "{{ test_root }}/.sops.yaml"
         content: |
           creation_rules:
-            - pgp: "{{ test_gpg_fpr.stdout | trim }}"
+            - age: "{{ test_age_pubkey.stdout | trim }}"
         mode: "0644"
 
-    - name: Export base64-encoded public PGP key for OpenBao init
-      ansible.builtin.shell: |
-        set -o pipefail
-        gpg --export "{{ test_gpg_fpr.stdout | trim }}" | base64 | tr -d '\n'
-      args:
-        executable: /bin/bash
-      environment:
-        GNUPGHOME: "{{ test_root }}/gnupg"
-      register: test_gpg_pub_b64
-      changed_when: false
-
-    - name: Save base64 public PGP key fixture
-      ansible.builtin.copy:
-        dest: "{{ test_root }}/test-pgp.pub.b64"
-        content: "{{ test_gpg_pub_b64.stdout | trim }}\n"
-        mode: "0644"
-
-    - name: Generate passphrase-protected test Root CA key in memory
+    - name: Generate passphrase-protected test Root CA P-384 key in memory
       community.crypto.openssl_privatekey_pipe:
-        type: RSA
-        size: 2048
+        type: ECC
+        curve: secp384r1
         passphrase: "{{ root_passphrase }}"
         cipher: auto
       register: test_root_key
@@ -145,10 +112,10 @@
         mode: "0600"
       no_log: true
 
-    - name: Generate passphrase-protected test Intermediate CA key in memory
+    - name: Generate passphrase-protected test Intermediate CA P-384 key in memory
       community.crypto.openssl_privatekey_pipe:
-        type: RSA
-        size: 2048
+        type: ECC
+        curve: secp384r1
         passphrase: "{{ int_passphrase }}"
         cipher: auto
       register: test_int_key
@@ -221,7 +188,7 @@
           community.crypto.openssl_privatekey:
             path: "{{ test_root }}/tls/operator/key.pem"
             type: ECC
-            curve: secp256r1
+            curve: secp384r1
             mode: "0644"
 
         - name: Generate operator TLS CSR
@@ -249,7 +216,7 @@
           community.crypto.openssl_privatekey:
             path: "{{ test_root }}/tls/cluster/key.pem"
             type: ECC
-            curve: secp256r1
+            curve: secp384r1
             mode: "0644"
 
         - name: Generate cluster TLS CSR
@@ -310,24 +277,6 @@
 
     - name: Flush CA trust handler
       ansible.builtin.meta: flush_handlers
-
-    - name: Ensure OpenBao directory exists for test PGP public key
-      become: true
-      ansible.builtin.file:
-        path: "/etc/openbao"
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
-
-    - name: Copy Molecule public PGP key file into containers
-      become: true
-      ansible.builtin.copy:
-        src: "{{ test_root }}/test-pgp.pub.b64"
-        dest: "/etc/openbao/molecule-pgp.pub.b64"
-        owner: root
-        group: root
-        mode: "0644"
 
     - name: Ensure mock TLS certificate directory exists
       become: true
