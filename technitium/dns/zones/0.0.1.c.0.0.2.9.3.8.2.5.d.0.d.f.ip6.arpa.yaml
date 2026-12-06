@@ -1,4 +1,4 @@
 ---
-'1.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+'0.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: controller-00.kube-platform.talos.internal.jackie.gg.
+  value: api.kube-platform.talos.internal.jackie.gg.

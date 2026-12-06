@@ -1,14 +1,9 @@
 ---
 api.kube-platform:
   - type: A
-    value: 10.0.22.11
+    value: 10.0.22.10
   - type: AAAA
-    value: fd0d:5283:9200:c100::11
-controller-00.kube-platform:
-  - type: A
-    value: 10.0.22.11
-  - type: AAAA
-    value: fd0d:5283:9200:c100::11
+    value: fd0d:5283:9200:c100::10
 gateway-00.kube-platform:
   - type: A
     value: 10.0.23.31

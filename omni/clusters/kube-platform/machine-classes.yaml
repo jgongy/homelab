@@ -1,15 +1,15 @@
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-controller-00
+  id: kube-platform-controller
 spec:
   autoprovision:
     providerid: proxmox
     providerdata: |
-      node: beelink-eq14-2
+      placement_strategy: spread
       cores: 2
       sockets: 1
-      memory: 4096
+      memory: 6144
       disk_size: 40
       storage_selector: 'name == "local-zfs"'
       network_bridge: vmbr0

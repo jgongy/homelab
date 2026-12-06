@@ -15,7 +15,7 @@ module "debian" {
 
   nodes = {
     "technitium-00" = {
-      host_node           = "beelink-eq14-1"
+      host_node           = "hp-prodesk-600-1"
       description         = "Technitium Instance (VLAN 53 Anycast)"
       datastore           = "local-zfs"
       vm_id               = 120
@@ -46,7 +46,7 @@ module "debian" {
     }
 
     "technitium-01" = {
-      host_node           = "beelink-eq14-2"
+      host_node           = "hp-prodesk-600-2"
       description         = "Technitium Instance (VLAN 53 Anycast)"
       datastore           = "local-zfs"
       vm_id               = 121

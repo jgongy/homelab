@@ -45,8 +45,8 @@ patches:
 ---
 kind: ControlPlane
 machineClass:
-  name: kube-platform-controller-00
-  size: 1
+  name: kube-platform-controller
+  size: 3
 patches:
   - name: disable-flannel
     inline:
@@ -64,6 +64,8 @@ patches:
       kind: KubeAPIServerConfig
       certExtraSANs:
         - api.kube-platform.talos.internal.jackie.gg
+        - 10.0.22.10
+        - fd0d:5283:9200:c100::10
         - 10.0.22.11
         - fd0d:5283:9200:c100::11
   - name: kube-controller-manager
@@ -73,7 +75,7 @@ patches:
       extraArgs:
         node-cidr-mask-size-ipv4: "24"
         node-cidr-mask-size-ipv6: "64"
-  - name: controller-00-kube-node
+  - name: controller-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
@@ -81,23 +83,24 @@ patches:
         validSubnets:
           - 10.0.22.0/24
           - fd0d:5283:9200:c100::/64
-  - name: controller-00-network
+  - name: controller-dhcpv4
     inline:
-      machine:
-        network:
-          interfaces:
-            - deviceSelector:
-                driver: virtio_net
-              dhcp: false
-              addresses:
-                - 10.0.22.11/24
-                - fd0d:5283:9200:c100::11/64
-              routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.22.1
-                - network: "::/0"
-                  gateway: "fd0d:5283:9200:c100::1"
-                  metric: 2048
+      apiVersion: v1alpha1
+      kind: DHCPv4Config
+      name: eth0
+      clientIdentifier: mac
+  - name: controller-vip-ipv4
+    inline:
+      apiVersion: v1alpha1
+      kind: Layer2VIPConfig
+      name: 10.0.22.10
+      link: eth0
+  - name: controller-vip-ipv6
+    inline:
+      apiVersion: v1alpha1
+      kind: Layer2VIPConfig
+      name: fd0d:5283:9200:c100::10
+      link: eth0
 ---
 kind: Workers
 name: worker-00

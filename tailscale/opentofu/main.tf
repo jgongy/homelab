@@ -14,7 +14,7 @@ module "debian" {
 
   nodes = {
     "tailscale-00" = {
-      host_node   = "hp-envy"
+      host_node   = "hp-prodesk-600-1"
       description = "Tailscale"
       datastore   = "local-zfs"
       vm_id       = 150

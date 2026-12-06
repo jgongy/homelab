@@ -15,7 +15,7 @@ module "debian" {
 
   nodes = {
     "certmate-00" = {
-      host_node   = "beelink-eq14-1"
+      host_node   = "hp-prodesk-600-3"
       description = "CertMate ACME Certificate Manager"
       datastore   = "local-zfs"
       vm_id       = 14024

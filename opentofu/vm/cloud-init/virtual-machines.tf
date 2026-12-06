@@ -95,4 +95,8 @@ resource "proxmox_virtual_environment_vm" "this" {
       vlan_id = network_device.value.vlan
     }
   }
+
+  lifecycle {
+    ignore_changes = [disk[0].import_from]
+  }
 }
