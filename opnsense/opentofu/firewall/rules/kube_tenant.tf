@@ -286,6 +286,33 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_dns" {
   }
 }
 
+resource "opnsense_firewall_filter" "kube_tenant_to_tenant_ipv6" {
+  enabled     = true
+  sequence    = 362
+  description = "Tenant VPC to Tenant VPC IPv6 Transit."
+
+  interface = {
+    interface = [var.interfaces.kube_tenant]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.aliases.kube_tenant_vpc_ula
+    }
+
+    destination = {
+      net = var.aliases.kube_tenant_vpc_ula
+    }
+  }
+}
+
 resource "opnsense_firewall_filter" "kube_tenant_to_internet_ipv4" {
   enabled     = true
   sequence    = 365
