@@ -163,7 +163,7 @@ spec:
     }
 
     path "${cluster_name}/apps/metadata/external-dns/tsig" {
-      capabilities = ["read", "delete"]
+      capabilities = ["create", "read", "update", "delete"]
     }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
