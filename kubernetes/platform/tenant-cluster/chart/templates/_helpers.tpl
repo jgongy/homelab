@@ -108,7 +108,7 @@ containers:
       - name: OPENBAO_ROLE
         value: "openbao-tenant-auth-sync-{{ .Values.clusterName }}"
       - name: AUTH_MOUNT
-        value: {{ .Values.clusterName | quote }}
+        value: "tenants/{{ .Values.clusterName }}"
       - name: BOUND_ISSUER
         value: "https://kubernetes.default.svc.cluster.local"
       - name: SA_PUB_PATH

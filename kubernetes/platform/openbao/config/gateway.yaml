@@ -53,7 +53,7 @@ spec:
             value: /v1/auth/approle
         - path:
             type: PathPrefix
-            value: /v1/auth/kube-internal
+            value: /v1/auth/tenants
         - path:
             type: PathPrefix
             value: /v1/auth/token

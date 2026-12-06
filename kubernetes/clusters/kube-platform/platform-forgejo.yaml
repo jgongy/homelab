@@ -28,6 +28,7 @@ spec:
   dependsOn:
     - name: platform-forgejo-db
     - name: platform-gateway
+    - name: platform-network-policies
   interval: 10m
   retryInterval: 1m
   timeout: 10m

@@ -123,11 +123,9 @@ spec:
                 echo "Chart already present in Harbor; nothing to push."
                 exit 0
               fi
-              helm registry login "${HARBOR_HOST}" -u admin --password-stdin < /run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
-              helm push /work/chart.tgz "oci://${HARBOR_HOST}/charts"
+              helm registry login "harbor.${cluster_domain}" -u admin --password-stdin < /run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
+              helm push /work/chart.tgz "oci://harbor.${cluster_domain}/charts"
           env:
-            - name: HARBOR_HOST
-              value: harbor.${cluster_domain}
             - name: HOME
               value: /tmp
             - name: HELM_CONFIG_HOME

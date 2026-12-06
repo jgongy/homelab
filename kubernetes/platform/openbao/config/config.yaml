@@ -195,7 +195,7 @@ spec:
     path "sys/auth" { capabilities = ["read"] }
     path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
     path "auth/kubernetes/*" { capabilities = ["create", "read", "update", "delete", "list"] }
-    path "auth/kube-*/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "auth/tenants/+/role/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "auth/userpass/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "auth/approle/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }

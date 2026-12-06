@@ -97,7 +97,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: AuthEngineMount
 metadata:
-  name: kube-internal
+  name: tenants-kube-internal
   namespace: openbao
 spec:
   authentication:
@@ -105,6 +105,8 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
+  path: tenants
+  name: kube-internal
   type: jwt
   description: Tenant kube-internal Kubernetes ServiceAccount JWT authentication.
   config:
@@ -268,7 +270,7 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "auth/kube-internal/config" {
+    path "auth/tenants/kube-internal/config" {
       capabilities = ["create", "read", "update"]
     }
 ---
@@ -304,7 +306,7 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  path: kube-internal
+  path: tenants/kube-internal
   name: kube-internal-openbao-autounseal
   roleType: jwt
   userClaim: sub
@@ -326,7 +328,7 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  path: kube-internal
+  path: tenants/kube-internal
   name: kube-internal-openbao-tls
   roleType: jwt
   userClaim: sub
@@ -348,7 +350,7 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  path: kube-internal
+  path: tenants/kube-internal
   name: kube-internal-openbao-ca-signer
   roleType: jwt
   userClaim: sub
@@ -370,7 +372,7 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  path: kube-internal
+  path: tenants/kube-internal
   name: kube-internal-external-dns
   roleType: jwt
   userClaim: sub
