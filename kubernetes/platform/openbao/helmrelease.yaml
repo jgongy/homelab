@@ -5,7 +5,7 @@ metadata:
   name: openbao
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: openbao
   targetNamespace: openbao
   storageNamespace: openbao

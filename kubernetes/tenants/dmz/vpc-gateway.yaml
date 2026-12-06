@@ -5,7 +5,7 @@ metadata:
   name: vpc-dmz-gateway
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: vpc-dmz-gateway
   targetNamespace: vpc-gateways
   storageNamespace: vpc-gateways

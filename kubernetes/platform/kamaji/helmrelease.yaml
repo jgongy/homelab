@@ -5,7 +5,7 @@ metadata:
   name: kamaji
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: kamaji
   targetNamespace: kamaji-system
   storageNamespace: kamaji-system

@@ -5,7 +5,7 @@ metadata:
   name: proxmox-ccm
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: proxmox-ccm
   targetNamespace: kube-system
   storageNamespace: kube-system

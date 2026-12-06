@@ -5,7 +5,7 @@ metadata:
   name: cilium
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: cilium
   targetNamespace: kube-system
   storageNamespace: kube-system

@@ -5,7 +5,7 @@ metadata:
   name: capi-operator
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: capi-operator
   targetNamespace: capi-operator-system
   storageNamespace: capi-operator-system

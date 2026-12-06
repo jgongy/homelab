@@ -5,7 +5,7 @@ metadata:
   name: external-dns
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: external-dns
   targetNamespace: external-dns
   storageNamespace: external-dns

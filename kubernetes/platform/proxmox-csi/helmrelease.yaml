@@ -5,7 +5,7 @@ metadata:
   name: proxmox-csi
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: proxmox-csi
   targetNamespace: csi-proxmox
   storageNamespace: csi-proxmox

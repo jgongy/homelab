@@ -5,7 +5,7 @@ metadata:
   name: harbor
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: harbor
   targetNamespace: harbor
   storageNamespace: harbor

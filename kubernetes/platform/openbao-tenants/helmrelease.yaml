@@ -5,7 +5,7 @@ metadata:
   name: openbao-tenants
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: openbao
   targetNamespace: openbao-tenants
   storageNamespace: openbao-tenants

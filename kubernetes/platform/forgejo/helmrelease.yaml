@@ -5,7 +5,7 @@ metadata:
   name: forgejo
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   releaseName: forgejo
   targetNamespace: forgejo
   storageNamespace: forgejo

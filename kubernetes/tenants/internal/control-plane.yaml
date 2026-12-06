@@ -5,7 +5,7 @@ metadata:
   name: kube-internal-control-plane
   namespace: flux-system
 spec:
-  interval: 15m
+  interval: 5m
   timeout: 10m
   releaseName: kube-internal-control-plane
   targetNamespace: tenant-internal

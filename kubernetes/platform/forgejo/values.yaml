@@ -130,6 +130,8 @@ gitea:
       ENABLED: true
       MIN_INTERVAL: 1m
       DEFAULT_INTERVAL: 2m
+    cron.update_mirrors:
+      SCHEDULE: "@every 1m"
     migrations:
       ALLOWED_DOMAINS: github.com,*.githubusercontent.com
       ALLOW_LOCALNETWORKS: false
