@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch TLS fullchain.pem for {{ caddy_pqc_proxy_name }} rotation.
+
+[Path]
+PathChanged={{ caddy_pqc_proxy_tls_dir }}/fullchain.pem
+Unit={{ caddy_pqc_proxy_name }}-reload.service
+
+[Install]
+WantedBy=default.target

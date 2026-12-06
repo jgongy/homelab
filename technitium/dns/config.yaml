@@ -20,17 +20,17 @@ providers:
 
   technitium-00:
     class: octodns_technitiumdns.TechnitiumDnsProvider
-    host: 10.0.53.5
-    port: 5380
-    scheme: http
+    host: technitium-00.dns.internal.jackie.gg
+    port: 53443
+    scheme: https
     token: env/TECHNITIUM_00_API_TOKEN/validate
     root_ns_warnings: false
 
   technitium-01:
     class: octodns_technitiumdns.TechnitiumDnsProvider
-    host: 10.0.53.6
-    port: 5380
-    scheme: http
+    host: technitium-01.dns.internal.jackie.gg
+    port: 53443
+    scheme: https
     token: env/TECHNITIUM_01_API_TOKEN/validate
     root_ns_warnings: false
 

@@ -1,9 +1,0 @@
-[Unit]
-Description=Watch Technitium TLS bundle.pem for rotation
-
-[Path]
-PathChanged=/var/lib/technitium/tls/bundle.pem
-Unit=technitium-pfx-sync.service
-
-[Install]
-WantedBy=default.target

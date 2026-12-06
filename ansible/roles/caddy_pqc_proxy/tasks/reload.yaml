@@ -1,0 +1,58 @@
+---
+- name: Manage Caddy PQC proxy live reload and watcher
+  become: true
+  become_user: "{{ caddy_pqc_proxy_user }}"
+  environment: "{{ caddy_pqc_proxy_user_env }}"
+  block:
+    - name: Live-reload Caddy when Caddyfile or bootstrap TLS changed
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - "{{ caddy_pqc_proxy_reload_container }}"
+          - curl
+          - -fsS
+          - -X
+          - POST
+          - -H
+          - "Content-Type: text/caddyfile"
+          - -H
+          - "Cache-Control: must-revalidate"
+          - --data-binary
+          - "@/etc/caddy/Caddyfile"
+          - "http://127.0.0.1:{{ caddy_pqc_proxy_admin_port }}/load"
+      when:
+        - not (caddy_pqc_proxy_pod_restarted | default(false) | bool)
+        - caddy_pqc_proxy_was_active | default(false) | bool
+        - caddy_pqc_proxy_config_changed | default(false) | bool
+      changed_when: true
+
+    - name: Enable and start Caddy TLS reload path watcher
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ caddy_pqc_proxy_name }}-reload.path"
+        enabled: true
+        state: "{{ 'restarted' if (caddy_pqc_proxy_reload_units_changed | default(false) | bool) else 'started' }}"
+      when: caddy_pqc_proxy_reload_watch | bool
+
+- name: Wait for Caddy container healthcheck to pass
+  become: true
+  become_user: "{{ caddy_pqc_proxy_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - healthcheck
+      - run
+      - "{{ caddy_pqc_proxy_name }}"
+  environment: "{{ caddy_pqc_proxy_user_env }}"
+  register: caddy_pqc_proxy_healthcheck
+  until: caddy_pqc_proxy_healthcheck.rc == 0
+  retries: 20
+  delay: 3
+  changed_when: false
+
+- name: Wait for Caddy HTTPS port to listen
+  ansible.builtin.wait_for:
+    host: "127.0.0.1"
+    port: "{{ caddy_pqc_proxy_health_port }}"
+    timeout: 30

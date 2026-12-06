@@ -79,13 +79,23 @@
         path: "{{ haproxy_config_dir }}/haproxy.cfg"
       register: haproxy_cfg_stat
 
-    - name: Assert HAProxy configuration ownership and permissions
+    - name: Read installed HAProxy configuration file
+      become: true
+      ansible.builtin.slurp:
+        src: "{{ haproxy_config_dir }}/haproxy.cfg"
+      register: haproxy_cfg_slurp
+
+    - name: Assert HAProxy configuration ownership, permissions, and PQC server settings
+      vars:
+        haproxy_cfg_text: "{{ haproxy_cfg_slurp.content | b64decode }}"
       ansible.builtin.assert:
         that:
           - haproxy_cfg_stat.stat.exists
           - haproxy_cfg_stat.stat.mode == '0640'
           - haproxy_cfg_stat.stat.pw_name == 'root'
           - haproxy_cfg_stat.stat.gr_name == haproxy_user
+          - "'ssl-default-server-options ssl-min-ver TLSv1.3' in haproxy_cfg_text"
+          - "'ssl-default-server-curves X25519MLKEM768:SecP384r1MLKEM1024' in haproxy_cfg_text"
 
     - name: Read unprivileged port sysctl configuration
       become: true

@@ -1,0 +1,6 @@
+[Unit]
+Description=Reload {{ caddy_pqc_proxy_name }} reverse proxy after TLS rotation.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/podman exec {{ caddy_pqc_proxy_reload_container }} curl -fsS -X POST -H "Content-Type: text/caddyfile" -H "Cache-Control: must-revalidate" --data-binary @/etc/caddy/Caddyfile http://127.0.0.1:{{ caddy_pqc_proxy_admin_port }}/load

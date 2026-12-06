@@ -37,6 +37,7 @@ provisioner:
   env:
     # Isolate GPG state from the user's real ~/.gnupg and pinentry-mac.
     GNUPGHOME: /tmp/molecule-technitium/gnupg
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/../../ansible/roles"
   inventory:
     group_vars:
       all:

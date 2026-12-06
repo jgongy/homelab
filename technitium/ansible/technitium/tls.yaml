@@ -1,5 +1,5 @@
 ---
-- name: Configure OpenBao TLS sync and native HTTPS for Technitium DNS
+- name: Configure OpenBao TLS sync and Caddy reload units for Technitium DNS
   hosts: technitium
   gather_facts: true
 
@@ -45,74 +45,55 @@
         openbao_agent_volumes:
           - "{{ technitium_tls_dir }}:{{ technitium_tls_dir }}:rw"
         openbao_agent_templates:
-          - destination: "{{ technitium_tls_dir }}/bundle.pem"
-            perms: "0600"
+          - destination: "{{ technitium_tls_dir }}/privkey.pem"
+            perms: "0640"
+            secret_path: "certmate/data/certmate/certificates/{{ technitium_domain }}"
+            file_keys:
+              - "privkey.pem"
+          - destination: "{{ technitium_tls_dir }}/fullchain.pem"
+            perms: "0644"
             secret_path: "certmate/data/certmate/certificates/{{ technitium_domain }}"
             file_keys:
               - "fullchain.pem"
-              - "privkey.pem"
         openbao_agent_verify_files:
-          - "{{ technitium_tls_dir }}/bundle.pem"
+          - "{{ technitium_tls_dir }}/privkey.pem"
+          - "{{ technitium_tls_dir }}/fullchain.pem"
 
-    - name: Install Technitium PKCS#12 sync systemd user units
+    - name: Stop legacy Technitium PKCS#12 sync systemd user units
       become: true
-      ansible.builtin.copy:
-        src: "{{ (playbook_dir ~ '/../../configs/' ~ item) | realpath }}"
-        dest: "{{ podman_user_home }}/.config/systemd/user/{{ item }}"
-        owner: "{{ technitium_user }}"
-        group: "{{ technitium_user }}"
-        mode: "0644"
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        scope: user
+        enabled: false
+        state: stopped
       loop:
         - "technitium-pfx-sync.path"
         - "technitium-pfx-sync.service"
-      notify:
-        - Reload Technitium user systemd
-        - Restart Technitium PKCS#12 sync path unit
+      failed_when: false
+
+    - name: Remove legacy Technitium PKCS#12 unit files and TLS bundles
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ podman_user_home }}/.config/systemd/user/technitium-pfx-sync.path"
+        - "{{ podman_user_home }}/.config/systemd/user/technitium-pfx-sync.service"
+        - "{{ technitium_tls_dir }}/bundle.pem"
+        - "{{ technitium_tls_dir }}/dns.pfx"
+      notify: Reload Technitium user systemd
 
     - name: Flush Technitium user systemd reload handler
       ansible.builtin.meta: flush_handlers
-
-    - name: Check Technitium PEM bundle status
-      become: true
-      ansible.builtin.stat:
-        path: "{{ technitium_tls_dir }}/bundle.pem"
-      register: technitium_bundle_stat
-
-    - name: Check Technitium PKCS#12 bundle status
-      become: true
-      ansible.builtin.stat:
-        path: "{{ technitium_tls_dir }}/dns.pfx"
-      register: technitium_pfx_stat
-
-    - name: Convert PEM TLS bundle into PKCS#12 dns.pfx when missing or stale
-      become: true
-      become_user: "{{ technitium_user }}"
-      environment: "{{ podman_user_env }}"
-      ansible.builtin.systemd_service:
-        name: technitium-pfx-sync.service
-        scope: user
-        state: started
-      when: >-
-        (not technitium_pfx_stat.stat.exists)
-        or ((technitium_pfx_stat.stat.size | default(0) | int) == 0)
-        or ((technitium_bundle_stat.stat.mtime | float) > (technitium_pfx_stat.stat.mtime | float))
-
-    - name: Ensure Technitium PKCS#12 sync path unit is enabled and started
-      become: true
-      become_user: "{{ technitium_user }}"
-      environment: "{{ podman_user_env }}"
-      ansible.builtin.systemd_service:
-        name: technitium-pfx-sync.path
-        scope: user
-        enabled: true
-        state: started
 
     - name: Decrypt Technitium SOPS secrets locally
       ansible.builtin.set_fact:
         technitium_secrets: "{{ lookup('community.sops.sops', technitium_sops_file) | from_yaml }}"
       no_log: true
 
-    - name: Configure Technitium native HTTPS settings via API
+    - name: Disable Technitium native HTTPS listener so Caddy owns port {{ technitium_tls_port }}
       block:
         - name: Log into local Technitium DNS API
           ansible.builtin.uri:
@@ -144,35 +125,20 @@
             (technitium_settings_get.status | default(0)) != 200
             or (technitium_settings_get.json.status | default('')) != 'ok'
 
-        - name: Determine whether Technitium HTTPS settings need updating
-          ansible.builtin.set_fact:
-            technitium_tls_needs_update: >-
-              {{
-                (not (technitium_web_settings.webServiceEnableTls | default(false) | bool))
-                or ((technitium_web_settings.webServiceTlsPort | default(0) | int) != (technitium_tls_port | int))
-                or ((technitium_web_settings.webServiceTlsCertificatePath | default('') or '') not in ['/etc/dns/tls/dns.pfx', 'tls/dns.pfx'])
-                or (technitium_web_settings.webServiceUseSelfSignedTlsCertificate | default(false) | bool)
-                or (technitium_web_settings.webServiceHttpToTlsRedirect | default(false) | bool)
-              }}
-          vars:
-            technitium_web_settings: "{{ technitium_settings_get.json.response }}"
-
-        - name: Apply Technitium native HTTPS settings via API
+        - name: Disable Technitium native HTTPS when currently enabled
           ansible.builtin.uri:
             url: "http://127.0.0.1:5380/api/settings/set"
             method: POST
             body_format: form-urlencoded
             body:
               token: "{{ technitium_login.json.token }}"
-              webServiceEnableTls: "true"
-              webServiceTlsPort: "{{ technitium_tls_port | string }}"
-              webServiceTlsCertificatePath: "/etc/dns/tls/dns.pfx"
-              webServiceTlsCertificatePassword: ""
-              webServiceUseSelfSignedTlsCertificate: "false"
+              webServiceEnableTls: "false"
               webServiceHttpToTlsRedirect: "false"
             return_content: true
           register: technitium_settings_set
-          when: technitium_tls_needs_update
+          when: >-
+            (technitium_settings_get.json.response.webServiceEnableTls | default(false) | bool)
+            or (technitium_settings_get.json.response.webServiceHttpToTlsRedirect | default(false) | bool)
           changed_when: true
           no_log: true
           failed_when: >-
@@ -201,11 +167,76 @@
             (technitium_logout.status | default(0)) != 200
             or (technitium_logout.json.status | default('')) not in ['ok', 'invalid-token']
 
-    - name: Wait for Technitium native HTTPS listener to come up
-      ansible.builtin.wait_for:
-        host: "127.0.0.1"
-        port: "{{ technitium_tls_port }}"
-        timeout: 30
+    - name: Check whether Technitium Caddy reverse proxy service is active
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - technitium-caddy.service
+      register: technitium_caddy_active
+      changed_when: false
+      failed_when: false
+
+    - name: Verify live Caddy certificate matches synced fullchain.pem
+      when: technitium_caddy_active.rc == 0
+      block:
+        - name: Ensure Technitium Caddy TLS reload path unit is enabled and active
+          become: true
+          become_user: "{{ technitium_user }}"
+          environment: "{{ podman_user_env }}"
+          ansible.builtin.systemd_service:
+            name: technitium-caddy-reload.path
+            scope: user
+            enabled: true
+            state: started
+
+        - name: Compute expected leaf SHA-256 fingerprint from fullchain.pem
+          become: true
+          ansible.builtin.command:
+            argv:
+              - openssl
+              - x509
+              - -in
+              - "{{ technitium_tls_dir }}/fullchain.pem"
+              - -noout
+              - -fingerprint
+              - -sha256
+          register: expected_caddy_fp
+          changed_when: false
+
+        - name: Read live Caddy TLS leaf SHA-256 fingerprint
+          ansible.builtin.shell:
+            cmd: |
+              set -o pipefail
+              openssl s_client -connect 127.0.0.1:{{ technitium_tls_port }} \
+                -servername {{ technitium_domain }} </dev/null 2>/dev/null \
+                | openssl x509 -noout -fingerprint -sha256
+            executable: /bin/bash
+          register: live_caddy_fp
+          changed_when: false
+          failed_when: false
+
+        - name: Trigger Caddy reload when live certificate differs from fullchain.pem
+          become: true
+          become_user: "{{ technitium_user }}"
+          environment: "{{ podman_user_env }}"
+          ansible.builtin.systemd_service:
+            name: technitium-caddy-reload.service
+            scope: user
+            state: started
+          when: >-
+            live_caddy_fp.rc != 0
+            or (live_caddy_fp.stdout | trim) != (expected_caddy_fp.stdout | trim)
+
+        - name: Wait for Caddy HTTPS listener on port {{ technitium_tls_port }}
+          ansible.builtin.wait_for:
+            host: "127.0.0.1"
+            port: "{{ technitium_tls_port }}"
+            timeout: 30
 
   handlers:
     - name: Reload Technitium user systemd
@@ -215,12 +246,3 @@
       ansible.builtin.systemd_service:
         scope: user
         daemon_reload: true
-
-    - name: Restart Technitium PKCS#12 sync path unit
-      become: true
-      become_user: "{{ technitium_user }}"
-      environment: "{{ podman_user_env }}"
-      ansible.builtin.systemd_service:
-        name: technitium-pfx-sync.path
-        scope: user
-        state: restarted

@@ -13,19 +13,44 @@
       vars:
         podman_user: "{{ technitium_user }}"
 
-    - name: Ensure Technitium persistent storage directories exist
+    - name: Ensure Technitium configuration and persistent storage directories exist
       become: true
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         state: directory
-        owner: "{{ technitium_user }}"
-        group: "{{ technitium_user }}"
-        mode: "0750"
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
       loop:
-        - "/var/lib/technitium"
-        - "{{ technitium_data_dir }}"
-        - "{{ technitium_log_dir }}"
-        - "{{ technitium_tls_dir }}"
+        - { path: "/etc/technitium", owner: "root", group: "{{ technitium_user }}", mode: "0750" }
+        - { path: "/var/lib/technitium", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0750" }
+        - { path: "{{ technitium_data_dir }}", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0750" }
+        - { path: "{{ technitium_log_dir }}", owner: "{{ technitium_user }}", group: "{{ technitium_user }}", mode: "0750" }
+
+    - name: Prepare Caddy PQC reverse proxy sidecar for Technitium DNS
+      ansible.builtin.import_role:
+        name: caddy_pqc_proxy
+        tasks_from: prepare.yaml
+      vars:
+        caddy_pqc_proxy_user: "{{ technitium_user }}"
+        caddy_pqc_proxy_name: "technitium-caddy"
+        caddy_pqc_proxy_description: "Caddy PQC TLS Reverse Proxy for Technitium DNS (rootless Podman)."
+        caddy_pqc_proxy_pod: "technitium.pod"
+        caddy_pqc_proxy_after:
+          - "technitium-pod.service"
+          - "technitium-dns.service"
+        caddy_pqc_proxy_wants:
+          - "technitium-dns.service"
+        caddy_pqc_proxy_config_path: "/etc/technitium/Caddyfile"
+        caddy_pqc_proxy_tls_dir: "{{ technitium_tls_dir }}"
+        caddy_pqc_proxy_tls_container_dir: "/var/lib/technitium/tls"
+        caddy_pqc_proxy_listen_port: "{{ technitium_tls_port }}"
+        caddy_pqc_proxy_upstream: "127.0.0.1:5380"
+        caddy_pqc_proxy_bootstrap_cn: "{{ technitium_domain }}"
+        caddy_pqc_proxy_bootstrap_sans:
+          - "DNS:{{ technitium_domain }}"
+          - "DNS:{{ ansible_facts['hostname'] }}.{{ technitium_domain }}"
+        caddy_pqc_proxy_reload_watch: true
 
     - name: Check whether MariaDB storage directory exists
       become: true
@@ -97,6 +122,14 @@
       register: technitium_quadlets
       notify: Reload Technitium user systemd
 
+    - name: Determine whether Technitium pod requires restart for Quadlet updates
+      ansible.builtin.set_fact:
+        technitium_needs_restart: >-
+          {{
+            (technitium_quadlets.changed | bool)
+            or (caddy_pqc_proxy_quadlet_changed | default(false) | bool)
+          }}
+
     - name: Flush user systemd reload handler before managing pod service
       ansible.builtin.meta: flush_handlers
 
@@ -114,25 +147,36 @@
               - technitium-pod.service
               - technitium-mariadb.service
               - technitium-dns.service
+              - technitium-caddy.service
           register: technitium_services_active
           changed_when: false
           failed_when: false
-
-        - name: Start Technitium pod service when any unit is not running
-          ansible.builtin.systemd_service:
-            scope: user
-            name: technitium-pod.service
-            state: started
-          when: technitium_services_active.rc != 0
 
         - name: Restart Technitium pod service when Quadlet definitions changed
           ansible.builtin.systemd_service:
             scope: user
             name: technitium-pod.service
             state: restarted
+          when: technitium_needs_restart | bool
+
+        - name: Start Technitium pod service when any unit is not running
+          ansible.builtin.systemd_service:
+            scope: user
+            name: technitium-pod.service
+            state: started
           when:
-            - technitium_services_active.rc == 0
-            - technitium_quadlets.changed
+            - not (technitium_needs_restart | bool)
+            - technitium_services_active.rc != 0
+
+        - name: Ensure all Technitium pod member services are active
+          ansible.builtin.systemd_service:
+            scope: user
+            name: "{{ item }}"
+            state: started
+          loop:
+            - technitium-mariadb.service
+            - technitium-dns.service
+            - technitium-caddy.service
 
     - name: Wait for MariaDB container healthcheck to pass
       become: true
@@ -171,6 +215,18 @@
         host: "127.0.0.1"
         port: 5380
         timeout: 30
+
+    - name: Finalize Technitium Caddy PQC proxy reload, watcher, and healthchecks
+      ansible.builtin.import_role:
+        name: caddy_pqc_proxy
+        tasks_from: reload.yaml
+      vars:
+        caddy_pqc_proxy_user: "{{ technitium_user }}"
+        caddy_pqc_proxy_name: "technitium-caddy"
+        caddy_pqc_proxy_health_port: "{{ technitium_tls_port }}"
+        caddy_pqc_proxy_reload_watch: true
+        caddy_pqc_proxy_pod_restarted: "{{ technitium_needs_restart | bool }}"
+        caddy_pqc_proxy_was_active: "{{ technitium_services_active.rc == 0 }}"
 
     - name: Check whether temporary bootstrap DNS fallback is still active
       ansible.builtin.command:

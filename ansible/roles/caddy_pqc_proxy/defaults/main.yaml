@@ -1,0 +1,36 @@
+---
+caddy_pqc_proxy_version: "2.11.9"
+caddy_pqc_proxy_image: "docker.io/library/caddy:{{ caddy_pqc_proxy_version }}-alpine"
+caddy_pqc_proxy_protocols: "tls1.3"
+caddy_pqc_proxy_curves: "x25519mlkem768"
+caddy_pqc_proxy_name: ""
+caddy_pqc_proxy_description: "Caddy PQC TLS reverse proxy (rootless Podman)."
+caddy_pqc_proxy_user: ""
+caddy_pqc_proxy_group: "{{ caddy_pqc_proxy_user }}"
+caddy_pqc_proxy_user_home: "{{ podman_user_home }}"
+caddy_pqc_proxy_user_env: "{{ podman_user_env }}"
+caddy_pqc_proxy_quadlet_dir: "{{ podman_quadlet_dir }}"
+caddy_pqc_proxy_pod: ""
+caddy_pqc_proxy_publish_ports: []
+caddy_pqc_proxy_after: []
+caddy_pqc_proxy_wants: []
+caddy_pqc_proxy_container_user: ""
+caddy_pqc_proxy_userns: ""
+caddy_pqc_proxy_tmpfs_chown: false
+caddy_pqc_proxy_config_path: ""
+caddy_pqc_proxy_config_owner: "root"
+caddy_pqc_proxy_config_group: "{{ caddy_pqc_proxy_group }}"
+caddy_pqc_proxy_config_mode: "0644"
+caddy_pqc_proxy_tls_dir: ""
+caddy_pqc_proxy_tls_container_dir: "/etc/caddy/tls"
+caddy_pqc_proxy_listen_port: 8443
+caddy_pqc_proxy_health_port: "{{ caddy_pqc_proxy_listen_port }}"
+caddy_pqc_proxy_upstream: ""
+caddy_pqc_proxy_extra_directives: []
+caddy_pqc_proxy_bootstrap_cn: ""
+caddy_pqc_proxy_bootstrap_sans: []
+caddy_pqc_proxy_reload_watch: false
+caddy_pqc_proxy_reload_container: "{{ caddy_pqc_proxy_name }}"
+caddy_pqc_proxy_admin_port: 2019
+caddy_pqc_proxy_pod_restarted: false
+caddy_pqc_proxy_was_active: false

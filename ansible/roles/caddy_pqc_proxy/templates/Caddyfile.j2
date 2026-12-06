@@ -1,0 +1,15 @@
+{
+	admin localhost:{{ caddy_pqc_proxy_admin_port }}
+	auto_https off
+}
+
+:{{ caddy_pqc_proxy_listen_port }} {
+	tls {{ caddy_pqc_proxy_tls_container_dir }}/fullchain.pem {{ caddy_pqc_proxy_tls_container_dir }}/privkey.pem {
+		protocols {{ caddy_pqc_proxy_protocols }}
+		curves {{ caddy_pqc_proxy_curves }}
+	}
+{% for directive in caddy_pqc_proxy_extra_directives %}
+	{{ directive }}
+{% endfor %}
+	reverse_proxy {{ caddy_pqc_proxy_upstream }}
+}

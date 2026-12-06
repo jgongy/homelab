@@ -1,0 +1,191 @@
+---
+- name: Assert required Caddy PQC proxy variables are provided
+  ansible.builtin.assert:
+    that:
+      - (caddy_pqc_proxy_name | string | length) > 0
+      - (caddy_pqc_proxy_user | string | length) > 0
+      - (caddy_pqc_proxy_config_path | string | length) > 0
+      - (caddy_pqc_proxy_tls_dir | string | length) > 0
+      - (caddy_pqc_proxy_upstream | string | length) > 0
+    quiet: true
+
+- name: Record Caddy PQC proxy handler user and environment facts
+  ansible.builtin.set_fact:
+    caddy_pqc_proxy_handler_user: "{{ caddy_pqc_proxy_user }}"
+    caddy_pqc_proxy_handler_env: "{{ caddy_pqc_proxy_user_env }}"
+
+- name: Ensure Caddy PQC proxy configuration and TLS directories exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ caddy_pqc_proxy_config_path | dirname }}"
+      owner: "{{ caddy_pqc_proxy_config_owner }}"
+      group: "{{ caddy_pqc_proxy_config_group }}"
+      mode: "{{ '0750' if caddy_pqc_proxy_config_group != 'root' else '0755' }}"
+    - path: "{{ caddy_pqc_proxy_tls_dir }}"
+      owner: "{{ caddy_pqc_proxy_user }}"
+      group: "{{ caddy_pqc_proxy_group }}"
+      mode: "0750"
+
+- name: Ensure user systemd directories exist for Caddy TLS reload watcher
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ caddy_pqc_proxy_user }}"
+    group: "{{ caddy_pqc_proxy_group }}"
+    mode: "0700"
+  loop:
+    - "{{ caddy_pqc_proxy_user_home }}/.config/systemd"
+    - "{{ caddy_pqc_proxy_user_home }}/.config/systemd/user"
+  when: caddy_pqc_proxy_reload_watch | bool
+
+- name: Generate temporary self-signed P-384 TLS certificate for Caddy bootstrap
+  become: true
+  vars:
+    caddy_pqc_proxy_sans_arg: >-
+      {{
+        (
+          caddy_pqc_proxy_bootstrap_sans
+          if (caddy_pqc_proxy_bootstrap_sans | length) > 0
+          else ['DNS:' ~ caddy_pqc_proxy_bootstrap_cn]
+        ) | join(',')
+      }}
+  ansible.builtin.command:
+    argv:
+      - "openssl"
+      - "req"
+      - "-x509"
+      - "-newkey"
+      - "ec"
+      - "-pkeyopt"
+      - "ec_paramgen_curve:secp384r1"
+      - "-nodes"
+      - "-days"
+      - "7"
+      - "-subj"
+      - "/CN={{ caddy_pqc_proxy_bootstrap_cn }}"
+      - "-addext"
+      - "subjectAltName={{ caddy_pqc_proxy_sans_arg }}"
+      - "-keyout"
+      - "{{ caddy_pqc_proxy_tls_dir }}/privkey.pem"
+      - "-out"
+      - "{{ caddy_pqc_proxy_tls_dir }}/fullchain.pem"
+    creates: "{{ caddy_pqc_proxy_tls_dir }}/fullchain.pem"
+  when: (caddy_pqc_proxy_bootstrap_cn | length) > 0
+  register: caddy_pqc_proxy_bootstrap_cert
+
+- name: Ensure Caddy TLS certificate file permissions
+  become: true
+  ansible.builtin.file:
+    path: "{{ caddy_pqc_proxy_tls_dir }}/{{ item.name }}"
+    owner: "{{ caddy_pqc_proxy_user }}"
+    group: "{{ caddy_pqc_proxy_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { name: "fullchain.pem", mode: "0644" }
+    - { name: "privkey.pem", mode: "0640" }
+
+- name: Template Caddyfile reverse proxy configuration
+  become: true
+  ansible.builtin.template:
+    src: "Caddyfile.j2"
+    dest: "{{ caddy_pqc_proxy_config_path }}"
+    owner: "{{ caddy_pqc_proxy_config_owner }}"
+    group: "{{ caddy_pqc_proxy_config_group }}"
+    mode: "{{ caddy_pqc_proxy_config_mode }}"
+  register: caddy_pqc_proxy_caddyfile
+
+- name: Check whether pinned Caddy container image is present locally
+  become: true
+  become_user: "{{ caddy_pqc_proxy_user }}"
+  environment: "{{ caddy_pqc_proxy_user_env }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - image
+      - exists
+      - "{{ caddy_pqc_proxy_image }}"
+  register: caddy_pqc_proxy_image_exists
+  changed_when: false
+  failed_when: false
+
+- name: Pre-pull missing Caddy container image
+  become: true
+  become_user: "{{ caddy_pqc_proxy_user }}"
+  environment: "{{ caddy_pqc_proxy_user_env }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - pull
+      - "{{ caddy_pqc_proxy_image }}"
+  when: caddy_pqc_proxy_image_exists.rc != 0
+  changed_when: true
+
+- name: Validate Caddyfile inside Caddy container image
+  become: true
+  become_user: "{{ caddy_pqc_proxy_user }}"
+  environment: "{{ caddy_pqc_proxy_user_env }}"
+  vars:
+    caddy_pqc_proxy_tmpfs_suffix: "{{ ',U=true' if caddy_pqc_proxy_tmpfs_chown | bool else '' }}"
+    caddy_pqc_proxy_validate_user_args: >-
+      {{
+        (['--user=' ~ caddy_pqc_proxy_container_user] if (caddy_pqc_proxy_container_user | length) > 0 else [])
+        + (['--userns=' ~ caddy_pqc_proxy_userns] if (caddy_pqc_proxy_userns | length) > 0 else [])
+      }}
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ['podman', 'run', '--rm', '--network=none', '--read-only']
+        + caddy_pqc_proxy_validate_user_args
+        + [
+          '-v', caddy_pqc_proxy_config_path ~ ':/etc/caddy/Caddyfile:ro',
+          '-v', caddy_pqc_proxy_tls_dir ~ ':' ~ caddy_pqc_proxy_tls_container_dir ~ ':ro',
+          '--mount', 'type=tmpfs,dst=/config,tmpfs-size=4194304,tmpfs-mode=0750' ~ caddy_pqc_proxy_tmpfs_suffix,
+          '--mount', 'type=tmpfs,dst=/data,tmpfs-size=4194304,tmpfs-mode=0750' ~ caddy_pqc_proxy_tmpfs_suffix,
+          caddy_pqc_proxy_image,
+          'caddy', 'validate', '--config', '/etc/caddy/Caddyfile'
+        ]
+      }}
+  changed_when: false
+
+- name: Install Caddy PQC proxy rootless Podman Quadlet unit
+  become: true
+  ansible.builtin.template:
+    src: "caddy.container.j2"
+    dest: "{{ caddy_pqc_proxy_quadlet_dir }}/{{ caddy_pqc_proxy_name }}.container"
+    owner: "{{ caddy_pqc_proxy_user }}"
+    group: "{{ caddy_pqc_proxy_group }}"
+    mode: "0644"
+  register: caddy_pqc_proxy_quadlet_file
+  notify: Reload Caddy PQC proxy user systemd
+
+- name: Install Caddy TLS reload systemd user units
+  become: true
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ caddy_pqc_proxy_user_home }}/.config/systemd/user/{{ item.dest }}"
+    owner: "{{ caddy_pqc_proxy_user }}"
+    group: "{{ caddy_pqc_proxy_group }}"
+    mode: "0644"
+  loop:
+    - { src: "caddy-reload.path.j2", dest: "{{ caddy_pqc_proxy_name }}-reload.path" }
+    - { src: "caddy-reload.service.j2", dest: "{{ caddy_pqc_proxy_name }}-reload.service" }
+  when: caddy_pqc_proxy_reload_watch | bool
+  register: caddy_pqc_proxy_reload_units
+  notify: Reload Caddy PQC proxy user systemd
+
+- name: Expose Caddy PQC proxy preparation state facts
+  ansible.builtin.set_fact:
+    caddy_pqc_proxy_quadlet_changed: "{{ caddy_pqc_proxy_quadlet_file.changed | default(false) | bool }}"
+    caddy_pqc_proxy_config_changed: >-
+      {{
+        (caddy_pqc_proxy_caddyfile.changed | default(false) | bool)
+        or (caddy_pqc_proxy_bootstrap_cert.changed | default(false) | bool)
+      }}
+    caddy_pqc_proxy_reload_units_changed: "{{ caddy_pqc_proxy_reload_units.changed | default(false) | bool }}"

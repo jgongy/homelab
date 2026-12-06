@@ -1,0 +1,44 @@
+---
+- name: Prepare Caddy PQC proxy configuration and Quadlet units
+  ansible.builtin.import_tasks: prepare.yaml
+
+- name: Flush user systemd reload handler before managing standalone Caddy service
+  ansible.builtin.meta: flush_handlers
+
+- name: Manage standalone Caddy PQC proxy user service
+  become: true
+  become_user: "{{ caddy_pqc_proxy_user }}"
+  environment: "{{ caddy_pqc_proxy_user_env }}"
+  block:
+    - name: Check whether standalone Caddy user service is active
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - "{{ caddy_pqc_proxy_name }}.service"
+      register: caddy_pqc_proxy_service_active
+      changed_when: false
+      failed_when: false
+
+    - name: Restart standalone Caddy user service when Quadlet changed
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ caddy_pqc_proxy_name }}.service"
+        state: restarted
+      when: caddy_pqc_proxy_quadlet_changed | bool
+
+    - name: Start standalone Caddy user service when inactive
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ caddy_pqc_proxy_name }}.service"
+        state: started
+      when:
+        - not (caddy_pqc_proxy_quadlet_changed | bool)
+        - caddy_pqc_proxy_service_active.rc != 0
+
+- name: Finalize Caddy PQC proxy reload, watcher, and healthchecks
+  ansible.builtin.import_tasks: reload.yaml
+  vars:
+    caddy_pqc_proxy_pod_restarted: "{{ caddy_pqc_proxy_quadlet_changed | bool }}"
+    caddy_pqc_proxy_was_active: "{{ caddy_pqc_proxy_service_active.rc == 0 }}"

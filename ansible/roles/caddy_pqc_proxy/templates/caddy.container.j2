@@ -1,0 +1,41 @@
+[Unit]
+Description={{ caddy_pqc_proxy_description }}
+{% if caddy_pqc_proxy_after | length > 0 %}
+After={{ caddy_pqc_proxy_after | join(' ') }}
+{% endif %}
+{% if caddy_pqc_proxy_wants | length > 0 %}
+Wants={{ caddy_pqc_proxy_wants | join(' ') }}
+{% endif %}
+
+[Container]
+ContainerName={{ caddy_pqc_proxy_name }}
+{% if caddy_pqc_proxy_pod | length > 0 %}
+Pod={{ caddy_pqc_proxy_pod }}
+{% else %}
+Network=pasta
+{% for publish_port in caddy_pqc_proxy_publish_ports %}
+PublishPort={{ publish_port }}
+{% endfor %}
+{% endif %}
+Image={{ caddy_pqc_proxy_image }}
+{% if caddy_pqc_proxy_container_user | length > 0 %}
+User={{ caddy_pqc_proxy_container_user }}
+{% endif %}
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=ALL
+Volume={{ caddy_pqc_proxy_config_path }}:/etc/caddy/Caddyfile:ro
+Volume={{ caddy_pqc_proxy_tls_dir }}:{{ caddy_pqc_proxy_tls_container_dir }}:ro
+Mount=type=tmpfs,dst=/config,tmpfs-size=4194304,tmpfs-mode=0750{{ ',U=true' if caddy_pqc_proxy_tmpfs_chown | bool else '' }}
+Mount=type=tmpfs,dst=/data,tmpfs-size=4194304,tmpfs-mode=0750{{ ',U=true' if caddy_pqc_proxy_tmpfs_chown | bool else '' }}
+HealthCmd=curl -fsS http://127.0.0.1:{{ caddy_pqc_proxy_admin_port }}/config/
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

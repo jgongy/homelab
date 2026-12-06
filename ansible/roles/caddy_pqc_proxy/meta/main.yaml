@@ -1,0 +1,6 @@
+---
+galaxy_info:
+  standalone: false
+  description: Deploy Caddy PQC TLS reverse proxy via rootless Podman Quadlets.
+  license: MIT
+dependencies: []

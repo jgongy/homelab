@@ -1,17 +1,6 @@
 ---
 galaxy_info:
-  role_name: openbao_agent
-  namespace: homelab
-  author: Jackie Gong
-  description: Enroll OpenBao mTLS client bundles and run containerized OpenBao Agent via rootless Podman Quadlets
+  standalone: false
+  description: Enroll OpenBao mTLS client bundles and run containerized OpenBao Agent via rootless Podman Quadlets.
   license: MIT
-  min_ansible_version: "2.16"
-  platforms:
-    - name: Debian
-      versions:
-        - trixie
-  galaxy_tags:
-    - openbao
-    - tls
-    - podman
 dependencies: []

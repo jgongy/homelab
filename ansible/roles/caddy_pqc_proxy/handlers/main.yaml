@@ -1,0 +1,8 @@
+---
+- name: Reload Caddy PQC proxy user systemd
+  become: true
+  become_user: "{{ caddy_pqc_proxy_handler_user | default(caddy_pqc_proxy_user) }}"
+  environment: "{{ caddy_pqc_proxy_handler_env | default(caddy_pqc_proxy_user_env) }}"
+  ansible.builtin.systemd_service:
+    scope: user
+    daemon_reload: true

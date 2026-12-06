@@ -1,9 +1,0 @@
-[Unit]
-Description=Convert Technitium TLS bundle.pem into PKCS#12 dns.pfx
-
-[Service]
-Type=oneshot
-UMask=0077
-ExecStart=/usr/bin/openssl pkcs12 -export -in /var/lib/technitium/tls/bundle.pem -inkey /var/lib/technitium/tls/bundle.pem -out /var/lib/technitium/tls/.dns.pfx.tmp -passout pass:
-ExecStart=/usr/bin/mv -f /var/lib/technitium/tls/.dns.pfx.tmp /var/lib/technitium/tls/dns.pfx
-ExecStopPost=-/usr/bin/rm -f /var/lib/technitium/tls/.dns.pfx.tmp

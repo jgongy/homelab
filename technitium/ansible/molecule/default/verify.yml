@@ -36,6 +36,7 @@
           - "technitium-pod.service"
           - "technitium-mariadb.service"
           - "technitium-dns.service"
+          - "technitium-caddy.service"
       changed_when: false
 
     - name: Verify Podman healthchecks for Technitium containers
@@ -51,7 +52,61 @@
       loop:
         - "technitium-mariadb"
         - "technitium-dns"
+        - "technitium-caddy"
       changed_when: false
+
+    - name: Probe Technitium Caddy HTTPS endpoint for X25519MLKEM768 key exchange
+      ansible.builtin.command:
+        argv:
+          - "openssl"
+          - "s_client"
+          - "-connect"
+          - "127.0.0.1:{{ technitium_tls_port }}"
+          - "-servername"
+          - "{{ technitium_domain }}"
+        stdin: ""
+      register: caddy_pqc_probe
+      changed_when: false
+
+    - name: Probe Technitium Caddy HTTPS endpoint with classical X25519 only
+      ansible.builtin.command:
+        argv:
+          - "openssl"
+          - "s_client"
+          - "-connect"
+          - "127.0.0.1:{{ technitium_tls_port }}"
+          - "-servername"
+          - "{{ technitium_domain }}"
+          - "-groups"
+          - "X25519"
+        stdin: ""
+      register: caddy_classical_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Verify HTTP response through Technitium Caddy PQC proxy
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:{{ technitium_tls_port }}/"
+        method: GET
+        validate_certs: false
+        status_code: 200
+
+    - name: Inspect listening TCP sockets on Technitium host
+      ansible.builtin.command:
+        argv:
+          - "ss"
+          - "-tln"
+      register: technitium_ss_out
+      changed_when: false
+
+    - name: Assert Caddy PQC enforcement and loopback-only port 5380 binding
+      ansible.builtin.assert:
+        that:
+          - "'TLSv1.3' in caddy_pqc_probe.stdout"
+          - "'Negotiated TLS1.3 group: X25519MLKEM768' in caddy_pqc_probe.stdout"
+          - "caddy_classical_probe.rc != 0"
+          - "technitium_ss_out.stdout is search('127\\.0\\.0\\.1:5380\\s')"
+          - "technitium_ss_out.stdout is not search('(0\\.0\\.0\\.0|\\*|\\[::\\]):5380\\s')"
 
     - name: Confirm factory default admin password is rejected after rotation
       ansible.builtin.uri:

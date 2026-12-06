@@ -23,7 +23,7 @@ PublishPort=[{{ technitium_anycast_ipv6 }}]:53:53/tcp
 PublishPort=53:53/udp
 PublishPort=53:53/tcp
 {% endif %}
-PublishPort=5380:5380/tcp
+PublishPort=127.0.0.1:5380:5380/tcp
 PublishPort={{ technitium_tls_port }}:{{ technitium_tls_port }}/tcp
 
 [Install]
