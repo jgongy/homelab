@@ -178,7 +178,7 @@
       register: openbao_hcl_raw
       no_log: true
 
-    - name: Assert openbao.hcl configures dual-listener mTLS and flattened TLS paths
+    - name: Assert openbao.hcl configures dual-listener mTLS, strict PQC TLS 1.3, and flattened TLS paths
       vars:
         expected_cert_domain: "{{ operator_fqdn if 'operators' in group_names else openbao_domain }}"
         expected_cert_path: "/homelab/openbao/tls/{{ expected_cert_domain }}/fullchain.pem"
@@ -188,11 +188,15 @@
           - "'tls_auto_reload' in hcl_text"
           - "'tls_disable_client_certs = true' in hcl_text"
           - "expected_cert_path in hcl_text"
+          - "'\"tls13\"' in hcl_text and 'tls_min_version' in hcl_text"
+          - "'[\"X25519MLKEM768\", \"SecP384r1MLKEM1024\"]' in hcl_text"
           - >-
             ('nodes' not in group_names) or (
               '[::]:8202' in hcl_text
               and 'tls_require_and_verify_client_cert = true' in hcl_text
               and '/etc/openbao/internal-ca-chain.pem' in hcl_text
+              and (hcl_text | regex_findall('tls_min_version') | length) == 2
+              and (hcl_text | regex_findall('tls_key_exchange_preferences') | length) == 2
             )
 
     - name: Verify strict :8202 mTLS listener rejects handshake without client certificate
@@ -207,6 +211,50 @@
       register: mtls_no_cert_resp
       failed_when: mtls_no_cert_resp.rc == 0
       changed_when: false
+
+    - name: Probe OpenBao :8200 TLS handshake for hybrid PQC key exchange
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - "{{ node_fqdn }}:8200"
+          - -servername
+          - "{{ node_fqdn }}"
+          - -CAfile
+          - /etc/ssl/certs/ca-certificates.crt
+          - -verify_return_error
+        stdin: ""
+      register: openbao_pqc_probe
+      changed_when: false
+
+    - name: Assert OpenBao :8200 negotiates X25519MLKEM768 with verified certificate
+      ansible.builtin.assert:
+        that:
+          - "'Negotiated TLS1.3 group: X25519MLKEM768' in openbao_pqc_probe.stdout"
+          - "'Verify return code: 0 (ok)' in openbao_pqc_probe.stdout"
+
+    - name: Probe OpenBao :8200 with classical X25519 key exchange only
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - "{{ node_fqdn }}:8200"
+          - -servername
+          - "{{ node_fqdn }}"
+          - -groups
+          - X25519
+        stdin: ""
+      register: openbao_classical_probe
+      failed_when: false
+      changed_when: false
+
+    - name: Assert OpenBao :8200 rejects classical X25519-only handshake
+      ansible.builtin.assert:
+        that:
+          - "openbao_classical_probe.rc != 0"
+          - "'Cipher is (NONE)' in openbao_classical_probe.stdout"
 
 - name: Verify Raft quorum, PKI CA, CRL rotation, audit logs, and secret hygiene
   hosts: node-00
