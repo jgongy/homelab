@@ -15,18 +15,22 @@ spec:
   egressGateway:
     nodeSelector:
       matchLabels:
+        role.homelab/pool: platform
         topology.kubernetes.io/zone: hp-prodesk-600-1
     egressIP: "fd0d:5283:9200:c101::11"
   egressGateways:
     - nodeSelector:
         matchLabels:
+          role.homelab/pool: platform
           topology.kubernetes.io/zone: hp-prodesk-600-1
       egressIP: "fd0d:5283:9200:c101::11"
     - nodeSelector:
         matchLabels:
+          role.homelab/pool: platform
           topology.kubernetes.io/zone: hp-prodesk-600-2
       egressIP: "fd0d:5283:9200:c101::12"
     - nodeSelector:
         matchLabels:
+          role.homelab/pool: platform
           topology.kubernetes.io/zone: hp-prodesk-600-3
       egressIP: "fd0d:5283:9200:c101::13"
