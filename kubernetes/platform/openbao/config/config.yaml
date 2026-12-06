@@ -195,6 +195,7 @@ spec:
     path "sys/auth" { capabilities = ["read"] }
     path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
     path "auth/kubernetes/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "auth/kube-*/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "auth/userpass/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "auth/approle/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }
@@ -509,4 +510,42 @@ spec:
       - harbor
   policies:
     - external-secrets-harbor-oidc
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-forgejo-oidc
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "identity/oidc/client/forgejo" {
+      capabilities = ["read"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-forgejo-oidc
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-forgejo-oidc
+  targetNamespaces:
+    targetNamespaces:
+      - forgejo
+  policies:
+    - external-secrets-forgejo-oidc
   tokenTTL: 300

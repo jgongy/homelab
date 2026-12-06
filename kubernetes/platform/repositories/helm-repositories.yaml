@@ -110,3 +110,13 @@ metadata:
 spec:
   interval: 1h
   url: https://kubernetes-sigs.github.io/cluster-api-operator
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: forgejo
+  namespace: flux-system
+spec:
+  interval: 1h
+  type: oci
+  url: oci://code.forgejo.org/forgejo-helm

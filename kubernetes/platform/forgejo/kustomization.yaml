@@ -1,0 +1,35 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secrets.yaml
+  - helmrelease.yaml
+  - httproute.yaml
+  - bootstrap-job.yaml
+  - networkpolicy.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: forgejo-values
+    namespace: flux-system
+    files:
+      - values.yaml
+  - name: forgejo-bootstrap-script
+    namespace: forgejo
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - configure-forgejo.py
+  - name: forgejo-bootstrap-config
+    namespace: forgejo
+    literals:
+      - FORGEJO_API_BASE=http://forgejo-http.forgejo.svc.cluster.local:3000
+      - ADMIN_USERNAME_PATH=/run/secrets/forgejo-admin/username
+      - ADMIN_PASSWORD_PATH=/run/secrets/forgejo-admin/password
+      - ORG_NAME=homelab
+      - REPO_NAME=homelab
+      - CLONE_ADDR=https://github.com/jgongy/homelab.git
+      - MIRROR_INTERVAL=2m
+      - READY_ATTEMPTS=60
+      - READY_INTERVAL_SECONDS=5

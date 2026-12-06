@@ -15,6 +15,7 @@ resources:
   - platform-gateway.yaml
   - platform-harbor-db.yaml
   - platform-harbor.yaml
+  - platform-forgejo.yaml
   - platform-dns.yaml
   - platform-multus.yaml
   - platform-kamaji.yaml

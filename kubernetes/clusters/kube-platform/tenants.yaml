@@ -9,6 +9,7 @@ spec:
     - name: platform-vpc-gateway
     - name: platform-kamaji
     - name: platform-cluster-api-providers
+    - name: platform-external-secrets-config
     - name: platform-openbao-config
   interval: 10m
   retryInterval: 1m

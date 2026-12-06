@@ -291,6 +291,44 @@ spec:
     passwordPolicyName: alphanumeric-32
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: forgejo-admin-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/forgejo
+  name: admin
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: forgejo-db-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/forgejo
+  name: db
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
 kind: UserpassAuthEngineUser
 metadata:
   name: admin
@@ -468,6 +506,27 @@ spec:
   key: ${cluster_name}
   redirectURIs:
     - https://harbor.${cluster_domain}/c/oidc/callback
+  assignments:
+    - allow_all
+  clientType: confidential
+  idTokenTTL: 30m
+  accessTokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCClient
+metadata:
+  name: forgejo
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: forgejo
+  key: ${cluster_name}
+  redirectURIs:
+    - https://git.${cluster_domain}/user/oauth2/OpenBao/callback
   assignments:
     - allow_all
   clientType: confidential

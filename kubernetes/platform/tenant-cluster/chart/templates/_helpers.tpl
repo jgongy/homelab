@@ -87,6 +87,77 @@ volumes:
     emptyDir: {}
 {{- end -}}
 
+{{- define "tenant-cluster.openbaoAuthSyncPodSpec" -}}
+serviceAccountName: openbao-tenant-auth-sync
+restartPolicy: OnFailure
+nodeSelector:
+  role.homelab/pool: platform
+securityContext:
+{{ include "tenant-cluster.podSecurityContext" . | indent 2 }}
+containers:
+  - name: sync
+    image: {{ .Values.talos.syncImage }}
+    imagePullPolicy: IfNotPresent
+    command:
+      - python3
+      - -B
+      - /opt/scripts/openbao-auth-sync.py
+    env:
+      - name: OPENBAO_ADDR
+        value: "https://openbao.openbao.svc.cluster.local:8200"
+      - name: OPENBAO_ROLE
+        value: "openbao-tenant-auth-sync-{{ .Values.clusterName }}"
+      - name: AUTH_MOUNT
+        value: {{ .Values.clusterName | quote }}
+      - name: BOUND_ISSUER
+        value: "https://kubernetes.default.svc.cluster.local"
+      - name: SA_PUB_PATH
+        value: "/tenant-sa/sa.pub"
+      - name: OPENBAO_CA_PATH
+        value: "/openbao/tls/ca.crt"
+      - name: KUBE_SA_TOKEN_PATH
+        value: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+      - name: READY_ATTEMPTS
+        value: "60"
+      - name: READY_INTERVAL_SECONDS
+        value: "5"
+    securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 6 }}
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: script
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: tenant-sa-pub
+        mountPath: /tenant-sa
+        readOnly: true
+      - name: openbao-ca
+        mountPath: /openbao/tls
+        readOnly: true
+volumes:
+  - name: script
+    configMap:
+      name: {{ .Values.clusterName }}-openbao-auth-sync
+      defaultMode: 0555
+  - name: tenant-sa-pub
+    secret:
+      secretName: {{ .Values.clusterName }}-sa-certificate
+      items:
+        - key: sa.pub
+          path: sa.pub
+  - name: openbao-ca
+    secret:
+      secretName: openbao-tls-ca
+      items:
+        - key: ca.crt
+          path: ca.crt
+{{- end -}}
+
 {{- define "tenant-cluster.proxmoxEgressRules" -}}
 - toEndpoints:
     - matchLabels:

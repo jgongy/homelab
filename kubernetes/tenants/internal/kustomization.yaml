@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - vpc-gateway.yaml
   - namespace.yaml
+  - openbao-ca.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

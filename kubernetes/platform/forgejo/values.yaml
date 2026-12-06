@@ -1,0 +1,139 @@
+replicaCount: 1
+
+strategy:
+  type: Recreate
+
+test:
+  enabled: false
+
+nodeSelector:
+  role.homelab/pool: platform
+
+image:
+  rootless: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+deployment:
+  labels:
+    network.homelab/l7-dns: "true"
+  env:
+    - name: PGSSLROOTCERT
+      value: /pg-ssl/ca.crt
+
+extraVolumes:
+  - name: forgejo-db-ca
+    secret:
+      secretName: forgejo-db-ca
+
+extraInitVolumeMounts:
+  - name: forgejo-db-ca
+    mountPath: /pg-ssl
+    readOnly: true
+
+extraContainerVolumeMounts:
+  - name: forgejo-db-ca
+    mountPath: /pg-ssl
+    readOnly: true
+
+persistence:
+  enabled: true
+  create: true
+  mount: true
+  claimName: forgejo-data
+  size: 10Gi
+  storageClass: proxmox-zfs
+
+service:
+  http:
+    type: ClusterIP
+    port: 3000
+    ipFamilyPolicy: PreferDualStack
+  ssh:
+    type: ClusterIP
+    port: 22
+
+initContainers:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 768Mi
+
+gitea:
+  admin:
+    existingSecret: forgejo-admin
+    username: forgejo_admin
+    email: forgejo@platform.kube.internal.jackie.gg
+    passwordMode: keepUpdated
+  additionalConfigSources:
+    - secret:
+        secretName: forgejo-db-config
+  oauth:
+    - name: OpenBao
+      provider: openidConnect
+      existingSecret: forgejo-oidc
+      autoDiscoverUrl: https://openbao.platform.kube.internal.jackie.gg/v1/identity/oidc/provider/kube-platform/.well-known/openid-configuration
+      scopes: "openid profile email groups"
+      groupClaimName: groups
+      adminGroup: cluster-admins
+  config:
+    server:
+      DOMAIN: git.platform.kube.internal.jackie.gg
+      ROOT_URL: https://git.platform.kube.internal.jackie.gg/
+      DISABLE_SSH: true
+      START_SSH_SERVER: false
+      LANDING_PAGE: login
+      OFFLINE_MODE: true
+    database:
+      DB_TYPE: postgres
+      HOST: forgejo-db-rw.forgejo.svc.cluster.local:5432
+      NAME: forgejo
+      USER: forgejo
+      SSL_MODE: verify-full
+    service:
+      DISABLE_REGISTRATION: true
+      ALLOW_ONLY_EXTERNAL_REGISTRATION: false
+      ENABLE_BASIC_AUTHENTICATION: true
+      REQUIRE_SIGNIN_VIEW: false
+    oauth2_client:
+      ENABLE_AUTO_REGISTRATION: true
+      USERNAME: email
+      UPDATE_AVATAR: false
+      ACCOUNT_LINKING: auto
+    mirror:
+      ENABLED: true
+      MIN_INTERVAL: 1m
+      DEFAULT_INTERVAL: 2m
+    migrations:
+      ALLOWED_DOMAINS: github.com,*.githubusercontent.com
+      ALLOW_LOCALNETWORKS: false
+    repository:
+      DISABLE_HTTP_GIT: false
+    packages:
+      ENABLED: false

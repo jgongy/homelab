@@ -84,6 +84,12 @@ spec:
             k8s:io.kubernetes.pod.namespace: harbor
             app: harbor
             component: core
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app.kubernetes.io/name: harbor-chart-mirror
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo
+            app.kubernetes.io/name: forgejo
   egress:
     - toEndpoints:
         - matchLabels:

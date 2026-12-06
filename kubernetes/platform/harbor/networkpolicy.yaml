@@ -19,6 +19,8 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: harbor-bootstrap
+        - matchLabels:
+            app.kubernetes.io/name: harbor-chart-mirror
       toPorts:
         - ports:
             - port: "8080"
@@ -373,4 +375,51 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: harbor-chart-mirror
+  namespace: harbor
+spec:
+  description: Allow harbor-chart-mirror to read Flux HelmChart status/artifact from source-controller and push OCI charts to Harbor.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: harbor-chart-mirror
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app: source-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app: harbor
+            component: nginx
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDR:
+        - 10.16.16.11/32
+        - fd0d:5283:9200:ca00::11/128
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP

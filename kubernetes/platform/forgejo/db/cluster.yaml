@@ -1,0 +1,36 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: forgejo-db
+  namespace: forgejo
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
+  bootstrap:
+    initdb:
+      database: forgejo
+      owner: forgejo
+      encoding: UTF8
+      secret:
+        name: forgejo-db-app
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: "64MB"
+  storage:
+    size: 2Gi
+    storageClass: proxmox-zfs
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+    nodeSelector:
+      role.homelab/pool: platform

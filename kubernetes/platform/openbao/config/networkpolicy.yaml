@@ -38,6 +38,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: external-secrets
             app.kubernetes.io/name: external-secrets
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tenant-internal
+            app.kubernetes.io/name: openbao-tenant-auth-sync
       toPorts:
         - ports:
             - port: "8200"

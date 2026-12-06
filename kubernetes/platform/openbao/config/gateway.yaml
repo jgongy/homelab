@@ -53,6 +53,9 @@ spec:
             value: /v1/auth/approle
         - path:
             type: PathPrefix
+            value: /v1/auth/kube-internal
+        - path:
+            type: PathPrefix
             value: /v1/auth/token
         - path:
             type: PathPrefix
@@ -60,6 +63,9 @@ spec:
         - path:
             type: PathPrefix
             value: /v1/pki-tenants
+        - path:
+            type: PathPrefix
+            value: /v1/apps/data/technitium/tsig-internal
         - path:
             type: PathPrefix
             value: /v1/sys/health

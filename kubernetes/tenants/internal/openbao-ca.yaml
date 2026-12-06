@@ -1,0 +1,74 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-tenant-internal-pusher
+  namespace: external-secrets
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: external-secrets-tenant-internal-pusher
+  namespace: tenant-internal
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["selfsubjectrulesreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: external-secrets-tenant-internal-pusher
+  namespace: tenant-internal
+subjects:
+  - kind: ServiceAccount
+    name: external-secrets-tenant-internal-pusher
+    namespace: external-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: external-secrets-tenant-internal-pusher
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: tenant-internal-namespace-push
+  namespace: external-secrets
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: tenant-internal
+      server:
+        url: https://kubernetes.default.svc
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: external-secrets-tenant-internal-pusher
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-openbao-ca-to-tenant-internal
+  namespace: external-secrets
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: tenant-internal-namespace-push
+      kind: SecretStore
+  selector:
+    secret:
+      name: openbao-server-tls
+  data:
+    - match:
+        secretKey: ca.crt
+        remoteRef:
+          remoteKey: openbao-tls-ca
+          property: ca.crt

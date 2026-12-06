@@ -87,6 +87,9 @@ spec:
             app: helm-controller
         - matchLabels:
             app.kubernetes.io/name: flux-operator
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app.kubernetes.io/name: harbor-chart-mirror
       toPorts:
         - ports:
             - port: "9090"
@@ -130,6 +133,7 @@ spec:
         - matchName: kubernetes-sigs.github.io
         - matchName: cloudnative-pg.github.io
         - matchName: clastix.github.io
+        - matchName: code.forgejo.org
       toPorts:
         - ports:
             - port: "443"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bootstrap Technitium DNS TSIG key and Primary zone ACLs idempotently."""
+"""Bootstrap Technitium DNS TSIG keys, parent zone, and delegated tenant zone idempotently."""
 
 from __future__ import annotations
 
@@ -19,6 +19,9 @@ class Config:
 
     api_base: str
     zone: str
+    dns_ipv4: str
+    dns_ipv6: str
+    nameserver_fqdn: str
     query_access: str
     recursion: str
     allowed_record_types: str
@@ -27,10 +30,15 @@ class Config:
     tsig_secret: str
     internal_tsig_key_name: str
     internal_tsig_secret: str
-    internal_tsig_zone: str
+    internal_zone: str
+    internal_api_fqdn: str
+    internal_api_ipv4: str
+    internal_api_ipv6: str
     admin_password: str
     update_network_acl: str
     zone_transfer_network_acl: str
+    internal_update_network_acl: str
+    internal_zone_transfer_network_acl: str
     notify_name_servers: str
     ready_attempts: int
     ready_interval_seconds: int
@@ -54,9 +62,14 @@ def read_secret(path: str) -> str:
 
 def load_config() -> Config:
     """Load runtime configuration from ConfigMap env vars and Secret files."""
+    zone = require_env("CLUSTER_DOMAIN")
+    internal_zone = require_env("INTERNAL_TSIG_ZONE")
     return Config(
         api_base=require_env("TECHNITIUM_API_BASE").rstrip("/"),
-        zone=require_env("CLUSTER_DOMAIN"),
+        zone=zone,
+        dns_ipv4=require_env("DNS_IPV4"),
+        dns_ipv6=require_env("DNS_IPV6"),
+        nameserver_fqdn=f"ns1.{zone}",
         query_access=require_env("QUERY_ACCESS"),
         recursion=require_env("RECURSION"),
         allowed_record_types=require_env("ALLOWED_RECORD_TYPES"),
@@ -65,10 +78,15 @@ def load_config() -> Config:
         tsig_secret=read_secret(require_env("TSIG_SECRET_PATH")),
         internal_tsig_key_name=require_env("INTERNAL_TSIG_KEY_NAME"),
         internal_tsig_secret=read_secret(require_env("INTERNAL_TSIG_SECRET_PATH")),
-        internal_tsig_zone=require_env("INTERNAL_TSIG_ZONE"),
+        internal_zone=internal_zone,
+        internal_api_fqdn=f"api.{internal_zone}",
+        internal_api_ipv4=require_env("INTERNAL_API_IPV4"),
+        internal_api_ipv6=require_env("INTERNAL_API_IPV6"),
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
         update_network_acl=require_env("UPDATE_NETWORK_ACL"),
         zone_transfer_network_acl=require_env("ZONE_TRANSFER_NETWORK_ACL"),
+        internal_update_network_acl=require_env("INTERNAL_UPDATE_NETWORK_ACL"),
+        internal_zone_transfer_network_acl=require_env("INTERNAL_ZONE_TRANSFER_NETWORK_ACL"),
         notify_name_servers=require_env("NOTIFY_NAME_SERVERS"),
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
@@ -257,64 +275,130 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
     )
 
 
-def ensure_primary_zone(cfg: Config, token: str) -> None:
-    """Create the cluster Primary zone if missing."""
+def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
+    """Create a Primary zone if missing."""
     list_resp = require_ok(
-        api_request(cfg.api_base, "GET", "/api/zones/list", params={"token": token}),
+        api_request(api_base, "GET", "/api/zones/list", params={"token": token}),
         "zones/list",
     )
     zones = {z.get("name", "").lower(): z for z in (list_resp.get("response") or {}).get("zones") or []}
-    if cfg.zone.lower() in zones:
-        print(f"Primary zone {cfg.zone} already exists")
+    if zone_name.lower() in zones:
+        print(f"Primary zone {zone_name} already exists")
         return
 
     require_ok(
         api_request(
-            cfg.api_base,
+            api_base,
             "POST",
             "/api/zones/create",
-            form={"token": token, "zone": cfg.zone, "type": "Primary"},
+            form={"token": token, "zone": zone_name, "type": "Primary"},
         ),
-        f"zones/create ({cfg.zone})",
+        f"zones/create ({zone_name})",
     )
-    print(f"Created Primary zone {cfg.zone}")
+    print(f"Created Primary zone {zone_name}")
 
 
-def ensure_zone_options(cfg: Config, token: str) -> None:
-    """Configure query, RFC 2136 TSIG updates, AXFR ACLs, and NOTIFY on the zone."""
+def configure_zone_options(
+    cfg: Config,
+    token: str,
+    *,
+    zone_name: str,
+    tsig_key_name: str,
+    update_acl: str,
+    zone_transfer_acl: str,
+    notify_servers: str | None,
+) -> None:
+    """Configure query, RFC 2136 TSIG updates, AXFR ACLs, and optional NOTIFY on a Primary zone."""
     policies = "|".join(
         [
-            f"{cfg.tsig_key_name}|{cfg.zone}|{cfg.allowed_record_types}",
-            f"{cfg.tsig_key_name}|*.{cfg.zone}|{cfg.allowed_record_types}",
-            f"{cfg.internal_tsig_key_name}|{cfg.internal_tsig_zone}|{cfg.allowed_record_types}",
-            f"{cfg.internal_tsig_key_name}|*.{cfg.internal_tsig_zone}|{cfg.allowed_record_types}",
+            f"{tsig_key_name}|{zone_name}|{cfg.allowed_record_types}",
+            f"{tsig_key_name}|*.{zone_name}|{cfg.allowed_record_types}",
         ]
     )
+    form = {
+        "token": token,
+        "zone": zone_name,
+        "disabled": "false",
+        "queryAccess": cfg.query_access,
+        "update": "UseSpecifiedNetworkACL",
+        "updateNetworkACL": update_acl,
+        "updateSecurityPolicies": policies,
+        "zoneTransfer": "UseSpecifiedNetworkACL",
+        "zoneTransferNetworkACL": zone_transfer_acl,
+        # Leave AXFR TSIG key names unset so secondary/delegated readers pull via NAC
+        # while dynamic updates strictly require TSIG via updateSecurityPolicies.
+        "zoneTransferTsigKeyNames": "false",
+        "notify": "SpecifiedNameServers" if notify_servers else "None",
+    }
+    if notify_servers:
+        form["notifyNameServers"] = notify_servers
+
     require_ok(
         api_request(
             cfg.api_base,
             "POST",
             "/api/zones/options/set",
-            form={
-                "token": token,
-                "zone": cfg.zone,
-                "disabled": "false",
-                "queryAccess": cfg.query_access,
-                "update": "UseSpecifiedNetworkACL",
-                "updateNetworkACL": cfg.update_network_acl,
-                "updateSecurityPolicies": policies,
-                "zoneTransfer": "UseSpecifiedNetworkACL",
-                "zoneTransferNetworkACL": cfg.zone_transfer_network_acl,
-                # Leave AXFR TSIG key names unset so secondary DNS servers pull via NAC
-                # while dynamic updates strictly require TSIG via updateSecurityPolicies.
-                "zoneTransferTsigKeyNames": "false",
-                "notify": "SpecifiedNameServers",
-                "notifyNameServers": cfg.notify_name_servers,
-            },
+            form=form,
         ),
-        f"zones/options/set ({cfg.zone})",
+        f"zones/options/set ({zone_name})",
     )
-    print(f"Reconciled zone options for {cfg.zone}")
+    print(f"Reconciled zone options for {zone_name}")
+
+
+def ensure_record(
+    cfg: Config,
+    token: str,
+    *,
+    zone: str,
+    domain: str,
+    record_type: str,
+    ttl: int,
+    rdata_field: str,
+    rdata_value: str,
+) -> None:
+    """Idempotently ensure a single authoritative DNS record exists with the exact desired value."""
+    get_resp = require_ok(
+        api_request(
+            cfg.api_base,
+            "GET",
+            "/api/zones/records/get",
+            params={"token": token, "zone": zone, "domain": domain},
+        ),
+        f"zones/records/get ({zone} {domain})",
+    )
+    records = ((get_resp.get("response") or {}).get("records")) or []
+    matching = [
+        r
+        for r in records
+        if str(r.get("type", "")).upper() == record_type.upper()
+        and str(r.get("name", "")).rstrip(".").lower() == domain.rstrip(".").lower()
+    ]
+    if len(matching) == 1:
+        r = matching[0]
+        cur_val = str((r.get("rData") or {}).get(rdata_field, "")).rstrip(".")
+        if cur_val.lower() == rdata_value.rstrip(".").lower() and int(r.get("ttl") or 0) == ttl:
+            return
+
+    form = {
+        "token": token,
+        "zone": zone,
+        "domain": domain,
+        "type": record_type,
+        "ttl": str(ttl),
+        "overwrite": "true",
+    }
+    if record_type.upper() in ("A", "AAAA"):
+        form["ipAddress"] = rdata_value
+    elif record_type.upper() == "NS":
+        form["nameServer"] = rdata_value
+    else:
+        raise RuntimeError(f"Unsupported record_type: {record_type}")
+
+    require_ok(
+        api_request(cfg.api_base, "POST", "/api/zones/records/add", form=form),
+        f"zones/records/add ({zone} {domain} {record_type})",
+    )
+    print(f"Reconciled {record_type} record {domain} -> {rdata_value} in zone {zone}")
 
 
 def main() -> int:
@@ -324,8 +408,88 @@ def main() -> int:
     token = login_or_rotate_default(cfg)
     try:
         ensure_server_settings(cfg, token)
-        ensure_primary_zone(cfg, token)
-        ensure_zone_options(cfg, token)
+
+        ensure_primary_zone(token, cfg.api_base, cfg.zone)
+        configure_zone_options(
+            cfg,
+            token,
+            zone_name=cfg.zone,
+            tsig_key_name=cfg.tsig_key_name,
+            update_acl=cfg.update_network_acl,
+            zone_transfer_acl=cfg.zone_transfer_network_acl,
+            notify_servers=cfg.notify_name_servers,
+        )
+        ensure_record(
+            cfg,
+            token,
+            zone=cfg.zone,
+            domain=cfg.nameserver_fqdn,
+            record_type="A",
+            ttl=3600,
+            rdata_field="ipAddress",
+            rdata_value=cfg.dns_ipv4,
+        )
+        ensure_record(
+            cfg,
+            token,
+            zone=cfg.zone,
+            domain=cfg.nameserver_fqdn,
+            record_type="AAAA",
+            ttl=3600,
+            rdata_field="ipAddress",
+            rdata_value=cfg.dns_ipv6,
+        )
+        ensure_record(
+            cfg,
+            token,
+            zone=cfg.zone,
+            domain=cfg.internal_zone,
+            record_type="NS",
+            ttl=3600,
+            rdata_field="nameServer",
+            rdata_value=cfg.nameserver_fqdn,
+        )
+
+        ensure_primary_zone(token, cfg.api_base, cfg.internal_zone)
+        configure_zone_options(
+            cfg,
+            token,
+            zone_name=cfg.internal_zone,
+            tsig_key_name=cfg.internal_tsig_key_name,
+            update_acl=cfg.internal_update_network_acl,
+            zone_transfer_acl=cfg.internal_zone_transfer_network_acl,
+            notify_servers=None,
+        )
+        ensure_record(
+            cfg,
+            token,
+            zone=cfg.internal_zone,
+            domain=cfg.internal_zone,
+            record_type="NS",
+            ttl=3600,
+            rdata_field="nameServer",
+            rdata_value=cfg.nameserver_fqdn,
+        )
+        ensure_record(
+            cfg,
+            token,
+            zone=cfg.internal_zone,
+            domain=cfg.internal_api_fqdn,
+            record_type="A",
+            ttl=300,
+            rdata_field="ipAddress",
+            rdata_value=cfg.internal_api_ipv4,
+        )
+        ensure_record(
+            cfg,
+            token,
+            zone=cfg.internal_zone,
+            domain=cfg.internal_api_fqdn,
+            record_type="AAAA",
+            ttl=300,
+            rdata_field="ipAddress",
+            rdata_value=cfg.internal_api_ipv6,
+        )
     finally:
         try:
             api_request(cfg.api_base, "GET", "/api/user/logout", params={"token": token})
