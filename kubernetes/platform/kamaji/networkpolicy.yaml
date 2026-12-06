@@ -131,14 +131,9 @@ spec:
   ingress:
     - fromEntities:
         - host
-        - remote-node
       toPorts:
         - ports:
             - port: "6443"
-              protocol: TCP
-            - port: "8132"
-              protocol: TCP
-            - port: "50001"
               protocol: TCP
     - fromEndpoints:
         - matchLabels:

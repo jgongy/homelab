@@ -20,7 +20,11 @@ resource "proxmox_virtual_environment_vm" "opnsense" {
   }
 
   cpu {
-    cores   = 1
+    # FreeBSD 14 vtnet caps active RX queues at mp_ncpus and stamps m_pkthdr.flowid
+    # from the RX queue index (rxq->vtnrx_id); FreeBSD multipath selects nhops[flowid % n].
+    # Keep cores >= 2 and LAN queues >= 2 (matching net.route.multipath=1 / BGP maximumpaths)
+    # so 2-node ECMP BGP routes (e.g., Anycast/Kamaji) distribute across both nexthops.
+    cores   = 2
     sockets = 1
     type    = "x86-64-v2-AES"
     numa    = false
@@ -54,6 +58,8 @@ resource "proxmox_virtual_environment_vm" "opnsense" {
     firewall    = true
     mac_address = "BC:24:11:78:20:5A"
     model       = "virtio"
+    # Match cpu.cores = 2 so FreeBSD vtnet0 binds 2 RX queues for BGP ECMP hashing.
+    queues = 2
   }
 
   # WAN

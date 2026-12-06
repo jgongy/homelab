@@ -8,7 +8,7 @@ metadata:
     lbipam.cilium.io/ips: "${dns_ipv4},${dns_ipv6}"
 spec:
   type: LoadBalancer
-  externalTrafficPolicy: Local
+  externalTrafficPolicy: Cluster
   ipFamilyPolicy: RequireDualStack
   ipFamilies:
     - IPv4

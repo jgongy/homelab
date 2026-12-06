@@ -1,3 +1,7 @@
+# FreeBSD BGP ECMP across multi-node Anycast/LoadBalancer peers depends on
+# opnsense/opentofu/vm/vm.tf having cpu.cores >= 2 and LAN network_device.queues >= 2
+# (alongside net.route.multipath=1 and maximumpaths=4 in opnsense/ansible/opnsense/vars.yaml),
+# because FreeBSD vtnet caps active RX queues at mp_ncpus and sets flowid = rxq->vtnrx_id.
 locals {
   kube_platform_bgp_asn = 64865
 
