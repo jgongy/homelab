@@ -28,10 +28,11 @@ module "debian" {
         floating  = 1024
       }
 
-      ip_address   = "10.0.14.24"
-      ip_mask      = 24
-      ipv6_address = "fd0d:5283:9200:a000::24"
-      ipv6_mask    = 64
+      ip_address          = "10.0.14.24"
+      ip_mask             = 24
+      ipv6_address        = "fd0d:5283:9200:a000::24"
+      ipv6_mask           = 64
+      install_guest_agent = true
 
       display = {
         device = "socket"

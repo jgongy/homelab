@@ -82,6 +82,16 @@ class Handler(BaseHTTPRequestHandler):
             if cert.get("action") != "import" or not cert.get("crt_payload") or not cert.get("prv_payload"):
                 self.send_json(400, {"result": "failed"})
                 return
+            if cert["crt_payload"].count("BEGIN CERTIFICATE") != 1:
+                self.send_json(
+                    500,
+                    {
+                        "errorMessage": "Only a single certificate is allowed",
+                        "errorTitle": "Certificate error",
+                        "errorLevel": "error",
+                    },
+                )
+                return
             with open(STAGED_CERT, "w", encoding="utf-8") as fh:
                 fh.write(cert["crt_payload"])
             with open(STAGED_KEY, "w", encoding="utf-8") as fh:

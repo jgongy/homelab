@@ -28,10 +28,11 @@ module "debian" {
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.10"
-      ip_mask      = 24
-      ipv6_address = "fd0d:5283:9200:a000::10"
-      ipv6_mask    = 64
+      ip_address          = "10.0.14.10"
+      ip_mask             = 24
+      ipv6_address        = "fd0d:5283:9200:a000::10"
+      ipv6_mask           = 64
+      install_guest_agent = true
 
       display = {
         device = "socket"
@@ -57,10 +58,11 @@ module "debian" {
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.11"
-      ip_mask      = 24
-      ipv6_address = "fd0d:5283:9200:a000::11"
-      ipv6_mask    = 64
+      ip_address          = "10.0.14.11"
+      ip_mask             = 24
+      ipv6_address        = "fd0d:5283:9200:a000::11"
+      ipv6_mask           = 64
+      install_guest_agent = true
 
       display = {
         device = "socket"
@@ -86,10 +88,11 @@ module "debian" {
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.12"
-      ip_mask      = 24
-      ipv6_address = "fd0d:5283:9200:a000::12"
-      ipv6_mask    = 64
+      ip_address          = "10.0.14.12"
+      ip_mask             = 24
+      ipv6_address        = "fd0d:5283:9200:a000::12"
+      ipv6_mask           = 64
+      install_guest_agent = true
 
       display = {
         device = "socket"
@@ -115,10 +118,11 @@ module "debian" {
         floating  = 2048
       }
 
-      ip_address   = "10.0.14.17"
-      ip_mask      = 24
-      ipv6_address = "fd0d:5283:9200:a000::17"
-      ipv6_mask    = 64
+      ip_address          = "10.0.14.17"
+      ip_mask             = 24
+      ipv6_address        = "fd0d:5283:9200:a000::17"
+      ipv6_mask           = 64
+      install_guest_agent = true
 
       display = {
         device = "socket"

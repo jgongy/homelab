@@ -245,6 +245,7 @@
         body:
           data:
             files:
+              cert.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/' ~ item.dir ~ '/v2-fullchain.pem') }}"
               fullchain.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/' ~ item.dir ~ '/v2-fullchain.pem') }}"
               privkey.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/' ~ item.dir ~ '/v2-privkey.pem') }}"
         status_code: 200

@@ -36,7 +36,7 @@
               "descr": "{{ cert_sync_opnsense_cert_descr }}",
               "cert_type": "server_cert",
               "private_key_location": "firewall",
-              "crt_payload": {{ '{{' }} index .Data.data.files "fullchain.pem" | toUnescapedJSON {{ '}}' }},
+              "crt_payload": {{ '{{' }} index .Data.data.files "cert.pem" | toUnescapedJSON {{ '}}' }},
               "prv_payload": {{ '{{' }} index .Data.data.files "privkey.pem" | toUnescapedJSON {{ '}}' }},
               "csr_payload": ""
               }
