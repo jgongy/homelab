@@ -1,6 +1,6 @@
 [Unit]
-Description=CertMate ACME Certificate Manager (rootless Podman)
-After=certmate-pod.service certmate-bao-proxy.service
+Description=CertMate ACME Certificate Manager (rootless Podman).
+After=certmate-pod.service{{ ' certmate-bao-proxy.service' if certmate_openbao_enabled | default(true) | bool else '' }}
 
 [Container]
 ContainerName=certmate

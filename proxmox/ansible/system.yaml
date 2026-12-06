@@ -118,6 +118,7 @@
         group: "root"
         mode: "0644"
         content: |
+          KexAlgorithms mlkem768x25519-sha256
           PermitRootLogin no
           PasswordAuthentication no
           KbdInteractiveAuthentication no

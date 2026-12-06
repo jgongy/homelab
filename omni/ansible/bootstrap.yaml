@@ -17,6 +17,7 @@
         file: "../../ansible/vm/debian-bootstrap.yaml"
       tags:
         - vm_dns
+        - ssh_pqc
 
 - name: Configure Sidero Omni and Proxmox infrastructure provider
   ansible.builtin.import_playbook: omni/bootstrap.yaml

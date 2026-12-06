@@ -129,3 +129,57 @@
     - vm_dns_resolved_stub_stat.stat.exists | default(false)
   tags:
     - vm_dns
+
+- name: Check whether OpenSSH daemon binary is installed
+  become: true
+  ansible.builtin.stat:
+    path: /usr/sbin/sshd
+  register: vm_sshd_binary_stat
+  tags:
+    - ssh_pqc
+
+- name: Enforce strict post-quantum SSH key exchange when sshd is installed
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-homelab-pqc.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      KexAlgorithms mlkem768x25519-sha256
+    validate: "/usr/sbin/sshd -t -f %s"
+  register: vm_ssh_pqc_config
+  when: vm_sshd_binary_stat.stat.exists | default(false)
+  tags:
+    - ssh_pqc
+
+- name: Record whether OpenSSH daemon PQC configuration changed
+  ansible.builtin.set_fact:
+    vm_ssh_pqc_changed: "{{ vm_ssh_pqc_config.changed | default(false) | bool }}"
+  tags:
+    - ssh_pqc
+
+- name: Check whether OpenSSH daemon service is currently active
+  become: true
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - is-active
+      - ssh
+  register: vm_ssh_service_active
+  changed_when: false
+  failed_when: false
+  when: vm_ssh_pqc_changed | bool
+  tags:
+    - ssh_pqc
+
+- name: Reload OpenSSH daemon after updating PQC key exchange policy
+  become: true
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  when:
+    - vm_ssh_pqc_changed | bool
+    - (vm_ssh_service_active.rc | default(1)) == 0
+  tags:
+    - ssh_pqc

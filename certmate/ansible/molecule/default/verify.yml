@@ -209,6 +209,42 @@
         validate_certs: false
         status_code: 200
 
+    - name: Probe CertMate Caddy HTTPS endpoint for X25519MLKEM768 key exchange
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - 127.0.0.1:443
+          - -servername
+          - "{{ certmate_domain }}"
+        stdin: ""
+      register: caddy_pqc_probe
+      changed_when: false
+
+    - name: Probe CertMate Caddy HTTPS endpoint with classical X25519 only
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - 127.0.0.1:443
+          - -servername
+          - "{{ certmate_domain }}"
+          - -groups
+          - X25519
+        stdin: ""
+      register: caddy_classical_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Assert CertMate Caddy enforces TLSv1.3 with X25519MLKEM768
+      ansible.builtin.assert:
+        that:
+          - "'TLSv1.3' in caddy_pqc_probe.stdout"
+          - "'Negotiated TLS1.3 group: X25519MLKEM768' in caddy_pqc_probe.stdout"
+          - caddy_classical_probe.rc != 0
+
     - name: Verify Caddy HTTPS certificate on port 443 is signed by Molecule Test Root CA
       ansible.builtin.shell: |
         set -o pipefail

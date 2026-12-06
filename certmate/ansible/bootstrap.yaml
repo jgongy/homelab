@@ -17,6 +17,7 @@
         file: "../../ansible/vm/debian-bootstrap.yaml"
       tags:
         - vm_dns
+        - ssh_pqc
 
 - name: Install and configure CertMate
   ansible.builtin.import_playbook: certmate/bootstrap.yaml

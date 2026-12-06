@@ -65,6 +65,7 @@
 
         - name: Migrate certificates and configure OpenBao KV v2 storage backend
           ansible.builtin.import_tasks: tasks/storage-openbao.yaml
+          when: certmate_openbao_enabled | bool
 
         - name: Configure CertMate deploy hooks and deploy local Caddy certificate
           ansible.builtin.import_tasks: tasks/deploy-hooks.yaml
