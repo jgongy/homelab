@@ -78,6 +78,11 @@ spec:
         protocol: TCP
   deployment:
     runtimeClassName: gvisor
+    podAdditionalMetadata:
+      annotations:
+        dev.gvisor.spec.mount.konnectivity-uds.share: "pod"
+        dev.gvisor.spec.mount.konnectivity-uds.type: "tmpfs"
+        dev.gvisor.spec.mount.konnectivity-uds.options: "rw,rprivate"
     nodeSelector:
 {{- toYaml .Values.controlPlane.nodeSelector | nindent 6 }}
     tolerations:

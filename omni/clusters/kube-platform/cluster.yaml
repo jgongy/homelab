@@ -234,6 +234,19 @@ patches:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
+  - name: hosted-control-plane-00-gvisor-annotations
+    inline:
+      apiVersion: v1alpha1
+      kind: CRICustomizationConfig
+      name: 99-gvisor-annotations
+      content: |
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+          runtime_type = "io.containerd.runsc.v1"
+          pod_annotations = ["dev.gvisor.*"]
+
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
+          TypeUrl = "io.containerd.runsc.v1.options"
+          ConfigPath = "/etc/cri/conf.d/runsc.toml"
   - name: hosted-control-plane-00-network
     inline:
       machine:
@@ -279,6 +292,19 @@ patches:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
+  - name: hosted-control-plane-01-gvisor-annotations
+    inline:
+      apiVersion: v1alpha1
+      kind: CRICustomizationConfig
+      name: 99-gvisor-annotations
+      content: |
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+          runtime_type = "io.containerd.runsc.v1"
+          pod_annotations = ["dev.gvisor.*"]
+
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
+          TypeUrl = "io.containerd.runsc.v1.options"
+          ConfigPath = "/etc/cri/conf.d/runsc.toml"
   - name: hosted-control-plane-01-network
     inline:
       machine:
