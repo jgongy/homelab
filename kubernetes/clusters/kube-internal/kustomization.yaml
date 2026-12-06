@@ -6,6 +6,7 @@ resources:
   - platform-gateway-api-crds.yaml
   - platform-flux.yaml
   - platform-cilium.yaml
+  - platform-kubelet-csr-approver.yaml
   - platform-proxmox-csi-node.yaml
   - platform-external-secrets.yaml
   - platform-cert-manager.yaml

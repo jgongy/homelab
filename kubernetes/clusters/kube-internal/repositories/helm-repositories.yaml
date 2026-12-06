@@ -48,3 +48,13 @@ spec:
   type: oci
   interval: 1h
   url: oci://harbor.platform.kube.internal.jackie.gg/proxy-registry-k8s/external-dns/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: postfinance
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 1h
+  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/postfinance/charts

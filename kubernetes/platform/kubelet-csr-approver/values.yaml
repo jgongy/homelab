@@ -1,0 +1,10 @@
+replicas: 2
+leaderElection: true
+bypassDnsResolution: true
+allowedDnsNames: 1
+ignoreNonSystemNode: true
+bypassHostnameCheck: false
+tolerations:
+  - key: node.cloudprovider.kubernetes.io/uninitialized
+    operator: Exists
+    effect: NoSchedule
