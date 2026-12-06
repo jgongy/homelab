@@ -95,27 +95,9 @@ spec:
     passwordPolicyName: lowercase-alnum-32
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
-kind: AuthEngineMount
-metadata:
-  name: tenants-kube-internal
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: tenants
-  name: kube-internal
-  type: jwt
-  description: Tenant kube-internal Kubernetes ServiceAccount JWT authentication.
-  config:
-    listingVisibility: hidden
----
-apiVersion: redhatcop.redhat.io/v1alpha1
 kind: TransitSecretEngineKey
 metadata:
-  name: kube-internal-autounseal-key
+  name: openbao-tenants-autounseal-key
   namespace: openbao
 spec:
   authentication:
@@ -124,48 +106,14 @@ spec:
     serviceAccount:
       name: vault-config-operator-controller-manager
   path: transit
-  name: kube-internal-autounseal-key
+  name: openbao-tenants-autounseal-key
   type: aes256-gcm96
   deletionAllowed: false
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
-kind: PKISecretEngineRole
-metadata:
-  name: kube-internal-openbao-server
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: pki-tenants
-  name: kube-internal-openbao-server
-  allowedDomains:
-    - openbao.openbao.svc.cluster.local
-    - openbao.openbao.svc
-    - openbao-internal.openbao.svc.cluster.local
-    - localhost
-  allowSubdomains: true
-  allowBareDomains: true
-  allowLocalhost: true
-  allowIPSans: true
-  serverFlag: true
-  clientFlag: false
-  keyType: ec
-  keyBits: 256
-  TTL: 720h
-  maxTTL: 2160h
-  country: US
-  province: NY
-  locality: NY
-  organization: Homelab
-  ou: Homelab CA
----
-apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: kube-internal-openbao-autounseal
+  name: openbao-tenants-autounseal
   namespace: openbao
 spec:
   authentication:
@@ -175,18 +123,18 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "transit/encrypt/kube-internal-autounseal-key" {
+    path "transit/encrypt/openbao-tenants-autounseal-key" {
       capabilities = ["update"]
     }
 
-    path "transit/decrypt/kube-internal-autounseal-key" {
+    path "transit/decrypt/openbao-tenants-autounseal-key" {
       capabilities = ["update"]
     }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Policy
+kind: KubernetesAuthEngineRole
 metadata:
-  name: kube-internal-openbao-tls
+  name: openbao-tenants-autounseal
   namespace: openbao
 spec:
   authentication:
@@ -194,11 +142,15 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  type: acl
-  policy: |
-    path "pki-tenants/issue/kube-internal-openbao-server" {
-      capabilities = ["update"]
-    }
+  path: kubernetes
+  targetServiceAccounts:
+    - openbao
+  targetNamespaces:
+    targetNamespaces:
+      - openbao-tenants
+  policies:
+    - openbao-tenants-autounseal
+  tokenTTL: 3600
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
@@ -241,43 +193,9 @@ spec:
     }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Policy
-metadata:
-  name: kube-internal-external-dns
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  type: acl
-  policy: |
-    path "apps/data/technitium/tsig-internal" {
-      capabilities = ["read"]
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Policy
-metadata:
-  name: openbao-tenant-auth-sync-kube-internal
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  type: acl
-  policy: |
-    path "auth/tenants/kube-internal/config" {
-      capabilities = ["create", "read", "update"]
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole
 metadata:
-  name: openbao-tenant-auth-sync-kube-internal
+  name: openbao-ca-signer-kube-internal
   namespace: openbao
 spec:
   authentication:
@@ -287,98 +205,10 @@ spec:
       name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - openbao-tenant-auth-sync
+    - openbao-ca-importer-kube-internal
   targetNamespaces:
     targetNamespaces:
-      - tenant-internal
+      - openbao-tenants
   policies:
-    - openbao-tenant-auth-sync-kube-internal
-  tokenTTL: 300
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: JWTOIDCAuthEngineRole
-metadata:
-  name: kube-internal-openbao-autounseal
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: tenants/kube-internal
-  name: kube-internal-openbao-autounseal
-  roleType: jwt
-  userClaim: sub
-  boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
-  boundSubject: system:serviceaccount:openbao:openbao
-  tokenPolicies:
-    - kube-internal-openbao-autounseal
-  tokenTTL: 1h
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: JWTOIDCAuthEngineRole
-metadata:
-  name: kube-internal-openbao-tls
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: tenants/kube-internal
-  name: kube-internal-openbao-tls
-  roleType: jwt
-  userClaim: sub
-  boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
-  boundSubject: system:serviceaccount:external-secrets:external-secrets
-  tokenPolicies:
-    - kube-internal-openbao-tls
-  tokenTTL: 10m
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: JWTOIDCAuthEngineRole
-metadata:
-  name: kube-internal-openbao-ca-signer
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: tenants/kube-internal
-  name: kube-internal-openbao-ca-signer
-  roleType: jwt
-  userClaim: sub
-  boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
-  boundSubject: system:serviceaccount:openbao:openbao-ca-importer
-  tokenPolicies:
     - kube-internal-openbao-ca-signer
-  tokenTTL: 10m
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: JWTOIDCAuthEngineRole
-metadata:
-  name: kube-internal-external-dns
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: tenants/kube-internal
-  name: kube-internal-external-dns
-  roleType: jwt
-  userClaim: sub
-  boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
-  boundSubject: system:serviceaccount:external-dns:external-secrets-external-dns
-  tokenPolicies:
-    - kube-internal-external-dns
-  tokenTTL: 10m
+  tokenTTL: 600

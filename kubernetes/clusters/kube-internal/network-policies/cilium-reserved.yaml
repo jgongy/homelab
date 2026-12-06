@@ -1,0 +1,98 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-cilium-health
+spec:
+  description: Allow Cilium node/endpoint health checks (TCP 4240 and ICMPv4/ICMPv6 EchoRequest)
+  endpointSelector:
+    matchExpressions:
+      - key: reserved:health
+        operator: Exists
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+        - health
+      toPorts:
+        - ports:
+            - port: "4240"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+        - health
+      icmps:
+        - fields:
+            - family: IPv4
+              type: EchoRequest
+            - family: IPv6
+              type: EchoRequest
+  egress:
+    - toEntities:
+        - host
+        - remote-node
+        - health
+      toPorts:
+        - ports:
+            - port: "4240"
+              protocol: TCP
+    - toEntities:
+        - host
+        - remote-node
+        - health
+      icmps:
+        - fields:
+            - family: IPv4
+              type: EchoRequest
+            - family: IPv6
+              type: EchoRequest
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-cilium-ingress
+spec:
+  description: Allow internal clients to reach Cilium Gateway Envoy and Envoy to reach exposed namespaces
+  endpointSelector:
+    matchExpressions:
+      - key: reserved:ingress
+        operator: Exists
+  ingress:
+    - fromCIDR:
+        - 10.0.2.0/23
+        - fd0d:5283:9200:2000::/64
+        - 10.0.30.0/24
+        - fd0d:5283:9200:3000::/64
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "80"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app.kubernetes.io/name: flux-operator
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.cilium.k8s.namespace.labels.gateway.homelab/expose: "true"
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: hubble-ui
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    - toCIDR:
+        - 10.16.32.10/32
+        - fd0d:5283:9200:4101:ca00::10/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

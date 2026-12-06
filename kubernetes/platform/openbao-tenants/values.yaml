@@ -1,0 +1,168 @@
+---
+global:
+  tlsDisable: false
+
+injector:
+  enabled: false
+
+csi:
+  enabled: false
+
+ui:
+  enabled: false
+
+server:
+  podManagementPolicy: OrderedReady
+  nodeSelector:
+    role.homelab/pool: platform
+  extraArgs: -config=/openbao/self-init
+  extraEnvironmentVars:
+    BAO_CACERT: /openbao/ca/ca.crt
+  service:
+    publishNotReadyAddresses: false
+    active:
+      enabled: false
+    standby:
+      enabled: false
+  statefulSet:
+    securityContext:
+      container:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+  extraInitContainers:
+    - name: prepare-self-init
+      image: quay.io/openbao/openbao:2.7.3
+      command:
+        - /bin/sh
+        - -ec
+        - |
+          if [ "$(hostname)" = "openbao-0" ]; then
+            cp /openbao/init-template/init.hcl /openbao/self-init/init.hcl
+          else
+            printf '# non-bootstrap follower\n' > /openbao/self-init/init.hcl
+          fi
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      volumeMounts:
+        - name: self-init-template
+          mountPath: /openbao/init-template
+          readOnly: true
+        - name: self-init
+          mountPath: /openbao/self-init
+    - name: bao-proxy
+      image: quay.io/openbao/openbao:2.7.3
+      restartPolicy: Always
+      command:
+        - bao
+        - proxy
+        - -config=/openbao/proxy/proxy.hcl
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      startupProbe:
+        exec:
+          command:
+            - /bin/sh
+            - -ec
+            - BAO_ADDR=http://127.0.0.1:8100 BAO_TOKEN=probe bao token lookup > /dev/null
+        initialDelaySeconds: 2
+        periodSeconds: 3
+        timeoutSeconds: 3
+        failureThreshold: 30
+      volumeMounts:
+        - name: proxy-config
+          mountPath: /openbao/proxy
+          readOnly: true
+        - name: ca
+          mountPath: /openbao/ca
+          readOnly: true
+  volumes:
+    - name: tls
+      secret:
+        secretName: openbao-tls
+    - name: ca
+      configMap:
+        name: openbao-tls-ca
+    - name: proxy-config
+      configMap:
+        name: openbao-proxy-config
+    - name: self-init-template
+      configMap:
+        name: openbao-self-init
+    - name: self-init
+      emptyDir: {}
+  volumeMounts:
+    - name: tls
+      mountPath: /openbao/tls
+      readOnly: true
+    - name: ca
+      mountPath: /openbao/ca
+      readOnly: true
+    - name: self-init
+      mountPath: /openbao/self-init
+      readOnly: true
+  dataStorage:
+    enabled: true
+    size: 10Gi
+    storageClass: proxmox-zfs
+  ha:
+    enabled: true
+    replicas: 3
+    apiAddr: "https://$(BAO_K8S_POD_NAME).openbao-internal.openbao-tenants.svc.cluster.local:8200"
+    clusterAddr: "https://$(BAO_K8S_POD_NAME).openbao-internal.openbao-tenants.svc.cluster.local:8201"
+    raft:
+      enabled: true
+      setNodeId: true
+      config: |
+        ui = true
+
+        listener "tcp" {
+          address                  = "[::]:8200"
+          cluster_address          = "[::]:8201"
+          tls_disable_client_certs = true
+          tls_cert_file            = "/openbao/tls/tls.crt"
+          tls_key_file             = "/openbao/tls/tls.key"
+          tls_auto_reload          = true
+          tls_auto_reload_interval = "30s"
+        }
+
+        storage "raft" {
+          path = "/openbao/data"
+
+          retry_join {
+            leader_api_addr     = "https://openbao-0.openbao-internal.openbao-tenants.svc.cluster.local:8200"
+            leader_ca_cert_file = "/openbao/ca/ca.crt"
+          }
+          retry_join {
+            leader_api_addr     = "https://openbao-1.openbao-internal.openbao-tenants.svc.cluster.local:8200"
+            leader_ca_cert_file = "/openbao/ca/ca.crt"
+          }
+          retry_join {
+            leader_api_addr     = "https://openbao-2.openbao-internal.openbao-tenants.svc.cluster.local:8200"
+            leader_ca_cert_file = "/openbao/ca/ca.crt"
+          }
+        }
+
+        seal "transit" {
+          address         = "http://127.0.0.1:8100"
+          token           = "proxy-managed"
+          disable_renewal = "true"
+          key_name        = "openbao-tenants-autounseal-key"
+          mount_path      = "transit/"
+        }
+
+        audit "file" "stdout" {
+          description = "Stdout audit backend for OpenBao requests and responses."
+          options = {
+            file_path = "stdout"
+          }
+        }
+
+        service_registration "kubernetes" {}

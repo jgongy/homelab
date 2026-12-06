@@ -1,0 +1,15 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - config.yaml
+  - gateway.yaml
+  - ../../openbao/ca-signer-script
+patches:
+  - target:
+      kind: ConfigMap
+      name: openbao-ca-signer-script
+    patch: |
+      - op: replace
+        path: /metadata/namespace
+        value: openbao-tenants

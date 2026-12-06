@@ -1,0 +1,293 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PasswordPolicy
+metadata:
+  name: ${cluster_name}-strong
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: strong
+  passwordPolicy: |
+    length = 32
+    rule "charset" {
+      charset   = "abcdefghijklmnopqrstuvwxyz"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "0123456789"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "!@#$%^&*()-_=+"
+      min-chars = 4
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: ${cluster_name}-openbao-admin-password
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  path: apps/data/openbao
+  name: admin
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: UserpassAuthEngineUser
+metadata:
+  name: ${cluster_name}-admin
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  path: userpass
+  name: ${cluster_name}-admin
+  passwordCredentials:
+    randomSecret:
+      name: ${cluster_name}-openbao-admin-password
+  tokenPolicies:
+    - cluster-admin
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Entity
+metadata:
+  name: ${cluster_name}-admin
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: ${cluster_name}-admin
+  policies:
+    - cluster-admin
+  metadata:
+    email: ${cluster_name}-admin@${cluster_domain}
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: EntityAlias
+metadata:
+  name: ${cluster_name}-admin-userpass
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  authEngineMountPath: userpass
+  entityName: ${cluster_name}-admin
+  name: ${cluster_name}-admin
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Group
+metadata:
+  name: ${cluster_name}-cluster-admins
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: cluster-admins
+  memberEntityNames:
+    - ${cluster_name}-admin
+  policies:
+    - cluster-admin
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityTokenKey
+metadata:
+  name: ${cluster_name}
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: ${cluster_name}
+  algorithm: RS256
+  rotationPeriod: 24h
+  verificationTTL: 24h
+  allowedClientIDs:
+    - "*"
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCScope
+metadata:
+  name: ${cluster_name}-profile
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: profile
+  description: Standard OIDC profile claims mapped from OpenBao entity.
+  template: |
+    {
+      "name": {{identity.entity.name}},
+      "preferred_username": {{identity.entity.name}}
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCScope
+metadata:
+  name: ${cluster_name}-email
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: email
+  description: Standard OIDC email claim mapped from OpenBao entity.
+  template: |
+    {
+      "email": {{identity.entity.metadata.email}},
+      "email_verified": true
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCScope
+metadata:
+  name: ${cluster_name}-groups
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: groups
+  description: OpenBao identity group memberships.
+  template: |
+    {
+      "groups": {{identity.entity.groups.names}}
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCClient
+metadata:
+  name: ${cluster_name}-flux
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: flux
+  key: ${cluster_name}
+  redirectURIs:
+    - https://flux.${cluster_domain}/oauth2/callback
+  assignments:
+    - allow_all
+  clientType: confidential
+  idTokenTTL: 30m
+  accessTokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCProvider
+metadata:
+  name: ${cluster_name}
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: ${cluster_name}
+  issuer: https://${openbao_tenants_domain}
+  allowedClientIDs:
+    - "*"
+  scopesSupported:
+    - profile
+    - email
+    - groups

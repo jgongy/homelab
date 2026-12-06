@@ -8,6 +8,15 @@ resources:
   - ca-signer.yaml
   - tenants.yaml
   - networkpolicy.yaml
+  - ../ca-signer-script
+patches:
+  - target:
+      kind: ConfigMap
+      name: openbao-ca-signer-script
+    patch: |
+      - op: replace
+        path: /metadata/namespace
+        value: openbao
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
@@ -18,13 +27,6 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - ca.crt=homelab-root-ca.crt
-  - name: openbao-ca-signer-script
-    namespace: openbao
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - sign-ca.py
   - name: openbao-ca-signer-config
     namespace: openbao
     literals:

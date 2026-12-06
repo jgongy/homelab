@@ -1,0 +1,58 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-config-operator
+  namespace: openbao-tenants
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-tsig-pusher
+  namespace: openbao-tenants
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: vault-config-operator
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  type: acl
+  policy: |
+    path "sys/namespaces" { capabilities = ["read", "list"] }
+    path "sys/namespaces/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "sys/policies/acl" { capabilities = ["list"] }
+    path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "sys/auth" { capabilities = ["read"] }
+    path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "auth/kubernetes/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/sys/mounts" { capabilities = ["read"] }
+    path "+/sys/mounts/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "+/sys/policies/acl" { capabilities = ["list"] }
+    path "+/sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/sys/policies/password/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/sys/tools/random/*" { capabilities = ["update"] }
+    path "+/sys/auth" { capabilities = ["read"] }
+    path "+/sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "+/auth/kubernetes/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/auth/userpass/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/pki/roles/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/pki/config/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/apps/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "sys/raw/*" { capabilities = ["deny"] }
+    path "sys/generate-root/*" { capabilities = ["deny"] }
+    path "sys/rekey*" { capabilities = ["deny"] }
+    path "+/sys/raw/*" { capabilities = ["deny"] }
+    path "+/sys/generate-root/*" { capabilities = ["deny"] }
+    path "+/sys/rekey*" { capabilities = ["deny"] }
+    path "+/pki/issuers/import/*" { capabilities = ["deny"] }

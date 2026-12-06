@@ -1,0 +1,33 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openbao-tenants
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    gateway.homelab/expose: "true"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-tls
+  namespace: openbao-tenants
+spec:
+  secretName: openbao-tls
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  commonName: openbao.openbao-tenants.svc.cluster.local
+  dnsNames:
+    - openbao.openbao-tenants.svc.cluster.local
+    - openbao.openbao-tenants.svc
+    - openbao-0.openbao-internal.openbao-tenants.svc.cluster.local
+    - openbao-1.openbao-internal.openbao-tenants.svc.cluster.local
+    - openbao-2.openbao-internal.openbao-tenants.svc.cluster.local
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal

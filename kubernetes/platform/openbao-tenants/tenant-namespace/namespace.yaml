@@ -1,0 +1,193 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Namespace
+metadata:
+  name: ${cluster_name}
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: ${cluster_name}
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${cluster_name}-openbao-tenant-auth-sync
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: openbao-tenant-auth-sync-${cluster_name}
+  type: acl
+  policy: |
+    path "${cluster_name}/auth/kubernetes/config" {
+      capabilities = ["create", "read", "update"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: ${cluster_name}-openbao-tenant-auth-sync
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: openbao-tenant-auth-sync-${cluster_name}
+  path: kubernetes
+  targetServiceAccounts:
+    - openbao-tenant-auth-sync
+  targetNamespaces:
+    targetNamespaces:
+      - ${tenant_namespace}
+  policies:
+    - openbao-tenant-auth-sync-${cluster_name}
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${cluster_name}-openbao-ca-importer
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: openbao-ca-importer-${cluster_name}
+  type: acl
+  policy: |
+    path "${cluster_name}/pki/issuers" {
+      capabilities = ["list", "read"]
+    }
+
+    path "${cluster_name}/pki/issuers/*" {
+      capabilities = ["read"]
+    }
+
+    path "${cluster_name}/pki/issuer/*" {
+      capabilities = ["read", "update"]
+    }
+
+    path "${cluster_name}/pki/intermediate/generate/internal" {
+      capabilities = ["update"]
+    }
+
+    path "${cluster_name}/pki/intermediate/set-signed" {
+      capabilities = ["update"]
+    }
+
+    path "${cluster_name}/pki/config/urls" {
+      capabilities = ["update"]
+    }
+
+    path "${cluster_name}/pki/config/crl" {
+      capabilities = ["update"]
+    }
+
+    path "${cluster_name}/pki/config/issuers" {
+      capabilities = ["read", "update"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: ${cluster_name}-openbao-ca-importer
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: openbao-ca-importer-${cluster_name}
+  path: kubernetes
+  targetServiceAccounts:
+    - openbao-ca-importer-${cluster_name}
+  targetNamespaces:
+    targetNamespaces:
+      - openbao-tenants
+  policies:
+    - openbao-ca-importer-${cluster_name}
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${cluster_name}-eso-tsig-push
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: eso-tsig-push-${cluster_name}
+  type: acl
+  policy: |
+    path "${cluster_name}/apps/data/external-dns/tsig" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${cluster_name}/apps/metadata/external-dns/tsig" {
+      capabilities = ["read", "delete"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: ${cluster_name}-eso-tsig-push
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: eso-tsig-push-${cluster_name}
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-tsig-pusher
+  targetNamespaces:
+    targetNamespaces:
+      - openbao-tenants
+  policies:
+    - eso-tsig-push-${cluster_name}
+  tokenTTL: 300

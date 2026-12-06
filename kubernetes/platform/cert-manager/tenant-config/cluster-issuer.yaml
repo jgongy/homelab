@@ -1,0 +1,16 @@
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: openbao-internal
+spec:
+  vault:
+    server: https://${openbao_tenants_domain}
+    namespace: ${cluster_name}
+    path: pki/sign/cert-manager
+    auth:
+      kubernetes:
+        mountPath: /v1/auth/kubernetes
+        role: cert-manager
+        serviceAccountRef:
+          name: cert-manager

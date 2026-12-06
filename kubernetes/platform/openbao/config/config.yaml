@@ -195,9 +195,7 @@ spec:
     path "sys/auth" { capabilities = ["read"] }
     path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
     path "auth/kubernetes/*" { capabilities = ["create", "read", "update", "delete", "list"] }
-    path "auth/tenants/+/role/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "auth/userpass/*" { capabilities = ["create", "read", "update", "delete", "list"] }
-    path "auth/approle/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "sys/policies/password/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "sys/tools/random/*" { capabilities = ["update"] }
@@ -357,20 +355,6 @@ spec:
           serviceAccountRef:
             name: external-secrets
             namespace: external-secrets
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: AuthEngineMount
-metadata:
-  name: approle
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  type: approle
-  description: Tenant cluster AppRole authentication
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount

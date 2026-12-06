@@ -55,3 +55,4 @@ certmate_managed_certs:
   - domain: "platform.kube.internal.jackie.gg"
     san_domains:
       - "*.platform.kube.internal.jackie.gg"
+      - "*.tenants.platform.kube.internal.jackie.gg"

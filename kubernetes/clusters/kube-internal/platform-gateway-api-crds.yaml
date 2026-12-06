@@ -1,0 +1,17 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-gateway-api-crds
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  # Never prune CRDs automatically to prevent cascade deletion of Gateways and Routes.
+  prune: false
+  path: ./kubernetes/platform/gateway-api-crds
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

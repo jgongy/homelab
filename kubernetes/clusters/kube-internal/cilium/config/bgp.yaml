@@ -1,0 +1,102 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: kube-internal-lb-pool
+spec:
+  blocks:
+    - cidr: 10.16.32.0/24
+    - cidr: fd0d:5283:9200:4101:ca00::/112
+  allowFirstLastIPs: "No"
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: kube-internal-lb-advertisement
+  labels:
+    bgp: kube-internal-lb
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchExpressions:
+          - key: network.homelab/pool
+            operator: NotIn
+            values:
+              - disabled
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: vpc-internal-ipv4
+spec:
+  timers:
+    connectRetryTimeSeconds: 15
+    holdTimeSeconds: 90
+    keepAliveTimeSeconds: 30
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 120
+  families:
+    - afi: ipv4
+      safi: unicast
+      advertisements:
+        matchLabels:
+          bgp: kube-internal-lb
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: vpc-internal-ipv6
+spec:
+  timers:
+    connectRetryTimeSeconds: 15
+    holdTimeSeconds: 90
+    keepAliveTimeSeconds: 30
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 120
+  families:
+    - afi: ipv6
+      safi: unicast
+      advertisements:
+        matchLabels:
+          bgp: kube-internal-lb
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: kube-internal-bgp
+spec:
+  nodeSelector:
+    matchExpressions:
+      - key: node-role.kubernetes.io/control-plane
+        operator: DoesNotExist
+  bgpInstances:
+    - name: kube-internal
+      localASN: 65201
+      localPort: 179
+      peers:
+        - name: vpc-internal-0-ipv4
+          peerASN: 65101
+          peerAddress: 10.100.0.11
+          peerConfigRef:
+            name: vpc-internal-ipv4
+        - name: vpc-internal-1-ipv4
+          peerASN: 65101
+          peerAddress: 10.100.0.12
+          peerConfigRef:
+            name: vpc-internal-ipv4
+        - name: vpc-internal-0-ipv6
+          peerASN: 65101
+          peerAddress: "fd0d:5283:9200:4101::11"
+          peerConfigRef:
+            name: vpc-internal-ipv6
+        - name: vpc-internal-1-ipv6
+          peerASN: 65101
+          peerAddress: "fd0d:5283:9200:4101::12"
+          peerConfigRef:
+            name: vpc-internal-ipv6

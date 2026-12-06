@@ -1,0 +1,319 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: AuthEngineMount
+metadata:
+  name: ${cluster_name}-kubernetes
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: kubernetes
+  type: jwt
+  description: Tenant ${cluster_name} Kubernetes ServiceAccount JWT authentication
+  config:
+    listingVisibility: hidden
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: AuthEngineMount
+metadata:
+  name: ${cluster_name}-userpass
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: userpass
+  type: userpass
+  description: Tenant ${cluster_name} human userpass login for OpenBao UI and OIDC
+  config:
+    listingVisibility: hidden
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: SecretEngineMount
+metadata:
+  name: ${cluster_name}-apps
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: apps
+  type: kv
+  description: Application secrets for ${cluster_name}
+  options:
+    version: "2"
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: SecretEngineMount
+metadata:
+  name: ${cluster_name}-pki
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: pki
+  type: pki
+  description: Workload server TLS intermediate CA for ${cluster_name}
+  config:
+    maxLeaseTTL: "26280h"
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PKISecretEngineRole
+metadata:
+  name: ${cluster_name}-cert-manager
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: cert-manager
+  path: pki
+  allowedDomains:
+    - ${cluster_domain}
+    - cluster.local
+    - svc
+  allowSubdomains: true
+  allowBareDomains: true
+  serverFlag: true
+  clientFlag: false
+  keyType: ec
+  keyBits: 256
+  TTL: 720h
+  maxTTL: 2160h
+  country: US
+  province: NY
+  locality: NY
+  organization: Homelab
+  ou: Homelab CA
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${cluster_name}-cert-manager
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: cert-manager
+  type: acl
+  policy: |
+    path "pki/sign/cert-manager" {
+      capabilities = ["update"]
+    }
+
+    path "pki/issue/cert-manager" {
+      capabilities = ["update"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: ${cluster_name}-cert-manager
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: cert-manager
+  path: kubernetes
+  roleType: jwt
+  userClaim: sub
+  boundAudiences:
+    - vault://openbao-internal
+  boundSubject: system:serviceaccount:cert-manager:cert-manager
+  tokenPolicies:
+    - cert-manager
+  tokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${cluster_name}-external-secrets-apps
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-apps
+  type: acl
+  policy: |
+    path "apps/data/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: ${cluster_name}-external-secrets-apps
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-apps
+  path: kubernetes
+  roleType: jwt
+  userClaim: sub
+  boundAudiences:
+    - https://kubernetes.default.svc.cluster.local
+  boundSubject: system:serviceaccount:external-secrets:external-secrets
+  tokenPolicies:
+    - external-secrets-apps
+  tokenTTL: 10m
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${cluster_name}-external-secrets-flux-oidc
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-flux-oidc
+  type: acl
+  policy: |
+    path "identity/oidc/client/flux" {
+      capabilities = ["read"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: ${cluster_name}-external-secrets-flux-oidc
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-flux-oidc
+  path: kubernetes
+  roleType: jwt
+  userClaim: sub
+  boundAudiences:
+    - https://kubernetes.default.svc.cluster.local
+  boundSubject: system:serviceaccount:flux-system:external-secrets-flux-oidc
+  tokenPolicies:
+    - external-secrets-flux-oidc
+  tokenTTL: 10m
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${cluster_name}-cluster-admin
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: cluster-admin
+  type: acl
+  policy: |
+    path "sys/health" { capabilities = ["read"] }
+    path "sys/internal/ui/mounts*" { capabilities = ["read"] }
+    path "sys/capabilities*" { capabilities = ["create", "update"] }
+    path "sys/policies/acl" { capabilities = ["list"] }
+    path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "sys/auth" { capabilities = ["read"] }
+    path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "sys/mounts" { capabilities = ["read"] }
+    path "sys/mounts/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "sys/leases/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "identity/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "pki/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+    path "apps/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "sys/raw/*" { capabilities = ["deny"] }
+    path "sys/generate-root/*" { capabilities = ["deny"] }
+    path "sys/rekey*" { capabilities = ["deny"] }

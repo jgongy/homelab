@@ -1,0 +1,7 @@
+---
+web:
+  configSecretName: flux-web-config
+  networkPolicy:
+    create: false
+  rbac:
+    createRoles: true

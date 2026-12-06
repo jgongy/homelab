@@ -1,0 +1,10 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxmox-csi-node-selinux
+  namespace: csi-proxmox
+data:
+  config: |
+    SELINUX=permissive
+    SELINUXTYPE=targeted

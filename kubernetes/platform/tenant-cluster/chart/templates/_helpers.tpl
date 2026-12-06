@@ -104,11 +104,13 @@ containers:
       - /opt/scripts/openbao-auth-sync.py
     env:
       - name: OPENBAO_ADDR
-        value: "https://openbao.openbao.svc.cluster.local:8200"
+        value: "https://openbao.openbao-tenants.svc.cluster.local:8200"
+      - name: OPENBAO_NAMESPACE
+        value: {{ .Values.clusterName | quote }}
       - name: OPENBAO_ROLE
         value: "openbao-tenant-auth-sync-{{ .Values.clusterName }}"
       - name: AUTH_MOUNT
-        value: "tenants/{{ .Values.clusterName }}"
+        value: "kubernetes"
       - name: BOUND_ISSUER
         value: "https://kubernetes.default.svc.cluster.local"
       - name: SA_PUB_PATH

@@ -2,6 +2,32 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: tenant-internal-openbao
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-openbao-tenants-config
+    - name: platform-external-secrets-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/openbao-tenants/tenant-namespace
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      tenant_namespace: tenant-internal
+      cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+      tsig_source_key: technitium/tsig-internal
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: tenant-internal
   namespace: flux-system
 spec:
@@ -11,6 +37,7 @@ spec:
     - name: platform-cluster-api-providers
     - name: platform-external-secrets-config
     - name: platform-openbao-config
+    - name: tenant-internal-openbao
   interval: 10m
   retryInterval: 1m
   timeout: 10m

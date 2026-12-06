@@ -1,0 +1,72 @@
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    version: "2.x"
+    registry: harbor.platform.kube.internal.jackie.gg/proxy-ghcr/fluxcd
+    artifact: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/controlplaneio-fluxcd/flux-operator-manifests:latest
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+  cluster:
+    type: kubernetes
+    domain: cluster.local
+    multitenant: false
+    networkPolicy: false
+    tenantDefaultServiceAccount: default
+  kustomize:
+    patches:
+      - target:
+          kind: Deployment
+          name: "(source-controller|kustomize-controller|helm-controller|notification-controller)"
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: flux-controller
+          spec:
+            template:
+              spec:
+                tolerations:
+                  - key: node.cloudprovider.kubernetes.io/uninitialized
+                    operator: Exists
+                    effect: NoSchedule
+      - target:
+          kind: Namespace
+          name: flux-system
+        patch: |
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: flux-system
+            labels:
+              gateway.homelab/expose: "true"
+      - target:
+          kind: Deployment
+          name: kustomize-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --requeue-dependency=5s
+      - target:
+          kind: GitRepository
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/ignore
+            value: |
+              /*
+              !/kubernetes
+  sync:
+    kind: GitRepository
+    interval: 1m
+    url: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+    ref: refs/heads/main
+    path: kubernetes/clusters/kube-internal
+    name: flux-system

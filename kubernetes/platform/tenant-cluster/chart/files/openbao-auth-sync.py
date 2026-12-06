@@ -26,6 +26,7 @@ class Config:
     """Runtime settings loaded from environment variables."""
 
     openbao_addr: str
+    openbao_namespace: str
     openbao_role: str
     auth_mount: str
     bound_issuer: str
@@ -40,6 +41,7 @@ class Config:
         """Load runtime configuration from container environment."""
         return cls(
             openbao_addr=require_env("OPENBAO_ADDR").rstrip("/"),
+            openbao_namespace=os.environ.get("OPENBAO_NAMESPACE", "").strip(),
             openbao_role=require_env("OPENBAO_ROLE"),
             auth_mount=require_env("AUTH_MOUNT").strip("/"),
             bound_issuer=require_env("BOUND_ISSUER"),
@@ -54,9 +56,11 @@ class Config:
 class OpenBaoClient:
     """Minimal HTTPS JSON client for OpenBao with automatic token revocation."""
 
-    def __init__(self, base_url: str, ca_path: Path) -> None:
+    def __init__(self, base_url: str, ca_path: Path, namespace: str | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.ctx = ssl.create_default_context(cafile=str(ca_path))
+        clean_ns = namespace.strip("/") if namespace else ""
+        self.namespace = clean_ns or None
         self.token: str | None = None
 
     def __enter__(self) -> OpenBaoClient:
@@ -72,9 +76,12 @@ class OpenBaoClient:
         payload: dict | None = None,
         *,
         allow_404: bool = False,
+        use_namespace: bool = True,
     ) -> dict | None:
         """Send an HTTPS JSON request to OpenBao and return decoded JSON or None on 204/404."""
         headers = {"Accept": "application/json"}
+        if use_namespace and self.namespace:
+            headers["X-Vault-Namespace"] = self.namespace
         data: bytes | None = None
         if self.token:
             headers["X-Vault-Token"] = self.token
@@ -96,7 +103,7 @@ class OpenBaoClient:
 
     def login_kubernetes(self, role: str, jwt: str) -> None:
         """Authenticate using OpenBao Kubernetes auth and store the client token."""
-        resp = self.request("POST", "/v1/auth/kubernetes/login", {"role": role, "jwt": jwt}) or {}
+        resp = self.request("POST", "/v1/auth/kubernetes/login", {"role": role, "jwt": jwt}, use_namespace=False) or {}
         self.token = (resp.get("auth") or {}).get("client_token") or None
         if not self.token:
             raise RuntimeError("OpenBao auth/kubernetes/login did not return a client token")
@@ -106,7 +113,7 @@ class OpenBaoClient:
         if not self.token:
             return
         try:
-            self.request("POST", "/v1/auth/token/revoke-self")
+            self.request("POST", "/v1/auth/token/revoke-self", use_namespace=False)
         except Exception:
             pass
         finally:
@@ -128,7 +135,7 @@ def main() -> int:
     last_error = "not attempted"
     for attempt in range(1, cfg.ready_attempts + 1):
         try:
-            with OpenBaoClient(cfg.openbao_addr, cfg.openbao_ca_path) as bao:
+            with OpenBaoClient(cfg.openbao_addr, cfg.openbao_ca_path, cfg.openbao_namespace or None) as bao:
                 jwt = cfg.kube_sa_token_path.read_text(encoding="utf-8").strip()
                 bao.login_kubernetes(cfg.openbao_role, jwt)
 

@@ -1,0 +1,63 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ${cluster_name}-external-dns-tsig-source
+  namespace: openbao-tenants
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-apps
+    kind: ClusterSecretStore
+  target:
+    name: ${cluster_name}-external-dns-tsig-source
+    creationPolicy: Owner
+  data:
+    - secretKey: secret
+      remoteRef:
+        key: ${tsig_source_key}
+        property: secret
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: ${cluster_name}-tsig-push
+  namespace: openbao-tenants
+spec:
+  provider:
+    vault:
+      server: https://openbao.openbao-tenants.svc.cluster.local:8200
+      path: ${cluster_name}/apps
+      version: v2
+      caProvider:
+        type: ConfigMap
+        name: openbao-tls-ca
+        key: ca.crt
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-tsig-push-${cluster_name}
+          serviceAccountRef:
+            name: external-secrets-tsig-pusher
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: ${cluster_name}-push-external-dns-tsig
+  namespace: openbao-tenants
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: ${cluster_name}-tsig-push
+      kind: SecretStore
+  selector:
+    secret:
+      name: ${cluster_name}-external-dns-tsig-source
+  data:
+    - match:
+        secretKey: secret
+        remoteRef:
+          remoteKey: external-dns/tsig
+          property: secret

@@ -62,3 +62,46 @@ spec:
     substitute:
       cluster_name: kube-platform
       cluster_domain: platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-openbao-tenants
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-proxmox-csi
+    - name: platform-openbao-config
+    - name: platform-cert-manager-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/openbao-tenants
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-openbao-tenants-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-openbao-tenants
+    - name: platform-vault-config-operator
+    - name: platform-gateway-api-crds
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/openbao-tenants/config
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_domain: platform.kube.internal.jackie.gg

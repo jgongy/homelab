@@ -13,6 +13,7 @@ spec:
     - name: platform-proxmox-csi
     - name: platform-cert-manager-config
     - name: platform-openbao-config
+    - name: platform-openbao-tenants-config
     - name: platform-gateway
     - name: platform-technitium
     - name: platform-external-dns
