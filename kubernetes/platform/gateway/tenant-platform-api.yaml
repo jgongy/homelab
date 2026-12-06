@@ -16,6 +16,7 @@ spec:
       protocol: HTTPS
       port: 443
       hostname: "*.${cluster_domain}"
+      # TODO: Enforce strict PQC TLS 1.3 (ECDHCurves) once Cilium 1.21 GA ships native Gateway API TLSOptions.
       tls:
         mode: Terminate
         certificateRefs:
