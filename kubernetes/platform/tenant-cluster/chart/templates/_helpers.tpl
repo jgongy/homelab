@@ -266,6 +266,11 @@ template:
     pool: {{ $root.Values.proxmoxPool }}
     storage: {{ $root.Values.storage }}
     full: true
+{{- with $root.Values.workers.vmIDRange }}
+    vmIDRange:
+      start: {{ .start }}
+      end: {{ .end }}
+{{- end }}
     numSockets: {{ $root.Values.workers.numSockets }}
     numCores: {{ $root.Values.workers.numCores }}
     memoryMiB: {{ $root.Values.workers.memoryMiB }}

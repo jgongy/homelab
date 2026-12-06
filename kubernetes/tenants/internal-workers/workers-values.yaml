@@ -2,3 +2,7 @@ stage: workers
 clusterName: kube-internal
 kubernetesVersion: v1.37.3
 proxmoxPool: kube-internal
+workers:
+  vmIDRange:
+    start: 81000
+    end: 81999
