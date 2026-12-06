@@ -463,6 +463,10 @@ resource "vault_policy" "cert_reader_proxmox" {
     path "certmate/data/certmate/certificates/proxmox.internal.jackie.gg" {
       capabilities = ["read"]
     }
+
+    path "infra/data/cert-sync/proxmox" {
+      capabilities = ["read"]
+    }
   EOT
 }
 
@@ -481,6 +485,10 @@ resource "vault_policy" "cert_reader_opnsense" {
 
   policy = <<-EOT
     path "certmate/data/certmate/certificates/router.internal.jackie.gg" {
+      capabilities = ["read"]
+    }
+
+    path "infra/data/cert-sync/opnsense" {
       capabilities = ["read"]
     }
   EOT

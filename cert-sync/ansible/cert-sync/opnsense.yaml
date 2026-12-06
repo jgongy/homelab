@@ -7,11 +7,6 @@
     - vars.yaml
 
   tasks:
-    - name: Decrypt cert-sync SOPS secrets locally
-      ansible.builtin.set_fact:
-        cert_sync_secrets: "{{ lookup('community.sops.sops', cert_sync_secrets_file) | from_yaml }}"
-      no_log: true
-
     - name: Configure OpenBao Agent and TLS sync unit for OPNsense
       ansible.builtin.import_tasks:
         file: tasks/sync-target.yaml
@@ -25,9 +20,13 @@
         cert_sync_target_pki_role: "bao-client-opnsense"
         cert_sync_target_auth_role: "opnsense-cert-reader"
         cert_sync_target_common_name: "{{ cert_sync_opnsense_common_name }}"
-        cert_sync_target_curl_conf: >-
-          user = "{{ cert_sync_secrets.opnsense_api_key }}:{{ cert_sync_secrets.opnsense_api_secret }}"
         openbao_agent_templates:
+          - destination: "{{ cert_sync_opnsense_config_dir }}/auth/curl.conf"
+            perms: "0600"
+            contents: |-
+              {{ '{{' }} with secret "{{ cert_sync_opnsense_secret_path }}" {{ '}}' -}}
+              user = "{{ '{{' }} .Data.data.api_key {{ '}}' }}:{{ '{{' }} .Data.data.api_secret {{ '}}' }}"
+              {{ '{{' }} end {{ '}}' }}
           - destination: "{{ cert_sync_opnsense_tls_dir }}/payload.json"
             perms: "0600"
             contents: >-

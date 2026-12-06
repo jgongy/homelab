@@ -77,18 +77,6 @@
             - pgp: "{{ test_gpg_fpr.stdout | trim }}"
         mode: "0644"
 
-    - name: Encrypt Molecule cert-sync credentials via SOPS
-      community.sops.sops_encrypt:
-        path: "{{ test_root }}/cert-sync.sops.yaml"
-        config_path: "{{ test_root }}/.sops.yaml"
-        content_yaml:
-          proxmox_api_token_id: "cert-sync@pve!tls"
-          proxmox_api_token_secret: "molecule-pve-secret"
-          opnsense_api_key: "molecule-opn-key"
-          opnsense_api_secret: "molecule-opn-secret"
-        mode: "0600"
-      no_log: true
-
     - name: Generate Molecule test Root CA private key
       community.crypto.openssl_privatekey:
         path: "{{ test_root }}/pki/root/ca.key"
@@ -498,9 +486,9 @@
             - { role: "bao-client-proxmox", cn: "proxmox.cert-sync.openbao.internal.jackie.gg" }
             - { role: "bao-client-opnsense", cn: "opnsense.cert-sync.openbao.internal.jackie.gg" }
 
-        - name: Mount KV v2 secrets engine at certmate
+        - name: Mount KV v2 secrets engines at certmate and infra
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/sys/mounts/certmate"
+            url: "{{ openbao_local_url }}/v1/sys/mounts/{{ item }}"
             method: POST
             headers: "{{ bao_headers }}"
             body_format: json
@@ -509,6 +497,9 @@
               options:
                 version: "2"
             status_code: [200, 204]
+          loop:
+            - certmate
+            - infra
 
         - name: Enable cert and approle auth backends
           ansible.builtin.uri:
@@ -538,9 +529,15 @@
                 path "pki-mtls/issue/*" {
                   capabilities = ["create", "update"]
                 }
+                path "infra/data/cert-sync/*" {
+                  capabilities = ["read"]
+                }
             - name: proxmox-cert-reader
               policy: |
                 path "certmate/data/certmate/certificates/proxmox.test" {
+                  capabilities = ["read"]
+                }
+                path "infra/data/cert-sync/proxmox" {
                   capabilities = ["read"]
                 }
                 path "pki-mtls/issue/bao-client-proxmox" {
@@ -552,6 +549,9 @@
             - name: opnsense-cert-reader
               policy: |
                 path "certmate/data/certmate/certificates/router.test" {
+                  capabilities = ["read"]
+                }
+                path "infra/data/cert-sync/opnsense" {
                   capabilities = ["read"]
                 }
                 path "pki-mtls/issue/bao-client-opnsense" {
@@ -617,6 +617,25 @@
               role_id: "{{ approle_role_id_resp.json.data.role_id }}"
               secret_id: "{{ approle_secret_id_resp.json.data.secret_id }}"
             mode: "0600"
+
+        - name: Seed initial cert-sync API credentials into OpenBao KV v2
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/infra/data/cert-sync/{{ item.path }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              data: "{{ item.data }}"
+            status_code: 200
+          loop:
+            - path: proxmox
+              data:
+                token_id: "cert-sync@pve!tls"
+                token_secret: "molecule-pve-secret"
+            - path: opnsense
+              data:
+                api_key: "molecule-opn-key"
+                api_secret: "molecule-opn-secret"
 
         - name: Seed initial v1 managed certificates into OpenBao KV v2
           ansible.builtin.uri:

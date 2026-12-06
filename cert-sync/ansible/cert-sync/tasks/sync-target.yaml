@@ -26,20 +26,11 @@
   loop:
     - { path: "/etc/cert-sync", owner: "root", group: "root", mode: "0755" }
     - { path: "{{ cert_sync_target_config_dir }}", owner: "root", group: "{{ cert_sync_target_user }}", mode: "0750" }
+    - { path: "{{ cert_sync_target_config_dir }}/auth", owner: "{{ cert_sync_target_user }}", group: "{{ cert_sync_target_user }}", mode: "0700" }
     - { path: "/var/lib/cert-sync", owner: "root", group: "root", mode: "0755" }
     - { path: "{{ cert_sync_target_tls_dir }}", owner: "{{ cert_sync_target_user }}", group: "{{ cert_sync_target_user }}", mode: "0750" }
     - { path: "{{ podman_user_home }}/.config/systemd", owner: "{{ cert_sync_target_user }}", group: "{{ cert_sync_target_user }}", mode: "0700" }
     - { path: "{{ podman_user_home }}/.config/systemd/user", owner: "{{ cert_sync_target_user }}", group: "{{ cert_sync_target_user }}", mode: "0700" }
-
-- name: "Write API curl configuration for {{ cert_sync_target_name }}"
-  become: true
-  ansible.builtin.copy:
-    dest: "{{ cert_sync_target_config_dir }}/curl.conf"
-    owner: "{{ cert_sync_target_user }}"
-    group: "{{ cert_sync_target_user }}"
-    mode: "0600"
-    content: "{{ cert_sync_target_curl_conf }}"
-  no_log: true
 
 - name: "Deploy containerized OpenBao Agent for {{ cert_sync_target_name }}"
   ansible.builtin.import_role:
@@ -54,9 +45,11 @@
     openbao_agent_common_name: "{{ cert_sync_target_common_name }}"
     openbao_agent_volumes:
       - "{{ cert_sync_target_tls_dir }}:{{ cert_sync_target_tls_dir }}:rw"
+      - "{{ cert_sync_target_config_dir }}/auth:{{ cert_sync_target_config_dir }}/auth:rw"
     openbao_agent_verify_files:
       - "{{ cert_sync_target_tls_dir }}/payload.json"
       - "{{ cert_sync_target_tls_dir }}/fullchain.pem"
+      - "{{ cert_sync_target_config_dir }}/auth/curl.conf"
 
 - name: "Install TLS sync systemd path unit for {{ cert_sync_target_name }}"
   become: true
@@ -96,6 +89,12 @@
     scope: user
     enabled: true
     state: "{{ 'restarted' if (cert_sync_path_unit.changed or cert_sync_service_unit.changed) else 'started' }}"
+
+- name: "Remove legacy static curl configuration for {{ cert_sync_target_name }}"
+  become: true
+  ansible.builtin.file:
+    path: "{{ cert_sync_target_config_dir }}/curl.conf"
+    state: absent
 
 - name: "Compute expected leaf SHA-256 fingerprint for {{ cert_sync_target_name }}"
   become: true

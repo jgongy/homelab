@@ -5,5 +5,5 @@ Description=Sync Proxmox VE custom TLS certificates across cluster nodes
 Type=oneshot
 TimeoutStartSec=120
 {% for node in cert_sync_proxmox_nodes %}
-ExecStart=/usr/bin/curl -fsS --retry 5 --retry-delay 2 --retry-all-errors -K {{ cert_sync_proxmox_config_dir }}/curl.conf -H "Content-Type: application/json" --data-binary @{{ cert_sync_proxmox_tls_dir }}/payload.json {{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ node }}/certificates/custom
+ExecStart=/usr/bin/curl -fsS --retry 5 --retry-delay 2 --retry-all-errors -K {{ cert_sync_proxmox_config_dir }}/auth/curl.conf -H "Content-Type: application/json" --data-binary @{{ cert_sync_proxmox_tls_dir }}/payload.json {{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ node }}/certificates/custom
 {% endfor %}

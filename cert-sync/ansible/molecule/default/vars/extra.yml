@@ -10,5 +10,5 @@ cert_sync_proxmox_nodes:
 cert_sync_opnsense_domain: "router.test"
 cert_sync_opnsense_endpoint: "https://router.test"
 cert_sync_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
-cert_sync_secrets_file: /tmp/molecule-cert-sync/cert-sync.sops.yaml
+cert_sync_openbao_cluster_url: "http://127.0.0.1:18200"
 cert_sync_openbao_approle_secrets_file: /tmp/molecule-cert-sync/cluster_approle.sops.yaml

@@ -7,11 +7,6 @@
     - vars.yaml
 
   tasks:
-    - name: Decrypt cert-sync SOPS secrets locally
-      ansible.builtin.set_fact:
-        cert_sync_secrets: "{{ lookup('community.sops.sops', cert_sync_secrets_file) | from_yaml }}"
-      no_log: true
-
     - name: Configure OpenBao Agent and TLS sync unit for Proxmox VE
       ansible.builtin.import_tasks:
         file: tasks/sync-target.yaml
@@ -25,9 +20,13 @@
         cert_sync_target_pki_role: "bao-client-proxmox"
         cert_sync_target_auth_role: "proxmox-cert-reader"
         cert_sync_target_common_name: "{{ cert_sync_proxmox_common_name }}"
-        cert_sync_target_curl_conf: >-
-          header = "Authorization: PVEAPIToken={{ cert_sync_secrets.proxmox_api_token_id }}={{ cert_sync_secrets.proxmox_api_token_secret }}"
         openbao_agent_templates:
+          - destination: "{{ cert_sync_proxmox_config_dir }}/auth/curl.conf"
+            perms: "0600"
+            contents: |-
+              {{ '{{' }} with secret "{{ cert_sync_proxmox_secret_path }}" {{ '}}' -}}
+              header = "Authorization: PVEAPIToken={{ '{{' }} .Data.data.token_id {{ '}}' }}={{ '{{' }} .Data.data.token_secret {{ '}}' }}"
+              {{ '{{' }} end {{ '}}' }}
           - destination: "{{ cert_sync_proxmox_tls_dir }}/payload.json"
             perms: "0600"
             contents: >-
@@ -43,16 +42,68 @@
             file_keys:
               - "fullchain.pem"
 
-    - name: Query live Proxmox VE certificate metadata across all nodes
-      ansible.builtin.uri:
-        url: "{{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ item }}/certificates/info"
-        method: GET
-        headers:
-          Authorization: "PVEAPIToken={{ cert_sync_secrets.proxmox_api_token_id }}={{ cert_sync_secrets.proxmox_api_token_secret }}"
-        return_content: true
-      loop: "{{ cert_sync_proxmox_nodes }}"
-      register: cert_sync_proxmox_info
-      no_log: true
+    - name: Fetch Proxmox API token from OpenBao and query live node certificates
+      block:
+        - name: Decrypt OpenBao AppRole credentials locally
+          ansible.builtin.set_fact:
+            cert_sync_openbao_approle: "{{ lookup('community.sops.sops', cert_sync_openbao_approle_secrets_file) | from_yaml }}"
+          no_log: true
+
+        - name: Authenticate to OpenBao cluster via AppRole
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ cert_sync_openbao_cluster_url }}/v1/auth/approle/login"
+            method: POST
+            body_format: json
+            body:
+              role_id: "{{ cert_sync_openbao_approle.role_id }}"
+              secret_id: "{{ cert_sync_openbao_approle.secret_id }}"
+            return_content: true
+            status_code: 200
+          register: cert_sync_openbao_login
+          no_log: true
+
+        - name: Read Proxmox cert-sync API credentials from OpenBao
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ cert_sync_openbao_cluster_url }}/v1/{{ cert_sync_proxmox_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ cert_sync_openbao_login.json.auth.client_token }}"
+            return_content: true
+            status_code: 200
+          register: cert_sync_proxmox_secret_resp
+          no_log: true
+
+        - name: Query live Proxmox VE certificate metadata across all nodes
+          vars:
+            pve_token_id: "{{ cert_sync_proxmox_secret_resp.json.data.data.token_id }}"
+            pve_token_secret: "{{ cert_sync_proxmox_secret_resp.json.data.data.token_secret }}"
+          ansible.builtin.uri:
+            url: "{{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ item }}/certificates/info"
+            method: GET
+            headers:
+              Authorization: "PVEAPIToken={{ pve_token_id }}={{ pve_token_secret }}"
+            return_content: true
+          loop: "{{ cert_sync_proxmox_nodes }}"
+          register: cert_sync_proxmox_info
+          no_log: true
+      always:
+        - name: Revoke temporary OpenBao token
+          delegate_to: localhost
+          ansible.builtin.uri:
+            url: "{{ cert_sync_openbao_cluster_url }}/v1/auth/token/revoke-self"
+            method: POST
+            headers:
+              X-Vault-Token: "{{ cert_sync_openbao_login.json.auth.client_token }}"
+            status_code:
+              - 200
+              - 204
+          when:
+            - cert_sync_openbao_login is defined
+            - (cert_sync_openbao_login.status | default(0)) == 200
+          failed_when: false
+          no_log: true
 
     - name: Determine whether any Proxmox node needs TLS certificate update
       ansible.builtin.set_fact:

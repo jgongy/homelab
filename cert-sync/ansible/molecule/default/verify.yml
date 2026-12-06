@@ -11,9 +11,23 @@
     openbao_local_url: "http://127.0.0.1:18200"
 
   tasks:
-    - name: Decrypt cert-sync Molecule SOPS secrets for API verification
+    - name: Read cert-sync Proxmox API credentials from mock OpenBao
+      delegate_to: localhost
+      vars:
+        root_token: "{{ lookup('ansible.builtin.file', test_root ~ '/root_token') | trim }}"
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/{{ cert_sync_proxmox_secret_path }}"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ root_token }}"
+        return_content: true
+        status_code: 200
+      register: verify_proxmox_secret_resp
+      no_log: true
+
+    - name: Extract verify Proxmox API credentials
       ansible.builtin.set_fact:
-        verify_secrets: "{{ lookup('community.sops.sops', cert_sync_secrets_file) | from_yaml }}"
+        verify_proxmox_secret: "{{ verify_proxmox_secret_resp.json.data.data }}"
       no_log: true
 
     - name: Look up dedicated rootless cert-sync user accounts
@@ -75,13 +89,30 @@
       ansible.builtin.stat:
         path: "{{ item.path }}"
       loop:
-        - { path: "{{ cert_sync_proxmox_config_dir }}/curl.conf", owner: "{{ cert_sync_proxmox_user }}" }
+        - { path: "{{ cert_sync_proxmox_config_dir }}/auth/curl.conf", owner: "{{ cert_sync_proxmox_user }}" }
         - { path: "{{ cert_sync_proxmox_bao_state_dir }}/client.pem", owner: "{{ cert_sync_proxmox_user }}" }
-        - { path: "{{ cert_sync_opnsense_config_dir }}/curl.conf", owner: "{{ cert_sync_opnsense_user }}" }
+        - { path: "{{ cert_sync_opnsense_config_dir }}/auth/curl.conf", owner: "{{ cert_sync_opnsense_user }}" }
         - { path: "{{ cert_sync_opnsense_bao_state_dir }}/client.pem", owner: "{{ cert_sync_opnsense_user }}" }
       loop_control:
         label: "{{ item.path }}"
       register: sensitive_file_stats
+
+    - name: Stat legacy static curl.conf paths
+      become: true
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ cert_sync_proxmox_config_dir }}/curl.conf"
+        - "{{ cert_sync_opnsense_config_dir }}/curl.conf"
+      register: legacy_curl_stats
+
+    - name: Assert legacy static curl.conf paths are absent
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists
+      loop: "{{ legacy_curl_stats.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Assert sensitive cert-sync files exist with 0600 ownership
       ansible.builtin.assert:
@@ -169,7 +200,7 @@
         url: "{{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ item }}/certificates/info"
         method: GET
         headers:
-          Authorization: "PVEAPIToken={{ verify_secrets.proxmox_api_token_id }}={{ verify_secrets.proxmox_api_token_secret }}"
+          Authorization: "PVEAPIToken={{ verify_proxmox_secret.token_id }}={{ verify_proxmox_secret.token_secret }}"
         return_content: true
       loop: "{{ cert_sync_proxmox_nodes }}"
       register: proxmox_v1_check
@@ -227,7 +258,7 @@
         url: "{{ cert_sync_proxmox_endpoint }}/api2/json/nodes/{{ item }}/certificates/info"
         method: GET
         headers:
-          Authorization: "PVEAPIToken={{ verify_secrets.proxmox_api_token_id }}={{ verify_secrets.proxmox_api_token_secret }}"
+          Authorization: "PVEAPIToken={{ verify_proxmox_secret.token_id }}={{ verify_proxmox_secret.token_secret }}"
         return_content: true
       loop: "{{ cert_sync_proxmox_nodes }}"
       register: proxmox_v2_poll

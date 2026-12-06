@@ -26,7 +26,7 @@ Declarative management for OPNsense (`https://router.internal.jackie.gg`).
 - **`opnsense/opentofu/bgp/`** declaratively manages FRR BGP prefix-lists (`prefixlists.tf`) and peers (`neighbors.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-bgp`).
 - **`opnsense/opentofu/vm/`** declaratively manages the `opnsense-0` (`vm:125`) Proxmox VM hardware (CPU, memory, disk, boot order, pinned NIC MAC addresses, and Proxmox delete protection) via `bpg/proxmox` using `opentofu/proxmox.sops.yaml` (zero OpenBao dependency), with `prevent_destroy = true`, `ignore_changes = [node_name]` for Proxmox HA, and `reboot_after_update = false` (pending CPU or memory changes apply on a Proxmox VM Reboot or Stop and Start, not an in-guest soft reboot).
 - **`opnsense/opentofu/wireguard/`** declaratively manages WireGuard daemon settings, the `road-warrior` server (`wg0`), and client peers (`wireguard.tf`) via `browningluke/opnsense` using ephemeral OpenBao KV v2 credentials (`infra/opnsense/iac-wireguard`) and WireGuard keys (`infra/opnsense/wireguard`).
-- **`cert-sync/secrets/cert-sync.sops.yaml`** holds the SOPS-encrypted `opnsense_api_key` and `opnsense_api_secret` used at runtime by the `opnsense-sync` service on `cert-sync-00` for automated WebGUI TLS certificate sync.
+- **OpenBao KV v2 (`infra/cert-sync/opnsense`)** holds `api_key` and `api_secret` for the OPNsense `cert-sync` user, templated at runtime by OpenBao Agent into `/etc/cert-sync/opnsense/auth/curl.conf` on `cert-sync-00` for automated WebGUI TLS certificate sync.
 
 ---
 
