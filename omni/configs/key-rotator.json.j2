@@ -1,3 +1,13 @@
+{%- set ns = namespace(infra_providers=[]) -%}
+{%- for provider in omni_proxmox_providers -%}
+{%- set _ = ns.infra_providers.append({
+  "name": provider.id,
+  "env_path": omni_config_dir ~ "/" ~ provider.env_file,
+  "service": provider.service_name,
+  "ttl_hours": provider.ttl_hours | int,
+  "renew_before_hours": provider.renew_before_hours | int
+}) -%}
+{%- endfor -%}
 {{
   {
     "omni": {
@@ -21,13 +31,7 @@
       "ttl_hours": omni_key_rotator_sa_ttl_hours | int,
       "renew_before_hours": omni_key_rotator_sa_renew_before_hours | int
     },
-    "infra_provider": {
-      "name": omni_proxmox_provider_name,
-      "env_path": omni_config_dir ~ "/proxmox-provider.env",
-      "service": "omni-infra-provider-proxmox.service",
-      "ttl_hours": omni_proxmox_provider_sa_ttl_hours | int,
-      "renew_before_hours": omni_proxmox_provider_sa_renew_before_hours | int
-    },
+    "infra_providers": ns.infra_providers,
     "managed_service_accounts": omni_managed_service_accounts
   } | to_nice_json
 }}

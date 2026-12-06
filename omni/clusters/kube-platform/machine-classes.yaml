@@ -4,7 +4,7 @@ metadata:
   id: kube-platform-controller
 spec:
   autoprovision:
-    providerid: proxmox
+    providerid: kube-platform-control-plane
     providerdata: |
       placement_strategy: spread
       cores: 2

@@ -108,16 +108,51 @@
   no_log: true
   notify: Restart Omni
 
-- name: Template Proxmox infrastructure provider configuration
+- name: Install Proxmox API loopback node-allowlist proxy script
+  become: true
+  ansible.builtin.copy:
+    src: "{{ omni_configs_dir }}/proxmox-node-filter.py"
+    dest: /usr/local/sbin/proxmox-node-filter
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart Proxmox node filter
+
+- name: Template Proxmox API loopback node-allowlist proxy configuration
+  become: true
+  ansible.builtin.template:
+    src: "{{ omni_configs_dir }}/proxmox-node-filter.json.j2"
+    dest: "{{ omni_config_dir }}/proxmox-node-filter.json"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Proxmox node filter
+
+- name: Install Proxmox API loopback node-allowlist proxy systemd unit
+  become: true
+  ansible.builtin.copy:
+    src: "{{ omni_configs_dir }}/omni-proxmox-node-filter.service"
+    dest: /etc/systemd/system/omni-proxmox-node-filter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart Proxmox node filter
+
+- name: Template Proxmox infrastructure provider configurations
   become: true
   ansible.builtin.template:
     src: "{{ omni_configs_dir }}/proxmox-provider.yaml.j2"
-    dest: "{{ omni_config_dir }}/proxmox-provider.yaml"
+    dest: "{{ omni_config_dir }}/{{ item.config_file }}"
     owner: root
     group: root
     mode: "0600"
+  loop: "{{ omni_proxmox_providers }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: omni_proxmox_config_results
   no_log: true
-  notify: Restart Proxmox provider
 
 - name: Install Omni TLS reload systemd units
   become: true

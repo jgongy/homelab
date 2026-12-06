@@ -123,6 +123,40 @@ resource "proxmox_acl" "omni_token" {
   propagate = true
 }
 
+resource "proxmox_virtual_environment_role" "omni_cluster_audit" {
+  role_id    = "OmniClusterAudit"
+  privileges = ["Sys.Audit"]
+}
+
+resource "proxmox_acl" "omni_kube_platform_control_plane_root_audit" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.omni.user_id}!kube-platform-control-plane"
+  role_id   = proxmox_virtual_environment_role.omni_cluster_audit.role_id
+  propagate = false
+}
+
+locals {
+  omni_kube_platform_control_plane_acl_paths = toset([
+    "/nodes/beelink-eq14-1",
+    "/nodes/beelink-eq14-2",
+    "/nodes/hp-prodesk-600-3",
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/storage/local",
+    "/storage/local-zfs",
+    "/vms",
+    "/sdn",
+  ])
+}
+
+resource "proxmox_acl" "omni_kube_platform_control_plane_token" {
+  for_each = local.omni_kube_platform_control_plane_acl_paths
+
+  path      = each.value
+  token_id  = "${proxmox_virtual_environment_user.omni.user_id}!kube-platform-control-plane"
+  role_id   = proxmox_virtual_environment_role.omni.role_id
+  propagate = true
+}
+
 resource "proxmox_virtual_environment_user" "admin" {
   user_id = "admin@pve"
   enabled = true

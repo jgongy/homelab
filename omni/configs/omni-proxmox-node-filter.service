@@ -1,0 +1,13 @@
+[Unit]
+Description=Proxmox API loopback node-allowlist proxy for Omni providers
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/proxmox-node-filter --config /etc/omni/proxmox-node-filter.json
+Restart=always
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

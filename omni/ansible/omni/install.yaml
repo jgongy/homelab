@@ -18,10 +18,10 @@
         name: omni.service
         state: restarted
 
-    - name: Restart Proxmox provider
+    - name: Restart Proxmox node filter
       become: true
       ansible.builtin.systemd_service:
-        name: omni-infra-provider-proxmox.service
+        name: omni-proxmox-node-filter.service
         state: restarted
 
   tasks:

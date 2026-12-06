@@ -1,5 +1,5 @@
 proxmox:
-  url: "{{ omni_proxmox_api_url }}"
-  tokenID: "{{ omni_proxmox_token_id }}"
-  tokenSecret: "{{ omni_proxmox_token_secret }}"
+  url: "{{ item.api_url }}"
+  tokenID: "{{ omni_proxmox_secrets[item.id].token_id }}"
+  tokenSecret: "{{ omni_proxmox_secrets[item.id].token_secret }}"
   insecureSkipVerify: false

@@ -5,10 +5,10 @@
     path: "{{ omni_data_dir }}/etcd/member"
   register: omni_etcd_stat
 
-- name: Check whether Proxmox infrastructure provider environment file already exists
+- name: Check whether primary Proxmox infrastructure provider environment file already exists
   become: true
   ansible.builtin.stat:
-    path: "{{ omni_config_dir }}/proxmox-provider.env"
+    path: "{{ omni_config_dir }}/{{ omni_proxmox_providers[0].env_file }}"
   register: omni_provider_env_stat
 
 - name: Check whether Omni key-rotator environment file already exists
@@ -85,7 +85,7 @@
       register: omni_bootstrap_sa_slurp
       no_log: true
 
-    - name: Register Proxmox infrastructure provider in Omni
+    - name: Register Proxmox infrastructure providers in Omni
       delegate_to: localhost
       become: false
       ansible.builtin.command:
@@ -93,44 +93,53 @@
           - omnictl
           - infraprovider
           - create
-          - "{{ omni_proxmox_provider_name }}"
+          - "{{ item.id }}"
           - --ttl
-          - "{{ omni_proxmox_provider_sa_ttl_hours }}h"
+          - "{{ item.ttl_hours }}h"
       environment:
         OMNI_ENDPOINT: "https://{{ omni_domain }}"
         OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_bootstrap_sa_slurp.content | b64decode | trim }}"
-      register: omni_provider_create
+      loop: "{{ omni_proxmox_providers }}"
+      loop_control:
+        label: "{{ item.id }}"
+      register: omni_provider_create_results
       changed_when: true
       no_log: true
 
-    - name: Extract Proxmox infrastructure provider key from registration output
-      ansible.builtin.set_fact:
-        omni_proxmox_provider_key: >-
-          {{
-            omni_provider_create.stdout_lines
+    - name: Verify Proxmox infrastructure provider keys were issued
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              item.stdout_lines
+              | select('match', '^OMNI_SERVICE_ACCOUNT_KEY=')
+              | map('regex_replace', '^OMNI_SERVICE_ACCOUNT_KEY=', '')
+              | first | default('') | trim
+            ) | length > 0
+        fail_msg: "Failed to parse OMNI_SERVICE_ACCOUNT_KEY from omnictl infraprovider create {{ item.item.id }}."
+      loop: "{{ omni_provider_create_results.results }}"
+      loop_control:
+        label: "{{ item.item.id }}"
+      no_log: true
+
+    - name: Write Proxmox infrastructure provider environment files
+      become: true
+      ansible.builtin.copy:
+        content: |
+          OMNI_SERVICE_ACCOUNT_KEY={{
+            item.stdout_lines
             | select('match', '^OMNI_SERVICE_ACCOUNT_KEY=')
             | map('regex_replace', '^OMNI_SERVICE_ACCOUNT_KEY=', '')
             | first | default('') | trim
           }}
-      no_log: true
-
-    - name: Verify Proxmox infrastructure provider key was issued
-      ansible.builtin.assert:
-        that:
-          - omni_proxmox_provider_key | length > 0
-        fail_msg: "Failed to parse OMNI_SERVICE_ACCOUNT_KEY from omnictl infraprovider create proxmox."
-
-    - name: Write Proxmox infrastructure provider environment file
-      become: true
-      ansible.builtin.copy:
-        content: |
-          OMNI_SERVICE_ACCOUNT_KEY={{ omni_proxmox_provider_key }}
-        dest: "{{ omni_config_dir }}/proxmox-provider.env"
+        dest: "{{ omni_config_dir }}/{{ item.item.env_file }}"
         owner: root
         group: root
         mode: "0600"
+      loop: "{{ omni_provider_create_results.results }}"
+      loop_control:
+        label: "{{ item.item.id }}"
       no_log: true
-      notify: Restart Proxmox provider
 
     - name: Create Omni key-rotator Admin service account
       delegate_to: localhost

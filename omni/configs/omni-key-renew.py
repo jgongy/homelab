@@ -101,18 +101,21 @@ class Config:
     omni: OmniConfig
     openbao: OpenBaoConfig
     key_rotator: LocalAccount
-    infra_provider: LocalAccount
+    infra_providers: tuple[LocalAccount, ...]
     managed_service_accounts: tuple[ManagedAccount, ...]
 
     @classmethod
     def from_file(cls, path: str) -> Config:
         with open(path, encoding="utf-8") as handle:
             raw = json.load(handle)
+        raw_providers = raw.get("infra_providers")
+        if raw_providers is None and "infra_provider" in raw:
+            raw_providers = [raw["infra_provider"]]
         return cls(
             omni=OmniConfig(**raw["omni"]),
             openbao=OpenBaoConfig(**raw["openbao"]),
             key_rotator=LocalAccount(**raw["key_rotator"]),
-            infra_provider=LocalAccount(**raw["infra_provider"]),
+            infra_providers=tuple(LocalAccount(**entry) for entry in (raw_providers or ())),
             managed_service_accounts=tuple(
                 ManagedAccount(**entry) for entry in raw.get("managed_service_accounts", [])
             ),
@@ -310,6 +313,10 @@ class OmniClient:
         )
         return parse_issued_key(out, err, ttl_hours)
 
+    def create_infra_provider(self, name: str, ttl_hours: int) -> IssuedKey:
+        out, err = self._run(["infraprovider", "create", name, "--ttl", f"{ttl_hours}h"])
+        return parse_issued_key(out, err, ttl_hours)
+
     def renew_account(self, name: str, ttl_hours: int, *, infra_provider: bool = False) -> IssuedKey:
         cmd = ["infraprovider", "renewkey"] if infra_provider else ["serviceaccount", "renew"]
         out, err = self._run([*cmd, name, "--ttl", f"{ttl_hours}h"])
@@ -440,30 +447,35 @@ def renew_mtls_cert_if_needed(cfg: Config, bao: OpenBaoClient, forced: set[str])
     return ["renewed:mtls"]
 
 
-def renew_infra_provider_if_needed(
+def sync_infra_providers(
     cfg: Config,
     omni: OmniClient,
     identities: set[str],
     now: datetime,
     forced: set[str],
 ) -> list[str]:
-    """Renew the Proxmox infrastructure provider key and restart its service when due."""
-    acct = cfg.infra_provider
-    full_id = acct.full_id(infra_provider=True)
-    if full_id not in identities:
-        raise RuntimeError(f"Expected {full_id} in Omni, but it was not found")
+    """Create missing Proxmox infra providers and renew keys nearing expiry."""
+    actions: list[str] = []
+    for acct in cfg.infra_providers:
+        full_id = acct.full_id(infra_provider=True)
+        display = acct.display_name(infra_provider=True)
+        if full_id not in identities:
+            issued = omni.create_infra_provider(acct.name, acct.ttl_hours)
+            action = f"created:{display}"
+        else:
+            is_forced = acct.name in forced or display in forced
+            exp = read_sa_key_expiration(acct.env_path)
+            is_expiring = exp is None or (exp - now) < timedelta(hours=acct.renew_before_hours)
+            if not (is_forced or is_expiring):
+                continue
+            issued = omni.renew_account(acct.name, acct.ttl_hours, infra_provider=True)
+            action = f"renewed:{display}"
 
-    is_forced = acct.name in forced or acct.display_name(infra_provider=True) in forced
-    exp = read_sa_key_expiration(acct.env_path)
-    is_expiring = exp is None or (exp - now) < timedelta(hours=acct.renew_before_hours)
-    if not (is_forced or is_expiring):
-        return []
-
-    issued = omni.renew_account(acct.name, acct.ttl_hours, infra_provider=True)
-    atomic_write_secret(acct.env_path, f"{ENV_KEY_NAME}={issued.secret}\n")
-    if acct.service:
-        subprocess.run([SYSTEMCTL_BIN, "restart", acct.service], check=True, timeout=60)
-    return [f"renewed:{acct.display_name(infra_provider=True)}"]
+        atomic_write_secret(acct.env_path, f"{ENV_KEY_NAME}={issued.secret}\n")
+        if acct.service:
+            subprocess.run([SYSTEMCTL_BIN, "restart", acct.service], check=True, timeout=60)
+        actions.append(action)
+    return actions
 
 
 def sync_managed_accounts(
@@ -549,7 +561,7 @@ def main() -> int:
     actions: list[str] = []
     with OpenBaoClient(cfg.openbao) as bao:
         actions.extend(renew_mtls_cert_if_needed(cfg, bao, forced))
-        actions.extend(renew_infra_provider_if_needed(cfg, omni, identities, now, forced))
+        actions.extend(sync_infra_providers(cfg, omni, identities, now, forced))
         actions.extend(sync_managed_accounts(cfg, omni, bao, statuses, now, forced))
         actions.extend(renew_key_rotator_if_needed(cfg, omni, statuses, now, forced))
 

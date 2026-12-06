@@ -17,17 +17,19 @@
     path: "{{ omni_data_dir }}/bootstrap"
     state: absent
 
-- name: Template Proxmox infrastructure provider Podman Quadlet unit
+- name: Template Proxmox infrastructure provider Podman Quadlet units
   become: true
   ansible.builtin.template:
     src: "{{ omni_configs_dir }}/omni-infra-provider-proxmox.container.j2"
-    dest: /etc/containers/systemd/omni-infra-provider-proxmox.container
+    dest: "/etc/containers/systemd/{{ item.quadlet_name }}.container"
     owner: root
     group: root
     mode: "0644"
-  notify:
-    - Reload systemd daemon
-    - Restart Proxmox provider
+  loop: "{{ omni_proxmox_providers }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: omni_proxmox_quadlet_results
+  notify: Reload systemd daemon
 
 - name: Template Omni key-rotator JSON configuration
   become: true
@@ -62,6 +64,13 @@
 
 - name: Flush pending systemd reloads and service restarts
   ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Proxmox API loopback node-allowlist proxy service
+  become: true
+  ansible.builtin.systemd_service:
+    name: omni-proxmox-node-filter.service
+    enabled: true
+    state: started
 
 - name: Enable and start Omni TLS reload path unit
   become: true
@@ -140,12 +149,6 @@
   changed_when: true
   no_log: true
 
-- name: Ensure Proxmox infrastructure provider service is running
-  become: true
-  ansible.builtin.systemd_service:
-    name: omni-infra-provider-proxmox.service
-    state: started
-
 - name: Enable and start Omni key-rotator timer
   become: true
   ansible.builtin.systemd_service:
@@ -160,3 +163,41 @@
       - /usr/local/sbin/omni-key-renew
   register: omni_key_renew_run
   changed_when: omni_key_renew_run.rc == 0 and (omni_key_renew_run.stdout | from_json).changed | bool
+
+- name: Restart Proxmox infrastructure providers whose config or Quadlet changed
+  become: true
+  ansible.builtin.systemd_service:
+    name: "{{ item.service_name }}"
+    state: restarted
+  vars:
+    _key_actions: "{{ (omni_key_renew_run.stdout | from_json).actions | default([]) }}"
+    _config_changed: >-
+      {{
+        omni_proxmox_config_results.results
+        | selectattr('item.id', 'equalto', item.id)
+        | map(attribute='changed')
+        | first | default(false)
+      }}
+    _quadlet_changed: >-
+      {{
+        omni_proxmox_quadlet_results.results
+        | selectattr('item.id', 'equalto', item.id)
+        | map(attribute='changed')
+        | first | default(false)
+      }}
+  loop: "{{ omni_proxmox_providers }}"
+  loop_control:
+    label: "{{ item.id }}"
+  when:
+    - _config_changed or _quadlet_changed
+    - ('created:infra-provider:' ~ item.id) not in _key_actions
+    - ('renewed:infra-provider:' ~ item.id) not in _key_actions
+
+- name: Ensure all Proxmox infrastructure provider services are running
+  become: true
+  ansible.builtin.systemd_service:
+    name: "{{ item.service_name }}"
+    state: started
+  loop: "{{ omni_proxmox_providers }}"
+  loop_control:
+    label: "{{ item.id }}"

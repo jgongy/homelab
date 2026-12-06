@@ -1,0 +1,8 @@
+{{
+  {
+    "listen": omni_proxmox_node_filter_listen,
+    "upstream": omni_proxmox_upstream_base_url,
+    "ca_file": "/etc/ssl/certs/ca-certificates.crt",
+    "routes": omni_proxmox_node_filter_routes
+  } | to_nice_json
+}}
