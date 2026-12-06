@@ -33,6 +33,10 @@ hubble:
   enabled: true
   ui:
     enabled: true
+    tolerations:
+      - key: node.cloudprovider.kubernetes.io/uninitialized
+        operator: Exists
+        effect: NoSchedule
   relay:
     enabled: true
     tolerations:
