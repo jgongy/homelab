@@ -11,3 +11,10 @@ resource "opnsense_kea_dhcpv4_reservation" "kube_platform_controller_00" {
   mac_address = "BC:24:11:62:61:82"
   description = "Platform Kubernetes Control Plane 00."
 }
+
+resource "opnsense_kea_dhcpv4_reservation" "tv_tcl_65q750g" {
+  subnet_id   = opnsense_kea_dhcpv4_subnet.iot.id
+  ip_address  = "10.0.4.9"
+  mac_address = "08:C3:B3:EC:FD:E1"
+  description = "TCL 65Q750G TV (Ethernet)."
+}
