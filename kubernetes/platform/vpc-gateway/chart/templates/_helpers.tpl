@@ -389,6 +389,9 @@ COMMIT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 8132 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 50001 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.tenantPlatformApi.ipv6 }}/128 -p tcp -m tcp --dport 443 -j ACCEPT
+{{- range $rule := $vpc.allowedEgressV6 }}
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $rule.cidr }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --dport {{ $rule.port }} -j ACCEPT
+{{- end }}
 -A FORWARD -i net2 -o net1 -d fc00::/7 -j DROP
 -A FORWARD -i net2 -o net1 -d fe80::/10 -j DROP
 -A FORWARD -i net2 -o net1 -d ff00::/8 -j DROP

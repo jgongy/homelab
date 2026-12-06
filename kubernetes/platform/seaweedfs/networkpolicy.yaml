@@ -1,0 +1,235 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-master
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-master
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: csi-seaweedfs
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-filer
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-volume
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-volume
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: csi-seaweedfs
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-filer
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-filer
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: csi-seaweedfs
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.cilium.k8s.namespace.labels.storage.homelab/s3-backups: "true"
+      toPorts:
+        - ports:
+            - port: "8333"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: seaweedfs-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-filer
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-configure
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-configure
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-filer
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP

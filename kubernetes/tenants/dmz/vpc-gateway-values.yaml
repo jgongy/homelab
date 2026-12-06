@@ -9,3 +9,7 @@ vpc:
   ipv6VipPrefix: "fd0d:5283:9200:4102:ca00::/112"
   vrrpVridBase: 21
   enableInternetEgress: true
+  allowedEgressV6:
+    - cidr: "fd0d:5283:9200:4101:ca00::20/128"
+      protocol: tcp
+      port: 2049

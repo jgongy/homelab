@@ -1,0 +1,75 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seaweedfs-configure
+  namespace: seaweedfs
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seaweedfs-configure
+        app.kubernetes.io/part-of: seaweedfs
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: configure
+          image: docker.io/chrislusf/seaweedfs:4.56
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: HOME
+              value: /tmp
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              MASTERS="seaweedfs-master-0.seaweedfs-master.seaweedfs.svc.cluster.local:9333,seaweedfs-master-1.seaweedfs-master.seaweedfs.svc.cluster.local:9333,seaweedfs-master-2.seaweedfs-master.seaweedfs.svc.cluster.local:9333"
+              FILER="seaweedfs-filer.seaweedfs.svc.cluster.local:8888"
+
+              attempt=1
+              until printf 'fs.configure\n' | weed shell -master="$MASTERS" -filer="$FILER" >/dev/null 2>&1; do
+                if [ "$attempt" -ge 120 ]; then
+                  echo "Timed out waiting for SeaweedFS master quorum and filer" >&2
+                  exit 1
+                fi
+                attempt=$((attempt + 1))
+                sleep 5
+              done
+
+              printf '%s\n%s\n' \
+                'fs.configure -locationPrefix=/media/ -replication=000 -collection=media -apply' \
+                'fs.configure -locationPrefix=/buckets/backups/ -replication=001 -collection=backups -apply' \
+                | weed shell -master="$MASTERS" -filer="$FILER"
+
+              buckets=$(printf 's3.bucket.list\n' | weed shell -master="$MASTERS" -filer="$FILER")
+              if ! printf '%s\n' "$buckets" | grep -Eq '(^|[[:space:]])backups([[:space:]]|$)'; then
+                printf 's3.bucket.create -name backups -owner backups\n' | weed shell -master="$MASTERS" -filer="$FILER"
+              fi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

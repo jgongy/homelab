@@ -8,8 +8,10 @@ resources:
   - platform-cilium.yaml
   - platform-kubelet-csr-approver.yaml
   - platform-proxmox-csi-node.yaml
+  - platform-cnpg.yaml
   - platform-external-secrets.yaml
   - platform-cert-manager.yaml
   - platform-gateway.yaml
   - platform-external-dns.yaml
   - platform-network-policies.yaml
+  - platform-storage.yaml

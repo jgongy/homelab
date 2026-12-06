@@ -51,3 +51,4 @@ vpc:
   vrrpVridBase: 0
   lanIpv4Prefix: 16
   enableInternetEgress: false
+  allowedEgressV6: []

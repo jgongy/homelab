@@ -1,0 +1,34 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: seaweedfs-db
+  namespace: seaweedfs
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
+  bootstrap:
+    initdb:
+      database: seaweedfs
+      owner: seaweedfs
+      encoding: UTF8
+      secret:
+        name: seaweedfs-db-app
+  postgresql:
+    parameters:
+      max_connections: "200"
+      shared_buffers: "128MB"
+  storage:
+    size: 4Gi
+    storageClass: proxmox-zfs
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: topology.kubernetes.io/zone
+    podAntiAffinityType: required

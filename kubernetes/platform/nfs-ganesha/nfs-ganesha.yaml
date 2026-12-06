@@ -1,0 +1,281 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nfs-ganesha-config
+  namespace: nfs-ganesha
+data:
+  custom.conf: |
+    LOG {
+      Default_Log_Level = INFO;
+      Components {
+        ALL = INFO;
+      }
+      Format {
+        date_format = ISO-8601;
+        time_format = ISO-8601;
+        EPOCH = FALSE;
+        CLIENTIP = TRUE;
+        HOSTNAME = TRUE;
+        COMPONENT = TRUE;
+        LEVEL = TRUE;
+      }
+    }
+
+    NFS_Core_Param {
+      Bind_Addr = ::;
+      Protocols = 4;
+      Enable_NLM = false;
+      Enable_RQUOTA = false;
+      fsid_device = false;
+      Allow_Set_Io_Flusher_Fail = false;
+      Enable_Metrics = false;
+      Readdir_Res_Size = 1048576;
+    }
+
+    NFSV4 {
+      Graceless = false;
+      Grace_Period = 90;
+      Lease_Lifetime = 60;
+      Minor_Versions = 2;
+      RecoveryBackend = fs;
+      Allow_Numeric_Owners = true;
+      Only_Numeric_Owners = true;
+    }
+
+    DIRECTORY_SERVICES {
+      Idmapping_Active = false;
+    }
+
+    EXPORT {
+      Export_Id = 1;
+      Path = "/exports/torrents";
+      Pseudo = "/torrents";
+      Access_Type = NONE;
+      Squash = All_Squash;
+      Anonymous_uid = 1000;
+      Anonymous_gid = 1000;
+      Transports = TCP;
+      Protocols = 4;
+      SecType = sys;
+      Disable_ACL = true;
+      Manage_Gids = false;
+      Filesystem_id = 1.1;
+
+      CLIENT {
+        Clients = fd0d:5283:9200:4102::/64;
+        Access_Type = RW;
+        Protocols = 4;
+      }
+
+      CLIENT {
+        Clients = 10.100.0.0/16, 10.128.0.0/11, fd0d:5283:9200:4101::/64, fd00:10:128::/48;
+        Access_Type = RO;
+        Protocols = 4;
+      }
+
+      FSAL {
+        name = VFS;
+      }
+    }
+
+    EXPORT {
+      Export_Id = 2;
+      Path = "/exports/qbt-config";
+      Pseudo = "/qbt-config";
+      Access_Type = NONE;
+      Squash = All_Squash;
+      Anonymous_uid = 1000;
+      Anonymous_gid = 1000;
+      Transports = TCP;
+      Protocols = 4;
+      SecType = sys;
+      Disable_ACL = true;
+      Manage_Gids = false;
+      Filesystem_id = 1.2;
+
+      CLIENT {
+        Clients = fd0d:5283:9200:4102::/64;
+        Access_Type = RW;
+        Protocols = 4;
+      }
+
+      FSAL {
+        name = VFS;
+      }
+    }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dmz-torrents
+  namespace: nfs-ganesha
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-media
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qbt-config
+  namespace: nfs-ganesha
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-zfs
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ganesha-state
+  namespace: nfs-ganesha
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-zfs
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nfs-ganesha
+  namespace: nfs-ganesha
+  labels:
+    app.kubernetes.io/name: nfs-ganesha
+spec:
+  serviceName: nfs-ganesha-internal
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nfs-ganesha
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nfs-ganesha
+    spec:
+      nodeSelector:
+        topology.kubernetes.io/zone: hp-prodesk-600-3
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nfs-ganesha
+          image: docker.io/izdock/nfs-ganesha:15.12-23
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              mkdir -p /var/lib/nfs/ganesha /exports/torrents /exports/qbt-config
+              chown 1000:1000 /exports/torrents /exports/qbt-config
+              ln -sf /proc/mounts /etc/mtab
+              exec tini -g -- /usr/bin/ganesha.nfsd -F -L /dev/stdout -f /etc/ganesha/custom.conf
+          env:
+            - name: MALLOC_CONF
+              value: "background_thread:true"
+          ports:
+            - name: nfs
+              containerPort: 2049
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: nfs
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: nfs
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - SYS_RESOURCE
+                - DAC_READ_SEARCH
+                - DAC_OVERRIDE
+                - CHOWN
+                - FOWNER
+                - SETUID
+                - SETGID
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/ganesha/custom.conf
+              subPath: custom.conf
+              readOnly: true
+            - name: dmz-torrents
+              mountPath: /exports/torrents
+            - name: qbt-config
+              mountPath: /exports/qbt-config
+            - name: state
+              mountPath: /var/lib/nfs/ganesha
+      volumes:
+        - name: config
+          configMap:
+            name: nfs-ganesha-config
+        - name: dmz-torrents
+          persistentVolumeClaim:
+            claimName: dmz-torrents
+        - name: qbt-config
+          persistentVolumeClaim:
+            claimName: qbt-config
+        - name: state
+          persistentVolumeClaim:
+            claimName: ganesha-state
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nfs-ganesha-dmz
+  namespace: nfs-ganesha
+  labels:
+    app.kubernetes.io/name: nfs-ganesha
+  annotations:
+    lbipam.cilium.io/ips: "fd0d:5283:9200:4101:ca00::20"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: nfs-ganesha
+  ports:
+    - name: nfs
+      port: 2049
+      targetPort: nfs
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nfs-ganesha-internal
+  namespace: nfs-ganesha
+  labels:
+    app.kubernetes.io/name: nfs-ganesha
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: nfs-ganesha
+  ports:
+    - name: nfs
+      port: 2049
+      targetPort: nfs
+      protocol: TCP

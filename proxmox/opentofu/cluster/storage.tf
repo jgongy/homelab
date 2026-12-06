@@ -12,3 +12,11 @@ resource "proxmox_storage_zfspool" "local_zfs" {
   nodes          = local.nodes
   thin_provision = false
 }
+
+resource "proxmox_storage_lvmthin" "media_lvm" {
+  id           = "media-lvm"
+  volume_group = "media"
+  thin_pool    = "data"
+  content      = ["images"]
+  nodes        = local.prodesk_nodes
+}

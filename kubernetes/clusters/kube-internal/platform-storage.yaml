@@ -1,0 +1,96 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-proxmox-media
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-proxmox-csi-node
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/proxmox-media
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-seaweedfs-db
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-cnpg
+    - name: platform-proxmox-csi-node
+    - name: platform-external-secrets-config
+    - name: platform-network-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/seaweedfs/db
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-seaweedfs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-seaweedfs-db
+    - name: platform-proxmox-media
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/seaweedfs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-csi-seaweedfs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-seaweedfs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/csi-seaweedfs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-nfs-ganesha
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-proxmox-media
+    - name: platform-network-policies
+    - name: platform-cilium-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/nfs-ganesha
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

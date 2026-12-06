@@ -1,0 +1,127 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweedfs-volume
+  namespace: seaweedfs
+  labels:
+    app.kubernetes.io/name: seaweedfs-volume
+    app.kubernetes.io/part-of: seaweedfs
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: seaweedfs-volume
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: grpc
+      port: 18080
+      targetPort: grpc
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: seaweedfs-volume
+  namespace: seaweedfs
+  labels:
+    app.kubernetes.io/name: seaweedfs-volume
+    app.kubernetes.io/part-of: seaweedfs
+spec:
+  serviceName: seaweedfs-volume
+  podManagementPolicy: Parallel
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-volume
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seaweedfs-volume
+        app.kubernetes.io/part-of: seaweedfs
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: seaweedfs-volume
+              topologyKey: topology.kubernetes.io/zone
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: volume
+          image: docker.io/chrislusf/seaweedfs:4.56
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          args:
+            - volume
+            - -ip=$(POD_NAME).seaweedfs-volume.seaweedfs.svc.cluster.local
+            - -ip.bind=0.0.0.0
+            - -port=8080
+            - -port.grpc=18080
+            - -master=seaweedfs-master-0.seaweedfs-master.seaweedfs.svc.cluster.local:9333,seaweedfs-master-1.seaweedfs-master.seaweedfs.svc.cluster.local:9333,seaweedfs-master-2.seaweedfs-master.seaweedfs.svc.cluster.local:9333
+            - -dir=/data
+            - -dataCenter=homelab
+            - -rack=prodesks
+            - -disk=ssd
+            - -max=0
+            - -minFreeSpacePercent=5
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: grpc
+              containerPort: 18080
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: proxmox-media
+        resources:
+          requests:
+            storage: 680Gi

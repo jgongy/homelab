@@ -13,3 +13,6 @@
 
 - name: Disable host IPv6 on Proxmox WAN pass-through bridge
   ansible.builtin.import_playbook: wan-bridge.yaml
+
+- name: Provision Proxmox LVM-thin media storage pool on unused ProDesk SATA SSDs
+  ansible.builtin.import_playbook: media-storage.yaml

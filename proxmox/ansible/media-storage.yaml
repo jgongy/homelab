@@ -1,0 +1,155 @@
+---
+- name: Provision Proxmox LVM-thin media storage pool on unused ProDesk SATA SSDs
+  hosts: media_storage
+  serial: 1
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check whether media/data LVM thinpool already exists
+      ansible.builtin.command:
+        argv:
+          - "/usr/sbin/lvs"
+          - "--noheadings"
+          - "-o"
+          - "lv_name"
+          - "media/data"
+      register: proxmox_media_thinpool
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Verify target disk safety and provision media LVM-thin pool
+      when: proxmox_media_thinpool.rc != 0
+      block:
+        - name: Stat target media disk device
+          ansible.builtin.stat:
+            path: "{{ media_disk_device }}"
+            follow: true
+          register: proxmox_media_disk_stat
+          check_mode: false
+
+        - name: Assert target media disk device exists and is a block device
+          ansible.builtin.assert:
+            that:
+              - proxmox_media_disk_stat.stat.exists
+              - proxmox_media_disk_stat.stat.isblk
+            fail_msg: "Target disk {{ media_disk_device }} does not exist or is not a block device."
+
+        - name: Resolve real kernel device path for target media disk
+          ansible.builtin.command:
+            argv:
+              - "/usr/bin/readlink"
+              - "-f"
+              - "{{ media_disk_device }}"
+          register: proxmox_media_disk_realpath
+          changed_when: false
+          check_mode: false
+
+        - name: Query active rpool ZFS vdevs
+          ansible.builtin.command:
+            argv:
+              - "/usr/sbin/zpool"
+              - "status"
+              - "-P"
+              - "rpool"
+          register: proxmox_rpool_status
+          changed_when: false
+          check_mode: false
+
+        - name: Assert target media disk is not a member of active rpool
+          ansible.builtin.assert:
+            that:
+              - media_disk_device not in proxmox_rpool_status.stdout
+              - (proxmox_media_disk_realpath.stdout | trim) not in proxmox_rpool_status.stdout
+            fail_msg: "Refusing to wipe {{ media_disk_device }} because it appears in active ZFS pool rpool."
+
+        - name: Inspect mountpoints on target media disk and child partitions
+          ansible.builtin.command:
+            argv:
+              - "/usr/bin/lsblk"
+              - "-nr"
+              - "-o"
+              - "MOUNTPOINT"
+              - "{{ media_disk_device }}"
+          register: proxmox_media_disk_mounts
+          changed_when: false
+          check_mode: false
+
+        - name: Assert no filesystems are mounted from target media disk
+          ansible.builtin.assert:
+            that:
+              - (proxmox_media_disk_mounts.stdout | regex_replace('\s+', '')) == ''
+            fail_msg: "Refusing to wipe {{ media_disk_device }} because it has mounted partitions."
+
+        - name: List target disk and child block device paths
+          ansible.builtin.command:
+            argv:
+              - "/usr/bin/lsblk"
+              - "-nr"
+              - "-o"
+              - "PATH"
+              - "{{ media_disk_device }}"
+          register: proxmox_media_block_paths
+          changed_when: false
+          check_mode: false
+
+        - name: Wipe stale filesystem and ZFS signatures from partitions and disk
+          ansible.builtin.command:
+            argv:
+              - "/usr/sbin/wipefs"
+              - "--all"
+              - "--force"
+              - "{{ item }}"
+          loop: "{{ proxmox_media_block_paths.stdout_lines | default([]) | reverse | list }}"
+          changed_when: true
+
+        - name: Zap GPT and MBR partition tables on target media disk
+          ansible.builtin.command:
+            argv:
+              - "/usr/sbin/sgdisk"
+              - "--zap-all"
+              - "{{ media_disk_device }}"
+          changed_when: true
+
+        - name: Re-read kernel partition table on target media disk
+          ansible.builtin.command:
+            argv:
+              - "/usr/sbin/blockdev"
+              - "--rereadpt"
+              - "{{ media_disk_device }}"
+          changed_when: true
+
+        - name: Settle udev events after partition wipe
+          ansible.builtin.command:
+            argv:
+              - "/usr/bin/udevadm"
+              - "settle"
+          changed_when: false
+
+        - name: Create LVM physical volume on target media disk
+          ansible.builtin.command:
+            argv:
+              - "/usr/sbin/pvcreate"
+              - "-y"
+              - "{{ media_disk_device }}"
+          changed_when: true
+
+        - name: Create LVM volume group media
+          ansible.builtin.command:
+            argv:
+              - "/usr/sbin/vgcreate"
+              - "media"
+              - "{{ media_disk_device }}"
+          changed_when: true
+
+        - name: Create LVM thinpool data leaving 1% free VG space for metadata extension
+          ansible.builtin.command:
+            argv:
+              - "/usr/sbin/lvcreate"
+              - "-l"
+              - "99%FREE"
+              - "--thinpool"
+              - "data"
+              - "media"
+          changed_when: true

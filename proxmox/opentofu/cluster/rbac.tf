@@ -257,6 +257,13 @@ resource "proxmox_acl" "kubernetes_csi_kube_internal_storage_token" {
   propagate = true
 }
 
+resource "proxmox_acl" "kubernetes_csi_kube_internal_media_storage_token" {
+  path      = "/storage/media-lvm"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
 resource "proxmox_acl" "kubernetes_csi_kube_internal_nodes_token" {
   path      = "/nodes"
   token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"

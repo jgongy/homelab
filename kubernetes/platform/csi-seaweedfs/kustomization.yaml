@@ -1,0 +1,12 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - csidriver.yaml
+  - daemonset-mount.yaml
+  - daemonset-node.yaml
+  - deployment-controller.yaml
+  - storageclass.yaml
+  - networkpolicy.yaml

@@ -5,6 +5,7 @@ resources:
   - vpc-gateway.yaml
   - namespace.yaml
   - openbao-ca.yaml
+  - openbao-storage-secrets.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

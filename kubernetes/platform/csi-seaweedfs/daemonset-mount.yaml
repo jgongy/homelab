@@ -1,0 +1,75 @@
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: seaweedfs-csi-mount
+  namespace: csi-seaweedfs
+  labels:
+    app.kubernetes.io/name: seaweedfs-csi-mount
+    app.kubernetes.io/part-of: csi-seaweedfs
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-csi-mount
+  updateStrategy:
+    type: OnDelete
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seaweedfs-csi-mount
+        app.kubernetes.io/part-of: csi-seaweedfs
+    spec:
+      priorityClassName: system-node-critical
+      serviceAccountName: seaweedfs-csi-node-sa
+      containers:
+        - name: seaweedfs-mount
+          image: docker.io/chrislusf/seaweedfs-mount:v1.4.41
+          imagePullPolicy: IfNotPresent
+          args:
+            - --endpoint=$(MOUNT_ENDPOINT)
+          env:
+            - name: MOUNT_ENDPOINT
+              value: unix:///var/lib/seaweedfs-mount/seaweedfs-mount.sock
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: true
+            capabilities:
+              add:
+                - SYS_ADMIN
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: plugins-dir
+              mountPath: /var/lib/kubelet/plugins
+              mountPropagation: Bidirectional
+            - name: pods-mount-dir
+              mountPath: /var/lib/kubelet/pods
+              mountPropagation: Bidirectional
+            - name: device-dir
+              mountPath: /dev
+            - name: cache
+              mountPath: /var/cache/seaweedfs
+            - name: mount-socket-dir
+              mountPath: /var/lib/seaweedfs-mount
+      volumes:
+        - name: plugins-dir
+          hostPath:
+            path: /var/lib/kubelet/plugins
+            type: Directory
+        - name: pods-mount-dir
+          hostPath:
+            path: /var/lib/kubelet/pods
+            type: Directory
+        - name: device-dir
+          hostPath:
+            path: /dev
+        - name: cache
+          emptyDir: {}
+        - name: mount-socket-dir
+          hostPath:
+            path: /var/lib/seaweedfs-mount
+            type: DirectoryOrCreate

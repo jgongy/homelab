@@ -35,3 +35,11 @@ wan_bridge:
   hosts:
     beelink-eq14-1:
     beelink-eq14-2:
+media_storage:
+  hosts:
+    hp-prodesk-600-1:
+      media_disk_device: "/dev/disk/by-id/ata-CT1000BX500SSD1_2508E9AA6F16"
+    hp-prodesk-600-2:
+      media_disk_device: "/dev/disk/by-id/ata-SPCC_Solid_State_Disk_AAAA0000000000001448"
+    hp-prodesk-600-3:
+      media_disk_device: "/dev/disk/by-id/ata-SPCC_Solid_State_Disk_AAAA0000000000003550"
