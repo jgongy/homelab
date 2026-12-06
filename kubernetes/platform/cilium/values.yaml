@@ -39,8 +39,12 @@ hubble:
       - key: node.cloudprovider.kubernetes.io/uninitialized
         operator: Exists
         effect: NoSchedule
+rollOutCiliumPods: true
 operator:
   replicas: 2
+  rollOutPods: true
+envoy:
+  rollOutPods: true
 cgroup:
   autoMount:
     enabled: false
