@@ -17,3 +17,28 @@ resource "opnsense_firewall_nat_port_forward" "redirect_hardcoded_dns_8888" {
     port = "domain"
   }
 }
+
+# Translate WireGuard ULA IPv6 egress to a dynamic global IPv6 address on WAN
+# (Hybrid Outbound NAT mode is enabled on OPNsense).
+resource "opnsense_firewall_nat" "wireguard_ipv6_outbound_nat" {
+  enabled     = true
+  sequence    = 100
+  interface   = local.interfaces.wan
+  ip_protocol = "inet6"
+  protocol    = "any"
+  log         = false
+  description = "WireGuard IPv6 Outbound NAT66"
+
+  source = {
+    net = local.interfaces.wireguard
+  }
+
+  destination = {
+    invert = true
+    net    = opnsense_firewall_alias.wireguard_ipv6_local.name
+  }
+
+  target = {
+    ip = opnsense_firewall_alias.wireguard_nat66_source.name
+  }
+}

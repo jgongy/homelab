@@ -164,3 +164,27 @@ resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
   content     = ["10.16.16.11", "fd0d:5283:9200:ca00::11"]
   description = "Platform Kubernetes Tenant API Gateway VIPs (Harbor and Tenant OpenBao)."
 }
+
+# Dynamic IPv6 Host alias resolving a dedicated non-MAC suffix under the tracked
+# DHCPv6-PD prefix on PRIMARY (opt1). Using dynipv6host filters strictly to global
+# IPv6 addresses (ignoring link-local fe80:: and the ULA VIP on opt1) and updates
+# automatically if the delegated prefix changes.
+resource "opnsense_firewall_alias" "wireguard_nat66_source" {
+  name        = "WireGuard_NAT66_Source"
+  type        = "dynipv6host"
+  interface   = local.interfaces.primary
+  content     = ["::30:1"]
+  description = "Dynamic global IPv6 source address for WireGuard Outbound NAT66"
+}
+
+# Combines IPv6 ULA with all internal interface networks (including tracked DHCPv6-PD GUAs)
+# so inverted WireGuard internet rules never bypass internal VLAN boundaries.
+resource "opnsense_firewall_alias" "wireguard_ipv6_local" {
+  name = "WireGuard_IPv6_Local"
+  type = "networkgroup"
+  content = concat(
+    [opnsense_firewall_alias.ipv6_ula.name],
+    [for iface in local.all_internal_interfaces : "__${iface}_network"],
+  )
+  description = "Private IPv6 ULA and internal interface networks excluded from WireGuard internet rules"
+}

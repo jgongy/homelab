@@ -28,5 +28,6 @@ module "rules" {
     kube_tenant_vpc_ula      = opnsense_firewall_alias.kube_tenant_vpc_ula.name
     kube_platform_tenant_api = opnsense_firewall_alias.kube_platform_tenant_api.name
     ipv6_ula                 = opnsense_firewall_alias.ipv6_ula.name
+    wireguard_ipv6_local     = opnsense_firewall_alias.wireguard_ipv6_local.name
   }
 }

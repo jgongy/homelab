@@ -1,4 +1,4 @@
-# IPv4-only: wg0 uses ULA IPv6 without public IPv6 egress, and inet prevents !RFC_1918 from matching other VLANs' IPv6 ULA subnets.
+# IPv4-only: inet prevents !RFC_1918 from matching internal IPv6 ULA VLANs; IPv6 egress is handled separately via !WireGuard_IPv6_Local and WAN NAT66.
 resource "opnsense_firewall_filter" "wireguard_to_internet" {
   enabled     = true
   sequence    = 47
@@ -23,6 +23,34 @@ resource "opnsense_firewall_filter" "wireguard_to_internet" {
     destination = {
       invert = true
       net    = var.aliases.rfc_1918
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "wireguard_to_internet_ipv6" {
+  enabled     = true
+  sequence    = 48
+  description = "WireGuard Network to Internet (IPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "any"
+    log         = false
+
+    source = {
+      net = var.interfaces.wireguard
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.wireguard_ipv6_local
     }
   }
 }
