@@ -1,0 +1,733 @@
+---
+- name: Prepare isolated PQ age, SOPS, and TLS PKI fixtures on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    test_root: "/tmp/molecule-omni"
+    server_certs:
+      - { name: "mtls-server", cn: "mtls.openbao.test" }
+      - { name: "oidc-server", cn: "mocks.omni.test" }
+      - { name: "proxmox-server", cn: "proxmox.test" }
+    leaf_certs:
+      - { name: "omni-v1", cn: "omni.test", prefix: "v1" }
+      - { name: "omni-v2", cn: "omni.test", prefix: "v2" }
+
+  tasks:
+    - name: Reset Molecule temporary fixture directory
+      ansible.builtin.file:
+        path: "{{ test_root }}"
+        state: absent
+
+    - name: Create Molecule fixture subdirectories
+      ansible.builtin.file:
+        path: "{{ test_root }}/{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "age", mode: "0700" }
+        - { path: "pki/root", mode: "0755" }
+        - { path: "pki/mtls-ca", mode: "0755" }
+        - { path: "pki/servers", mode: "0755" }
+        - { path: "pki/omni", mode: "0755" }
+
+    - name: Generate passphraseless throwaway PQ age key for Molecule tests
+      ansible.builtin.command:
+        argv:
+          - "age-keygen"
+          - "-pq"
+          - "-o"
+          - "{{ test_root }}/age/keys.txt"
+      changed_when: true
+
+    - name: Extract throwaway PQ age public recipient for Molecule tests
+      ansible.builtin.command:
+        argv:
+          - "age-keygen"
+          - "-y"
+          - "{{ test_root }}/age/keys.txt"
+      register: test_age_pubkey
+      changed_when: false
+
+    - name: Write isolated .sops.yaml for Molecule tests
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/.sops.yaml"
+        content: |
+          creation_rules:
+            - age: "{{ test_age_pubkey.stdout | trim }}"
+        mode: "0644"
+
+    - name: Generate Molecule test Root CA private key
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/root/ca.key"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate Molecule test Root CA CSR
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        common_name: "Molecule Test Root CA"
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+        basic_constraints_critical: true
+        key_usage:
+          - "digitalSignature"
+          - "keyCertSign"
+          - "cRLSign"
+        key_usage_critical: true
+      register: test_root_csr
+
+    - name: Self-sign Molecule test Root CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/root/ca.crt"
+        provider: selfsigned
+        csr_content: "{{ test_root_csr.csr }}"
+        privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        selfsigned_not_after: "+90d"
+        selfsigned_create_subject_key_identifier: create_if_not_provided
+        mode: "0644"
+
+    - name: Generate Molecule test mTLS CA private key
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/mtls-ca/ca.key"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      no_log: true
+
+    - name: Generate Molecule test mTLS CA CSR
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/mtls-ca/ca.key"
+        common_name: "Molecule Test mTLS CA"
+        use_common_name_for_san: false
+        basic_constraints:
+          - "CA:TRUE"
+        basic_constraints_critical: true
+        key_usage:
+          - "digitalSignature"
+          - "keyCertSign"
+          - "cRLSign"
+        key_usage_critical: true
+      register: test_mtls_ca_csr
+
+    - name: Self-sign Molecule test mTLS CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/mtls-ca/ca.crt"
+        provider: selfsigned
+        csr_content: "{{ test_mtls_ca_csr.csr }}"
+        privatekey_path: "{{ test_root }}/pki/mtls-ca/ca.key"
+        selfsigned_not_after: "+90d"
+        selfsigned_create_subject_key_identifier: create_if_not_provided
+        mode: "0644"
+
+    - name: Generate TLS private keys for mock servers
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/servers/{{ item.name }}.privkey.pem"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      loop: "{{ server_certs }}"
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+
+    - name: Generate TLS CSRs for mock servers
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/servers/{{ item.name }}.privkey.pem"
+        common_name: "{{ item.cn }}"
+        subject_alt_name:
+          - "DNS:{{ item.cn }}"
+        key_usage:
+          - "digitalSignature"
+          - "keyEncipherment"
+        extended_key_usage:
+          - "serverAuth"
+      loop: "{{ server_certs }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: server_csrs
+
+    - name: Sign mock server TLS certificates with test Root CA
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/servers/{{ item.item.name }}.fullchain.pem"
+        provider: ownca
+        csr_content: "{{ item.csr }}"
+        ownca_path: "{{ test_root }}/pki/root/ca.crt"
+        ownca_privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        ownca_not_after: "+30d"
+        mode: "0644"
+      loop: "{{ server_csrs.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Generate private keys for Omni leaf TLS certificates
+      community.crypto.openssl_privatekey:
+        path: "{{ test_root }}/pki/omni/{{ item.prefix }}-privkey.pem"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+      loop: "{{ leaf_certs }}"
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+
+    - name: Generate CSRs for Omni leaf TLS certificates
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ test_root }}/pki/omni/{{ item.prefix }}-privkey.pem"
+        common_name: "{{ item.cn }}"
+        subject_alt_name:
+          - "DNS:{{ item.cn }}"
+        key_usage:
+          - "digitalSignature"
+          - "keyEncipherment"
+        extended_key_usage:
+          - "serverAuth"
+      loop: "{{ leaf_certs }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: leaf_csrs
+
+    - name: Sign Omni leaf TLS certificates with test Root CA
+      community.crypto.x509_certificate:
+        path: "{{ test_root }}/pki/omni/{{ item.item.prefix }}-fullchain.pem"
+        provider: ownca
+        csr_content: "{{ item.csr }}"
+        ownca_path: "{{ test_root }}/pki/root/ca.crt"
+        ownca_privatekey_path: "{{ test_root }}/pki/root/ca.key"
+        ownca_not_after: "+30d"
+        mode: "0644"
+      loop: "{{ leaf_csrs.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+- name: Configure ephemeral OpenBao, OIDC, and Proxmox HTTPS mocks container
+  hosts: omni_mocks
+  gather_facts: true
+
+  vars:
+    test_root: "/tmp/molecule-omni"
+    openbao_local_url: "http://127.0.0.1:18202"
+
+  handlers:
+    - name: Update mock CA trust bundle
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "update-ca-certificates"
+      changed_when: true
+
+  tasks:
+    - name: Ensure mock configuration and state directories exist
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - /etc/molecule-mocks
+        - /var/lib/molecule-mocks
+
+    - name: Install Molecule test Root CA into mocks container trust store
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/root/ca.crt"
+        dest: /usr/local/share/ca-certificates/molecule-test-root.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update mock CA trust bundle
+
+    - name: Flush mock CA trust handler
+      ansible.builtin.meta: flush_handlers
+
+    - name: Copy PKI material for OpenBao and HTTPS API mocks
+      become: true
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: "{{ test_root }}/pki/mtls-ca/ca.crt", dest: "/etc/molecule-mocks/pki-mtls-ca.crt", mode: "0644" }
+        - { src: "{{ test_root }}/pki/servers/mtls-server.fullchain.pem", dest: "/etc/molecule-mocks/mtls-server.fullchain.pem", mode: "0644" }
+        - { src: "{{ test_root }}/pki/servers/mtls-server.privkey.pem", dest: "/etc/molecule-mocks/mtls-server.privkey.pem", mode: "0600" }
+        - { src: "{{ test_root }}/pki/servers/oidc-server.fullchain.pem", dest: "/etc/molecule-mocks/oidc-server.fullchain.pem", mode: "0644" }
+        - { src: "{{ test_root }}/pki/servers/oidc-server.privkey.pem", dest: "/etc/molecule-mocks/oidc-server.privkey.pem", mode: "0600" }
+        - { src: "{{ test_root }}/pki/servers/proxmox-server.fullchain.pem", dest: "/etc/molecule-mocks/proxmox-server.fullchain.pem", mode: "0644" }
+        - { src: "{{ test_root }}/pki/servers/proxmox-server.privkey.pem", dest: "/etc/molecule-mocks/proxmox-server.privkey.pem", mode: "0600" }
+      no_log: true
+
+    - name: Install mock OIDC and Proxmox HTTPS server scripts
+      become: true
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - mock_oidc.py
+        - mock_proxmox.py
+
+    - name: Write ephemeral OpenBao mock server configuration
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/molecule-mocks/openbao.hcl
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          ui            = false
+          disable_mlock = true
+
+          storage "inmem" {}
+
+          listener "tcp" {
+            address     = "0.0.0.0:8200"
+            tls_disable = true
+          }
+
+          listener "tcp" {
+            address                            = "0.0.0.0:8202"
+            tls_cert_file                      = "/etc/molecule-mocks/mtls-server.fullchain.pem"
+            tls_key_file                       = "/etc/molecule-mocks/mtls-server.privkey.pem"
+            tls_client_ca_file                 = "/etc/molecule-mocks/pki-mtls-ca.crt"
+            tls_require_and_verify_client_cert = true
+          }
+
+          api_addr = "https://mtls.openbao.test:8202"
+
+    - name: Install systemd service units for OpenBao and HTTPS API mocks
+      become: true
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "0644"
+        content: "{{ item.content }}"
+      loop:
+        - name: molecule-openbao.service
+          content: |
+            [Unit]
+            Description=Ephemeral OpenBao server for Omni Molecule tests
+            After=network-online.target
+
+            [Service]
+            ExecStart=/usr/local/bin/bao server -config=/etc/molecule-mocks/openbao.hcl
+            Restart=always
+            RestartSec=2
+
+            [Install]
+            WantedBy=multi-user.target
+        - name: molecule-mock-oidc.service
+          content: |
+            [Unit]
+            Description=Mock OIDC HTTPS endpoint for Omni Molecule tests
+            After=network-online.target
+
+            [Service]
+            ExecStart=/usr/bin/python3 /usr/local/bin/mock_oidc.py \
+              /etc/molecule-mocks/oidc-server.fullchain.pem \
+              /etc/molecule-mocks/oidc-server.privkey.pem
+            Restart=always
+            RestartSec=2
+
+            [Install]
+            WantedBy=multi-user.target
+        - name: molecule-mock-proxmox.service
+          content: |
+            [Unit]
+            Description=Mock Proxmox VE HTTPS API for Omni Molecule tests
+            After=network-online.target
+
+            [Service]
+            ExecStart=/usr/bin/python3 /usr/local/bin/mock_proxmox.py \
+              /etc/molecule-mocks/proxmox-server.fullchain.pem \
+              /etc/molecule-mocks/proxmox-server.privkey.pem
+            Restart=always
+            RestartSec=2
+
+            [Install]
+            WantedBy=multi-user.target
+
+    - name: Reload systemd and start OpenBao and HTTPS mock services
+      become: true
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        daemon_reload: true
+        enabled: true
+        state: started
+      loop:
+        - molecule-openbao.service
+        - molecule-mock-oidc.service
+        - molecule-mock-proxmox.service
+
+    - name: Wait for mock ports inside omni-mocks container
+      ansible.builtin.wait_for:
+        host: "127.0.0.1"
+        port: "{{ item }}"
+        timeout: 30
+      loop:
+        - 8200
+        - 8202
+        - 8443
+        - 8006
+
+    - name: Wait for OpenBao HTTP listener from localhost
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/health"
+        method: GET
+        status_code: [200, 429, 472, 473, 501, 503]
+      register: bao_health_wait
+      until: bao_health_wait.status in [200, 429, 472, 473, 501, 503]
+      retries: 20
+      delay: 1
+
+    - name: Initialize ephemeral OpenBao instance
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/init"
+        method: PUT
+        body_format: json
+        body:
+          secret_shares: 1
+          secret_threshold: 1
+        status_code: 200
+      register: bao_init_resp
+      no_log: true
+
+    - name: Save ephemeral OpenBao root token locally for verify stage
+      delegate_to: localhost
+      become: false
+      ansible.builtin.copy:
+        dest: "{{ test_root }}/root_token"
+        content: "{{ bao_init_resp.json.root_token }}\n"
+        mode: "0600"
+      no_log: true
+
+    - name: Unseal ephemeral OpenBao instance
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/unseal"
+        method: PUT
+        body_format: json
+        body:
+          key: "{{ bao_init_resp.json['keys'][0] }}"
+        status_code: 200
+      no_log: true
+
+    - name: Bootstrap OpenBao PKI, KV v2, cert auth, scoped AppRoles, and initial secrets
+      delegate_to: localhost
+      become: false
+      vars:
+        bao_headers:
+          X-Vault-Token: "{{ bao_init_resp.json.root_token }}"
+        mtls_ca_cert_pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/mtls-ca/ca.crt') }}"
+        mtls_ca_key_pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/mtls-ca/ca.key') }}"
+      no_log: true
+      block:
+        - name: Enable pki-mtls secrets engine
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/mounts/pki-mtls"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              type: "pki"
+              config:
+                max_lease_ttl: "94608000s"
+            status_code: [200, 204]
+
+        - name: Upload test mTLS CA bundle to pki-mtls mount
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/pki-mtls/config/ca"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              pem_bundle: "{{ (mtls_ca_cert_pem | trim) ~ '\n' ~ (mtls_ca_key_pem | trim) }}"
+            status_code: [200, 204]
+
+        - name: Create pki-mtls roles for omni-cert-reader and omni-key-rotator
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/pki-mtls/roles/{{ item.role }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              allowed_domains:
+                - "{{ item.cn }}"
+              allow_bare_domains: true
+              allow_subdomains: false
+              client_flag: true
+              server_flag: false
+              key_type: "ec"
+              key_bits: 256
+              ttl: "2592000"
+              max_ttl: "2592000"
+            status_code: [200, 204]
+          loop:
+            - { role: "bao-client-omni", cn: "omni.test" }
+            - { role: "bao-client-omni-key-rotator", cn: "key-rotator.omni.test" }
+
+        - name: Mount KV v2 secrets engines at certmate and infra
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/mounts/{{ item }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              type: "kv"
+              options:
+                version: "2"
+            status_code: [200, 204]
+          loop:
+            - certmate
+            - infra
+
+        - name: Enable cert and approle auth backends
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/auth/{{ item }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              type: "{{ item }}"
+            status_code: [200, 204]
+          loop:
+            - cert
+            - approle
+
+        - name: Write OpenBao ACL policies matching production least-privilege roles
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/sys/policies/acl/{{ item.name }}"
+            method: PUT
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              policy: "{{ item.policy }}"
+            status_code: [200, 204]
+          loop:
+            - name: pki-mtls-enroll
+              policy: |
+                path "pki-mtls/issue/bao-client-omni" {
+                  capabilities = ["create", "update"]
+                }
+                path "pki-mtls/issue/bao-client-omni-key-rotator" {
+                  capabilities = ["create", "update"]
+                }
+            - name: omni-deploy
+              policy: |
+                path "infra/data/omni/oidc" {
+                  capabilities = ["read"]
+                }
+                path "infra/data/omni/proxmox" {
+                  capabilities = ["read"]
+                }
+                path "infra/data/omni/proxmox-kube-platform-control-plane" {
+                  capabilities = ["read"]
+                }
+                path "infra/data/omni/etcd" {
+                  capabilities = ["read", "create", "update"]
+                }
+            - name: cert-reader-omni
+              policy: |
+                path "certmate/data/certmate/certificates/omni.test" {
+                  capabilities = ["read"]
+                }
+                path "auth/token/renew-self" {
+                  capabilities = ["update"]
+                }
+            - name: pki-mtls-renew-omni
+              policy: |
+                path "pki-mtls/issue/bao-client-omni" {
+                  capabilities = ["create", "update"]
+                }
+            - name: omni-sa-writer
+              policy: |
+                path "infra/data/omni/sa/*" {
+                  capabilities = ["create", "read", "update"]
+                }
+                path "infra/metadata/omni/sa/*" {
+                  capabilities = ["read"]
+                }
+            - name: pki-mtls-renew-omni-key-rotator
+              policy: |
+                path "pki-mtls/issue/bao-client-omni-key-rotator" {
+                  capabilities = ["create", "update"]
+                }
+
+        - name: Register cert auth roles for omni-cert-reader and omni-key-rotator
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/cert/certs/{{ item.name }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              certificate: "{{ mtls_ca_cert_pem }}"
+              allowed_common_names:
+                - "{{ item.cn }}"
+              token_policies: "{{ item.policies }}"
+              token_ttl: "{{ item.ttl }}"
+              token_max_ttl: "{{ item.max_ttl }}"
+            status_code: [200, 204]
+          loop:
+            - name: "omni-cert-reader"
+              cn: "omni.test"
+              policies: ["cert-reader-omni", "pki-mtls-renew-omni"]
+              ttl: 3600
+              max_ttl: 14400
+            - name: "omni-key-rotator"
+              cn: "key-rotator.omni.test"
+              policies: ["omni-sa-writer", "pki-mtls-renew-omni-key-rotator"]
+              ttl: 600
+              max_ttl: 1800
+
+        - name: Create scoped AppRoles for mTLS enrollment and Omni deploy secrets
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/{{ item.role }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              token_policies:
+                - "{{ item.policy }}"
+              token_ttl: 300
+              token_max_ttl: 900
+            status_code: [200, 204]
+          loop:
+            - { role: "pki-mtls-enroll", policy: "pki-mtls-enroll" }
+            - { role: "omni-deploy", policy: "omni-deploy" }
+
+        - name: Read scoped AppRole role_ids
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/{{ item.role }}/role-id"
+            method: GET
+            headers: "{{ bao_headers }}"
+            status_code: 200
+          loop:
+            - { role: "pki-mtls-enroll", dest: "pki_mtls_enroll_approle.sops.yaml" }
+            - { role: "omni-deploy", dest: "cluster_approle.sops.yaml" }
+          register: approle_role_id_resps
+
+        - name: Generate scoped AppRole secret_ids
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/{{ item.role }}/secret-id"
+            method: POST
+            headers: "{{ bao_headers }}"
+            status_code: 200
+          loop:
+            - { role: "pki-mtls-enroll", dest: "pki_mtls_enroll_approle.sops.yaml" }
+            - { role: "omni-deploy", dest: "cluster_approle.sops.yaml" }
+          register: approle_secret_id_resps
+
+        - name: Encrypt Molecule scoped AppRole credentials via PQ age SOPS
+          community.sops.sops_encrypt:
+            path: "{{ test_root }}/{{ item.0.item.dest }}"
+            config_path: "{{ test_root }}/.sops.yaml"
+            content_yaml:
+              role_id: "{{ item.0.json.data.role_id }}"
+              secret_id: "{{ item.1.json.data.secret_id }}"
+            mode: "0600"
+          loop: "{{ approle_role_id_resps.results | zip(approle_secret_id_resps.results) | list }}"
+          loop_control:
+            label: "{{ item.0.item.dest }}"
+
+        - name: Seed Omni OIDC and Proxmox credentials into OpenBao KV v2
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/infra/data/{{ item.path }}"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              data: "{{ item.data }}"
+            status_code: 200
+          loop:
+            - path: "omni/oidc"
+              data:
+                client_id: "molecule-omni-client"
+                client_secret: "molecule-omni-client-secret"
+            - path: "omni/proxmox"
+              data:
+                token_id: "omni@pve!provider"
+                token_secret: "molecule-proxmox-secret"
+            - path: "omni/proxmox-kube-platform-control-plane"
+              data:
+                token_id: "omni-cp@pve!provider"
+                token_secret: "molecule-proxmox-cp-secret"
+
+        - name: Seed initial v1 Omni TLS certificate into OpenBao KV v2
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/certmate/data/certmate/certificates/omni.test"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              data:
+                files:
+                  cert.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/omni/v1-fullchain.pem') }}"
+                  fullchain.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/omni/v1-fullchain.pem') }}"
+                  privkey.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/omni/v1-privkey.pem') }}"
+            status_code: 200
+
+- name: Configure Omni container IPv6, hostname resolution, and trusted Root CA
+  hosts: omni
+  gather_facts: true
+
+  vars:
+    test_root: "/tmp/molecule-omni"
+
+  handlers:
+    - name: Update omni CA trust bundle
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "update-ca-certificates"
+      changed_when: true
+
+  tasks:
+    - name: Ensure IPv6 is enabled on Omni test container interfaces
+      become: true
+      ansible.builtin.command:
+        argv:
+          - sysctl
+          - -w
+          - net.ipv6.conf.all.disable_ipv6=0
+          - net.ipv6.conf.default.disable_ipv6=0
+          - net.ipv6.conf.lo.disable_ipv6=0
+      changed_when: true
+
+    - name: Populate /etc/hosts with Omni and mock endpoint addresses
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        # Write in place because /etc/hosts is a bind mount inside containers.
+        unsafe_writes: true
+        marker: "# {mark} MOLECULE OMNI HOSTS."
+        block: |
+          {{ ansible_facts['default_ipv4']['address'] }} omni.test
+          {{ hostvars['omni-mocks']['ansible_facts']['default_ipv4']['address'] }} mocks.omni.test mtls.openbao.test proxmox.test
+
+    - name: Install Molecule test Root CA into Omni container trust store
+      become: true
+      ansible.builtin.copy:
+        src: "{{ test_root }}/pki/root/ca.crt"
+        dest: /usr/local/share/ca-certificates/molecule-test-root.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update omni CA trust bundle
+
+    - name: Flush omni CA trust handler
+      ansible.builtin.meta: flush_handlers

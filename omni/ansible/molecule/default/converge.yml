@@ -1,0 +1,3 @@
+---
+- name: Converge Omni Ansible playbooks
+  ansible.builtin.import_playbook: ../../omni/bootstrap.yaml

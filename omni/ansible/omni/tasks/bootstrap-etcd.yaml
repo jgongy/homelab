@@ -86,11 +86,10 @@
       no_log: true
 
     - name: Register Proxmox infrastructure providers in Omni
-      delegate_to: localhost
       become: false
       ansible.builtin.command:
         argv:
-          - omnictl
+          - /usr/local/bin/omnictl
           - infraprovider
           - create
           - "{{ item.id }}"
@@ -142,11 +141,10 @@
       no_log: true
 
     - name: Create Omni key-rotator Admin service account
-      delegate_to: localhost
       become: false
       ansible.builtin.command:
         argv:
-          - omnictl
+          - /usr/local/bin/omnictl
           - serviceaccount
           - create
           - --use-user-role=false

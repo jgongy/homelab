@@ -1,0 +1,20 @@
+---
+_omni_arch: "{{ 'arm64' if (ansible_facts['architecture'] | default('x86_64')) in ['aarch64', 'arm64'] else 'amd64' }}"
+omni_omnictl_url: "https://github.com/siderolabs/omni/releases/download/v{{ omni_version }}/omnictl-linux-{{ _omni_arch }}"
+omni_omnictl_sha256: >-
+  {{
+    'c8f594a8ef35b57c512830b2c249b177622140ca0848bdcadd27502f3d7780a4'
+    if _omni_arch == 'arm64'
+    else '9ca176d8e0330d0041e8fdb4ef55f5d1bdf6ed8b850c0decc319567c1d0a38b3'
+  }}
+omni_domain: "omni.test"
+omni_wireguard_advertised_endpoint: "{{ ansible_facts['default_ipv4']['address'] | default('10.255.0.1') }}:50180"
+omni_oidc_provider_url: "https://mocks.omni.test:8443/oidc"
+omni_proxmox_upstream_base_url: "https://proxmox.test:8006"
+omni_openbao_url: "http://127.0.0.1:18202"
+omni_openbao_mtls_url: "https://mtls.openbao.test:8202"
+omni_key_rotator_common_name: "key-rotator.omni.test"
+omni_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"
+omni_openbao_approle_secrets_file: "/tmp/molecule-omni/cluster_approle.sops.yaml"
+omni_openbao_mtls_approle_secrets_file: "/tmp/molecule-omni/pki_mtls_enroll_approle.sops.yaml"
+openbao_agent_render_interval: "5s"

@@ -1,0 +1,11 @@
+---
+- name: Clean up isolated Molecule test artifacts
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Remove temporary Molecule PQ age, SOPS, and PKI fixtures
+      ansible.builtin.file:
+        path: /tmp/molecule-omni
+        state: absent

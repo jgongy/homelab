@@ -1,0 +1,66 @@
+---
+dependency:
+  name: galaxy
+
+driver:
+  name: podman
+
+platforms:
+  - name: omni-mocks
+    hostname: mocks.omni.test
+    image: omni-molecule-mocks:trixie
+    dockerfile: Dockerfile.mocks
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: omni-molecule
+    published_ports:
+      - "127.0.0.1:18202:8200/tcp"
+    groups:
+      - omni_mocks
+
+  - name: omni-00
+    hostname: omni-00
+    image: omni-molecule-debian:trixie
+    dockerfile: Dockerfile
+    pre_build_image: false
+    privileged: true
+    systemd: always
+    command: /sbin/init
+    network: omni-molecule
+    devices:
+      - "/dev/net/tun:/dev/net/tun"
+    groups:
+      - omni
+
+provisioner:
+  name: ansible
+  options:
+    extra-vars: "@${MOLECULE_SCENARIO_DIRECTORY}/vars/extra.yml"
+  env:
+    # Isolate SOPS PQ age state from the user's real ~/.config/sops/age and pinentry-mac.
+    SOPS_AGE_KEY_FILE: /tmp/molecule-omni/age/keys.txt
+    SOPS_AGE_KEY_CMD: /usr/bin/true
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/../../ansible/roles"
+  inventory:
+    group_vars:
+      all:
+        ansible_user: admin
+
+verifier:
+  name: ansible
+
+scenario:
+  test_sequence:
+    - dependency
+    - cleanup
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - cleanup
+    - destroy

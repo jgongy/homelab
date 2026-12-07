@@ -1,0 +1,498 @@
+---
+- name: Verify Omni systemd units, least-privilege secrets, filtering proxy, and key/TLS rotation
+  hosts: omni
+  gather_facts: false
+
+  vars_files:
+    - ../../omni/vars.yaml
+
+  vars:
+    test_root: "/tmp/molecule-omni"
+    openbao_local_url: "http://127.0.0.1:18202"
+
+  tasks:
+    - name: Check core Omni systemd services, paths, and timers are active
+      become: true
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - omni.service
+          - omni-proxmox-node-filter.service
+          - omni-infra-provider-proxmox.service
+          - omni-infra-provider-kube-platform-control-plane.service
+          - omni-cert-reload.path
+          - omni-key-renew.timer
+      changed_when: false
+
+    - name: Check core Omni systemd unit files are enabled
+      become: true
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-enabled
+          - omni-proxmox-node-filter.service
+          - omni-cert-reload.path
+          - omni-key-renew.timer
+      changed_when: false
+
+    - name: Look up dedicated rootless omni-tls user account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ omni_tls_user }}"
+
+    - name: Verify rootless OpenBao Agent user systemd units and container hardening
+      vars:
+        uid: "{{ ansible_facts.getent_passwd[omni_tls_user][1] }}"
+        user_env:
+          XDG_RUNTIME_DIR: "/run/user/{{ uid }}"
+          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ uid }}/bus"
+      become: true
+      become_user: "{{ omni_tls_user }}"
+      environment: "{{ user_env }}"
+      block:
+        - name: Check rootless OpenBao Agent service and reload path are active
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - --user
+              - is-active
+              - openbao-agent.service
+              - openbao-agent-reload.path
+          changed_when: false
+
+        - name: Check rootless OpenBao Agent reload path is enabled
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - --user
+              - is-enabled
+              - openbao-agent-reload.path
+          changed_when: false
+
+        - name: Inspect OpenBao Agent container for security hardening
+          ansible.builtin.command:
+            argv:
+              - podman
+              - inspect
+              - openbao-agent
+          register: agent_inspect_cmd
+          changed_when: false
+
+        - name: Assert OpenBao Agent container runs read-only with dropped capabilities
+          vars:
+            agent_inspect: "{{ (agent_inspect_cmd.stdout | from_json)[0] }}"
+          ansible.builtin.assert:
+            that:
+              - agent_inspect.HostConfig.ReadonlyRootfs | bool
+              - not (agent_inspect.HostConfig.Privileged | bool)
+              - (agent_inspect.HostConfig.CapAdd | default([]) | length) == 0
+              - >-
+                ('ALL' in (agent_inspect.HostConfig.CapDrop | default([])))
+                or ('CAP_ALL' in (agent_inspect.HostConfig.CapDrop | default([])))
+                or ('CAP_NET_BIND_SERVICE' in (agent_inspect.HostConfig.CapDrop | default([])))
+              - >-
+                'no-new-privileges' in (
+                  (agent_inspect.HostConfig.SecurityOpt | default([])) | join(' ')
+                )
+
+    - name: Stat sensitive Omni configuration and key files
+      become: true
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+      loop:
+        - { path: "{{ omni_config_dir }}/config.yaml", owner: "root" }
+        - { path: "{{ omni_config_dir }}/omni.asc", owner: "root" }
+        - { path: "{{ omni_config_dir }}/omni.env", owner: "root" }
+        - { path: "{{ omni_config_dir }}/key-rotator.env", owner: "root" }
+        - { path: "{{ omni_config_dir }}/key-rotator.json", owner: "root" }
+        - { path: "{{ omni_key_rotator_cert_path }}", owner: "root" }
+        - { path: "{{ omni_config_dir }}/proxmox-provider.yaml", owner: "root" }
+        - { path: "{{ omni_config_dir }}/proxmox-provider.env", owner: "root" }
+        - { path: "{{ omni_config_dir }}/proxmox-kube-platform-control-plane.yaml", owner: "root" }
+        - { path: "{{ omni_config_dir }}/proxmox-kube-platform-control-plane.env", owner: "root" }
+        - { path: "{{ omni_tls_dir }}/privkey.pem", owner: "{{ omni_tls_user }}" }
+      loop_control:
+        label: "{{ item.path }}"
+      register: sensitive_file_stats
+
+    - name: Assert sensitive Omni files exist with 0600 permissions and expected owner
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.mode == '0600'
+          - item.stat.pw_name == item.item.owner
+      loop: "{{ sensitive_file_stats.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+
+    - name: Stat temporary Omni bootstrap directory
+      become: true
+      ansible.builtin.stat:
+        path: "{{ omni_data_dir }}/bootstrap"
+      register: bootstrap_dir_stat
+
+    - name: Assert temporary Omni bootstrap directory is absent
+      ansible.builtin.assert:
+        that:
+          - not bootstrap_dir_stat.stat.exists
+
+    - name: Compute expected v1 and v2 Omni leaf SHA-256 fingerprints on localhost
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - x509
+          - -in
+          - "{{ test_root }}/pki/omni/{{ item }}-fullchain.pem"
+          - -noout
+          - -fingerprint
+          - -sha256
+      loop:
+        - v1
+        - v2
+      register: expected_fp_cmds
+      changed_when: false
+
+    - name: Build expected Omni fingerprint map
+      ansible.builtin.set_fact:
+        expected_fps: >-
+          {{
+            dict(
+              expected_fp_cmds.results | map(attribute='item')
+              | zip(expected_fp_cmds.results | map(attribute='stdout') | map('split', '=') | map('last') | map('trim') | map('upper'))
+            )
+          }}
+
+    - name: Verify Omni HTTPS API responds with HTTP 200 and trusted TLS certificate
+      ansible.builtin.uri:
+        url: "https://{{ omni_domain }}/"
+        method: GET
+        status_code: [200]
+        validate_certs: true
+
+    - name: Read live TLS certificate fingerprint served by Omni
+      ansible.builtin.shell: |
+        set -o pipefail
+        openssl s_client -connect {{ omni_domain }}:443 \
+          -servername {{ omni_domain }} </dev/null 2>/dev/null \
+          | openssl x509 -noout -fingerprint -sha256
+      args:
+        executable: /bin/bash
+      register: omni_v1_tls_check
+      changed_when: false
+
+    - name: Assert Omni serves expected v1 TLS certificate fingerprint
+      ansible.builtin.assert:
+        that:
+          - (omni_v1_tls_check.stdout.split('=', 1)[1] | trim | upper) == expected_fps.v1
+
+    - name: Slurp key-rotator env file for omnictl verification
+      become: true
+      ansible.builtin.slurp:
+        src: "{{ omni_config_dir }}/key-rotator.env"
+      register: verify_kr_env_slurp
+      no_log: true
+
+    - name: Extract key-rotator service account key
+      ansible.builtin.set_fact:
+        verify_kr_key: >-
+          {{
+            (verify_kr_env_slurp.content | b64decode).splitlines()
+            | select('match', '^OMNI_SERVICE_ACCOUNT_KEY=')
+            | map('regex_replace', '^OMNI_SERVICE_ACCOUNT_KEY=', '')
+            | first | default('') | trim
+          }}
+      no_log: true
+
+    - name: Query registered Omni infrastructure providers unprivileged via /usr/local/bin/omnictl
+      become: false
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/omnictl
+          - get
+          - infraproviders
+          - -o
+          - json
+      environment:
+        OMNI_ENDPOINT: "https://{{ omni_domain }}"
+        OMNI_SERVICE_ACCOUNT_KEY: "{{ verify_kr_key }}"
+      register: verify_infraproviders_cmd
+      changed_when: false
+      no_log: true
+
+    - name: Assert both proxmox and kube-platform-control-plane providers are registered
+      ansible.builtin.assert:
+        that:
+          - verify_infraproviders_cmd.stdout is search('"id"\s*:\s*"proxmox"')
+          - verify_infraproviders_cmd.stdout is search('"id"\s*:\s*"kube-platform-control-plane"')
+
+    - name: Verify temporary bootstrap-admin service account has been destroyed
+      become: false
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/omnictl
+          - get
+          - ServiceAccountStatuses.omni.sidero.dev
+          - "{{ omni_bootstrap_sa_name }}@serviceaccount.omni.sidero.dev"
+      environment:
+        OMNI_ENDPOINT: "https://{{ omni_domain }}"
+        OMNI_SERVICE_ACCOUNT_KEY: "{{ verify_kr_key }}"
+      register: verify_bootstrap_sa_cmd
+      changed_when: false
+      failed_when: >-
+        verify_bootstrap_sa_cmd.rc == 0
+        or 'code = NotFound' not in verify_bootstrap_sa_cmd.stderr
+      no_log: true
+
+    - name: Query managed ansible service account status via /usr/local/bin/omnictl
+      become: false
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/omnictl
+          - get
+          - ServiceAccountStatuses.omni.sidero.dev
+          - "ansible@serviceaccount.omni.sidero.dev"
+          - -o
+          - json
+      environment:
+        OMNI_ENDPOINT: "https://{{ omni_domain }}"
+        OMNI_SERVICE_ACCOUNT_KEY: "{{ verify_kr_key }}"
+      register: verify_ansible_sa_cmd
+      changed_when: false
+      no_log: true
+
+    - name: Assert ansible service account has Operator role in Omni
+      ansible.builtin.assert:
+        that:
+          - (verify_ansible_sa_cmd.stdout | from_json).spec.role == 'Operator'
+
+    - name: Verify generated Omni etcd GPG key and synced ansible SA key in OpenBao KV
+      delegate_to: localhost
+      become: false
+      vars:
+        root_token: "{{ lookup('ansible.builtin.file', test_root ~ '/root_token') | trim }}"
+      no_log: true
+      block:
+        - name: Read auto-generated Omni etcd GPG key from OpenBao KV
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/{{ omni_openbao_etcd_secret_path }}"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ root_token }}"
+            return_content: true
+            status_code: 200
+          register: verify_etcd_kv
+
+        - name: Assert Omni etcd GPG private key was generated and stored in OpenBao
+          ansible.builtin.assert:
+            that:
+              - "'-----BEGIN PGP PRIVATE KEY BLOCK-----' in verify_etcd_kv.json.data.data.private_key"
+
+        - name: Read synced ansible service account secret from OpenBao KV
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/{{ omni_openbao_kv_mount }}/data/{{ omni_openbao_sa_kv_prefix }}/ansible"
+            method: GET
+            headers:
+              X-Vault-Token: "{{ root_token }}"
+            return_content: true
+            status_code: 200
+          register: verify_ansible_kv
+
+        - name: Assert synced ansible OpenBao secret fields match expected configuration
+          vars:
+            sa_data: "{{ verify_ansible_kv.json.data.data }}"
+          ansible.builtin.assert:
+            that:
+              - sa_data.endpoint == ('https://' ~ omni_domain)
+              - sa_data.role == 'Operator'
+              - (sa_data.service_account_key | length) > 0
+
+    - name: Authenticate unprivileged /usr/local/bin/omnictl with synced OpenBao ansible key
+      become: false
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/omnictl
+          - get
+          - infraproviders
+          - -o
+          - json
+      environment:
+        OMNI_ENDPOINT: "{{ verify_ansible_kv.json.data.data.endpoint }}"
+        OMNI_SERVICE_ACCOUNT_KEY: "{{ verify_ansible_kv.json.data.data.service_account_key }}"
+      register: verify_ansible_auth_cmd
+      changed_when: false
+      no_log: true
+
+    - name: Assert OpenBao-synced ansible key authenticates cleanly to Omni
+      ansible.builtin.assert:
+        that:
+          - verify_ansible_auth_cmd.stdout is search('"id"\s*:\s*"proxmox"')
+
+    - name: Query Proxmox API loopback node-allowlist proxy
+      vars:
+        cp_auth_header: "PVEAPIToken=omni-cp@pve!provider=molecule-proxmox-cp-secret"
+      no_log: true
+      block:
+        - name: Query filtered /nodes list through kube-platform-control-plane route
+          ansible.builtin.uri:
+            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes"
+            method: GET
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            return_content: true
+            status_code: 200
+          register: filter_nodes_resp
+
+        - name: Query filtered /cluster/resources through kube-platform-control-plane route
+          ansible.builtin.uri:
+            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/cluster/resources"
+            method: GET
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            return_content: true
+            status_code: 200
+          register: filter_resources_resp
+
+        - name: Query allowed node path through kube-platform-control-plane route
+          ansible.builtin.uri:
+            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/beelink-eq14-1/qemu"
+            method: GET
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            status_code: 200
+
+        - name: Query blocked non-control-plane node path through kube-platform-control-plane route
+          ansible.builtin.uri:
+            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/qemu"
+            method: GET
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            status_code: 403
+
+        - name: Query unknown provider route on proxmox-node-filter
+          ansible.builtin.uri:
+            url: "http://{{ omni_proxmox_node_filter_listen }}/unknown-route/api2/json/nodes"
+            method: GET
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            status_code: 404
+
+    - name: Assert proxmox-node-filter strips disallowed nodes from /nodes and /cluster/resources
+      ansible.builtin.assert:
+        that:
+          - (filter_nodes_resp.json.data | map(attribute='node') | sort) == ['beelink-eq14-1', 'beelink-eq14-2', 'hp-prodesk-600-3']
+          - (filter_resources_resp.json.data | selectattr('node', 'equalto', 'hp-prodesk-600-1') | list | length) == 0
+
+    - name: Force renew mTLS cert, control-plane provider key, and ansible SA key via omni-key-renew
+      become: true
+      ansible.builtin.command:
+        argv:
+          - /usr/local/sbin/omni-key-renew
+          - --force-renew
+          - ansible
+          - --force-renew
+          - kube-platform-control-plane
+          - --force-renew
+          - mtls
+      register: force_renew_cmd
+      changed_when: true
+
+    - name: Assert omni-key-renew performed all forced renewals cleanly
+      vars:
+        renew_result: "{{ force_renew_cmd.stdout | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - renew_result.changed | bool
+          - "'renewed:mtls' in renew_result.actions"
+          - "'renewed:infra-provider:kube-platform-control-plane' in renew_result.actions"
+          - "'renewed:ansible' in renew_result.actions"
+
+    - name: Verify control-plane Proxmox provider service remains active after key renewal restart
+      become: true
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-active
+          - omni-infra-provider-kube-platform-control-plane.service
+      changed_when: false
+
+    - name: Check OpenBao KV metadata version incremented for renewed ansible key
+      delegate_to: localhost
+      become: false
+      vars:
+        root_token: "{{ lookup('ansible.builtin.file', test_root ~ '/root_token') | trim }}"
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/{{ omni_openbao_kv_mount }}/metadata/{{ omni_openbao_sa_kv_prefix }}/ansible"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ root_token }}"
+        return_content: true
+        status_code: 200
+      register: verify_ansible_meta
+      no_log: true
+
+    - name: Assert OpenBao metadata current_version for ansible is at least 2
+      ansible.builtin.assert:
+        that:
+          - (verify_ansible_meta.json.data.current_version | int) >= 2
+
+    - name: Re-run omni-key-renew with no forced targets to confirm idempotent no-op
+      become: true
+      ansible.builtin.command:
+        argv:
+          - /usr/local/sbin/omni-key-renew
+      register: noop_renew_cmd
+      changed_when: false
+
+    - name: Assert steady-state omni-key-renew reports zero changes
+      vars:
+        noop_result: "{{ noop_renew_cmd.stdout | from_json }}"
+      ansible.builtin.assert:
+        that:
+          - not (noop_result.changed | bool)
+          - noop_result.actions == []
+
+    - name: Publish v2 Omni TLS certificate to OpenBao KV v2 to test live rotation
+      delegate_to: localhost
+      become: false
+      vars:
+        root_token: "{{ lookup('ansible.builtin.file', test_root ~ '/root_token') | trim }}"
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/certmate/data/certmate/certificates/omni.test"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ root_token }}"
+        body_format: json
+        body:
+          data:
+            files:
+              cert.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/omni/v2-fullchain.pem') }}"
+              fullchain.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/omni/v2-fullchain.pem') }}"
+              privkey.pem: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/omni/v2-privkey.pem') }}"
+        status_code: 200
+      no_log: true
+
+    - name: Wait for automated OpenBao Agent sync and omni-cert-reload.path to serve v2 TLS certificate
+      ansible.builtin.shell: |
+        set -o pipefail
+        openssl s_client -connect {{ omni_domain }}:443 \
+          -servername {{ omni_domain }} </dev/null 2>/dev/null \
+          | openssl x509 -noout -fingerprint -sha256
+      args:
+        executable: /bin/bash
+      register: omni_v2_tls_poll
+      until: >-
+        ('=' in omni_v2_tls_poll.stdout)
+        and ((omni_v2_tls_poll.stdout.split('=', 1)[1] | trim | upper) == expected_fps.v2)
+      retries: 25
+      delay: 3
+      changed_when: false
+
+    - name: Verify Omni HTTPS API remains healthy after live TLS certificate rotation
+      ansible.builtin.uri:
+        url: "https://{{ omni_domain }}/"
+        method: GET
+        status_code: [200]
+        validate_certs: true

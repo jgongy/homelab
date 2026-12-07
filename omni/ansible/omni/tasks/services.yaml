@@ -115,11 +115,10 @@
   no_log: true
 
 - name: Check whether temporary Omni bootstrap service account still exists
-  delegate_to: localhost
   become: false
   ansible.builtin.command:
     argv:
-      - omnictl
+      - /usr/local/bin/omnictl
       - get
       - ServiceAccountStatuses.omni.sidero.dev
       - "{{ omni_bootstrap_sa_name }}@serviceaccount.omni.sidero.dev"
@@ -134,11 +133,10 @@
   no_log: true
 
 - name: Destroy temporary Omni bootstrap service account
-  delegate_to: localhost
   become: false
   ansible.builtin.command:
     argv:
-      - omnictl
+      - /usr/local/bin/omnictl
       - serviceaccount
       - destroy
       - "{{ omni_bootstrap_sa_name }}"

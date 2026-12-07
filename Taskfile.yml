@@ -99,3 +99,4 @@ tasks:
       - task: cert-sync:test
       - task: certmate:test
       - task: tailscale:test
+      - task: omni:test

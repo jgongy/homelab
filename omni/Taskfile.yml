@@ -11,8 +11,13 @@ tasks:
       - tofu -chdir=opentofu fmt -check
       - tofu -chdir=opentofu validate
       - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
-      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' configs/omni-key-renew.py configs/proxmox-node-filter.py scripts/omnictl-openbao.py
+      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' configs/omni-key-renew.py configs/proxmox-node-filter.py scripts/omnictl-openbao.py ansible/molecule/default/files/mock_oidc.py ansible/molecule/default/files/mock_proxmox.py
       - omnictl cluster template validate -f clusters/kube-platform/cluster.yaml
+
+  test:
+    desc: Run Podman Molecule integration test suite for Omni Ansible
+    cmds:
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" molecule test {{.CLI_ARGS}}
 
   ctl:
     desc: Run omnictl authenticated via OpenBao infra/omni/sa/ansible
