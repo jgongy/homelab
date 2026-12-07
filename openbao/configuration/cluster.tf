@@ -763,3 +763,52 @@ resource "vault_approle_auth_backend_role" "omni_sa" {
   secret_id_bound_cidrs = local.haproxy_bound_cidrs
   secret_id_ttl         = 0
 }
+
+resource "vault_policy" "pki_mtls_enroll" {
+  name = "pki-mtls-enroll"
+
+  policy = <<-EOT
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_certmate.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_openbao_cluster.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_openbao_operator.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_proxmox.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_technitium.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_opnsense.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_omni.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_omni_key_rotator.name}" {
+      capabilities = ["create", "update"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "pki_mtls_enroll" {
+  backend               = "approle"
+  role_name             = "pki-mtls-enroll"
+  token_policies        = [vault_policy.pki_mtls_enroll.name]
+  token_ttl             = 300
+  token_max_ttl         = 900
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 0
+}

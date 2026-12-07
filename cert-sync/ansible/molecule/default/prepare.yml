@@ -524,11 +524,16 @@
               policy: "{{ item.policy }}"
             status_code: [200, 204]
           loop:
-            - name: cluster-admin
+            - name: pki-mtls-enroll
               policy: |
-                path "pki-mtls/issue/*" {
+                path "pki-mtls/issue/bao-client-proxmox" {
                   capabilities = ["create", "update"]
                 }
+                path "pki-mtls/issue/bao-client-opnsense" {
+                  capabilities = ["create", "update"]
+                }
+            - name: cert-sync-kv-reader
+              policy: |
                 path "infra/data/cert-sync/*" {
                   capabilities = ["read"]
                 }
@@ -580,43 +585,55 @@
             - { name: "proxmox-cert-reader", cn: "proxmox.cert-sync.openbao.internal.jackie.gg" }
             - { name: "opnsense-cert-reader", cn: "opnsense.cert-sync.openbao.internal.jackie.gg" }
 
-        - name: Create cluster-admin AppRole for initial client certificate enrollment
+        - name: Create scoped AppRoles for cert-sync mTLS enrollment and KV reads
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/{{ item.role }}"
             method: POST
             headers: "{{ bao_headers }}"
             body_format: json
             body:
               token_policies:
-                - "cluster-admin"
+                - "{{ item.policy }}"
               token_ttl: 300
               token_max_ttl: 600
             status_code: [200, 204]
+          loop:
+            - { role: "pki-mtls-enroll", policy: "pki-mtls-enroll" }
+            - { role: "cert-sync-kv-reader", policy: "cert-sync-kv-reader" }
 
-        - name: Read cluster-admin AppRole role_id
+        - name: Read scoped AppRole role_ids
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin/role-id"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/{{ item.role }}/role-id"
             method: GET
             headers: "{{ bao_headers }}"
             status_code: 200
-          register: approle_role_id_resp
+          loop:
+            - { role: "pki-mtls-enroll", dest: "pki_mtls_enroll_approle.sops.yaml" }
+            - { role: "cert-sync-kv-reader", dest: "cluster_approle.sops.yaml" }
+          register: approle_role_id_resps
 
-        - name: Generate cluster-admin AppRole secret_id
+        - name: Generate scoped AppRole secret_ids
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin/secret-id"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/{{ item.role }}/secret-id"
             method: POST
             headers: "{{ bao_headers }}"
             status_code: 200
-          register: approle_secret_id_resp
+          loop:
+            - { role: "pki-mtls-enroll", dest: "pki_mtls_enroll_approle.sops.yaml" }
+            - { role: "cert-sync-kv-reader", dest: "cluster_approle.sops.yaml" }
+          register: approle_secret_id_resps
 
-        - name: Encrypt Molecule cluster AppRole credentials via SOPS
+        - name: Encrypt Molecule scoped AppRole credentials via SOPS
           community.sops.sops_encrypt:
-            path: "{{ test_root }}/cluster_approle.sops.yaml"
+            path: "{{ test_root }}/{{ item.0.item.dest }}"
             config_path: "{{ test_root }}/.sops.yaml"
             content_yaml:
-              role_id: "{{ approle_role_id_resp.json.data.role_id }}"
-              secret_id: "{{ approle_secret_id_resp.json.data.secret_id }}"
+              role_id: "{{ item.0.json.data.role_id }}"
+              secret_id: "{{ item.1.json.data.secret_id }}"
             mode: "0600"
+          loop: "{{ approle_role_id_resps.results | zip(approle_secret_id_resps.results) | list }}"
+          loop_control:
+            label: "{{ item.0.item.dest }}"
 
         - name: Seed initial cert-sync API credentials into OpenBao KV v2
           ansible.builtin.uri:

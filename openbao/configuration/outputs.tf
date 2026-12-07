@@ -38,3 +38,8 @@ output "omni_sa_approle_role_ids" {
   description = "Scoped OpenBao AppRole role IDs for Omni automation service accounts."
   value       = { for name, role in vault_approle_auth_backend_role.omni_sa : name => role.role_id }
 }
+
+output "pki_mtls_enroll_role_id" {
+  description = "Scoped OpenBao AppRole role ID for initial mTLS client certificate enrollment."
+  value       = vault_approle_auth_backend_role.pki_mtls_enroll.role_id
+}

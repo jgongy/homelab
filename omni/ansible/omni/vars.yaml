@@ -80,3 +80,4 @@ omni_managed_service_accounts:
 
 omni_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
 omni_openbao_approle_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath }}"
+omni_openbao_mtls_approle_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/pki_mtls_enroll_approle.sops.yaml') | realpath }}"

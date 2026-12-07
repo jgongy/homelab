@@ -467,9 +467,9 @@
               policy: "{{ item.policy }}"
             status_code: [200, 204]
           loop:
-            - name: cluster-admin
+            - name: pki-mtls-enroll
               policy: |
-                path "pki-mtls/issue/*" {
+                path "pki-mtls/issue/bao-client-certmate" {
                   capabilities = ["create", "update"]
                 }
             - name: certmate-storage
@@ -512,38 +512,38 @@
               token_max_ttl: 4147200
             status_code: [200, 204]
 
-        - name: Create cluster-admin AppRole for initial client certificate enrollment
+        - name: Create pki-mtls-enroll AppRole for initial client certificate enrollment
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/pki-mtls-enroll"
             method: POST
             headers: "{{ bao_headers }}"
             body_format: json
             body:
               token_policies:
-                - "cluster-admin"
+                - "pki-mtls-enroll"
               token_ttl: 300
               token_max_ttl: 600
             status_code: [200, 204]
 
-        - name: Read cluster-admin AppRole role_id
+        - name: Read pki-mtls-enroll AppRole role_id
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin/role-id"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/pki-mtls-enroll/role-id"
             method: GET
             headers: "{{ bao_headers }}"
             status_code: 200
           register: approle_role_id_resp
 
-        - name: Generate cluster-admin AppRole secret_id
+        - name: Generate pki-mtls-enroll AppRole secret_id
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-admin/secret-id"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/pki-mtls-enroll/secret-id"
             method: POST
             headers: "{{ bao_headers }}"
             status_code: 200
           register: approle_secret_id_resp
 
-        - name: Encrypt Molecule cluster AppRole credentials via SOPS
+        - name: Encrypt Molecule pki-mtls-enroll AppRole credentials via SOPS
           community.sops.sops_encrypt:
-            path: "{{ test_root }}/cluster_approle.sops.yaml"
+            path: "{{ test_root }}/pki_mtls_enroll_approle.sops.yaml"
             config_path: "{{ test_root }}/.sops.yaml"
             content_yaml:
               role_id: "{{ approle_role_id_resp.json.data.role_id }}"

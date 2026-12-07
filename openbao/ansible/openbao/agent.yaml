@@ -20,7 +20,7 @@
         openbao_agent_group: "{{ openbao_tls_group }}"
         openbao_agent_cluster_url: "{{ cluster_url }}"
         openbao_agent_mtls_url: "{{ openbao_mtls_url }}"
-        openbao_agent_approle_secrets_file: "{{ secrets_dir }}/cluster_approle.sops.yaml"
+        openbao_agent_approle_secrets_file: "{{ secrets_dir }}/pki_mtls_enroll_approle.sops.yaml"
         openbao_agent_pki_role: "{{ 'bao-client-openbao-operator' if 'operators' in group_names else 'bao-client-openbao-cluster' }}"
         openbao_agent_auth_role: "{{ 'openbao-operator-cert-reader' if 'operators' in group_names else 'openbao-cluster-cert-reader' }}"
         openbao_agent_common_name: "{{ node_fqdn }}"

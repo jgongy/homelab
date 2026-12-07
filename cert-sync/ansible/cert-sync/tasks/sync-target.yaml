@@ -39,7 +39,7 @@
     openbao_agent_user: "{{ cert_sync_target_user }}"
     openbao_agent_group: "{{ cert_sync_target_user }}"
     openbao_agent_state_dir: "{{ cert_sync_target_bao_state_dir }}"
-    openbao_agent_approle_secrets_file: "{{ cert_sync_openbao_approle_secrets_file }}"
+    openbao_agent_approle_secrets_file: "{{ cert_sync_openbao_mtls_approle_secrets_file }}"
     openbao_agent_pki_role: "{{ cert_sync_target_pki_role }}"
     openbao_agent_auth_role: "{{ cert_sync_target_auth_role }}"
     openbao_agent_common_name: "{{ cert_sync_target_common_name }}"
