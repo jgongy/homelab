@@ -57,10 +57,24 @@ spec:
   addons:
     coreDNS: {}
     konnectivity: {}
+  {{- with ((.Values.controlPlane.resources).apiServer) }}
+  apiServer:
+    resources:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
   controllerManager:
     extraArgs:
       - --node-cidr-mask-size-ipv4={{ .Values.network.podNodeV4Mask }}
       - --node-cidr-mask-size-ipv6={{ .Values.network.podNodeV6Mask }}
+    {{- with ((.Values.controlPlane.resources).controllerManager) }}
+    resources:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  {{- with ((.Values.controlPlane.resources).scheduler) }}
+  scheduler:
+    resources:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
   network:
     serviceType: LoadBalancer
     serviceLabels:

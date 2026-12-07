@@ -20,12 +20,12 @@ module "debian" {
       datastore   = "local-zfs"
       vm_id       = 14080
 
-      cpu_cores = 4
+      cpu_cores = 2
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 4096
-        floating  = 4096
+        dedicated = 2560
+        floating  = 2560
       }
 
       ip_address          = "10.0.14.80"

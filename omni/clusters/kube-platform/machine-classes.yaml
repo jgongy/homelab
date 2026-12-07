@@ -39,9 +39,9 @@ spec:
     providerid: proxmox
     providerdata: |
       node: hp-prodesk-600-1
-      cores: 4
+      cores: 2
       sockets: 1
-      memory: 6144
+      memory: 5120
       disk_size: 48
       storage_selector: 'name == "local-zfs"'
       network_bridge: vmbr0
@@ -72,9 +72,9 @@ spec:
     providerid: proxmox
     providerdata: |
       node: hp-prodesk-600-2
-      cores: 4
+      cores: 2
       sockets: 1
-      memory: 6144
+      memory: 5120
       disk_size: 48
       storage_selector: 'name == "local-zfs"'
       network_bridge: vmbr0
@@ -105,9 +105,9 @@ spec:
     providerid: proxmox
     providerdata: |
       node: hp-prodesk-600-3
-      cores: 4
+      cores: 2
       sockets: 1
-      memory: 6144
+      memory: 5120
       disk_size: 48
       storage_selector: 'name == "local-zfs"'
       network_bridge: vmbr0

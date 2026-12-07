@@ -125,20 +125,19 @@ spec:
                 - SYS_ADMIN
           readinessProbe:
             exec:
-              command: ["sh", "-c", "vtysh -c 'show bgp summary' && vtysh -c 'show bfd peers'"]
+              command: ["vtysh", "-c", "show bgp summary", "-c", "show bfd peers"]
             initialDelaySeconds: 5
-            periodSeconds: 5
+            periodSeconds: 20
           livenessProbe:
             exec:
-              command: ["sh", "-c", "vtysh -c 'show bgp summary' && vtysh -c 'show bfd peers'"]
+              command: ["vtysh", "-c", "show bgp summary", "-c", "show bfd peers"]
             initialDelaySeconds: 15
-            periodSeconds: 10
+            periodSeconds: 30
           resources:
             requests:
-              cpu: 50m
+              cpu: 25m
               memory: 64Mi
             limits:
-              cpu: 500m
               memory: 256Mi
           volumeMounts:
             - name: frr
@@ -166,13 +165,12 @@ spec:
             exec:
               command: ["sh", "-c", "kill -0 $(cat /tmp/keepalived.pid)"]
             initialDelaySeconds: 10
-            periodSeconds: 10
+            periodSeconds: 30
           resources:
             requests:
-              cpu: 20m
-              memory: 32Mi
+              cpu: 10m
+              memory: 24Mi
             limits:
-              cpu: 200m
               memory: 128Mi
           volumeMounts:
             - name: config
@@ -198,13 +196,12 @@ spec:
             exec:
               command: ["pidof", "kea-dhcp4"]
             initialDelaySeconds: 10
-            periodSeconds: 10
+            periodSeconds: 30
           resources:
             requests:
-              cpu: 20m
-              memory: 32Mi
+              cpu: 10m
+              memory: 24Mi
             limits:
-              cpu: 200m
               memory: 128Mi
           volumeMounts:
             - name: config

@@ -102,8 +102,8 @@ spec:
                 - ALL
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: 15m
+              memory: 64Mi
             limits:
               memory: 512Mi
           volumeMounts:

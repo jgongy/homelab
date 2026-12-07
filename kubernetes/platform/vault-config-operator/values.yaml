@@ -11,6 +11,12 @@ securityContext:
   capabilities:
     drop:
       - ALL
+resources:
+  requests:
+    cpu: 10m
+    memory: 48Mi
+  limits:
+    memory: 256Mi
 
 env:
   - name: VAULT_ADDR

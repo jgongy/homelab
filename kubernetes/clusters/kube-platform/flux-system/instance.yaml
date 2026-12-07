@@ -33,6 +33,14 @@ spec:
           spec:
             template:
               spec:
+                containers:
+                  - name: manager
+                    resources:
+                      requests:
+                        cpu: 15m
+                        memory: 64Mi
+                      limits:
+                        memory: 512Mi
                 tolerations:
                   - key: node.cloudprovider.kubernetes.io/uninitialized
                     operator: Exists

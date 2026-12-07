@@ -4,6 +4,12 @@ bypassDnsResolution: true
 allowedDnsNames: 1
 ignoreNonSystemNode: true
 bypassHostnameCheck: false
+resources:
+  requests:
+    cpu: 5m
+    memory: 16Mi
+  limits:
+    memory: 128Mi
 tolerations:
   - key: node.cloudprovider.kubernetes.io/uninitialized
     operator: Exists

@@ -11,6 +11,12 @@ nodeSelector:
 kamaji-etcd:
   deploy: true
   replicas: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
   nodeSelector:
     role.homelab/pool: platform
   affinity:

@@ -14,6 +14,19 @@ ui:
 server:
   podManagementPolicy: OrderedReady
   extraArgs: -config=/openbao/self-init
+  readinessProbe:
+    enabled: true
+    path: "/v1/sys/health?standbyok=true"
+    port: 8200
+    periodSeconds: 15
+    timeoutSeconds: 3
+    failureThreshold: 2
+  resources:
+    requests:
+      cpu: 15m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
   extraEnvironmentVars:
     BAO_CACERT: /openbao/tls/ca.crt
   service:

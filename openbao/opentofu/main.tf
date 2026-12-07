@@ -20,12 +20,12 @@ module "debian" {
       datastore   = "local-zfs"
       vm_id       = 14010
 
-      cpu_cores = 2
+      cpu_cores = 1
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 2048
-        floating  = 2048
+        dedicated = 1024
+        floating  = 1024
       }
 
       ip_address          = "10.0.14.10"
@@ -50,12 +50,12 @@ module "debian" {
       datastore   = "local-zfs"
       vm_id       = 14011
 
-      cpu_cores = 2
+      cpu_cores = 1
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 2048
-        floating  = 2048
+        dedicated = 1024
+        floating  = 1024
       }
 
       ip_address          = "10.0.14.11"
@@ -80,12 +80,12 @@ module "debian" {
       datastore   = "local-zfs"
       vm_id       = 14012
 
-      cpu_cores = 2
+      cpu_cores = 1
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 2048
-        floating  = 2048
+        dedicated = 1024
+        floating  = 1024
       }
 
       ip_address          = "10.0.14.12"
@@ -110,12 +110,12 @@ module "debian" {
       datastore   = "local-zfs"
       vm_id       = 14017
 
-      cpu_cores = 2
+      cpu_cores = 1
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 2048
-        floating  = 2048
+        dedicated = 1024
+        floating  = 1024
       }
 
       ip_address          = "10.0.14.17"

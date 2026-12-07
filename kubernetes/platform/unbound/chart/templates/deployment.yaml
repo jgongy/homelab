@@ -60,7 +60,7 @@ spec:
                 - {{ .Values.healthDomain | quote }}
                 - A
             initialDelaySeconds: 2
-            periodSeconds: 5
+            periodSeconds: 20
             timeoutSeconds: 3
           livenessProbe:
             exec:
@@ -73,7 +73,7 @@ spec:
                 - {{ .Values.healthDomain | quote }}
                 - A
             initialDelaySeconds: 5
-            periodSeconds: 15
+            periodSeconds: 30
             timeoutSeconds: 3
           securityContext:
             allowPrivilegeEscalation: false

@@ -24,8 +24,8 @@ module "debian" {
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 1024
-        floating  = 1024
+        dedicated = 768
+        floating  = 768
       }
 
       ip_address   = "10.0.14.25"

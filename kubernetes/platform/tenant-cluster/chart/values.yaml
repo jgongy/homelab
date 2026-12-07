@@ -68,6 +68,19 @@ controlPlane:
   apiIPv6: "fd0d:5283:9200:ca01::10"
   allowedVpcCidrs: []
   additionalApiCidrs: []
+  resources:
+    apiServer:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+    controllerManager:
+      requests:
+        cpu: 20m
+        memory: 96Mi
+    scheduler:
+      requests:
+        cpu: 10m
+        memory: 48Mi
   nodeSelector:
     role.homelab/pool: hcp-controller
   tolerations:

@@ -29,16 +29,42 @@ bgpControlPlane:
   enabled: true
 gatewayAPI:
   enabled: true
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 768Mi
 hubble:
   enabled: true
   ui:
     enabled: true
+    backend:
+      resources:
+        requests:
+          cpu: 5m
+          memory: 24Mi
+        limits:
+          memory: 128Mi
+    frontend:
+      resources:
+        requests:
+          cpu: 5m
+          memory: 16Mi
+        limits:
+          memory: 64Mi
     tolerations:
       - key: node.cloudprovider.kubernetes.io/uninitialized
         operator: Exists
         effect: NoSchedule
   relay:
     enabled: true
+    resources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        memory: 128Mi
     tolerations:
       - key: node.cloudprovider.kubernetes.io/uninitialized
         operator: Exists
@@ -47,8 +73,20 @@ rollOutCiliumPods: true
 operator:
   replicas: 2
   rollOutPods: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 256Mi
 envoy:
   rollOutPods: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
 cgroup:
   autoMount:
     enabled: false

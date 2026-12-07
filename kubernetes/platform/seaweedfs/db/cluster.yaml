@@ -23,10 +23,9 @@ spec:
     storageClass: proxmox-zfs
   resources:
     requests:
-      cpu: 50m
-      memory: 192Mi
+      cpu: 20m
+      memory: 128Mi
     limits:
-      cpu: 500m
       memory: 512Mi
   affinity:
     enablePodAntiAffinity: true
