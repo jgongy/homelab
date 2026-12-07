@@ -64,22 +64,6 @@ resource "vault_policy" "kube_platform_eso_rotator" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-platform-tenant-internal-ccm/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-tenant-internal-csi/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-tenant-dmz-ccm/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-tenant-dmz-csi/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
     path "auth/approle/role/kube-platform-tenant-proxmox/secret-id" {
       capabilities = ["create", "update"]
     }
@@ -236,22 +220,6 @@ locals {
     capi_proxmox = {
       name        = "kube-platform-capi-proxmox"
       secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-platform/capi-proxmox"
-    }
-    tenant_internal_ccm = {
-      name        = "kube-platform-tenant-internal-ccm"
-      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-ccm"
-    }
-    tenant_internal_csi = {
-      name        = "kube-platform-tenant-internal-csi"
-      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-csi"
-    }
-    tenant_dmz_ccm = {
-      name        = "kube-platform-tenant-dmz-ccm"
-      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-ccm"
-    }
-    tenant_dmz_csi = {
-      name        = "kube-platform-tenant-dmz-csi"
-      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-csi"
     }
   }
 }
