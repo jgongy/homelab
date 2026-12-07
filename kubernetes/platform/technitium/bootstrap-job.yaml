@@ -7,7 +7,7 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/force: enabled
 spec:
-  backoffLimit: 3
+  backoffLimit: 6
   template:
     metadata:
       labels:
@@ -46,6 +46,9 @@ spec:
             - name: script
               mountPath: /opt/scripts
               readOnly: true
+            - name: zones
+              mountPath: /opt/config
+              readOnly: true
             - name: credentials
               mountPath: /run/secrets/technitium
               readOnly: true
@@ -54,6 +57,9 @@ spec:
           configMap:
             name: technitium-bootstrap-script
             defaultMode: 0555
+        - name: zones
+          configMap:
+            name: technitium-zones
         - name: credentials
           secret:
             secretName: technitium-credentials

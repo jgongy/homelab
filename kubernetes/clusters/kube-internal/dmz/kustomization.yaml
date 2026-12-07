@@ -1,0 +1,16 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - gateway-api-crds.yaml
+  - cilium.yaml
+  - kubelet-csr-approver.yaml
+  - unbound.yaml
+  - proxmox-csi-node.yaml
+  - external-secrets.yaml
+  - cert-manager.yaml
+  - gateway.yaml
+  - external-dns.yaml
+  - network-policies.yaml

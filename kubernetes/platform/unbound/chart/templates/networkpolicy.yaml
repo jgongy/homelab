@@ -1,0 +1,57 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "unbound.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  description: Allow CoreDNS to query Unbound and restrict Unbound upstream DNS egress strictly as configured.
+  endpointSelector:
+    matchLabels:
+{{ include "unbound.selectorLabels" . | indent 6 }}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: {{ .Values.port | quote }}
+              protocol: UDP
+            - port: {{ .Values.port | quote }}
+              protocol: TCP
+  egress:
+{{- if or .Values.egress.allowPublicInternet .Values.egress.allowedDnsCidrs }}
+{{- if .Values.egress.allowedDnsCidrs }}
+    - toCIDR:
+{{- toYaml .Values.egress.allowedDnsCidrs | nindent 8 }}
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+{{- end }}
+{{- if .Values.egress.allowPublicInternet }}
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 100.64.0.0/10
+            - 169.254.0.0/16
+            - 127.0.0.0/8
+            - 224.0.0.0/4
+        - cidr: 2000::/3
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+{{- end }}
+{{- else }}
+    - toEntities:
+        - none
+{{- end }}

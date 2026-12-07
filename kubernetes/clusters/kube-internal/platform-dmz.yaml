@@ -1,0 +1,21 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-dmz
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-cilium-config
+    - name: platform-flux
+    - name: platform-external-secrets-config
+    - name: platform-network-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: false
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/dmz
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

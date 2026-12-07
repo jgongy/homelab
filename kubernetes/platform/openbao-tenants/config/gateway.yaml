@@ -43,6 +43,16 @@ spec:
             value: /v1/kube-internal/
         - path:
             type: PathPrefix
+            value: /v1/
+          headers:
+            - type: Exact
+              name: X-Vault-Namespace
+              value: kube-dmz
+        - path:
+            type: PathPrefix
+            value: /v1/kube-dmz/
+        - path:
+            type: PathPrefix
             value: /ui
         - path:
             type: PathPrefix

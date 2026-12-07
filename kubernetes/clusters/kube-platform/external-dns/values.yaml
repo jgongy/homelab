@@ -2,6 +2,10 @@
 txtOwnerId: kube-platform
 domainFilters:
   - platform.kube.internal.jackie.gg
+excludeDomains:
+  - harbor.platform.kube.internal.jackie.gg
+  - forgejo.platform.kube.internal.jackie.gg
+  - openbao.tenants.platform.kube.internal.jackie.gg
 extraArgs:
   rfc2136-host: kube-platform-technitium.dns.svc.cluster.local
   rfc2136-zone: platform.kube.internal.jackie.gg

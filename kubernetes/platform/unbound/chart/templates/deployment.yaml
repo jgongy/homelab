@@ -1,0 +1,94 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "unbound.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "unbound.labels" . | indent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+{{ include "unbound.selectorLabels" . | indent 6 }}
+  template:
+    metadata:
+      labels:
+{{ include "unbound.labels" . | indent 8 }}
+      annotations:
+        checksum/config: {{ include "unbound.conf" . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+{{ include "unbound.selectorLabels" . | indent 14 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 102
+        fsGroup: 102
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: unbound
+          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - "-d"
+            - "-p"
+            - "-c"
+            - "/etc/unbound/unbound.conf"
+          ports:
+            - name: dns-udp
+              containerPort: {{ .Values.port }}
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: {{ .Values.port }}
+              protocol: TCP
+          readinessProbe:
+            exec:
+              command:
+                - /usr/bin/drill-hc
+                - -Q
+                - -p
+                - {{ .Values.port | quote }}
+                - "@127.0.0.1"
+                - {{ .Values.healthDomain | quote }}
+                - A
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command:
+                - /usr/bin/drill-hc
+                - -Q
+                - -p
+                - {{ .Values.port | quote }}
+                - "@127.0.0.1"
+                - {{ .Values.healthDomain | quote }}
+                - A
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+{{ toYaml .Values.resources | indent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/unbound/unbound.conf
+              subPath: unbound.conf
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "unbound.fullname" . }}

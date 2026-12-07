@@ -66,6 +66,8 @@ controlPlane:
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
   apiIPv4: 10.16.17.10
   apiIPv6: "fd0d:5283:9200:ca01::10"
+  allowedVpcCidrs: []
+  additionalApiCidrs: []
   nodeSelector:
     role.homelab/pool: hcp-controller
   tolerations:
@@ -97,11 +99,11 @@ proxmox:
   haproxyV6: fd0d:5283:9200:80::80/128
   region: homelab
   ccm:
-    secretStore: openbao-tenant-internal-ccm
+    secretStore: openbao-tenant-proxmox
     secretKey: kubernetes/kube-internal/proxmox-ccm
     image: ghcr.io/sergelogvinov/proxmox-cloud-controller-manager:v0.16.1
   csi:
-    secretStore: openbao-tenant-internal-csi
+    secretStore: openbao-tenant-proxmox
     secretKey: kubernetes/kube-internal/proxmox-csi
     image: ghcr.io/sergelogvinov/proxmox-csi-controller:v0.23.0
     attacherImage: registry.k8s.io/sig-storage/csi-attacher:v4.13.0

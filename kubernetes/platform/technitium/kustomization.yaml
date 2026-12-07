@@ -18,6 +18,11 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - configure-technitium.py
+  - name: technitium-zones
+    namespace: dns
+    files:
+      - tenant-zones.json
+      - service-zones.json
   - name: technitium-config
     namespace: dns
     literals:
@@ -25,22 +30,18 @@ configMapGenerator:
       - DNS_IPV4=${dns_ipv4}
       - DNS_IPV6=${dns_ipv6}
       - TECHNITIUM_API_BASE=http://${cluster_name}-technitium.dns.svc.cluster.local:5380
-      - QUERY_ACCESS=Allow
+      - QUERY_ACCESS=UseSpecifiedNetworkACL
       - RECURSION=Deny
       - ALLOWED_RECORD_TYPES=A,AAAA,TXT,CNAME
       - TSIG_KEY_NAME=external-dns.${cluster_domain}
       - TSIG_ALGORITHM=hmac-sha256
       - TSIG_SECRET_PATH=/run/secrets/technitium/tsig-secret
-      - INTERNAL_TSIG_KEY_NAME=external-dns.internal.tenants.${cluster_domain}
-      - INTERNAL_TSIG_SECRET_PATH=/run/secrets/technitium/tsig-internal-secret
-      - INTERNAL_TSIG_ZONE=internal.tenants.${cluster_domain}
-      - INTERNAL_API_IPV4=10.16.17.10
-      - INTERNAL_API_IPV6=fd0d:5283:9200:ca01::10
+      - QUERY_ACCESS_SHARED_ACL=10.0.53.5/32,10.0.53.6/32,fd0d:5283:9200:5300::5/128,fd0d:5283:9200:5300::6/128,10.0.2.0/23,fd0d:5283:9200:2000::/64,10.0.30.0/24,fd0d:5283:9200:3000::/64,10.0.22.0/24,10.0.23.0/24,fd0d:5283:9200:c100::/64,fd0d:5283:9200:c101::/64,172.20.0.0/16,fd00:172:20::/48,::1,127.0.0.0/8
+      - TENANT_ZONES_PATH=/opt/config/tenant-zones.json
+      - SERVICE_ZONES_PATH=/opt/config/service-zones.json
       - ADMIN_PASSWORD_PATH=/run/secrets/technitium/admin-password
       - UPDATE_NETWORK_ACL=fd00:172:20::/48,172.20.0.0/16,::1,127.0.0.0/8
       - ZONE_TRANSFER_NETWORK_ACL=fd0d:5283:9200:5300::5,10.0.53.5,fd0d:5283:9200:5300::6,10.0.53.6,fd00:172:20::/48,172.20.0.0/16
-      - INTERNAL_UPDATE_NETWORK_ACL=10.0.40.0/24,fd0d:5283:9200:4000::/64,fd0d:5283:9200:4101::/64,::1,127.0.0.0/8
-      - INTERNAL_ZONE_TRANSFER_NETWORK_ACL=10.0.40.0/24,fd0d:5283:9200:4000::/64,fd0d:5283:9200:4101::/64,::1,127.0.0.0/8
       - NOTIFY_NAME_SERVERS=fd0d:5283:9200:5300::5,fd0d:5283:9200:5300::6
       - READY_ATTEMPTS=40
       - READY_INTERVAL_SECONDS=5 # 40 attempts = 3 minutes, 20 seconds max

@@ -9,3 +9,9 @@ controlPlane:
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
   apiIPv4: 10.16.17.10
   apiIPv6: "fd0d:5283:9200:ca01::10"
+  allowedVpcCidrs:
+    - 10.0.40.11/32
+    - 10.0.40.12/32
+    - "fd0d:5283:9200:4000::11/128"
+    - "fd0d:5283:9200:4000::12/128"
+    - "fd0d:5283:9200:4101::/64"

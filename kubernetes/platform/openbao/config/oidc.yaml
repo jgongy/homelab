@@ -179,6 +179,25 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: RandomSecret
 metadata:
+  name: technitium-tsig-key-dmz
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/technitium
+  name: tsig-dmz
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret
+  secretFormat:
+    passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
   name: harbor-admin-password
   namespace: openbao
 spec:

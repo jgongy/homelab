@@ -1,0 +1,41 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-kubelet-csr-approver
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-cilium
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-dmz/kubelet-csr-approver
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-kubelet-csr-approver-config
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-kubelet-csr-approver
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/platform/kubelet-csr-approver/config
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

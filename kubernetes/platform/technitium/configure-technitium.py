@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bootstrap Technitium DNS TSIG keys, parent zone, and delegated tenant zone idempotently."""
+"""Bootstrap Technitium DNS TSIG keys, parent zone, and isolated delegated tenant zones idempotently."""
 
 from __future__ import annotations
 
@@ -11,6 +11,31 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+
+@dataclass(frozen=True)
+class TenantZoneConfig:
+    """Authoritative configuration for a single isolated tenant DNS zone."""
+
+    zone: str
+    tsig_key_name: str
+    tsig_secret: str
+    api_fqdn: str
+    api_ipv4: str
+    api_ipv6: str
+    query_acl: str
+    update_acl: str
+    zone_transfer_acl: str
+
+
+@dataclass(frozen=True)
+class ServiceZoneConfig:
+    """Authoritative configuration for a static delegated platform service apex zone."""
+
+    zone: str
+    ipv4: str
+    ipv6: str
+    query_acl: str
 
 
 @dataclass(frozen=True)
@@ -28,18 +53,13 @@ class Config:
     tsig_key_name: str
     tsig_algorithm: str
     tsig_secret: str
-    internal_tsig_key_name: str
-    internal_tsig_secret: str
-    internal_zone: str
-    internal_api_fqdn: str
-    internal_api_ipv4: str
-    internal_api_ipv6: str
     admin_password: str
     update_network_acl: str
     zone_transfer_network_acl: str
-    internal_update_network_acl: str
-    internal_zone_transfer_network_acl: str
     notify_name_servers: str
+    query_access_shared_acl: str
+    tenant_zones: tuple[TenantZoneConfig, ...]
+    service_zones: tuple[ServiceZoneConfig, ...]
     ready_attempts: int
     ready_interval_seconds: int
 
@@ -52,18 +72,72 @@ def require_env(name: str) -> str:
     return value
 
 
-def read_secret(path: str) -> str:
-    """Read a trimmed secret value from a mounted Kubernetes Secret file."""
-    value = Path(path).read_text(encoding="utf-8").strip()
-    if not value:
-        raise RuntimeError(f"Secret file is empty: {path}")
-    return value
+def read_secret(path: str, *, ready_attempts: int = 12, ready_interval_seconds: int = 5) -> str:
+    """Read a trimmed secret value, waiting briefly if ESO is still syncing the mounted Secret."""
+    target = Path(path)
+    last_error = "file missing"
+    for attempt in range(1, ready_attempts + 1):
+        try:
+            value = target.read_text(encoding="utf-8").strip()
+            if value:
+                return value
+            last_error = f"Secret file is empty: {path}"
+        except OSError as exc:
+            last_error = str(exc)
+
+        if attempt < ready_attempts:
+            time.sleep(ready_interval_seconds)
+
+    raise RuntimeError(f"Secret unavailable at {path}: {last_error}")
 
 
 def load_config() -> Config:
     """Load runtime configuration from ConfigMap env vars and Secret files."""
     zone = require_env("CLUSTER_DOMAIN")
-    internal_zone = require_env("INTERNAL_TSIG_ZONE")
+    ready_attempts = int(require_env("READY_ATTEMPTS"))
+    ready_interval_seconds = int(require_env("READY_INTERVAL_SECONDS"))
+    query_access_shared_acl = require_env("QUERY_ACCESS_SHARED_ACL")
+
+    raw_tenants = json.loads(Path(require_env("TENANT_ZONES_PATH")).read_text(encoding="utf-8"))
+    if not isinstance(raw_tenants, list) or not raw_tenants:
+        raise RuntimeError("TENANT_ZONES_PATH must contain a non-empty JSON list")
+
+    raw_services = json.loads(Path(require_env("SERVICE_ZONES_PATH")).read_text(encoding="utf-8"))
+    if not isinstance(raw_services, list) or not raw_services:
+        raise RuntimeError("SERVICE_ZONES_PATH must contain a non-empty JSON list")
+
+    tenant_zones: list[TenantZoneConfig] = []
+    for entry in raw_tenants:
+        t_zone = str(entry["zone"]).strip()
+        t_acl = str(entry["tenant_network_acl"]).strip()
+        tenant_zones.append(
+            TenantZoneConfig(
+                zone=t_zone,
+                tsig_key_name=str(entry["tsig_key_name"]).strip(),
+                tsig_secret=read_secret(
+                    str(entry["tsig_secret_path"]).strip(),
+                    ready_attempts=min(ready_attempts, 24),
+                    ready_interval_seconds=ready_interval_seconds,
+                ),
+                api_fqdn=f"api.{t_zone}",
+                api_ipv4=str(entry["api_ipv4"]).strip(),
+                api_ipv6=str(entry["api_ipv6"]).strip(),
+                query_acl=f"{query_access_shared_acl},{t_acl}",
+                update_acl=f"{t_acl},::1,127.0.0.0/8",
+                zone_transfer_acl=f"{t_acl},::1,127.0.0.0/8",
+            )
+        )
+
+    service_zones = tuple(
+        ServiceZoneConfig(
+            zone=str(entry["zone"]).strip(),
+            ipv4=str(entry["ipv4"]).strip(),
+            ipv6=str(entry["ipv6"]).strip(),
+            query_acl=f"{query_access_shared_acl},{str(entry['allowed_network_acl']).strip()}",
+        )
+        for entry in raw_services
+    )
+
     return Config(
         api_base=require_env("TECHNITIUM_API_BASE").rstrip("/"),
         zone=zone,
@@ -75,21 +149,24 @@ def load_config() -> Config:
         allowed_record_types=require_env("ALLOWED_RECORD_TYPES"),
         tsig_key_name=require_env("TSIG_KEY_NAME"),
         tsig_algorithm=require_env("TSIG_ALGORITHM"),
-        tsig_secret=read_secret(require_env("TSIG_SECRET_PATH")),
-        internal_tsig_key_name=require_env("INTERNAL_TSIG_KEY_NAME"),
-        internal_tsig_secret=read_secret(require_env("INTERNAL_TSIG_SECRET_PATH")),
-        internal_zone=internal_zone,
-        internal_api_fqdn=f"api.{internal_zone}",
-        internal_api_ipv4=require_env("INTERNAL_API_IPV4"),
-        internal_api_ipv6=require_env("INTERNAL_API_IPV6"),
-        admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
+        tsig_secret=read_secret(
+            require_env("TSIG_SECRET_PATH"),
+            ready_attempts=ready_attempts,
+            ready_interval_seconds=ready_interval_seconds,
+        ),
+        admin_password=read_secret(
+            require_env("ADMIN_PASSWORD_PATH"),
+            ready_attempts=ready_attempts,
+            ready_interval_seconds=ready_interval_seconds,
+        ),
         update_network_acl=require_env("UPDATE_NETWORK_ACL"),
         zone_transfer_network_acl=require_env("ZONE_TRANSFER_NETWORK_ACL"),
-        internal_update_network_acl=require_env("INTERNAL_UPDATE_NETWORK_ACL"),
-        internal_zone_transfer_network_acl=require_env("INTERNAL_ZONE_TRANSFER_NETWORK_ACL"),
         notify_name_servers=require_env("NOTIFY_NAME_SERVERS"),
-        ready_attempts=int(require_env("READY_ATTEMPTS")),
-        ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
+        query_access_shared_acl=query_access_shared_acl,
+        tenant_zones=tuple(tenant_zones),
+        service_zones=service_zones,
+        ready_attempts=ready_attempts,
+        ready_interval_seconds=ready_interval_seconds,
     )
 
 
@@ -206,18 +283,22 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
     )
     response = settings_resp.get("response") or {}
     existing = list(response.get("tsigKeys") or [])
-    desired_by_lower = {
-        cfg.tsig_key_name.lower(): {
+    desired_entries = [
+        {
             "keyName": cfg.tsig_key_name,
             "sharedSecret": cfg.tsig_secret,
             "algorithmName": cfg.tsig_algorithm,
         },
-        cfg.internal_tsig_key_name.lower(): {
-            "keyName": cfg.internal_tsig_key_name,
-            "sharedSecret": cfg.internal_tsig_secret,
-            "algorithmName": cfg.tsig_algorithm,
-        },
-    }
+        *[
+            {
+                "keyName": tz.tsig_key_name,
+                "sharedSecret": tz.tsig_secret,
+                "algorithmName": cfg.tsig_algorithm,
+            }
+            for tz in cfg.tenant_zones
+        ],
+    ]
+    desired_by_lower = {entry["keyName"].lower(): entry for entry in desired_entries}
 
     updated: list[dict[str, str]] = []
     seen_lower: set[str] = set()
@@ -244,12 +325,10 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
 
     current_recursion = str(response.get("recursion", ""))
     recursion_changed = current_recursion != cfg.recursion
+    key_names = ", ".join(entry["keyName"] for entry in desired_entries)
 
     if not tsig_changed and not recursion_changed:
-        print(
-            f"TSIG keys ({cfg.tsig_key_name}, {cfg.internal_tsig_key_name}) "
-            f"and recursion={cfg.recursion} already configured"
-        )
+        print(f"TSIG keys ({key_names}) and recursion={cfg.recursion} already configured")
         return
 
     form: dict[str, str] = {"token": token}
@@ -269,10 +348,7 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
         ),
         "settings/set",
     )
-    print(
-        f"Configured TSIG keys ({cfg.tsig_key_name}, {cfg.internal_tsig_key_name}) "
-        f"with recursion={cfg.recursion}"
-    )
+    print(f"Configured TSIG keys ({key_names}) with recursion={cfg.recursion}")
 
 
 def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
@@ -303,33 +379,46 @@ def configure_zone_options(
     token: str,
     *,
     zone_name: str,
-    tsig_key_name: str,
-    update_acl: str,
-    zone_transfer_acl: str,
+    query_access: str,
+    query_access_acl: str | None,
+    tsig_key_name: str | None,
+    update_acl: str | None,
+    zone_transfer_acl: str | None,
+    zone_transfer_tsig_key_name: str | None,
     notify_servers: str | None,
 ) -> None:
-    """Configure query, RFC 2136 TSIG updates, AXFR ACLs, and optional NOTIFY on a Primary zone."""
-    policies = "|".join(
-        [
-            f"{tsig_key_name}|{zone_name}|{cfg.allowed_record_types}",
-            f"{tsig_key_name}|*.{zone_name}|{cfg.allowed_record_types}",
-        ]
-    )
-    form = {
+    """Configure query ACL, optional RFC 2136 TSIG updates, AXFR ACLs/TSIG, and optional NOTIFY on a Primary zone."""
+    form: dict[str, str] = {
         "token": token,
         "zone": zone_name,
         "disabled": "false",
-        "queryAccess": cfg.query_access,
-        "update": "UseSpecifiedNetworkACL",
-        "updateNetworkACL": update_acl,
-        "updateSecurityPolicies": policies,
-        "zoneTransfer": "UseSpecifiedNetworkACL",
-        "zoneTransferNetworkACL": zone_transfer_acl,
-        # Leave AXFR TSIG key names unset so secondary/delegated readers pull via NAC
-        # while dynamic updates strictly require TSIG via updateSecurityPolicies.
-        "zoneTransferTsigKeyNames": "false",
+        "queryAccess": query_access,
         "notify": "SpecifiedNameServers" if notify_servers else "None",
     }
+    if query_access == "UseSpecifiedNetworkACL" and query_access_acl:
+        form["queryAccessNetworkACL"] = query_access_acl
+
+    if tsig_key_name and update_acl:
+        form["update"] = "UseSpecifiedNetworkACL"
+        form["updateNetworkACL"] = update_acl
+        form["updateSecurityPolicies"] = "|".join(
+            [
+                f"{tsig_key_name}|{zone_name}|{cfg.allowed_record_types}",
+                f"{tsig_key_name}|*.{zone_name}|{cfg.allowed_record_types}",
+            ]
+        )
+    else:
+        form["update"] = "Deny"
+        form["updateSecurityPolicies"] = "false"
+
+    if zone_transfer_acl:
+        form["zoneTransfer"] = "UseSpecifiedNetworkACL"
+        form["zoneTransferNetworkACL"] = zone_transfer_acl
+        form["zoneTransferTsigKeyNames"] = zone_transfer_tsig_key_name or "false"
+    else:
+        form["zoneTransfer"] = "Deny"
+        form["zoneTransferTsigKeyNames"] = "false"
+
     if notify_servers:
         form["notifyNameServers"] = notify_servers
 
@@ -343,6 +432,59 @@ def configure_zone_options(
         f"zones/options/set ({zone_name})",
     )
     print(f"Reconciled zone options for {zone_name}")
+
+
+def cleanup_delegated_parent_records(
+    cfg: Config,
+    token: str,
+    *,
+    parent_zone: str,
+    delegated_fqdn: str,
+) -> None:
+    """Remove stale A/AAAA/CNAME/TXT records in the parent zone that would conflict with NS delegation."""
+    get_resp = require_ok(
+        api_request(
+            cfg.api_base,
+            "GET",
+            "/api/zones/records/get",
+            params={"token": token, "zone": parent_zone, "domain": parent_zone, "listZone": "true"},
+        ),
+        f"zones/records/get ({parent_zone} listZone)",
+    )
+    records = ((get_resp.get("response") or {}).get("records")) or []
+    target = delegated_fqdn.rstrip(".").lower()
+    txt_names = {f"_externaldns.{prefix}{target}" for prefix in ("", "a-", "aaaa-", "cname-", "txt-")}
+
+    for rec in records:
+        rec_name = str(rec.get("name", "")).rstrip(".").lower()
+        rec_type = str(rec.get("type", "")).upper()
+        rdata = rec.get("rData") or {}
+
+        should_delete = (rec_name == target and rec_type in ("A", "AAAA", "TXT", "CNAME")) or (
+            rec_type == "TXT" and rec_name in txt_names
+        )
+        if not should_delete:
+            continue
+
+        form: dict[str, str] = {
+            "token": token,
+            "zone": parent_zone,
+            "domain": rec_name,
+            "type": rec_type,
+        }
+        if rec_type in ("A", "AAAA"):
+            form["ipAddress"] = str(rdata.get("ipAddress", ""))
+        elif rec_type == "TXT":
+            chars_b64 = rdata.get("characterStringsBase64") or []
+            form["characterStringsBase64"] = ",".join(str(x) for x in chars_b64)
+        elif rec_type == "CNAME":
+            form["cname"] = str(rdata.get("cname", ""))
+
+        require_ok(
+            api_request(cfg.api_base, "POST", "/api/zones/records/delete", form=form),
+            f"zones/records/delete ({parent_zone} {rec_name} {rec_type})",
+        )
+        print(f"Removed stale {rec_type} record {rec_name} from parent zone {parent_zone}")
 
 
 def ensure_record(
@@ -410,15 +552,6 @@ def main() -> int:
         ensure_server_settings(cfg, token)
 
         ensure_primary_zone(token, cfg.api_base, cfg.zone)
-        configure_zone_options(
-            cfg,
-            token,
-            zone_name=cfg.zone,
-            tsig_key_name=cfg.tsig_key_name,
-            update_acl=cfg.update_network_acl,
-            zone_transfer_acl=cfg.zone_transfer_network_acl,
-            notify_servers=cfg.notify_name_servers,
-        )
         ensure_record(
             cfg,
             token,
@@ -439,57 +572,139 @@ def main() -> int:
             rdata_field="ipAddress",
             rdata_value=cfg.dns_ipv6,
         )
-        ensure_record(
-            cfg,
-            token,
-            zone=cfg.zone,
-            domain=cfg.internal_zone,
-            record_type="NS",
-            ttl=3600,
-            rdata_field="nameServer",
-            rdata_value=cfg.nameserver_fqdn,
-        )
 
-        ensure_primary_zone(token, cfg.api_base, cfg.internal_zone)
+        # Create delegated service apex zones before cleaning parent records or locking parent queryAccess.
+        for sz in cfg.service_zones:
+            ensure_primary_zone(token, cfg.api_base, sz.zone)
+            configure_zone_options(
+                cfg,
+                token,
+                zone_name=sz.zone,
+                query_access="UseSpecifiedNetworkACL",
+                query_access_acl=sz.query_acl,
+                tsig_key_name=None,
+                update_acl=None,
+                zone_transfer_acl=None,
+                zone_transfer_tsig_key_name=None,
+                notify_servers=None,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=sz.zone,
+                domain=sz.zone,
+                record_type="NS",
+                ttl=3600,
+                rdata_field="nameServer",
+                rdata_value=cfg.nameserver_fqdn,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=sz.zone,
+                domain=sz.zone,
+                record_type="A",
+                ttl=300,
+                rdata_field="ipAddress",
+                rdata_value=sz.ipv4,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=sz.zone,
+                domain=sz.zone,
+                record_type="AAAA",
+                ttl=300,
+                rdata_field="ipAddress",
+                rdata_value=sz.ipv6,
+            )
+
+        for sz in cfg.service_zones:
+            cleanup_delegated_parent_records(
+                cfg,
+                token,
+                parent_zone=cfg.zone,
+                delegated_fqdn=sz.zone,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=cfg.zone,
+                domain=sz.zone,
+                record_type="NS",
+                ttl=3600,
+                rdata_field="nameServer",
+                rdata_value=cfg.nameserver_fqdn,
+            )
+
         configure_zone_options(
             cfg,
             token,
-            zone_name=cfg.internal_zone,
-            tsig_key_name=cfg.internal_tsig_key_name,
-            update_acl=cfg.internal_update_network_acl,
-            zone_transfer_acl=cfg.internal_zone_transfer_network_acl,
-            notify_servers=None,
+            zone_name=cfg.zone,
+            query_access=cfg.query_access,
+            query_access_acl=cfg.query_access_shared_acl if cfg.query_access == "UseSpecifiedNetworkACL" else None,
+            tsig_key_name=cfg.tsig_key_name,
+            update_acl=cfg.update_network_acl,
+            zone_transfer_acl=cfg.zone_transfer_network_acl,
+            zone_transfer_tsig_key_name=None,
+            notify_servers=cfg.notify_name_servers,
         )
-        ensure_record(
-            cfg,
-            token,
-            zone=cfg.internal_zone,
-            domain=cfg.internal_zone,
-            record_type="NS",
-            ttl=3600,
-            rdata_field="nameServer",
-            rdata_value=cfg.nameserver_fqdn,
-        )
-        ensure_record(
-            cfg,
-            token,
-            zone=cfg.internal_zone,
-            domain=cfg.internal_api_fqdn,
-            record_type="A",
-            ttl=300,
-            rdata_field="ipAddress",
-            rdata_value=cfg.internal_api_ipv4,
-        )
-        ensure_record(
-            cfg,
-            token,
-            zone=cfg.internal_zone,
-            domain=cfg.internal_api_fqdn,
-            record_type="AAAA",
-            ttl=300,
-            rdata_field="ipAddress",
-            rdata_value=cfg.internal_api_ipv6,
-        )
+
+        for tz in cfg.tenant_zones:
+            ensure_record(
+                cfg,
+                token,
+                zone=cfg.zone,
+                domain=tz.zone,
+                record_type="NS",
+                ttl=3600,
+                rdata_field="nameServer",
+                rdata_value=cfg.nameserver_fqdn,
+            )
+
+            ensure_primary_zone(token, cfg.api_base, tz.zone)
+            configure_zone_options(
+                cfg,
+                token,
+                zone_name=tz.zone,
+                query_access="UseSpecifiedNetworkACL",
+                query_access_acl=tz.query_acl,
+                tsig_key_name=tz.tsig_key_name,
+                update_acl=tz.update_acl,
+                zone_transfer_acl=tz.zone_transfer_acl,
+                zone_transfer_tsig_key_name=tz.tsig_key_name,
+                notify_servers=None,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=tz.zone,
+                domain=tz.zone,
+                record_type="NS",
+                ttl=3600,
+                rdata_field="nameServer",
+                rdata_value=cfg.nameserver_fqdn,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=tz.zone,
+                domain=tz.api_fqdn,
+                record_type="A",
+                ttl=300,
+                rdata_field="ipAddress",
+                rdata_value=tz.api_ipv4,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=tz.zone,
+                domain=tz.api_fqdn,
+                record_type="AAAA",
+                ttl=300,
+                rdata_field="ipAddress",
+                rdata_value=tz.api_ipv6,
+            )
     finally:
         try:
             api_request(cfg.api_base, "GET", "/api/user/logout", params={"token": token})

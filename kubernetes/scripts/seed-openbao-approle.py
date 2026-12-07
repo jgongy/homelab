@@ -49,6 +49,7 @@ TARGETS = (
     AppRoleTarget(role_suffix="tenant-internal-csi", namespace="external-secrets", secret_name="openbao-approle-tenant-internal-csi"),
     AppRoleTarget(role_suffix="tenant-dmz-ccm", namespace="external-secrets", secret_name="openbao-approle-tenant-dmz-ccm"),
     AppRoleTarget(role_suffix="tenant-dmz-csi", namespace="external-secrets", secret_name="openbao-approle-tenant-dmz-csi"),
+    AppRoleTarget(role_suffix="tenant-proxmox", namespace="external-secrets", secret_name="openbao-approle-tenant-proxmox"),
     AppRoleTarget(
         role_suffix="openbao-tenants-ca-signer",
         namespace="external-secrets",

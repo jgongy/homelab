@@ -1,0 +1,46 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-external-dns-config
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-external-secrets-config
+    - name: dmz-gateway
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/platform/external-dns/tenant/config
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  postBuild:
+    substitute:
+      dns_ipv4: 10.16.16.53
+      dns_ipv6: "fd0d:5283:9200:ca00::53"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-external-dns
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-external-dns-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-dmz/external-dns
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

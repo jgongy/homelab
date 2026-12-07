@@ -1,0 +1,6 @@
+apiVersion: v2
+name: unbound
+description: Lightweight stateless validating recursive DNS resolver using Unbound.
+type: application
+version: 0.1.0
+appVersion: "1.26.2"

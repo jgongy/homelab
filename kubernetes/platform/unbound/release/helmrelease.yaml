@@ -1,0 +1,32 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: unbound
+  namespace: flux-system
+spec:
+  interval: 5m
+  releaseName: unbound
+  targetNamespace: unbound
+  storageNamespace: unbound
+  chart:
+    spec:
+      chart: ./kubernetes/platform/unbound/chart
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+      interval: 10m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: unbound-values
+    - kind: ConfigMap
+      name: unbound-cluster-values
+      optional: true

@@ -39,6 +39,16 @@ service integrated-vtysh-config
 {{- default .Values.dns.ipv6 $vpcDns.ipv6 -}}
 {{- end -}}
 
+{{- define "vpc-gateway.hcpV4" -}}
+{{- $vpcHcp := .Values.vpc.hcpApi | default dict -}}
+{{- default .Values.hcpPool.ipv4 $vpcHcp.ipv4 -}}
+{{- end -}}
+
+{{- define "vpc-gateway.hcpV6" -}}
+{{- $vpcHcp := .Values.vpc.hcpApi | default dict -}}
+{{- default .Values.hcpPool.ipv6 $vpcHcp.ipv6 -}}
+{{- end -}}
+
 {{- define "vpc-gateway.frrConf" -}}
 {{- $root := .root -}}
 {{- $idx := int .index -}}
@@ -292,6 +302,7 @@ vrrp_instance VI_2_V6 {
 {{- $idx := int .index -}}
 {{- $vpc := $root.Values.vpc -}}
 {{- $dnsV4 := include "vpc-gateway.dnsV4" $root -}}
+{{- $hcpV4 := include "vpc-gateway.hcpV4" $root -}}
 {{- $lanV4Prefix := int ($vpc.lanIpv4Prefix | default 16) -}}
 {{- $transitOctet := add (int $vpc.transitBaseOctet) $idx -}}
 {{- $transitV4 := printf "%s.%d" $root.Values.transit.ipv4SubnetPrefix $transitOctet -}}
@@ -335,10 +346,13 @@ COMMIT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $dnsV4 }}/32 -p udp -m udp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $dnsV4 }}/32 -p tcp -m tcp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $root.Values.transit.ipv4Gateway }}/32 -p udp -m udp --dport 123 -j ACCEPT
--A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 6443 -j ACCEPT
--A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 8132 -j ACCEPT
--A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $root.Values.hcpPool.ipv4 }} -p tcp -m tcp --dport 50001 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $hcpV4 }} -p tcp -m tcp --dport 6443 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $hcpV4 }} -p tcp -m tcp --dport 8132 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $hcpV4 }} -p tcp -m tcp --dport 50001 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $root.Values.tenantPlatformApi.ipv4 }}/32 -p tcp -m tcp --dport 443 -j ACCEPT
+{{- range $rule := $vpc.allowedEgressV4 }}
+-A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $rule.cidr }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --dport {{ $rule.port }} -j ACCEPT
+{{- end }}
 -A FORWARD -i net2 -o net1 -d 10.0.0.0/8 -j DROP
 -A FORWARD -i net2 -o net1 -d 172.16.0.0/12 -j DROP
 -A FORWARD -i net2 -o net1 -d 192.168.0.0/16 -j DROP
@@ -356,6 +370,7 @@ COMMIT
 {{- $root := .root -}}
 {{- $vpc := $root.Values.vpc -}}
 {{- $dnsV6 := include "vpc-gateway.dnsV6" $root -}}
+{{- $hcpV6 := include "vpc-gateway.hcpV6" $root -}}
 {{- $vpcV6Prefix := printf "%s::/64" $vpc.ipv6Base -}}
 {{- $ipv6VipPrefix := $vpc.ipv6VipPrefix | default (printf "%s:ca00::/112" $vpc.ipv6Base) -}}
 *mangle
@@ -385,9 +400,9 @@ COMMIT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $dnsV6 }}/128 -p udp -m udp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $dnsV6 }}/128 -p tcp -m tcp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 123 -j ACCEPT
--A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 6443 -j ACCEPT
--A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 8132 -j ACCEPT
--A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.hcpPool.ipv6 }} -p tcp -m tcp --dport 50001 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $hcpV6 }} -p tcp -m tcp --dport 6443 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $hcpV6 }} -p tcp -m tcp --dport 8132 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $hcpV6 }} -p tcp -m tcp --dport 50001 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $root.Values.tenantPlatformApi.ipv6 }}/128 -p tcp -m tcp --dport 443 -j ACCEPT
 {{- range $rule := $vpc.allowedEgressV6 }}
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $rule.cidr }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --dport {{ $rule.port }} -j ACCEPT
@@ -404,10 +419,13 @@ COMMIT
 -A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 53 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 53 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $root.Values.transit.ipv6Gateway }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 123 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 6443 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 8132 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.hcpPool.ipv6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 50001 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 6443 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 8132 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 50001 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $root.Values.tenantPlatformApi.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 443 -j ACCEPT
+{{- range $rule := $vpc.allowedEgressV6 }}
+-A FORWARD -i net1 -o net2 -s {{ $rule.cidr }} -d {{ $vpcV6Prefix }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --sport {{ $rule.port }} -j ACCEPT
+{{- end }}
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type packet-too-big -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type destination-unreachable -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type time-exceeded -j ACCEPT

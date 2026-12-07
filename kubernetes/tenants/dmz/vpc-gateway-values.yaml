@@ -8,7 +8,13 @@ vpc:
   ipv6Base: "fd0d:5283:9200:4102"
   ipv6VipPrefix: "fd0d:5283:9200:4102:ca00::/112"
   vrrpVridBase: 21
-  enableInternetEgress: true
+  enableInternetEgress: false
+  dns:
+    ipv4: "10.16.16.53"
+    ipv6: "fd0d:5283:9200:ca00::53"
+  hcpApi:
+    ipv4: "10.16.17.11/32"
+    ipv6: "fd0d:5283:9200:ca01::11/128"
   allowedEgressV6:
     - cidr: "fd0d:5283:9200:4101:ca00::20/128"
       protocol: tcp

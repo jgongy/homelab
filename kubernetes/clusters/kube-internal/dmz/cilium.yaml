@@ -1,0 +1,41 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-cilium
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-gateway-api-crds
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-dmz/cilium
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-cilium-config
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-cilium
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/clusters/kube-dmz/cilium/config
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

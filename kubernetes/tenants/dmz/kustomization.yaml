@@ -3,6 +3,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - vpc-gateway.yaml
+  - namespace.yaml
+  - openbao-ca.yaml
+  - openbao-kubeconfig-sync.yaml
+  - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
@@ -10,3 +14,7 @@ configMapGenerator:
     namespace: flux-system
     files:
       - vpc-gateway-values.yaml
+  - name: kube-dmz-control-plane-values
+    namespace: flux-system
+    files:
+      - control-plane-values.yaml

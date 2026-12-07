@@ -1,0 +1,34 @@
+stage: workers
+clusterName: kube-dmz
+kubernetesVersion: v1.37.3
+proxmoxPool: kube-dmz
+
+network:
+  gatewayV6: "fd0d:5283:9200:4102::1"
+  ipamV6Pool:
+    - "fd0d:5283:9200:4102:1::1-fd0d:5283:9200:4102:1::1fff"
+  nodeValidSubnets:
+    - 10.100.0.0/16
+    - "fd0d:5283:9200:4102::/64"
+  vlan: 20
+
+workers:
+  numSockets: 1
+  numCores: 2
+  memoryMiB: 4096
+  bootDiskSizeGb: 32
+  vmIDRange:
+    start: 82000
+    end: 82999
+  zones:
+    - hp-prodesk-600-1
+    - hp-prodesk-600-2
+    - hp-prodesk-600-3
+
+proxmox:
+  ccm:
+    secretStore: openbao-tenant-proxmox
+    secretKey: kubernetes/kube-dmz/proxmox-ccm
+  csi:
+    secretStore: openbao-tenant-proxmox
+    secretKey: kubernetes/kube-dmz/proxmox-csi

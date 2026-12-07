@@ -1,0 +1,30 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-dmz-workers
+  namespace: flux-system
+spec:
+  interval: 5m
+  releaseName: kube-dmz-workers
+  targetNamespace: tenant-dmz
+  storageNamespace: tenant-dmz
+  chart:
+    spec:
+      chart: ./kubernetes/platform/tenant-cluster/chart
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+      interval: 10m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: kube-dmz-workers-values
+      valuesKey: workers-values.yaml

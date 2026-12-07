@@ -1,0 +1,8 @@
+---
+txtOwnerId: kube-dmz
+domainFilters:
+  - dmz.tenants.platform.kube.internal.jackie.gg
+extraArgs:
+  rfc2136-host: 10.16.16.53
+  rfc2136-zone: dmz.tenants.platform.kube.internal.jackie.gg
+  rfc2136-tsig-keyname: external-dns.dmz.tenants.platform.kube.internal.jackie.gg

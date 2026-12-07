@@ -1,0 +1,82 @@
+{{- define "unbound.fullname" -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "unbound.labels" -}}
+app.kubernetes.io/name: {{ include "unbound.fullname" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- end -}}
+
+{{- define "unbound.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "unbound.fullname" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "unbound.conf" -}}
+server:
+    interface: 0.0.0.0
+    interface: ::0
+    port: {{ .Values.port }}
+    do-ip4: yes
+    do-ip6: yes
+    do-udp: yes
+    do-tcp: yes
+    prefer-ip6: no
+
+    do-daemonize: no
+    username: ""
+    chroot: ""
+    logfile: ""
+    pidfile: ""
+    verbosity: 1
+
+    root-hints: "/var/unbound/root.hints"
+    trust-anchor-file: "/var/unbound/root.key"
+    tls-cert-bundle: "/etc/ssl/certs/ca-certificates.crt"
+
+    num-threads: {{ .Values.cache.numThreads }}
+    msg-cache-size: {{ .Values.cache.msgSize }}
+    rrset-cache-size: {{ .Values.cache.rrsetSize }}
+    so-sndbuf: 0
+    edns-buffer-size: 1232
+
+    hide-identity: yes
+    hide-version: yes
+    harden-glue: yes
+    harden-dnssec-stripped: yes
+    harden-referral-path: yes
+    harden-algo-downgrade: yes
+    use-caps-for-id: no
+    qname-minimisation: yes
+    aggressive-nsec: yes
+    rrset-roundrobin: yes
+    minimal-responses: yes
+    prefetch: yes
+    prefetch-key: yes
+
+    local-zone: "{{ .Values.healthDomain }}." static
+    local-data: "{{ .Values.healthDomain }}. IN A 127.0.0.1"
+    local-data: "{{ .Values.healthDomain }}. IN AAAA ::1"
+
+{{- range .Values.accessControl }}
+    access-control: {{ . }}
+{{- end }}
+{{- range .Values.privateAddresses }}
+    private-address: {{ . }}
+{{- end }}
+{{- range .Values.privateDomains }}
+    private-domain: "{{ . }}"
+{{- end }}
+
+remote-control:
+    control-enable: no
+
+{{- range .Values.forwardZones }}
+forward-zone:
+    name: "{{ .name }}"
+{{- range .forwardAddrs }}
+    forward-addr: {{ . }}
+{{- end }}
+{{- end }}
+{{- end -}}

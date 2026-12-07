@@ -1,0 +1,18 @@
+[
+  {
+    "zone": "internal.tenants.${cluster_domain}",
+    "tsig_key_name": "external-dns.internal.tenants.${cluster_domain}",
+    "tsig_secret_path": "/run/secrets/technitium/tsig-internal-secret",
+    "api_ipv4": "10.16.17.10",
+    "api_ipv6": "fd0d:5283:9200:ca01::10",
+    "tenant_network_acl": "10.0.40.11/32,10.0.40.12/32,fd0d:5283:9200:4000::11/128,fd0d:5283:9200:4000::12/128,fd0d:5283:9200:4101::/64"
+  },
+  {
+    "zone": "dmz.tenants.${cluster_domain}",
+    "tsig_key_name": "external-dns.dmz.tenants.${cluster_domain}",
+    "tsig_secret_path": "/run/secrets/technitium/tsig-dmz-secret",
+    "api_ipv4": "10.16.17.11",
+    "api_ipv6": "fd0d:5283:9200:ca01::11",
+    "tenant_network_acl": "10.0.40.21/32,10.0.40.22/32,fd0d:5283:9200:4000::21/128,fd0d:5283:9200:4000::22/128,fd0d:5283:9200:4102::/64"
+  }
+]

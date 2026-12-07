@@ -12,3 +12,14 @@ vpc:
   dns:
     ipv4: "10.16.16.53"
     ipv6: "fd0d:5283:9200:ca00::53"
+  hcpApi:
+    ipv4: "10.16.17.10/32"
+    ipv6: "fd0d:5283:9200:ca01::10/128"
+  allowedEgressV4:
+    - cidr: "10.16.17.11/32"
+      protocol: tcp
+      port: 6443
+  allowedEgressV6:
+    - cidr: "fd0d:5283:9200:ca01::11/128"
+      protocol: tcp
+      port: 6443

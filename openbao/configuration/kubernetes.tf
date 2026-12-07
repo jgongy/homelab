@@ -80,6 +80,10 @@ resource "vault_policy" "kube_platform_eso_rotator" {
       capabilities = ["create", "update"]
     }
 
+    path "auth/approle/role/kube-platform-tenant-proxmox/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
     path "auth/approle/role/kube-platform-openbao-tenants-ca-signer/secret-id" {
       capabilities = ["create", "update"]
     }
@@ -270,6 +274,31 @@ resource "vault_approle_auth_backend_role" "kube_platform_kv_approles" {
   backend               = "approle"
   role_name             = each.value.name
   token_policies        = [vault_policy.kube_platform_kv_approles[each.key].name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_platform_tenant_proxmox" {
+  name = "kube-platform-tenant-proxmox"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/kubernetes/+/proxmox-ccm" {
+      capabilities = ["read"]
+    }
+
+    path "${vault_mount.infra.path}/data/kubernetes/+/proxmox-csi" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_tenant_proxmox" {
+  backend               = "approle"
+  role_name             = "kube-platform-tenant-proxmox"
+  token_policies        = [vault_policy.kube_platform_tenant_proxmox.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.haproxy_bound_cidrs

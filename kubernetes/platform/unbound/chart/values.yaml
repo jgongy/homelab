@@ -1,0 +1,50 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/klutchell/unbound
+  tag: "1.26.2"
+  pullPolicy: IfNotPresent
+
+port: 5353
+
+service:
+  port: 53
+  ipFamilyPolicy: PreferDualStack
+
+accessControl:
+  - "127.0.0.0/8 allow"
+  - "::1/128 allow"
+  - "10.128.0.0/11 allow"
+  - "fd00:10:128::/48 allow"
+
+privateAddresses:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 169.254.0.0/16
+  - 100.64.0.0/10
+  - 127.0.0.0/8
+  - "fc00::/7"
+  - "fe80::/10"
+
+privateDomains: []
+
+forwardZones: []
+
+healthDomain: health.unbound.internal
+
+cache:
+  msgSize: 16m
+  rrsetSize: 32m
+  numThreads: 1
+
+egress:
+  allowPublicInternet: false
+  allowedDnsCidrs: []
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 192Mi

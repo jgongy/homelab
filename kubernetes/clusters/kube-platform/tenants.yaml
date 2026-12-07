@@ -69,18 +69,66 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: tenant-dmz-openbao
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-openbao-tenants-config
+    - name: platform-external-secrets-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/openbao-tenants/tenant-namespace
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-dmz
+      tenant_namespace: tenant-dmz
+      cluster_domain: dmz.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+      tsig_source_key: technitium/tsig-dmz
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: tenant-dmz
   namespace: flux-system
 spec:
   dependsOn:
     - name: platform-vpc-gateway
     - name: platform-kamaji
+    - name: platform-cluster-api-providers
+    - name: platform-external-secrets-config
+    - name: platform-openbao-config
+    - name: tenant-dmz-openbao
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/tenants/dmz
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-dmz-workers
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: tenant-dmz
   interval: 10m
   retryInterval: 1m
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/tenants/dmz
+  path: ./kubernetes/tenants/dmz-workers
   sourceRef:
     kind: GitRepository
     name: flux-system
