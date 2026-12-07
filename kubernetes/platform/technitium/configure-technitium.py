@@ -367,11 +367,73 @@ def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
             api_base,
             "POST",
             "/api/zones/create",
-            form={"token": token, "zone": zone_name, "type": "Primary"},
+            form={
+                "token": token,
+                "zone": zone_name,
+                "type": "Primary",
+                "useSoaSerialDateScheme": "true",
+            },
         ),
         f"zones/create ({zone_name})",
     )
     print(f"Created Primary zone {zone_name}")
+
+
+def ensure_soa_date_scheme(cfg: Config, token: str, zone_name: str) -> None:
+    """Enable Technitium date-based SOA serials so rebuilds stay ahead of secondary caches."""
+    get_resp = require_ok(
+        api_request(
+            cfg.api_base,
+            "GET",
+            "/api/zones/records/get",
+            params={"token": token, "zone": zone_name, "domain": zone_name},
+        ),
+        f"zones/records/get ({zone_name} SOA)",
+    )
+    records = ((get_resp.get("response") or {}).get("records")) or []
+    target = zone_name.rstrip(".").lower()
+    soa_rec = next(
+        (
+            r
+            for r in records
+            if str(r.get("type", "")).upper() == "SOA"
+            and str(r.get("name", "")).rstrip(".").lower() == target
+        ),
+        None,
+    )
+    if soa_rec is None:
+        raise RuntimeError(f"SOA record missing for Primary zone {zone_name}")
+
+    rdata = soa_rec.get("rData") or {}
+    if bool(rdata.get("useSerialDateScheme")):
+        return
+
+    min_date_serial = int(time.strftime("%Y%m%d01", time.gmtime()))
+    new_serial = max(int(rdata.get("serial") or 0) + 1, min_date_serial)
+    require_ok(
+        api_request(
+            cfg.api_base,
+            "POST",
+            "/api/zones/records/update",
+            form={
+                "token": token,
+                "zone": zone_name,
+                "domain": zone_name,
+                "type": "SOA",
+                "ttl": str(soa_rec.get("ttl") or 900),
+                "primaryNameServer": str(rdata["primaryNameServer"]),
+                "responsiblePerson": str(rdata["responsiblePerson"]),
+                "serial": str(new_serial),
+                "refresh": str(rdata["refresh"]),
+                "retry": str(rdata["retry"]),
+                "expire": str(rdata["expire"]),
+                "minimum": str(rdata["minimum"]),
+                "useSerialDateScheme": "true",
+            },
+        ),
+        f"zones/records/update ({zone_name} SOA)",
+    )
+    print(f"Enabled SOA date serial scheme for {zone_name} (serial {new_serial})")
 
 
 def configure_zone_options(
@@ -552,6 +614,7 @@ def main() -> int:
         ensure_server_settings(cfg, token)
 
         ensure_primary_zone(token, cfg.api_base, cfg.zone)
+        ensure_soa_date_scheme(cfg, token, cfg.zone)
         ensure_record(
             cfg,
             token,
@@ -592,6 +655,7 @@ def main() -> int:
                 rdata_value=cfg.nameserver_fqdn,
             )
             ensure_primary_zone(token, cfg.api_base, sz.zone)
+            ensure_soa_date_scheme(cfg, token, sz.zone)
             configure_zone_options(
                 cfg,
                 token,
@@ -661,6 +725,7 @@ def main() -> int:
             )
 
             ensure_primary_zone(token, cfg.api_base, tz.zone)
+            ensure_soa_date_scheme(cfg, token, tz.zone)
             configure_zone_options(
                 cfg,
                 token,
