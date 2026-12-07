@@ -75,7 +75,6 @@ spec:
             - -dir=/data
             - -dataCenter=homelab
             - -rack=prodesks
-            - -disk=ssd
             - -max=0
             - -minFreeSpacePercent=5
           ports:

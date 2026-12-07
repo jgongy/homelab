@@ -4,6 +4,9 @@ kind: Job
 metadata:
   name: seaweedfs-configure
   namespace: seaweedfs
+  labels:
+    app.kubernetes.io/name: seaweedfs-configure
+    app.kubernetes.io/part-of: seaweedfs
   annotations:
     kustomize.toolkit.fluxcd.io/force: enabled
 spec:
@@ -48,7 +51,7 @@ spec:
 
               printf '%s\n%s\n' \
                 'fs.configure -locationPrefix=/media/ -replication=000 -collection=media -apply' \
-                'fs.configure -locationPrefix=/buckets/backups/ -replication=001 -collection=backups -apply' \
+                'fs.configure -locationPrefix=/buckets/backups/ -replication=001 -apply' \
                 | weed shell -master="$MASTERS" -filer="$FILER"
 
               buckets=$(printf 's3.bucket.list\n' | weed shell -master="$MASTERS" -filer="$FILER")
