@@ -573,8 +573,24 @@ def main() -> int:
             rdata_value=cfg.dns_ipv6,
         )
 
-        # Create delegated service apex zones before cleaning parent records or locking parent queryAccess.
+        # Clean stale records and add parent NS delegations BEFORE creating delegated service zones.
         for sz in cfg.service_zones:
+            cleanup_delegated_parent_records(
+                cfg,
+                token,
+                parent_zone=cfg.zone,
+                delegated_fqdn=sz.zone,
+            )
+            ensure_record(
+                cfg,
+                token,
+                zone=cfg.zone,
+                domain=sz.zone,
+                record_type="NS",
+                ttl=3600,
+                rdata_field="nameServer",
+                rdata_value=cfg.nameserver_fqdn,
+            )
             ensure_primary_zone(token, cfg.api_base, sz.zone)
             configure_zone_options(
                 cfg,
@@ -617,24 +633,6 @@ def main() -> int:
                 ttl=300,
                 rdata_field="ipAddress",
                 rdata_value=sz.ipv6,
-            )
-
-        for sz in cfg.service_zones:
-            cleanup_delegated_parent_records(
-                cfg,
-                token,
-                parent_zone=cfg.zone,
-                delegated_fqdn=sz.zone,
-            )
-            ensure_record(
-                cfg,
-                token,
-                zone=cfg.zone,
-                domain=sz.zone,
-                record_type="NS",
-                ttl=3600,
-                rdata_field="nameServer",
-                rdata_value=cfg.nameserver_fqdn,
             )
 
         configure_zone_options(
