@@ -83,16 +83,14 @@ technitium_anycast_healthcheck_query: "router.internal.jackie.gg"
 technitium_anycast_healthcheck_interval: 2
 technitium_anycast_healthcheck_fail_threshold: 2
 technitium_anycast_healthcheck_pass_threshold: 2
-technitium_secondary_zones:
+technitium_forwarder_zones:
   - name: "platform.kube.internal.jackie.gg"
-    primary_name_server_addresses: >-
+    protocol: "Udp"
+    dnssec_validation: false
+    forwarders: >-
       {{
         ['fd0d:5283:9200:ca00::53', '10.16.16.53']
         if (technitium_unicast_ipv6 is defined)
         else ['10.16.16.53']
       }}
-    zone_transfer_protocol: "Tcp"
-technitium_notify_allowed_networks:
-  - "fd0d:5283:9200:c101::11/128"
-  - "fd0d:5283:9200:c101::12/128"
-  - "fd0d:5283:9200:c101::13/128"
+technitium_notify_allowed_networks: []

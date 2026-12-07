@@ -1,0 +1,191 @@
+---
+- name: List existing Technitium zones before managing conditional forwarder zones
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/zones/list?token={{ technitium_session_token | urlencode }}"
+    method: GET
+    status_code: 200
+  register: forwarder_zones_list_resp
+  failed_when: (forwarder_zones_list_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Delete non-Forwarder Technitium zones matching managed conditional forwarder names
+  vars:
+    existing_zone: >-
+      {{
+        (
+          forwarder_zones_list_resp.json.response.zones
+          | default([])
+          | selectattr('name', 'equalto', item.name)
+          | list
+        )
+      }}
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/zones/delete"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      zone: "{{ item.name }}"
+    status_code: 200
+  loop: "{{ technitium_forwarder_zones }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: delete_mismatched_zones_resp
+  changed_when: true
+  failed_when: (delete_mismatched_zones_resp.json.status | default('')) != 'ok'
+  when:
+    - existing_zone | length > 0
+    - (existing_zone[0].type | default('') | lower) != 'forwarder'
+  no_log: true
+
+- name: Create missing Technitium conditional forwarder zones
+  vars:
+    existing_forwarder_names: >-
+      {{
+        forwarder_zones_list_resp.json.response.zones
+        | default([])
+        | selectattr('type', 'equalto', 'Forwarder')
+        | map(attribute='name')
+        | list
+      }}
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/zones/create"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      zone: "{{ item.name }}"
+      type: "Forwarder"
+      initializeForwarder: "false"
+    status_code: 200
+  loop: "{{ technitium_forwarder_zones }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: create_forwarder_zones_resp
+  changed_when: true
+  failed_when: (create_forwarder_zones_resp.json.status | default('')) != 'ok'
+  when: item.name not in existing_forwarder_names
+  no_log: true
+
+- name: Read apex records for managed Technitium conditional forwarder zones
+  ansible.builtin.uri:
+    url: >-
+      {{ technitium_api_base }}/api/zones/records/get?token={{
+        technitium_session_token | urlencode
+      }}&zone={{ item.name | urlencode }}&domain={{ item.name | urlencode }}
+    method: GET
+    status_code: 200
+  loop: "{{ technitium_forwarder_zones }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: forwarder_zone_records_resp
+  failed_when: (forwarder_zone_records_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Compute stale and missing FWD records for managed conditional forwarder zones
+  ansible.builtin.set_fact:
+    forwarder_stale_records: >-
+      {%- set stale = [] -%}
+      {%- for res in (forwarder_zone_records_resp.results | default([])) -%}
+      {%-   set cfg = res.item -%}
+      {%-   set desired_sigs = [] -%}
+      {%-   for fwd in cfg.forwarders -%}
+      {%-     set norm_fwd = (fwd | regex_replace('^\[([^\]]+)\]$', '\1')) | lower -%}
+      {%-     set dnssec_str = cfg.dnssec_validation | default(false) | bool | ternary('true', 'false') -%}
+      {%-     set sig = (cfg.protocol | lower) ~ '|' ~ norm_fwd ~ '|' ~ (loop.index | string) ~ '|' ~ dnssec_str -%}
+      {%-     set _ = desired_sigs.append(sig) -%}
+      {%-   endfor -%}
+      {%-   for rec in (res.json.response.records | default([])) -%}
+      {%-     if (rec.type | default('') | upper) == 'FWD' -%}
+      {%-       set rdata = rec.rData | default({}) -%}
+      {%-       set raw_fwd = rdata.forwarder | default('') -%}
+      {%-       set norm_fwd = (raw_fwd | regex_replace('^\[([^\]]+)\]$', '\1')) | lower -%}
+      {%-       set prio = (rdata.priority | default(rdata.forwarderPriority | default(0))) | int -%}
+      {%-       set rec_dnssec = rdata.dnssecValidation | default(false) | bool | ternary('true', 'false') -%}
+      {%-       set sig = (rdata.protocol | default('') | lower) ~ '|' ~ norm_fwd ~ '|' ~ (prio | string) ~ '|' ~ rec_dnssec -%}
+      {%-       if sig not in desired_sigs -%}
+      {%-         set _ = stale.append({'zone': cfg.name, 'protocol': rdata.protocol, 'forwarder': raw_fwd}) -%}
+      {%-       endif -%}
+      {%-     endif -%}
+      {%-   endfor -%}
+      {%- endfor -%}
+      {{ stale }}
+    forwarder_missing_records: >-
+      {%- set missing = [] -%}
+      {%- for res in (forwarder_zone_records_resp.results | default([])) -%}
+      {%-   set cfg = res.item -%}
+      {%-   set existing_sigs = [] -%}
+      {%-   for rec in (res.json.response.records | default([])) -%}
+      {%-     if (rec.type | default('') | upper) == 'FWD' -%}
+      {%-       set rdata = rec.rData | default({}) -%}
+      {%-       set norm_fwd = ((rdata.forwarder | default('')) | regex_replace('^\[([^\]]+)\]$', '\1')) | lower -%}
+      {%-       set prio = (rdata.priority | default(rdata.forwarderPriority | default(0))) | int -%}
+      {%-       set rec_dnssec = rdata.dnssecValidation | default(false) | bool | ternary('true', 'false') -%}
+      {%-       set sig = (rdata.protocol | default('') | lower) ~ '|' ~ norm_fwd ~ '|' ~ (prio | string) ~ '|' ~ rec_dnssec -%}
+      {%-       set _ = existing_sigs.append(sig) -%}
+      {%-     endif -%}
+      {%-   endfor -%}
+      {%-   for fwd in cfg.forwarders -%}
+      {%-     set norm_fwd = fwd | regex_replace('^\[([^\]]+)\]$', '\1') -%}
+      {%-     set d_bool = cfg.dnssec_validation | default(false) | bool -%}
+      {%-     set sig = (cfg.protocol | lower) ~ '|' ~ (norm_fwd | lower) ~ '|' ~ (loop.index | string) ~ '|' ~ (d_bool | ternary('true', 'false')) -%}
+      {%-     if sig not in existing_sigs -%}
+      {%-       set _ = missing.append({
+                  'zone': cfg.name,
+                  'protocol': cfg.protocol,
+                  'forwarder': norm_fwd,
+                  'priority': loop.index,
+                  'dnssec_validation': d_bool | ternary('true', 'false')
+                }) -%}
+      {%-     endif -%}
+      {%-   endfor -%}
+      {%- endfor -%}
+      {{ missing }}
+  no_log: true
+
+- name: Delete stale or mismatched FWD records from conditional forwarder zones
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/zones/records/delete"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      zone: "{{ item.zone }}"
+      domain: "{{ item.zone }}"
+      type: "FWD"
+      protocol: "{{ item.protocol }}"
+      forwarder: "{{ item.forwarder }}"
+    status_code: 200
+  loop: "{{ forwarder_stale_records }}"
+  loop_control:
+    label: "{{ item.zone }} -> {{ item.forwarder }}"
+  register: delete_fwd_records_resp
+  changed_when: true
+  failed_when: (delete_fwd_records_resp.json.status | default('')) != 'ok'
+  when: forwarder_stale_records | length > 0
+  no_log: true
+
+- name: Add missing FWD records to conditional forwarder zones
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/zones/records/add"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      zone: "{{ item.zone }}"
+      domain: "{{ item.zone }}"
+      type: "FWD"
+      ttl: 0
+      protocol: "{{ item.protocol }}"
+      forwarder: "{{ item.forwarder }}"
+      forwarderPriority: "{{ item.priority }}"
+      dnssecValidation: "{{ item.dnssec_validation }}"
+    status_code: 200
+  loop: "{{ forwarder_missing_records }}"
+  loop_control:
+    label: "{{ item.zone }} -> {{ item.forwarder }} (prio {{ item.priority }})"
+  register: add_fwd_records_resp
+  changed_when: true
+  failed_when: (add_fwd_records_resp.json.status | default('')) != 'ok'
+  when: forwarder_missing_records | length > 0
+  no_log: true

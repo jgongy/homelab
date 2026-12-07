@@ -56,7 +56,8 @@ class Config:
     admin_password: str
     update_network_acl: str
     zone_transfer_network_acl: str
-    notify_name_servers: str
+    notify_name_servers: str | None
+    soa_minimum_ttl: int
     query_access_shared_acl: str
     tenant_zones: tuple[TenantZoneConfig, ...]
     service_zones: tuple[ServiceZoneConfig, ...]
@@ -161,7 +162,8 @@ def load_config() -> Config:
         ),
         update_network_acl=require_env("UPDATE_NETWORK_ACL"),
         zone_transfer_network_acl=require_env("ZONE_TRANSFER_NETWORK_ACL"),
-        notify_name_servers=require_env("NOTIFY_NAME_SERVERS"),
+        notify_name_servers=os.environ.get("NOTIFY_NAME_SERVERS", "").strip() or None,
+        soa_minimum_ttl=int(require_env("SOA_MINIMUM_TTL")),
         query_access_shared_acl=query_access_shared_acl,
         tenant_zones=tuple(tenant_zones),
         service_zones=service_zones,
@@ -379,8 +381,8 @@ def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
     print(f"Created Primary zone {zone_name}")
 
 
-def ensure_soa_date_scheme(cfg: Config, token: str, zone_name: str) -> None:
-    """Enable Technitium date-based SOA serials so rebuilds stay ahead of secondary caches."""
+def ensure_soa_settings(cfg: Config, token: str, zone_name: str) -> None:
+    """Ensure date-based SOA serials and negative-cache minimum TTL on an authoritative zone."""
     get_resp = require_ok(
         api_request(
             cfg.api_base,
@@ -405,7 +407,7 @@ def ensure_soa_date_scheme(cfg: Config, token: str, zone_name: str) -> None:
         raise RuntimeError(f"SOA record missing for Primary zone {zone_name}")
 
     rdata = soa_rec.get("rData") or {}
-    if bool(rdata.get("useSerialDateScheme")):
+    if bool(rdata.get("useSerialDateScheme")) and int(rdata.get("minimum") or 0) == cfg.soa_minimum_ttl:
         return
 
     min_date_serial = int(time.strftime("%Y%m%d01", time.gmtime()))
@@ -427,13 +429,13 @@ def ensure_soa_date_scheme(cfg: Config, token: str, zone_name: str) -> None:
                 "refresh": str(rdata["refresh"]),
                 "retry": str(rdata["retry"]),
                 "expire": str(rdata["expire"]),
-                "minimum": str(rdata["minimum"]),
+                "minimum": str(cfg.soa_minimum_ttl),
                 "useSerialDateScheme": "true",
             },
         ),
         f"zones/records/update ({zone_name} SOA)",
     )
-    print(f"Enabled SOA date serial scheme for {zone_name} (serial {new_serial})")
+    print(f"Updated SOA for {zone_name} (serial {new_serial}, minimum {cfg.soa_minimum_ttl}s)")
 
 
 def configure_zone_options(
@@ -614,7 +616,7 @@ def main() -> int:
         ensure_server_settings(cfg, token)
 
         ensure_primary_zone(token, cfg.api_base, cfg.zone)
-        ensure_soa_date_scheme(cfg, token, cfg.zone)
+        ensure_soa_settings(cfg, token, cfg.zone)
         ensure_record(
             cfg,
             token,
@@ -655,7 +657,7 @@ def main() -> int:
                 rdata_value=cfg.nameserver_fqdn,
             )
             ensure_primary_zone(token, cfg.api_base, sz.zone)
-            ensure_soa_date_scheme(cfg, token, sz.zone)
+            ensure_soa_settings(cfg, token, sz.zone)
             configure_zone_options(
                 cfg,
                 token,
@@ -708,7 +710,7 @@ def main() -> int:
             tsig_key_name=cfg.tsig_key_name,
             update_acl=cfg.update_network_acl,
             zone_transfer_acl=cfg.zone_transfer_network_acl,
-            zone_transfer_tsig_key_name=None,
+            zone_transfer_tsig_key_name=cfg.tsig_key_name,
             notify_servers=cfg.notify_name_servers,
         )
 
@@ -725,7 +727,7 @@ def main() -> int:
             )
 
             ensure_primary_zone(token, cfg.api_base, tz.zone)
-            ensure_soa_date_scheme(cfg, token, tz.zone)
+            ensure_soa_settings(cfg, token, tz.zone)
             configure_zone_options(
                 cfg,
                 token,

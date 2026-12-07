@@ -5,7 +5,13 @@ technitium_sops_config: /tmp/molecule-technitium/.sops.yaml
 technitium_forwarders:
   - https://8.8.8.8/dns-query
 technitium_forwarder_protocol: Https
-technitium_secondary_zones: []
+technitium_forwarder_zones:
+  - name: "forwarder-test.internal.jackie.gg"
+    protocol: "Udp"
+    dnssec_validation: false
+    forwarders:
+      - "fd0d:5283:9200:ca00::53"
+      - "10.16.16.53"
 technitium_notify_allowed_networks: []
 technitium_split_horizon_network_group_map:
   "10.0.4.0/23": "vlan4"

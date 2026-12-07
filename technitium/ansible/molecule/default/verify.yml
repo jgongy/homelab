@@ -236,13 +236,75 @@
           register: verify_settings_resp
           no_log: true
 
-        - name: Assert DNS blocking and Hagezi PRO blocklist are active
+        - name: Assert DNS blocking, Hagezi PRO blocklist, and cleared NOTIFY ACL
           ansible.builtin.assert:
             that:
               - verify_settings_resp.json.response.enableBlocking | bool
               - >-
                 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt'
                 in (verify_settings_resp.json.response.blockListUrls | default([], true))
+              - (verify_settings_resp.json.response.notifyAllowedNetworks | default([], true)) | length == 0
+
+        - name: Read Technitium zones list
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/zones/list?token={{ verify_admin_token | urlencode }}"
+            method: GET
+            status_code: 200
+          register: verify_zones_resp
+          no_log: true
+
+        - name: Read records for managed conditional forwarder test zone
+          ansible.builtin.uri:
+            url: >-
+              {{ api_base }}/api/zones/records/get?token={{
+                verify_admin_token | urlencode
+              }}&zone={{ 'forwarder-test.internal.jackie.gg' | urlencode }}&domain={{
+                'forwarder-test.internal.jackie.gg' | urlencode
+              }}
+            method: GET
+            status_code: 200
+          register: verify_fwd_records_resp
+          no_log: true
+
+        - name: Assert conditional forwarder test zone and FWD records match config
+          vars:
+            matching_fwd_zone: >-
+              {{
+                verify_zones_resp.json.response.zones
+                | default([])
+                | selectattr('name', 'equalto', 'forwarder-test.internal.jackie.gg')
+                | list
+              }}
+            fwd_records: >-
+              {{
+                verify_fwd_records_resp.json.response.records
+                | default([])
+                | selectattr('type', 'equalto', 'FWD')
+                | list
+              }}
+            normalized_fwd: >-
+              {%- set items = [] -%}
+              {%- for rec in fwd_records -%}
+              {%-   set rd = rec.rData | default({}) -%}
+              {%-   set f = (rd.forwarder | default('')) | regex_replace('^\[([^\]]+)\]$', '\1') -%}
+              {%-   set p = (rd.priority | default(rd.forwarderPriority | default(0))) | int -%}
+              {%-   set d = rd.dnssecValidation | default(false) | bool -%}
+              {%-   set _ = items.append({
+                      'forwarder': f,
+                      'protocol': rd.protocol | default(''),
+                      'priority': p,
+                      'dnssec': d
+                    }) -%}
+              {%- endfor -%}
+              {{ items }}
+          ansible.builtin.assert:
+            that:
+              - matching_fwd_zone | length == 1
+              - matching_fwd_zone[0].type == 'Forwarder'
+              - fwd_records | length == 2
+              - "{'forwarder': 'fd0d:5283:9200:ca00::53', 'protocol': 'Udp', 'priority': 1, 'dnssec': false} in normalized_fwd"
+              - "{'forwarder': '10.16.16.53', 'protocol': 'Udp', 'priority': 2, 'dnssec': false} in normalized_fwd"
+            fail_msg: "Unexpected FWD records: {{ normalized_fwd }}"
 
         - name: Read installed Technitium DNS apps
           ansible.builtin.uri:

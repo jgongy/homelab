@@ -41,7 +41,7 @@ configMapGenerator:
       - SERVICE_ZONES_PATH=/opt/config/service-zones.json
       - ADMIN_PASSWORD_PATH=/run/secrets/technitium/admin-password
       - UPDATE_NETWORK_ACL=fd00:172:20::/48,172.20.0.0/16,::1,127.0.0.0/8
-      - ZONE_TRANSFER_NETWORK_ACL=fd0d:5283:9200:5300::5,10.0.53.5,fd0d:5283:9200:5300::6,10.0.53.6,fd00:172:20::/48,172.20.0.0/16
-      - NOTIFY_NAME_SERVERS=fd0d:5283:9200:5300::5,fd0d:5283:9200:5300::6
+      - ZONE_TRANSFER_NETWORK_ACL=fd00:172:20::/48,172.20.0.0/16
+      - SOA_MINIMUM_TTL=60
       - READY_ATTEMPTS=40
       - READY_INTERVAL_SECONDS=5 # 40 attempts = 3 minutes, 20 seconds max

@@ -226,39 +226,6 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
 }
 
 moved {
-  from = opnsense_firewall_filter.kube_internal_workers_to_technitium_notify
-  to   = opnsense_firewall_filter.kube_platform_workers_to_technitium_notify
-}
-
-resource "opnsense_firewall_filter" "kube_platform_workers_to_technitium_notify" {
-  enabled     = true
-  sequence    = 337
-  description = "Platform Kubernetes Workers to Technitium DNS NOTIFY"
-
-  interface = {
-    interface = [var.interfaces.kube_platform_worker]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "TCP/UDP"
-    log         = false
-
-    source = {
-      net = var.interfaces.kube_platform_worker
-    }
-
-    destination = {
-      net  = var.aliases.technitium
-      port = "53"
-    }
-  }
-}
-
-moved {
   from = opnsense_firewall_filter.kube_internal_to_internet_ipv4
   to   = opnsense_firewall_filter.kube_platform_to_internet_ipv4
 }

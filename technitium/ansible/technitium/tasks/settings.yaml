@@ -37,30 +37,33 @@
       or (current_forwarder_protocol | lower) != (technitium_forwarder_protocol | lower)
   no_log: true
 
-- name: Configure allowed networks for secondary zone DNS NOTIFY
+- name: Reconcile allowed networks for secondary zone DNS NOTIFY
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/settings/set"
     method: POST
     body_format: form-urlencoded
     body:
       token: "{{ technitium_session_token }}"
-      notifyAllowedNetworks: "{{ technitium_notify_allowed_networks | join(',') }}"
+      notifyAllowedNetworks: >-
+        {{
+          (technitium_notify_allowed_networks | join(','))
+          if (technitium_notify_allowed_networks | default([]) | length > 0)
+          else 'false'
+        }}
     status_code: 200
   register: set_notify_allowed_networks_resp
   changed_when: true
   failed_when: (set_notify_allowed_networks_resp.json.status | default('')) != 'ok'
-  when:
-    - technitium_notify_allowed_networks | length > 0
-    - >-
-      (
-        current_notify_allowed_networks
-        | map('regex_replace', '/(32|128)$', '')
-        | list
-      ) != (
-        technitium_notify_allowed_networks
-        | map('regex_replace', '/(32|128)$', '')
-        | list
-      )
+  when: >-
+    (
+      current_notify_allowed_networks
+      | map('regex_replace', '/(32|128)$', '')
+      | list
+    ) != (
+      technitium_notify_allowed_networks | default([])
+      | map('regex_replace', '/(32|128)$', '')
+      | list
+    )
   no_log: true
 
 - name: Configure DNS blocking and Hagezi PRO blocklist

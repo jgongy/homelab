@@ -29,15 +29,15 @@
         - name: Reconcile octoDNS user, permissions, and API token
           ansible.builtin.import_tasks: tasks/octodns.yaml
 
-        - name: Reconcile Technitium DNS forwarders, NOTIFY networks, and blocklists
+        - name: Reconcile Technitium DNS forwarders, NOTIFY ACLs, and blocklists
           ansible.builtin.import_tasks: tasks/settings.yaml
 
         - name: Reconcile Technitium DNS apps and configurations
           ansible.builtin.import_tasks: tasks/apps.yaml
 
-        - name: Reconcile Technitium secondary zones
-          ansible.builtin.import_tasks: tasks/secondary-zones.yaml
-          when: technitium_secondary_zones | length > 0
+        - name: Reconcile Technitium conditional forwarder zones
+          ansible.builtin.import_tasks: tasks/forwarder-zones.yaml
+          when: technitium_forwarder_zones | default([]) | length > 0
 
       always:
         - name: Log out temporary Technitium admin session
