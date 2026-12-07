@@ -34,7 +34,7 @@ data:
     }
 
     NFSV4 {
-      Graceless = false;
+      Graceless = true;
       Grace_Period = 90;
       Lease_Lifetime = 60;
       Minor_Versions = 2;
@@ -105,55 +105,17 @@ data:
       }
     }
 ---
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: dmz-torrents
-  namespace: nfs-ganesha
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: proxmox-media
-  resources:
-    requests:
-      storage: 200Gi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: qbt-config
-  namespace: nfs-ganesha
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: proxmox-zfs
-  resources:
-    requests:
-      storage: 2Gi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: ganesha-state
-  namespace: nfs-ganesha
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: proxmox-zfs
-  resources:
-    requests:
-      storage: 1Gi
----
 apiVersion: apps/v1
-kind: StatefulSet
+kind: Deployment
 metadata:
   name: nfs-ganesha
   namespace: nfs-ganesha
   labels:
     app.kubernetes.io/name: nfs-ganesha
 spec:
-  serviceName: nfs-ganesha-internal
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: nfs-ganesha
@@ -162,11 +124,58 @@ spec:
       labels:
         app.kubernetes.io/name: nfs-ganesha
     spec:
-      nodeSelector:
-        topology.kubernetes.io/zone: hp-prodesk-600-3
+      terminationGracePeriodSeconds: 30
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 60
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 60
       securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: qbt-config-restore
+          image: docker.io/library/python:3.13-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - /scripts/qbt-config-sync.py
+            - restore
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          envFrom:
+            - secretRef:
+                name: nfs-ganesha-s3-backups
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: qbt-config
+              mountPath: /exports/qbt-config
+            - name: tmp
+              mountPath: /tmp
+            - name: sync-script
+              mountPath: /scripts
+              readOnly: true
       containers:
         - name: nfs-ganesha
           image: docker.io/izdock/nfs-ganesha:15.12-23
@@ -177,6 +186,13 @@ spec:
             - |
               mkdir -p /var/lib/nfs/ganesha /exports/torrents /exports/qbt-config
               chown 1000:1000 /exports/torrents /exports/qbt-config
+              for d in /exports/torrents /exports/qbt-config; do
+                if [ ! -f "$d/.nfs-epoch" ]; then
+                  cat /proc/sys/kernel/random/uuid > "$d/.nfs-epoch"
+                  chown 1000:1000 "$d/.nfs-epoch"
+                  chmod 0444 "$d/.nfs-epoch"
+                fi
+              done
               ln -sf /proc/mounts /etc/mtab
               exec tini -g -- /usr/bin/ganesha.nfsd -F -L /dev/stdout -f /etc/ganesha/custom.conf
           env:
@@ -226,19 +242,78 @@ spec:
               mountPath: /exports/qbt-config
             - name: state
               mountPath: /var/lib/nfs/ganesha
+        - name: qbt-config-backup
+          image: docker.io/library/python:3.13-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - /scripts/qbt-config-sync.py
+            - watch
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: BACKUP_INTERVAL_SECONDS
+              value: "300"
+          envFrom:
+            - secretRef:
+                name: nfs-ganesha-s3-backups
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: qbt-config
+              mountPath: /exports/qbt-config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: sync-script
+              mountPath: /scripts
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: nfs-ganesha-config
+        - name: sync-script
+          configMap:
+            name: nfs-ganesha-qbt-sync
         - name: dmz-torrents
-          persistentVolumeClaim:
-            claimName: dmz-torrents
+          ephemeral:
+            volumeClaimTemplate:
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                storageClassName: proxmox-media-ephemeral
+                resources:
+                  requests:
+                    storage: 200Gi
         - name: qbt-config
-          persistentVolumeClaim:
-            claimName: qbt-config
+          ephemeral:
+            volumeClaimTemplate:
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                storageClassName: proxmox-zfs
+                resources:
+                  requests:
+                    storage: 2Gi
         - name: state
-          persistentVolumeClaim:
-            claimName: ganesha-state
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 apiVersion: v1
 kind: Service
@@ -268,10 +343,13 @@ kind: Service
 metadata:
   name: nfs-ganesha-internal
   namespace: nfs-ganesha
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
   labels:
     app.kubernetes.io/name: nfs-ganesha
 spec:
   type: ClusterIP
+  clusterIP: 10.160.0.20
   selector:
     app.kubernetes.io/name: nfs-ganesha
   ports:

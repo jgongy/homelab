@@ -1,0 +1,55 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nfs-remount-controller
+  namespace: nfs-remount-controller
+  labels:
+    app.kubernetes.io/name: nfs-remount-controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nfs-remount-controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nfs-remount-controller
+    spec:
+      serviceAccountName: nfs-remount-controller
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: controller
+          image: docker.io/library/python:3.13-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - /scripts/controller.py
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: nfs-remount-controller-script

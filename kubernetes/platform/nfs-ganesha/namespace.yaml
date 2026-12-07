@@ -5,3 +5,4 @@ metadata:
   name: nfs-ganesha
   labels:
     pod-security.kubernetes.io/enforce: privileged
+    storage.homelab/s3-backups: "true"

@@ -3,5 +3,14 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
+  - secrets.yaml
   - nfs-ganesha.yaml
   - networkpolicy.yaml
+configMapGenerator:
+  - name: nfs-ganesha-qbt-sync
+    namespace: nfs-ganesha
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - qbt-config-sync.py
