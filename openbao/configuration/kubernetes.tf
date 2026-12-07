@@ -72,6 +72,14 @@ resource "vault_policy" "kube_platform_eso_rotator" {
       capabilities = ["create", "update"]
     }
 
+    path "auth/approle/role/kube-platform-tenant-dmz-ccm/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-platform-tenant-dmz-csi/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
     path "auth/approle/role/kube-platform-openbao-tenants-ca-signer/secret-id" {
       capabilities = ["create", "update"]
     }
@@ -232,6 +240,14 @@ locals {
     tenant_internal_csi = {
       name        = "kube-platform-tenant-internal-csi"
       secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-csi"
+    }
+    tenant_dmz_ccm = {
+      name        = "kube-platform-tenant-dmz-ccm"
+      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-ccm"
+    }
+    tenant_dmz_csi = {
+      name        = "kube-platform-tenant-dmz-csi"
+      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-csi"
     }
   }
 }

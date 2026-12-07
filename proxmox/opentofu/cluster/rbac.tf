@@ -271,6 +271,41 @@ resource "proxmox_acl" "kubernetes_csi_kube_internal_nodes_token" {
   propagate = true
 }
 
+resource "proxmox_acl" "kubernetes_ccm_kube_dmz_pool_token" {
+  path      = "/pool/${proxmox_virtual_environment_pool.kube_dmz.pool_id}"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-dmz"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_ccm_kube_dmz_nodes_token" {
+  path      = "/nodes"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-dmz"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_kube_dmz_pool_token" {
+  path      = "/pool/${proxmox_virtual_environment_pool.kube_dmz.pool_id}"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-dmz"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_kube_dmz_storage_token" {
+  path      = "/storage/local-zfs"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-dmz"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "kubernetes_csi_kube_dmz_nodes_token" {
+  path      = "/nodes"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-dmz"
+  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
+  propagate = true
+}
+
 resource "proxmox_virtual_environment_role" "proxmox_capi" {
   role_id = "ProxmoxCAPI"
   privileges = [
@@ -307,6 +342,7 @@ resource "proxmox_virtual_environment_user" "kubernetes_capi" {
 locals {
   proxmox_capi_acl_paths = toset([
     "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}",
+    "/pool/${proxmox_virtual_environment_pool.kube_dmz.pool_id}",
     "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
     "/storage/local-zfs",
     "/storage/local",
