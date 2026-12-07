@@ -1,0 +1,16 @@
+FROM debian:trixie-slim
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates curl xorriso && \
+    curl -fsSL https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg \
+      -o /usr/share/keyrings/proxmox-archive-keyring.gpg && \
+    printf '%s\n' \
+      'Types: deb' \
+      'URIs: http://download.proxmox.com/debian/pve' \
+      'Suites: trixie' \
+      'Components: pve-no-subscription' \
+      'Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg' \
+      > /etc/apt/sources.list.d/pve-install-repo.sources && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends proxmox-auto-install-assistant && \
+    rm -rf /var/lib/apt/lists/*

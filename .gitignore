@@ -15,6 +15,7 @@ terraform.tfstate.*.backup
 
 output/
 /secrets/
+proxmox/autoinstaller/build/
 
 *.swp
 ca.key

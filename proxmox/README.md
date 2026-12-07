@@ -16,6 +16,7 @@ Declarative management for the 6-node Proxmox VE `9.1.7` cluster (`beelink-eq14-
   - Kept in a separate OpenTofu state from `cluster/` with `lifecycle { prevent_destroy = true }` so day-to-day cluster changes never risk touching or reloading live management/Corosync/WAN interfaces.
 - **`proxmox/opentofu/sdn/`** manages Proxmox SDN VXLAN zones (`vpczone` in `zones.tf`), VNets (`vpctrunk` in `vnets.tf`), and SDN controller application (`apply.tf`) using `infra/proxmox/iac-cluster`.
   - Kept separate from `network/` so SDN changes never risk reloading live host `vmbr0`/`vmbr0.99` bridges.
+- **`proxmox/autoinstaller/`** reproducibly builds unattended Proxmox VE `9.3-1` ZFS installation ISOs (`pve-9.3-auto-nvme.iso` and `pve-9.3-auto-sata.iso`) plus a Ventoy config (`ventoy/ventoy.json`) that work offline and across both mini-PCs and laptops.
 - **`cert-sync/configs/proxmox-cert-sync.service.j2`** deploys TLS certificates to all 6 Proxmox nodes at runtime using the scoped `cert-sync@pve!tls` API token.
 
 ---
@@ -90,3 +91,58 @@ Run from `/Users/jackie/github/homelab/proxmox/ansible`:
 # Lint
 PATH="/Users/jackie/.venv/ansible/bin:$PATH" ansible-lint --profile production
 ```
+
+---
+
+## Unattended Ventoy USB (`proxmox/autoinstaller/`)
+
+> [!NOTE]
+> **Status: Untested end-to-end.** The answer profiles pass `proxmox-auto-install-assistant` validation and both ISOs build cleanly, but a full bare-metal installation and first-boot cycle has not yet been verified. A wired or USB Ethernet adapter matching `ID_NET_NAME_MAC = "enx*"` is currently required during install.
+
+Reproducibly generates zero-prompt Proxmox VE `9.3-1` single-disk ZFS ISOs using `proxmox-auto-install-assistant` inside a `debian:trixie-slim` Podman/Docker container:
+
+- **`pve-9.3-auto-nvme.iso`** *(Ventoy 5s auto-boot default, Normal mode)* — matches internal NVMe (`ID_PATH = "*-nvme-*"`), safe on multi-disk ProDesks (`sda` untouched) and NVMe laptops.
+- **`pve-9.3-auto-sata.iso`** — matches internal SATA (`ID_BUS = "ata"`), for SATA-only laptops (excludes USB sticks).
+- **`proxmox-ve_9.3-1.iso`** — stock interactive fallback (eMMC or custom disk layouts).
+
+### 1. One-Time Ventoy USB Initialization (Linux / Proxmox Host)
+
+Ventoy's CLI installer is Linux-only. Initialize a blank USB drive once in GPT/UEFI mode from a Linux host (e.g., an existing Proxmox node; double-check `/dev/sdX` before running):
+
+```bash
+# On Linux (replaces all data on /dev/sdX):
+sudo ./Ventoy2Disk.sh -i -g /dev/sdX
+```
+
+> [!WARNING]
+> Always boot Proxmox VE 9 ISOs in Ventoy **Normal mode** (never GRUB2 mode) to avoid the PVE 9 `rdinit=/vtoy/vtoy` kernel panic on first boot. `ventoy/ventoy.json` already leaves Normal mode active.
+
+### 2. Build & Copy ISOs (macOS)
+
+From `/Users/jackie/github/homelab`:
+
+```bash
+task -d proxmox lint
+task -d proxmox autoinstaller:build
+task -d proxmox autoinstaller:copy -- /Volumes/Ventoy
+```
+
+Building decrypts `root_password_hash` from `proxmox/secrets/hosts.sops.yaml` into a `0700` temporary working dir cleaned up automatically on exit; `proxmox/autoinstaller/build/` is gitignored.
+
+### 3. Install & First-Boot Behavior
+
+- **Offline install (Option B):** Uses staging static IP `10.0.1.250/23` on `vmbr0.99` (`vid = 99`, matching wired/USB Ethernet `ID_NET_NAME_MAC = "enx*"`), writes `root` password + `~/.ssh/id_rsa.pub`, installs single-disk ZFS `rpool`, and **powers off** when done (`reboot-mode = "power-off"`) so unplugging the USB avoids a reinstall loop.
+- **First boot (`first-boot.sh`):** Detects laptops/convertibles automatically (`99-ignore-lid.conf` + `consoleblank=60`), creates `admin` with SSH key + passwordless `sudo`, enables `pve-no-subscription` / disables `pve-enterprise`, and probes `10.0.0.1`:
+  - **OPNsense reachable (VLAN 99 trunk):** switches `vmbr0.99` to DHCP + IPv6 SLAAC (`ifreload -a`).
+  - **OPNsense unreachable (cold-start DR):** keeps `10.0.1.250/23` static on `vmbr0.99` for direct SSH access.
+
+### 4. Post-Install Cluster Join
+
+1. Connect the node to a Management VLAN 99 trunk port, boot it (unplugging the USB first), and SSH in via its VLAN 99 DHCP IP (or `10.0.1.250` during cold-start recovery).
+2. Assign the node's permanent hostname and static IP in `proxmox/ansible/hosts.yaml` and `proxmox/opentofu/network/locals.tf` (plus `proxmox/opentofu/cluster/locals.tf`).
+3. Join the Proxmox cluster (`pvecm add 10.0.1.201`), then converge OS & cluster config:
+   ```bash
+   task -d proxmox ansible:bootstrap
+   task -d proxmox apply:network
+   task -d proxmox apply:cluster
+   ```

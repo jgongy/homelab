@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+OPERATOR_SSH_PUBKEY='__OPERATOR_SSH_PUBLIC_KEY__'
+
+log() {
+  printf '[homelab-first-boot] %s\n' "$*"
+}
+
+is_laptop_hardware() {
+  local chassis_type=""
+  if [[ -r /sys/class/dmi/id/chassis_type ]]; then
+    chassis_type=$(< /sys/class/dmi/id/chassis_type)
+    case "${chassis_type}" in
+      8|9|10|11|14|30|31|32) return 0 ;;
+    esac
+  fi
+
+  local bat
+  for bat in /sys/class/power_supply/BAT*; do
+    if [[ -e "${bat}" ]]; then
+      return 0
+    fi
+  done
+
+  if [[ -d /proc/acpi/button/lid ]]; then
+    return 0
+  fi
+
+  return 1
+}
+
+configure_laptop_power() {
+  if ! is_laptop_hardware; then
+    log "Desktop/mini-PC hardware detected; skipping laptop lid-switch overrides."
+    return 0
+  fi
+
+  log "Laptop/convertible hardware detected; configuring logind and consoleblank."
+  install -d -m 0755 -o root -g root /etc/systemd/logind.conf.d
+  cat <<'EOF' > /etc/systemd/logind.conf.d/99-ignore-lid.conf
+[Login]
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+HandleLidSwitchDocked=ignore
+EOF
+  chmod 0644 /etc/systemd/logind.conf.d/99-ignore-lid.conf
+  systemctl restart systemd-logind || true
+
+  if [[ -d /etc/default/grub.d ]]; then
+    printf 'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} consoleblank=60"\n' \
+      > /etc/default/grub.d/99-laptop-consoleblank.cfg
+    chmod 0644 /etc/default/grub.d/99-laptop-consoleblank.cfg
+    if [[ -f /etc/default/grub ]] && command -v update-grub >/dev/null 2>&1; then
+      update-grub || true
+    fi
+  fi
+
+  if [[ -f /etc/kernel/cmdline ]] && ! grep -qw 'consoleblank=' /etc/kernel/cmdline; then
+    sed -i 's/[[:space:]]*$/ consoleblank=60/' /etc/kernel/cmdline
+    if command -v proxmox-boot-tool >/dev/null 2>&1; then
+      proxmox-boot-tool refresh || true
+    fi
+  fi
+}
+
+configure_admin_user() {
+  log "Provisioning admin user, SSH key, and passwordless sudo drop-in."
+  if ! id -u admin >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash --groups sudo --comment "Proxmox host administrator" admin
+  fi
+  passwd -l admin >/dev/null 2>&1 || true
+
+  install -d -m 0700 -o admin -g admin /home/admin/.ssh
+  printf '%s\n' "${OPERATOR_SSH_PUBKEY}" > /home/admin/.ssh/authorized_keys
+  chmod 0600 /home/admin/.ssh/authorized_keys
+  chown admin:admin /home/admin/.ssh/authorized_keys
+
+  install -d -m 0750 -o root -g root /etc/sudoers.d
+  printf 'admin ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/admin
+  chmod 0440 /etc/sudoers.d/admin
+  if command -v visudo >/dev/null 2>&1; then
+    visudo -cf /etc/sudoers.d/admin
+  fi
+}
+
+configure_apt_repos() {
+  log "Disabling enterprise repo and configuring pve-no-subscription offline."
+  install -d -m 0755 -o root -g root /etc/apt/sources.list.d
+
+  if [[ -f /etc/apt/sources.list.d/pve-enterprise.list ]]; then
+    sed -i 's/^[[:space:]]*deb /# deb /' /etc/apt/sources.list.d/pve-enterprise.list
+  fi
+
+  cat <<'EOF' > /etc/apt/sources.list.d/pve-enterprise.sources
+Types: deb
+URIs: https://enterprise.proxmox.com/debian/pve
+Suites: trixie
+Components: pve-enterprise
+Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+Enabled: no
+EOF
+
+  cat <<'EOF' > /etc/apt/sources.list.d/pve-install-repo.sources
+Types: deb
+URIs: http://download.proxmox.com/debian/pve
+Suites: trixie
+Components: pve-no-subscription
+Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+Enabled: yes
+EOF
+}
+
+configure_management_network() {
+  if ! grep -q '^iface vmbr0\.99 inet static' /etc/network/interfaces; then
+    log "vmbr0.99 is not configured as static; skipping DHCP switchover."
+    return 0
+  fi
+
+  if ! ping -c 2 -W 2 10.0.0.1 >/dev/null 2>&1; then
+    log "OPNsense (10.0.0.1) unreachable; keeping static 10.0.1.250/23 on vmbr0.99 for cold-start access."
+    return 0
+  fi
+
+  log "OPNsense (10.0.0.1) reachable; switching vmbr0.99 from staging static IP to DHCP + IPv6 SLAAC."
+  local tmp_interfaces
+  tmp_interfaces=$(mktemp)
+  awk '
+    /^iface vmbr0\.99 inet static$/ {
+      print "iface vmbr0.99 inet dhcp"
+      in_stanza = 1
+      next
+    }
+    in_stanza && /^[[:space:]]*(address|gateway)[[:space:]]+/ {
+      next
+    }
+    in_stanza && (/^[^[:space:]#]/ || /^[[:space:]]*$/) {
+      print ""
+      print "iface vmbr0.99 inet6 auto"
+      in_stanza = 0
+    }
+    { print }
+    END {
+      if (in_stanza) {
+        print ""
+        print "iface vmbr0.99 inet6 auto"
+      }
+    }
+  ' /etc/network/interfaces > "${tmp_interfaces}"
+
+  mv "${tmp_interfaces}" /etc/network/interfaces
+  chmod 0644 /etc/network/interfaces
+
+  if command -v ifreload >/dev/null 2>&1; then
+    ifreload -a
+  fi
+}
+
+configure_laptop_power
+configure_admin_user
+configure_apt_repos
+configure_management_network
+log "First-boot provisioning complete."

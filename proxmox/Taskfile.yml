@@ -6,10 +6,11 @@ vars:
 
 tasks:
   lint:
-    desc: Lint Proxmox Ansible playbooks and check OpenTofu formatting
+    desc: Lint Proxmox Ansible playbooks, autoinstaller scripts, and OpenTofu formatting
     cmds:
       - task: lint:ansible
       - task: lint:tofu
+      - task: lint:autoinstaller
 
   lint:ansible:
     desc: Lint Proxmox Ansible playbooks
@@ -21,6 +22,27 @@ tasks:
     desc: Check Proxmox OpenTofu formatting
     cmds:
       - tofu fmt -check -recursive opentofu
+
+  lint:autoinstaller:
+    desc: Validate Proxmox autoinstaller shell script and Ventoy config
+    cmds:
+      - bash -n autoinstaller/build.sh
+      - python3 -m json.tool autoinstaller/ventoy/ventoy.json > /dev/null
+
+  autoinstaller:validate:
+    desc: Validate Proxmox autoinstaller container tooling, first-boot hook, and answer profiles
+    cmds:
+      - ./autoinstaller/build.sh validate
+
+  autoinstaller:build:
+    desc: Download/verify Proxmox VE 9.3 ISO and build unattended NVMe + SATA ISOs
+    cmds:
+      - ./autoinstaller/build.sh build
+
+  autoinstaller:copy:
+    desc: Copy built ISOs and ventoy.json to a mounted Ventoy partition (pass -- /Volumes/Ventoy)
+    cmds:
+      - ./autoinstaller/build.sh copy {{.CLI_ARGS}}
 
   ansible:check:
     desc: Dry-run Proxmox host Ansible bootstrap playbook
