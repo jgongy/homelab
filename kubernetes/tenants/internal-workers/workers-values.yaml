@@ -3,6 +3,7 @@ clusterName: kube-internal
 kubernetesVersion: v1.37.3
 proxmoxPool: kube-internal
 workers:
+  memoryMiB: 5120
   vmIDRange:
     start: 81000
     end: 81999
