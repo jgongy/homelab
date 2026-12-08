@@ -23,3 +23,6 @@ vpc:
       protocol: tcp
       port: 2049
       allowPrivilegedClientPorts: true
+    - cidr: "fd0d:5283:9200:4101:ca00::21/128"
+      protocol: tcp
+      port: 443

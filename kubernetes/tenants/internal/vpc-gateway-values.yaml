@@ -17,6 +17,10 @@ vpc:
       dstCidr: "fd0d:5283:9200:4101:ca00::20/128"
       protocol: tcp
       port: 2049
+    - srcCidr: "fd0d:5283:9200:4102::/64"
+      dstCidr: "fd0d:5283:9200:4101:ca00::21/128"
+      protocol: tcp
+      port: 443
   dns:
     ipv4: "10.16.16.53"
     ipv6: "fd0d:5283:9200:ca00::53"

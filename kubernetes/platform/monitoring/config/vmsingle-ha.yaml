@@ -101,6 +101,7 @@ metadata:
   namespace: monitoring
 spec:
   replicaCount: 2
+  selectAllByDefault: false
   useStrictSecurity: true
   useDefaultResources: false
   podDisruptionBudget:

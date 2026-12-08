@@ -212,12 +212,14 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: vmsingle
+      app.kubernetes.io/part-of: vmsingle-ha
   ingress:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: vmagent
         - matchLabels:
             app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: vm-query
       toPorts:
         - ports:
             - port: "8428"
@@ -248,6 +250,7 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: vmauth
+      app.kubernetes.io/instance: vm-query
   ingress:
     - fromEndpoints:
         - matchLabels:
@@ -271,6 +274,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: vmsingle
+            app.kubernetes.io/part-of: vmsingle-ha
       toPorts:
         - ports:
             - port: "8428"
