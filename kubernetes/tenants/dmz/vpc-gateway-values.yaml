@@ -9,6 +9,9 @@ vpc:
   ipv6VipPrefix: "fd0d:5283:9200:4102:ca00::/112"
   vrrpVridBase: 21
   enableInternetEgress: false
+  gatewayVipIngress:
+    ipv4: "10.16.33.10/32"
+    ipv6: "fd0d:5283:9200:4102:ca00::10/128"
   dns:
     ipv4: "10.16.16.53"
     ipv6: "fd0d:5283:9200:ca00::53"
@@ -19,3 +22,4 @@ vpc:
     - cidr: "fd0d:5283:9200:4101:ca00::20/128"
       protocol: tcp
       port: 2049
+      allowPrivilegedClientPorts: true

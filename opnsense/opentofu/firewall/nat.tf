@@ -1,7 +1,7 @@
 resource "opnsense_firewall_nat_port_forward" "redirect_hardcoded_dns_8888" {
   enabled     = true
   sequence    = 200
-  interface   = local.all_internal_interfaces
+  interface   = local.dns_redirect_interfaces
   ip_protocol = "inet"
   protocol    = "tcp/udp"
   log         = true
@@ -35,7 +35,7 @@ resource "opnsense_firewall_nat" "wireguard_ipv6_outbound_nat" {
 
   destination = {
     invert = true
-    net    = opnsense_firewall_alias.wireguard_ipv6_local.name
+    net    = opnsense_firewall_alias.internal_ipv6_local.name
   }
 
   target = {

@@ -44,4 +44,14 @@ locals {
     local.interfaces.kube_tenant,
     local.interfaces.haproxy,
   ]
+
+  dns_anycast_interfaces = [
+    for iface in local.all_internal_interfaces : iface
+    if iface != local.interfaces.kube_tenant
+  ]
+
+  dns_redirect_interfaces = [
+    for iface in local.all_internal_interfaces : iface
+    if !contains([local.interfaces.kube_tenant, local.interfaces.dns], iface)
+  ]
 }

@@ -4,6 +4,7 @@ module "rules" {
   interfaces              = local.interfaces
   interface_ips           = local.interface_ips
   all_internal_interfaces = local.all_internal_interfaces
+  dns_anycast_interfaces  = local.dns_anycast_interfaces
 
   categories = {
     casting = opnsense_firewall_category.casting.id
@@ -17,6 +18,7 @@ module "rules" {
     dns_anycast              = opnsense_firewall_alias.dns_anycast.name
     kube_platform_dns        = opnsense_firewall_alias.kube_platform_dns.name
     internal_dns             = opnsense_firewall_alias.internal_dns.name
+    internal_dns_resolvers   = opnsense_firewall_alias.internal_dns_resolvers.name
     openbao                  = opnsense_firewall_alias.openbao.name
     proxmox                  = opnsense_firewall_alias.proxmox.name
     rfc_1918                 = opnsense_firewall_alias.rfc_1918.name
@@ -28,6 +30,6 @@ module "rules" {
     kube_tenant_vpc_ula      = opnsense_firewall_alias.kube_tenant_vpc_ula.name
     kube_platform_tenant_api = opnsense_firewall_alias.kube_platform_tenant_api.name
     ipv6_ula                 = opnsense_firewall_alias.ipv6_ula.name
-    wireguard_ipv6_local     = opnsense_firewall_alias.wireguard_ipv6_local.name
+    internal_ipv6_local      = opnsense_firewall_alias.internal_ipv6_local.name
   }
 }

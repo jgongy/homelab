@@ -13,6 +13,11 @@ variable "all_internal_interfaces" {
   type        = list(string)
 }
 
+variable "dns_anycast_interfaces" {
+  description = "List of internal OPNsense interface identifiers permitted to query VLAN 53 Anycast DNS."
+  type        = list(string)
+}
+
 variable "categories" {
   description = "Map of OPNsense firewall category UUIDs."
   type        = map(string)

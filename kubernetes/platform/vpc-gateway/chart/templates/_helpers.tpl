@@ -306,6 +306,9 @@ vrrp_instance VI_2_V6 {
 {{- $lanV4Prefix := int ($vpc.lanIpv4Prefix | default 16) -}}
 {{- $transitOctet := add (int $vpc.transitBaseOctet) $idx -}}
 {{- $transitV4 := printf "%s.%d" $root.Values.transit.ipv4SubnetPrefix $transitOctet -}}
+{{- $peerLanOctet := sub 12 $idx -}}
+{{- $peerLanV4 := printf "10.100.0.%d" $peerLanOctet -}}
+{{- $gatewayVipIngress := $vpc.gatewayVipIngress | default dict -}}
 *mangle
 :PREROUTING ACCEPT [0:0]
 :INPUT ACCEPT [0:0]
@@ -333,15 +336,39 @@ COMMIT
 {{- range $cidr := $root.Values.adminIcmpCidrs }}
 -A INPUT -i net1 -s {{ $cidr }} -p icmp -j ACCEPT
 {{- end }}
--A INPUT -i net2 -s 10.100.0.0/{{ $lanV4Prefix }} -p 112 -j ACCEPT
+-A INPUT -i net2 -s {{ $peerLanV4 }}/32 -p 112 -j ACCEPT
 -A INPUT -i net2 -s 10.100.0.0/{{ $lanV4Prefix }} -p icmp -j ACCEPT
 -A INPUT -i net2 -s 10.100.0.0/{{ $lanV4Prefix }} -p tcp -m tcp --dport 179 -j ACCEPT
 -A INPUT -i net2 -p udp -m udp --dport 67 -j ACCEPT
 -A FORWARD -i net1 -o net2 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
--A FORWARD -i net1 -o net2 -d {{ $vpc.ipv4VipPrefix }} -j ACCEPT
--A FORWARD -i net2 -o net1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+{{- if $gatewayVipIngress.ipv4 }}
 {{- range $cidr := (default $root.Values.adminIcmpCidrs $root.Values.adminV4Cidrs) }}
--A FORWARD -i net2 -o net1 -s {{ $vpc.ipv4VipPrefix }} -d {{ $cidr }} -p tcp -m tcp ! --syn -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $cidr }} -d {{ $gatewayVipIngress.ipv4 }} -p tcp -m tcp --dport 80 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $cidr }} -d {{ $gatewayVipIngress.ipv4 }} -p tcp -m tcp --dport 443 -j ACCEPT
+{{- end }}
+{{- range $cidr := $root.Values.adminIcmpCidrs }}
+-A FORWARD -i net1 -o net2 -s {{ $cidr }} -d {{ $gatewayVipIngress.ipv4 }} -p icmp -j ACCEPT
+{{- end }}
+{{- end }}
+{{- range $rule := ($vpc.allowedIngressV4 | default list) }}
+-A FORWARD -i net1 -o net2 -s {{ $rule.srcCidr }} -d {{ $rule.dstCidr }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --dport {{ $rule.port }} -j ACCEPT
+{{- end }}
+-A FORWARD -i net2 -o net1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+{{- if $gatewayVipIngress.ipv4 }}
+{{- range $cidr := (default $root.Values.adminIcmpCidrs $root.Values.adminV4Cidrs) }}
+-A FORWARD -i net2 -o net1 -s {{ $gatewayVipIngress.ipv4 }} -d {{ $cidr }} -p tcp -m tcp ! --syn --sport 80 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $gatewayVipIngress.ipv4 }} -d {{ $cidr }} -p tcp -m tcp ! --syn --sport 443 -j ACCEPT
+{{- end }}
+{{- range $cidr := $root.Values.adminIcmpCidrs }}
+-A FORWARD -i net2 -o net1 -s {{ $gatewayVipIngress.ipv4 }} -d {{ $cidr }} -p icmp -m icmp --icmp-type echo-reply -j ACCEPT
+{{- end }}
+{{- end }}
+{{- range $rule := ($vpc.allowedIngressV4 | default list) }}
+{{- if eq $rule.protocol "tcp" }}
+-A FORWARD -i net2 -o net1 -s {{ $rule.dstCidr }} -d {{ $rule.srcCidr }} -p tcp -m tcp ! --syn --sport {{ $rule.port }} -j ACCEPT
+{{- else }}
+-A FORWARD -i net2 -o net1 -s {{ $rule.dstCidr }} -d {{ $rule.srcCidr }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --sport {{ $rule.port }} -j ACCEPT
+{{- end }}
 {{- end }}
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $dnsV4 }}/32 -p udp -m udp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s 10.100.0.0/{{ $lanV4Prefix }} -d {{ $dnsV4 }}/32 -p tcp -m tcp --dport 53 -j ACCEPT
@@ -368,11 +395,15 @@ COMMIT
 
 {{- define "vpc-gateway.ip6tablesRules" -}}
 {{- $root := .root -}}
+{{- $idx := int .index -}}
 {{- $vpc := $root.Values.vpc -}}
 {{- $dnsV6 := include "vpc-gateway.dnsV6" $root -}}
 {{- $hcpV6 := include "vpc-gateway.hcpV6" $root -}}
 {{- $vpcV6Prefix := printf "%s::/64" $vpc.ipv6Base -}}
 {{- $ipv6VipPrefix := $vpc.ipv6VipPrefix | default (printf "%s:ca00::/112" $vpc.ipv6Base) -}}
+{{- $peerLanOctet := sub 12 $idx -}}
+{{- $peerLanV6 := printf "%s::%d" $vpc.ipv6Base $peerLanOctet -}}
+{{- $gatewayVipIngress := $vpc.gatewayVipIngress | default dict -}}
 *mangle
 :PREROUTING ACCEPT [0:0]
 :INPUT ACCEPT [0:0]
@@ -391,11 +422,22 @@ COMMIT
 -A INPUT -i net2 -p ipv6-icmp -j ACCEPT
 -A INPUT -i net1 -s {{ $root.Values.transit.ipv6Gateway }}/128 -p tcp -m tcp --dport 179 -j ACCEPT
 -A INPUT -i net1 -s {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 3784 -j ACCEPT
--A INPUT -i net2 -s {{ $vpcV6Prefix }} -p 112 -j ACCEPT
+-A INPUT -i net2 -s {{ $peerLanV6 }}/128 -p 112 -j ACCEPT
 -A INPUT -i net2 -s {{ $vpcV6Prefix }} -p tcp -m tcp --dport 179 -j ACCEPT
 -A FORWARD -i net2 -o net1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+{{- if $gatewayVipIngress.ipv6 }}
 {{- range $cidr := $root.Values.adminV6Cidrs }}
--A FORWARD -i net2 -o net1 -s {{ $ipv6VipPrefix }} -d {{ $cidr }} -p tcp -m tcp ! --syn -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $gatewayVipIngress.ipv6 }} -d {{ $cidr }} -p tcp -m tcp ! --syn --sport 80 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $gatewayVipIngress.ipv6 }} -d {{ $cidr }} -p tcp -m tcp ! --syn --sport 443 -j ACCEPT
+-A FORWARD -i net2 -o net1 -s {{ $gatewayVipIngress.ipv6 }} -d {{ $cidr }} -p ipv6-icmp -m icmp6 --icmpv6-type echo-reply -j ACCEPT
+{{- end }}
+{{- end }}
+{{- range $rule := ($vpc.allowedIngressV6 | default list) }}
+{{- if eq $rule.protocol "tcp" }}
+-A FORWARD -i net2 -o net1 -s {{ $rule.dstCidr }} -d {{ $rule.srcCidr }} -p tcp -m tcp ! --syn --sport {{ $rule.port }} -j ACCEPT
+{{- else }}
+-A FORWARD -i net2 -o net1 -s {{ $rule.dstCidr }} -d {{ $rule.srcCidr }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --sport {{ $rule.port }} -j ACCEPT
+{{- end }}
 {{- end }}
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $dnsV6 }}/128 -p udp -m udp --dport 53 -j ACCEPT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d {{ $dnsV6 }}/128 -p tcp -m tcp --dport 53 -j ACCEPT
@@ -415,16 +457,29 @@ COMMIT
 -A FORWARD -i net2 -o net1 -s {{ $vpcV6Prefix }} -d 2000::/3 -j ACCEPT
 {{- end }}
 -A FORWARD -i net1 -o net2 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
--A FORWARD -i net1 -o net2 -d {{ $ipv6VipPrefix }} -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 53 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 53 -j ACCEPT
+{{- if $gatewayVipIngress.ipv6 }}
+{{- range $cidr := $root.Values.adminV6Cidrs }}
+-A FORWARD -i net1 -o net2 -s {{ $cidr }} -d {{ $gatewayVipIngress.ipv6 }} -p tcp -m tcp --dport 80 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $cidr }} -d {{ $gatewayVipIngress.ipv6 }} -p tcp -m tcp --dport 443 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $cidr }} -d {{ $gatewayVipIngress.ipv6 }} -p ipv6-icmp -m icmp6 --icmpv6-type echo-request -j ACCEPT
+{{- end }}
+{{- end }}
+{{- range $rule := ($vpc.allowedIngressV6 | default list) }}
+-A FORWARD -i net1 -o net2 -s {{ $rule.srcCidr }} -d {{ $rule.dstCidr }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --dport {{ $rule.port }} -j ACCEPT
+{{- end }}
+-A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 53 --dport 32768:60999 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $dnsV6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp ! --syn --sport 53 --dport 32768:60999 -j ACCEPT
 -A FORWARD -i net1 -o net2 -s {{ $root.Values.transit.ipv6Gateway }}/128 -d {{ $vpcV6Prefix }} -p udp -m udp --sport 123 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 6443 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 8132 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 50001 -j ACCEPT
--A FORWARD -i net1 -o net2 -s {{ $root.Values.tenantPlatformApi.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp --sport 443 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp ! --syn --sport 6443 --dport 32768:60999 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp ! --syn --sport 8132 --dport 32768:60999 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $hcpV6 }} -d {{ $vpcV6Prefix }} -p tcp -m tcp ! --syn --sport 50001 --dport 32768:60999 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s {{ $root.Values.tenantPlatformApi.ipv6 }}/128 -d {{ $vpcV6Prefix }} -p tcp -m tcp ! --syn --sport 443 --dport 32768:60999 -j ACCEPT
 {{- range $rule := $vpc.allowedEgressV6 }}
--A FORWARD -i net1 -o net2 -s {{ $rule.cidr }} -d {{ $vpcV6Prefix }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --sport {{ $rule.port }} -j ACCEPT
+{{- if eq $rule.protocol "tcp" }}
+-A FORWARD -i net1 -o net2 -s {{ $rule.cidr }} -d {{ $vpcV6Prefix }} -p tcp -m tcp ! --syn --sport {{ $rule.port }}{{ if not ($rule.allowPrivilegedClientPorts | default false) }} --dport 32768:60999{{ end }} -j ACCEPT
+{{- else }}
+-A FORWARD -i net1 -o net2 -s {{ $rule.cidr }} -d {{ $vpcV6Prefix }} -p {{ $rule.protocol }} -m {{ $rule.protocol }} --sport {{ $rule.port }}{{ if not ($rule.allowPrivilegedClientPorts | default false) }} --dport 32768:60999{{ end }} -j ACCEPT
+{{- end }}
 {{- end }}
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type packet-too-big -j ACCEPT
 -A FORWARD -i net1 -o net2 -d {{ $vpcV6Prefix }} -p ipv6-icmp -m icmp6 --icmpv6-type destination-unreachable -j ACCEPT
@@ -433,7 +488,8 @@ COMMIT
 -A FORWARD -i net1 -o net2 -s fe80::/10 -j DROP
 -A FORWARD -i net1 -o net2 -s ff00::/8 -j DROP
 {{- if $vpc.enableInternetEgress }}
--A FORWARD -i net1 -o net2 -s 2000::/3 -d {{ $vpcV6Prefix }} -j ACCEPT
+-A FORWARD -i net1 -o net2 -s 2000::/3 -d {{ $vpcV6Prefix }} -p tcp -m tcp ! --syn --dport 32768:60999 -j ACCEPT
+-A FORWARD -i net1 -o net2 -s 2000::/3 -d {{ $vpcV6Prefix }} -p udp -m udp --dport 32768:60999 -j ACCEPT
 {{- end }}
 COMMIT
 {{- end -}}

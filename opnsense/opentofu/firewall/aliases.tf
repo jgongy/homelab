@@ -44,6 +44,16 @@ resource "opnsense_firewall_alias" "kube_platform_dns" {
   description = "Platform Kubernetes Technitium DNS VIPs"
 }
 
+resource "opnsense_firewall_alias" "internal_dns_resolvers" {
+  name = "Internal_DNS_Resolvers"
+  type = "host"
+  content = [
+    opnsense_firewall_alias.technitium.name,
+    opnsense_firewall_alias.dns_anycast.name,
+  ]
+  description = "Internal Recursive DNS Servers Permitted External Queries (VLAN 53)"
+}
+
 resource "opnsense_firewall_alias" "internal_dns" {
   name = "Internal_DNS"
   type = "host"
@@ -177,14 +187,19 @@ resource "opnsense_firewall_alias" "wireguard_nat66_source" {
   description = "Dynamic global IPv6 source address for WireGuard Outbound NAT66"
 }
 
+moved {
+  from = opnsense_firewall_alias.wireguard_ipv6_local
+  to   = opnsense_firewall_alias.internal_ipv6_local
+}
+
 # Combines IPv6 ULA with all internal interface networks (including tracked DHCPv6-PD GUAs)
-# so inverted WireGuard internet rules never bypass internal VLAN boundaries.
-resource "opnsense_firewall_alias" "wireguard_ipv6_local" {
-  name = "WireGuard_IPv6_Local"
+# so inverted IPv6 internet rules never bypass internal VLAN boundaries.
+resource "opnsense_firewall_alias" "internal_ipv6_local" {
+  name = "Internal_IPv6_Local"
   type = "networkgroup"
   content = concat(
     [opnsense_firewall_alias.ipv6_ula.name],
     [for iface in local.all_internal_interfaces : "__${iface}_network"],
   )
-  description = "Private IPv6 ULA and internal interface networks excluded from WireGuard internet rules"
+  description = "Private IPv6 ULA and internal interface networks excluded from IPv6 internet rules"
 }

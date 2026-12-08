@@ -1,7 +1,12 @@
-resource "opnsense_firewall_filter" "dns_allow_external_for_internal" {
+moved {
+  from = opnsense_firewall_filter.dns_allow_external_for_internal
+  to   = opnsense_firewall_filter.dns_allow_external_for_internal_ipv4
+}
+
+resource "opnsense_firewall_filter" "dns_allow_external_for_internal_ipv4" {
   enabled     = true
   sequence    = 3
-  description = "Enable External DNS for Internal DNS Servers"
+  description = "Enable External DNS for Internal DNS Servers (IPv4)"
 
   interface = {
     interface = var.all_internal_interfaces
@@ -11,17 +16,46 @@ resource "opnsense_firewall_filter" "dns_allow_external_for_internal" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet"
     protocol    = "TCP/UDP"
     log         = false
 
     source = {
-      net = var.aliases.internal_dns
+      net = var.aliases.internal_dns_resolvers
     }
 
     destination = {
       invert = true
       net    = var.aliases.rfc_1918
+      port   = "53"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "dns_allow_external_for_internal_ipv6" {
+  enabled     = true
+  sequence    = 4
+  description = "Enable External DNS for Internal DNS Servers (IPv6)"
+
+  interface = {
+    interface = var.all_internal_interfaces
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.aliases.internal_dns_resolvers
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.internal_ipv6_local
       port   = "53"
     }
   }
@@ -62,7 +96,7 @@ resource "opnsense_firewall_filter" "dns_allow_anycast" {
   description = "Internal DNS (Anycast)"
 
   interface = {
-    interface = var.all_internal_interfaces
+    interface = var.dns_anycast_interfaces
   }
 
   filter = {

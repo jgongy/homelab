@@ -49,7 +49,7 @@ resource "opnsense_firewall_filter" "iot_to_internet_ipv6" {
 
     destination = {
       invert = true
-      net    = var.aliases.ipv6_ula
+      net    = var.aliases.internal_ipv6_local
     }
   }
 }

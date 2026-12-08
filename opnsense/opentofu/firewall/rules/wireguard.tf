@@ -50,7 +50,7 @@ resource "opnsense_firewall_filter" "wireguard_to_internet_ipv6" {
 
     destination = {
       invert = true
-      net    = var.aliases.wireguard_ipv6_local
+      net    = var.aliases.internal_ipv6_local
     }
   }
 }

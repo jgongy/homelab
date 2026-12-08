@@ -51,4 +51,8 @@ vpc:
   vrrpVridBase: 0
   lanIpv4Prefix: 16
   enableInternetEgress: false
+  gatewayVipIngress: {}
+  allowedIngressV4: []
+  allowedIngressV6: []
+  allowedEgressV4: []
   allowedEgressV6: []
