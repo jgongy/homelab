@@ -5,6 +5,14 @@ image:
 telemetry:
   disabled: true
 
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: null
+    memory: 256Mi
+
 nodeSelector:
   role.homelab/pool: platform
 

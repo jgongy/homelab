@@ -29,3 +29,26 @@ spec:
       name: kubelet-csr-approver-values
     - kind: ConfigMap
       name: kubelet-csr-approver-cluster-values
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: kubelet-csr-approver
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: kubelet-csr-approver
+              spec:
+                template:
+                  spec:
+                    topologySpreadConstraints:
+                      - maxSkew: 1
+                        topologyKey: topology.kubernetes.io/zone
+                        whenUnsatisfiable: DoNotSchedule
+                        labelSelector:
+                          matchLabels:
+                            app.kubernetes.io/name: kubelet-csr-approver
+                        matchLabelKeys:
+                          - pod-template-hash

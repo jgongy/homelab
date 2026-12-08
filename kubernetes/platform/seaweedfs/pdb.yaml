@@ -20,3 +20,14 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: seaweedfs-filer
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: seaweedfs-volume
+  namespace: seaweedfs
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-volume

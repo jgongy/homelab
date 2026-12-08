@@ -34,7 +34,7 @@ resources:
     cpu: 50m
     memory: 256Mi
   limits:
-    memory: 768Mi
+    memory: 1Gi
 hubble:
   enabled: true
   ui:

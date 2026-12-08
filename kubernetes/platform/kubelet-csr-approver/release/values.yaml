@@ -9,18 +9,12 @@ resources:
     cpu: 5m
     memory: 16Mi
   limits:
+    cpu: null
     memory: 128Mi
 tolerations:
   - key: node.cloudprovider.kubernetes.io/uninitialized
     operator: Exists
     effect: NoSchedule
-affinity:
-  podAntiAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      - labelSelector:
-          matchLabels:
-            app.kubernetes.io/name: kubelet-csr-approver
-        topologyKey: topology.kubernetes.io/zone
 extraObjects:
   - |
     apiVersion: policy/v1
