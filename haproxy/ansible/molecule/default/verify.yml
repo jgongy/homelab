@@ -132,10 +132,14 @@
       loop:
         - http_redirect_frontend
         - ssl_passthrough_frontend
+        - omni_kube_proxy_frontend
         - certmate
         - technitium
         - openbao_cluster
         - openbao_mtls
+        - openbao_operator
+        - omni_api
+        - omni_kube_proxy
         - proxmox
         - no-match
 
@@ -170,6 +174,25 @@
       ansible.builtin.assert:
         that:
           - haproxy_unknown_sni_probe.rc != 0 or ('BEGIN CERTIFICATE' not in haproxy_unknown_sni_probe.stdout)
+
+    - name: Probe TLS port 8100 with an unknown SNI hostname
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - s_client
+          - -connect
+          - "127.0.0.1:8100"
+          - -servername
+          - "unknown.example.com"
+        stdin: ""
+      register: haproxy_unknown_sni_8100_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Assert unknown SNI connection on port 8100 is rejected
+      ansible.builtin.assert:
+        that:
+          - haproxy_unknown_sni_8100_probe.rc != 0 or ('BEGIN CERTIFICATE' not in haproxy_unknown_sni_8100_probe.stdout)
 
     - name: Inspect dummy0 addresses on Anycast HAProxy node
       ansible.builtin.command:

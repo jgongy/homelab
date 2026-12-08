@@ -14,7 +14,7 @@ from pathlib import Path
 import ssl
 import sys
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 HOP_BY_HOP_HEADERS = frozenset(
     {
@@ -114,6 +114,30 @@ def extract_target_node(api_path: str) -> str | None:
     return None
 
 
+def is_cross_node_task_read(method: str, api_path: str) -> bool:
+    """Allow read-only UPID task status/log polling on non-allowlisted nodes.
+
+    When HAProxy routes a storage upload for an allowlisted node through another
+    Proxmox cluster node, Proxmox runs an imgcopy task on that receiving node and
+    returns its UPID. Proxmox enforces task-owner RBAC server-side on the token,
+    so allowing GET/HEAD on /nodes/<node>/tasks/UPID:.../(status|log) unblocks
+    task polling without opening disallowed-node writes or task listings.
+    """
+    if method not in {"GET", "HEAD"}:
+        return False
+    subpath = api_path[len("/api2/json") :]
+    parts = [part for part in subpath.split("/") if part]
+    if len(parts) != 5 or parts[0] != "nodes" or parts[1] in {".", ".."} or parts[2] != "tasks":
+        return False
+    upid = unquote(parts[3])
+    return (
+        upid.startswith("UPID:")
+        and "/" not in upid
+        and ".." not in upid
+        and parts[4] in {"status", "log"}
+    )
+
+
 def filter_response_payload(api_path: str, payload: Any, allowed_nodes: frozenset[str]) -> Any:
     """Restrict node listings in Proxmox JSON responses to allowed_nodes."""
     if not isinstance(payload, dict):
@@ -183,7 +207,11 @@ class NodeFilterHandler(BaseHTTPRequestHandler):
             return
 
         target_node = extract_target_node(api_path)
-        if target_node is not None and target_node not in route.allowed_nodes:
+        if (
+            target_node is not None
+            and target_node not in route.allowed_nodes
+            and not is_cross_node_task_read(self.command, api_path)
+        ):
             logging.warning(
                 "Blocked %s %s for route %s (node %s not in allowlist)",
                 self.command,

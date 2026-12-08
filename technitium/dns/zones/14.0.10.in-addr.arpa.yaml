@@ -19,4 +19,4 @@
   value: cert-sync.openbao.internal.jackie.gg.
 '80':
   type: PTR
-  value: omni.talos.internal.jackie.gg.
+  value: node-00.omni.talos.internal.jackie.gg.

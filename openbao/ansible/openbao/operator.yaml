@@ -25,7 +25,7 @@
         file: tasks/deploy-quadlet.yaml
       vars:
         openbao_config_template: "operator.hcl.j2"
-        openbao_wait_host: "{{ operator_fqdn }}"
+        openbao_wait_host: "{{ operator_node_fqdn }}"
         openbao_addr: "{{ operator_url }}"
 
     - name: Initialize the OpenBao node

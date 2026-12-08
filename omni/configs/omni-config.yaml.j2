@@ -16,7 +16,7 @@ services:
     keyFile: "/tls/privkey.pem"
   machineAPI:
     endpoint: "[::]:8090"
-    advertisedURL: "https://{{ omni_domain }}:8090/"
+    advertisedURL: "https://{{ omni_node_domain }}:8090/"
     certFile: "/tls/fullchain.pem"
     keyFile: "/tls/privkey.pem"
   kubernetesProxy:

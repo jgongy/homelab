@@ -22,14 +22,17 @@ check_http() {
 check_tls_port() {
   local family="$1"
   local target="$2"
-  nc "${family}" -z -w 1 "${target}" 443 >/dev/null 2>&1
+  local port="$3"
+  nc "${family}" -z -w 1 "${target}" "${port}" >/dev/null 2>&1
 }
 
 while true; do
   if check_http -4 "http://127.0.0.1/" \
     && check_http -6 "http://[::1]/" \
-    && check_tls_port -4 "127.0.0.1" \
-    && check_tls_port -6 "::1"; then
+    && check_tls_port -4 "127.0.0.1" 443 \
+    && check_tls_port -6 "::1" 443 \
+    && check_tls_port -4 "127.0.0.1" 8100 \
+    && check_tls_port -6 "::1" 8100; then
     fail_count=0
     if (( pass_count < PASS_THRESHOLD )); then
       pass_count=$(( pass_count + 1 ))

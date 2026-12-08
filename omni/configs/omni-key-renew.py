@@ -33,6 +33,7 @@ class OmniConfig:
 
     endpoint: str
     omnictl_bin: str
+    published_endpoint: str | None = None
 
 
 @dataclass(frozen=True)
@@ -506,7 +507,7 @@ def sync_managed_accounts(
             issued = omni.renew_account(acct.name, acct.ttl_hours)
             label = f"renewed:{acct.name}"
 
-        bao.write_sa_key(acct.name, cfg.omni.endpoint, acct.role, issued)
+        bao.write_sa_key(acct.name, cfg.omni.published_endpoint or cfg.omni.endpoint, acct.role, issued)
         actions.append(label)
     return actions
 

@@ -333,6 +333,7 @@
     - name: Query Proxmox API loopback node-allowlist proxy
       vars:
         cp_auth_header: "PVEAPIToken=omni-cp@pve!provider=molecule-proxmox-cp-secret"
+        cross_node_task_upid: "UPID:hp-prodesk-600-1:00000001:00000001:00000001:imgcopy::omni-cp@pve!provider:"
       no_log: true
       block:
         - name: Query filtered /nodes list through kube-platform-control-plane route
@@ -366,6 +367,32 @@
         - name: Query blocked non-control-plane node path through kube-platform-control-plane route
           ansible.builtin.uri:
             url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/qemu"
+            method: GET
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            status_code: 403
+
+        - name: Query cross-node UPID task status through kube-platform-control-plane route
+          ansible.builtin.uri:
+            url: >-
+              http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks/{{ cross_node_task_upid }}/status
+            method: GET
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            status_code: 200
+
+        - name: Reject write method on cross-node UPID task status through kube-platform-control-plane route
+          ansible.builtin.uri:
+            url: >-
+              http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks/{{ cross_node_task_upid }}/status
+            method: DELETE
+            headers:
+              Authorization: "{{ cp_auth_header }}"
+            status_code: 403
+
+        - name: Reject node tasks listing on non-allowlisted node through kube-platform-control-plane route
+          ansible.builtin.uri:
+            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks"
             method: GET
             headers:
               Authorization: "{{ cp_auth_header }}"

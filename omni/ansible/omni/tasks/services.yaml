@@ -87,7 +87,7 @@
 
 - name: Wait for Omni HTTPS API readiness
   ansible.builtin.uri:
-    url: "https://{{ omni_domain }}/"
+    url: "https://{{ omni_node_domain }}/"
     method: GET
     status_code: [200]
     validate_certs: true
@@ -123,7 +123,7 @@
       - ServiceAccountStatuses.omni.sidero.dev
       - "{{ omni_bootstrap_sa_name }}@serviceaccount.omni.sidero.dev"
   environment:
-    OMNI_ENDPOINT: "https://{{ omni_domain }}"
+    OMNI_ENDPOINT: "https://{{ omni_node_domain }}"
     OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_key_rotator_cleanup_key }}"
   register: omni_bootstrap_sa_check
   changed_when: false
@@ -141,7 +141,7 @@
       - destroy
       - "{{ omni_bootstrap_sa_name }}"
   environment:
-    OMNI_ENDPOINT: "https://{{ omni_domain }}"
+    OMNI_ENDPOINT: "https://{{ omni_node_domain }}"
     OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_key_rotator_cleanup_key }}"
   when: omni_bootstrap_sa_check.rc == 0
   changed_when: true

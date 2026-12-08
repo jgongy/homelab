@@ -50,7 +50,7 @@ seal "transit" {
   token              = "{{ autounseal_token }}"
   disable_renewal    = "false"
 
-  tls_server_name = "{{ operator_fqdn }}"
+  tls_server_name = "{{ operator_node_fqdn }}"
 
   # Key configuration.
   key_name           = "autounseal-key"

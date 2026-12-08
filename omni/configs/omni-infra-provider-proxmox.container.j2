@@ -5,7 +5,7 @@ After=network-online.target omni.service omni-proxmox-node-filter.service
 
 [Container]
 Image={{ omni_proxmox_provider_image }}
-Exec=--id={{ item.id }} --provider-name={{ item.display_name }} --config-file=/config.yaml --omni-api-endpoint=https://{{ omni_domain }}/
+Exec=--id={{ item.id }} --provider-name={{ item.display_name }} --config-file=/config.yaml --omni-api-endpoint=https://{{ omni_node_domain }}/
 Network=host
 EnvironmentFile={{ omni_config_dir }}/{{ item.env_file }}
 Volume={{ omni_config_dir }}/{{ item.config_file }}:/config.yaml:ro

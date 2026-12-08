@@ -20,6 +20,7 @@ module "rules" {
     internal_dns             = opnsense_firewall_alias.internal_dns.name
     internal_dns_resolvers   = opnsense_firewall_alias.internal_dns_resolvers.name
     openbao                  = opnsense_firewall_alias.openbao.name
+    openbao_operator         = opnsense_firewall_alias.openbao_operator.name
     proxmox                  = opnsense_firewall_alias.proxmox.name
     rfc_1918                 = opnsense_firewall_alias.rfc_1918.name
     ruckus_aps               = opnsense_firewall_alias.ruckus_aps.name

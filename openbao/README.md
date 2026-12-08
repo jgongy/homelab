@@ -2,7 +2,7 @@
 
 Two-tier OpenBao setup on Proxmox VE running as rootless Podman Quadlets (`ghcr.io/openbao/openbao-distroless:2.7.3`) on Debian 13 with `pasta` networking:
 
-- **Operator (`operator-00`)**: Standalone Raft node providing the `transit` auto-unseal engine at `https://operator.openbao.internal.jackie.gg:8200`.
+- **Operator (`operator-00`)**: Standalone Raft node fronted by HAProxy at `https://operator.openbao.internal.jackie.gg` (`443` → `8200`) providing the `transit` auto-unseal engine.
 - **Cluster (`node-00..02`)**: 3-node Raft HA cluster fronted by HAProxy at `https://openbao.internal.jackie.gg` (port `8200` for API/Web UI traffic) and `https://mtls.openbao.internal.jackie.gg` (port `8202` for mTLS machine clients).
 
 Root tokens on both tiers are **permanently revoked** during Day-0 bootstrap after configuring `approle` (`opentofu-admin`, SOPS-encrypted in `openbao/secrets/`). Ongoing configuration is managed declaratively by OpenTofu under `openbao/configuration/`.
@@ -69,7 +69,7 @@ Step 3 enrolls and starts containerized `openbao-agent` on all OpenBao nodes for
 
 - **Web UI**:
   - Cluster: `https://openbao.internal.jackie.gg/ui/` (`Username` method, password from `sops -d openbao/secrets.sops.yaml`, plus 6-digit TOTP code)
-  - Operator: `https://operator.openbao.internal.jackie.gg:8200/ui/` (`Username` method)
+  - Operator: `https://operator.openbao.internal.jackie.gg/ui/` (`Username` method)
 - **CLI (Cluster with TOTP via two-phase or single-phase MFA)**:
   ```bash
   export BAO_ADDR="https://openbao.internal.jackie.gg"

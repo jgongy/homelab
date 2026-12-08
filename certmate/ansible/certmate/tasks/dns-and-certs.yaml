@@ -69,9 +69,16 @@
   register: existing_certs_resp
   no_log: true
 
-- name: Determine missing managed certificate domains
+- name: Determine existing managed certificate domains and lookup map
   ansible.builtin.set_fact:
     existing_cert_domains: "{{ existing_certs_resp.json | default([]) | map(attribute='domain') | list }}"
+    existing_cert_map: >-
+      {{
+        dict(
+          existing_certs_resp.json | default([]) | map(attribute='domain')
+          | zip(existing_certs_resp.json | default([]))
+        )
+      }}
 
 - name: Queue missing Let's Encrypt certificate issuances
   ansible.builtin.uri:
@@ -92,13 +99,49 @@
   register: queued_cert_jobs
   no_log: true
 
-- name: Poll async certificate issuance jobs until completed
+- name: Initialize certificates requiring SAN reissue list
+  ansible.builtin.set_fact:
+    reissue_cert_targets: []
+
+- name: Determine existing certificates requiring SAN reissue
+  ansible.builtin.set_fact:
+    reissue_cert_targets: >-
+      {{
+        reissue_cert_targets
+        + ([item] if ((item.domain in existing_cert_domains)
+          and (((existing_cert_map[item.domain].san_domains | default([])) | sort) != ((item.san_domains | default([])) | sort)))
+        else [])
+      }}
+  loop: "{{ certmate_managed_certs }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
+- name: Queue Let's Encrypt certificate reissues for updated SANs
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/certificates/{{ item.domain }}/reissue"
+    method: POST
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      san_domains: "{{ item.san_domains }}"
+      async: true
+    status_code:
+      - 200
+      - 202
+  loop: "{{ reissue_cert_targets | default([]) }}"
+  loop_control:
+    label: "{{ item.domain }}"
+  register: queued_reissue_jobs
+  changed_when: true
+  no_log: true
+
+- name: Poll async certificate issuance and reissue jobs until completed
   ansible.builtin.uri:
     url: "{{ api_base }}{{ item.json.status_url }}"
     method: GET
     headers: "{{ auth_headers }}"
     status_code: 200
-  loop: "{{ queued_cert_jobs.results | default([]) }}"
+  loop: "{{ (queued_cert_jobs.results | default([])) + (queued_reissue_jobs.results | default([])) }}"
   when:
     - item.status | default(0) == 202
     - item.json.status_url is defined
@@ -108,16 +151,6 @@
   delay: 5
   failed_when: (job_poll_results.json.status | default('')) != 'succeeded'
   no_log: true
-
-- name: Build existing managed certificate metadata lookup map
-  ansible.builtin.set_fact:
-    existing_cert_map: >-
-      {{
-        dict(
-          existing_certs_resp.json | default([]) | map(attribute='domain')
-          | zip(existing_certs_resp.json | default([]))
-        )
-      }}
 
 - name: Sync certificate deployment port metadata
   ansible.builtin.uri:

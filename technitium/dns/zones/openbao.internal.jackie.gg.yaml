@@ -32,7 +32,7 @@ node-02:
     value: fd0d:5283:9200:a000::12
 operator:
   type: CNAME
-  value: node-00.operator.openbao.internal.jackie.gg.
+  value: haproxy.internal.jackie.gg.
 opnsense.cert-sync:
   type: CNAME
   value: cert-sync.openbao.internal.jackie.gg.

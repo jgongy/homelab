@@ -5,9 +5,9 @@ variable "cluster_address" {
 }
 
 variable "operator_address" {
-  description = "API URL for the standalone OpenBao operator node."
+  description = "Primary HAProxy URL for the standalone OpenBao operator node."
   type        = string
-  default     = "https://operator.openbao.internal.jackie.gg:8200"
+  default     = "https://operator.openbao.internal.jackie.gg"
 }
 
 variable "secrets_dir" {

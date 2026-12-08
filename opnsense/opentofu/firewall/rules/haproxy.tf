@@ -25,10 +25,10 @@ resource "opnsense_firewall_filter" "haproxy_to_gateway" {
   }
 }
 
-resource "opnsense_firewall_filter" "haproxy_to_proxied" {
+resource "opnsense_firewall_filter" "haproxy_to_openbao" {
   enabled     = true
   sequence    = 860
-  description = "HAProxy Network to Proxied Services."
+  description = "HAProxy Network to OpenBao Cluster (HTTPS API)."
 
   interface = {
     interface = [var.interfaces.haproxy]
@@ -39,7 +39,7 @@ resource "opnsense_firewall_filter" "haproxy_to_proxied" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -47,7 +47,204 @@ resource "opnsense_firewall_filter" "haproxy_to_proxied" {
     }
 
     destination = {
-      net = "${var.aliases.openbao},${var.aliases.proxmox},${var.aliases.technitium},${var.aliases.certmate}"
+      net  = var.aliases.openbao
+      port = "8200"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "haproxy_to_openbao_mtls" {
+  enabled     = true
+  sequence    = 861
+  description = "HAProxy Network to OpenBao Cluster (mTLS)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.aliases.openbao
+      port = "8202"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "haproxy_to_openbao_operator" {
+  enabled     = true
+  sequence    = 862
+  description = "HAProxy Network to OpenBao Operator (HTTPS API)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.aliases.openbao_operator
+      port = "8200"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "haproxy_to_omni_api" {
+  enabled     = true
+  sequence    = 863
+  description = "HAProxy Network to Omni (HTTPS API/UI)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.aliases.omni
+      port = "443"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "haproxy_to_omni_kube_proxy" {
+  enabled     = true
+  sequence    = 864
+  description = "HAProxy Network to Omni (Kubernetes Proxy)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.aliases.omni
+      port = "8100"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "haproxy_to_proxmox" {
+  enabled     = true
+  sequence    = 865
+  description = "HAProxy Network to Proxmox Cluster."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.aliases.proxmox
+      port = "8006"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "haproxy_to_technitium" {
+  enabled     = true
+  sequence    = 866
+  description = "HAProxy Network to Technitium DNS HTTPS UI."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.aliases.technitium
+      port = "53443"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "haproxy_to_certmate" {
+  enabled     = true
+  sequence    = 867
+  description = "HAProxy Network to CertMate HTTPS."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.aliases.certmate
+      port = "443"
     }
   }
 }

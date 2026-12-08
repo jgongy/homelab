@@ -123,6 +123,13 @@ resource "opnsense_firewall_alias" "omni" {
   description = "Sidero Omni"
 }
 
+resource "opnsense_firewall_alias" "openbao_operator" {
+  name        = "OpenBao_Operator"
+  type        = "host"
+  content     = ["10.0.14.17", "fd0d:5283:9200:a000::17"]
+  description = "OpenBao Operator Auto-Unseal Node"
+}
+
 moved {
   from = opnsense_firewall_alias.kube_internal_lb_pool
   to   = opnsense_firewall_alias.kube_platform_lb_pool

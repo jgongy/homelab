@@ -1,6 +1,7 @@
 ---
 openbao_domain: "openbao.test"
 operator_fqdn: "operator.openbao.test"
+operator_node_fqdn: "operator.openbao.test"
 cluster_url: "https://node-00.openbao.test:8200"
 operator_url: "https://operator.openbao.test:8200"
 cluster_health_delegate: "node-00"

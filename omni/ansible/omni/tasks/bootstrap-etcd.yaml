@@ -62,7 +62,7 @@
 
     - name: Wait for Omni HTTPS API readiness during bootstrap
       ansible.builtin.uri:
-        url: "https://{{ omni_domain }}/"
+        url: "https://{{ omni_node_domain }}/"
         method: GET
         status_code: [200]
         validate_certs: true
@@ -96,7 +96,7 @@
           - --ttl
           - "{{ item.ttl_hours }}h"
       environment:
-        OMNI_ENDPOINT: "https://{{ omni_domain }}"
+        OMNI_ENDPOINT: "https://{{ omni_node_domain }}"
         OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_bootstrap_sa_slurp.content | b64decode | trim }}"
       loop: "{{ omni_proxmox_providers }}"
       loop_control:
@@ -154,7 +154,7 @@
           - "{{ omni_key_rotator_sa_ttl_hours }}h"
           - "{{ omni_key_rotator_sa_name }}"
       environment:
-        OMNI_ENDPOINT: "https://{{ omni_domain }}"
+        OMNI_ENDPOINT: "https://{{ omni_node_domain }}"
         OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_bootstrap_sa_slurp.content | b64decode | trim }}"
       register: omni_key_rotator_create
       changed_when: true

@@ -209,6 +209,9 @@ class Handler(BaseHTTPRequestHandler):
                     },
                 )
                 return
+            if len(subpath) == 3 and subpath[0] == "tasks" and subpath[2] == "status":
+                self._send_json(200, {"data": {"status": "stopped", "exitstatus": "OK", "node": node}})
+                return
 
         if path.startswith("/api2/json"):
             self._send_json(200, {"data": []})

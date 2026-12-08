@@ -8,6 +8,7 @@ omni_omnictl_sha256: >-
     else '9ca176d8e0330d0041e8fdb4ef55f5d1bdf6ed8b850c0decc319567c1d0a38b3'
   }}
 omni_domain: "omni.test"
+omni_node_domain: "omni.test"
 omni_wireguard_advertised_endpoint: "{{ ansible_facts['default_ipv4']['address'] | default('10.255.0.1') }}:50180"
 omni_oidc_provider_url: "https://mocks.omni.test:8443/oidc"
 omni_proxmox_upstream_base_url: "https://proxmox.test:8006"

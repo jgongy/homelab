@@ -4,7 +4,7 @@
   value: node-00.openbao.internal.jackie.gg.
 '0.8.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: omni.talos.internal.jackie.gg.
+  value: node-00.omni.talos.internal.jackie.gg.
 '1.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: node-01.openbao.internal.jackie.gg.
