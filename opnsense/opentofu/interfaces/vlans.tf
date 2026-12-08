@@ -87,3 +87,11 @@ resource "opnsense_interfaces_vlan" "management" {
   device      = "vlan0.99"
   description = "vlan0.99, Management Network"
 }
+
+resource "opnsense_interfaces_vlan" "tailscale" {
+  parent      = "vtnet0"
+  tag         = 3478
+  priority    = 0
+  device      = "vlan0.3478"
+  description = "vlan0.3478, Tailscale Network"
+}

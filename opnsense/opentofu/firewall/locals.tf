@@ -13,6 +13,7 @@ locals {
     dns                         = "opt9"
     kube_tenant                 = "opt10"
     haproxy                     = "opt11"
+    tailscale                   = "opt12"
   }
 
   interface_ips = {
@@ -28,6 +29,7 @@ locals {
     dns                         = "opt9ip"
     kube_tenant                 = "opt10ip"
     haproxy                     = "opt11ip"
+    tailscale                   = "opt12ip"
   }
 
   all_internal_interfaces = [
@@ -43,6 +45,7 @@ locals {
     local.interfaces.dns,
     local.interfaces.kube_tenant,
     local.interfaces.haproxy,
+    local.interfaces.tailscale,
   ]
 
   dns_anycast_interfaces = [

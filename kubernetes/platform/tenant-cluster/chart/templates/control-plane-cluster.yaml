@@ -209,6 +209,11 @@ spec:
     deployment:
       replicas: {{ .Values.controlPlane.replicas }}
       runtimeClassName: gvisor
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
       nodeSelector:
 {{- toYaml .Values.controlPlane.nodeSelector | nindent 8 }}
       tolerations:
@@ -224,6 +229,9 @@ spec:
               kamaji.clastix.io/name: {{ .Values.clusterName }}
       podAdditionalMetadata:
         annotations:
+          dev.gvisor.spec.mount.kine-uds.share: "pod"
+          dev.gvisor.spec.mount.kine-uds.type: "tmpfs"
+          dev.gvisor.spec.mount.kine-uds.options: "rw,rprivate"
           dev.gvisor.spec.mount.konnectivity-uds.share: "pod"
           dev.gvisor.spec.mount.konnectivity-uds.type: "tmpfs"
           dev.gvisor.spec.mount.konnectivity-uds.options: "rw,rprivate"

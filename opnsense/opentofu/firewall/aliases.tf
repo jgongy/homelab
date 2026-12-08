@@ -182,6 +182,16 @@ resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
   description = "Platform Kubernetes Tenant API Gateway VIPs (Harbor and Tenant OpenBao)."
 }
 
+resource "opnsense_firewall_alias" "administrators" {
+  name = "Administrators"
+  type = "networkgroup"
+  content = [
+    "__${local.interfaces.wireguard}_network",
+    "__${local.interfaces.tailscale}_network",
+  ]
+  description = "Administrator VPN Networks (WireGuard and Tailscale)"
+}
+
 # Dynamic IPv6 Host alias resolving a dedicated non-MAC suffix under the tracked
 # DHCPv6-PD prefix on PRIMARY (opt1). Using dynipv6host filters strictly to global
 # IPv6 addresses (ignoring link-local fe80:: and the ULA VIP on opt1) and updates

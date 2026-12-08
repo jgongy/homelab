@@ -36,7 +36,7 @@ configMapGenerator:
       - TSIG_KEY_NAME=external-dns.${cluster_domain}
       - TSIG_ALGORITHM=hmac-sha256
       - TSIG_SECRET_PATH=/run/secrets/technitium/tsig-secret
-      - QUERY_ACCESS_SHARED_ACL=10.0.53.5/32,10.0.53.6/32,fd0d:5283:9200:5300::5/128,fd0d:5283:9200:5300::6/128,10.0.2.0/23,fd0d:5283:9200:2000::/64,10.0.30.0/24,fd0d:5283:9200:3000::/64,10.0.22.0/24,10.0.23.0/24,fd0d:5283:9200:c100::/64,fd0d:5283:9200:c101::/64,172.20.0.0/16,fd00:172:20::/48,::1,127.0.0.0/8
+      - QUERY_ACCESS_SHARED_ACL=10.0.53.5/32,10.0.53.6/32,fd0d:5283:9200:5300::5/128,fd0d:5283:9200:5300::6/128,10.0.2.0/23,fd0d:5283:9200:2000::/64,10.0.30.0/24,fd0d:5283:9200:3000::/64,10.0.34.0/24,fd0d:5283:9200:3478::/64,10.0.22.0/24,10.0.23.0/24,fd0d:5283:9200:c100::/64,fd0d:5283:9200:c101::/64,172.20.0.0/16,fd00:172:20::/48,::1,127.0.0.0/8
       - TENANT_ZONES_PATH=/opt/config/tenant-zones.json
       - SERVICE_ZONES_PATH=/opt/config/service-zones.json
       - ADMIN_PASSWORD_PATH=/run/secrets/technitium/admin-password

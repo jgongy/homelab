@@ -63,3 +63,10 @@ resource "opnsense_interfaces_vip" "haproxy_ipv6_ula" {
   network     = "fd0d:5283:9200:8000::1/64"
   description = "IPv6 ULA Subnet"
 }
+
+resource "opnsense_interfaces_vip" "tailscale_ipv6_ula" {
+  mode        = "ipalias"
+  interface   = "opt12"
+  network     = "fd0d:5283:9200:3478::1/64"
+  description = "IPv6 ULA Subnet"
+}

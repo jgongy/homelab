@@ -32,5 +32,6 @@ module "rules" {
     kube_platform_tenant_api = opnsense_firewall_alias.kube_platform_tenant_api.name
     ipv6_ula                 = opnsense_firewall_alias.ipv6_ula.name
     internal_ipv6_local      = opnsense_firewall_alias.internal_ipv6_local.name
+    administrators           = opnsense_firewall_alias.administrators.name
   }
 }

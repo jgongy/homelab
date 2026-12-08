@@ -24,14 +24,17 @@ tenantPlatformApi:
 adminIcmpCidrs:
   - "10.0.2.0/23"
   - "10.0.30.0/24"
+  - "10.0.34.0/24"
 
 adminV4Cidrs:
   - "10.0.2.0/23"
   - "10.0.30.0/24"
+  - "10.0.34.0/24"
 
 adminV6Cidrs:
   - "fd0d:5283:9200:2000::/64"
   - "fd0d:5283:9200:3000::/64"
+  - "fd0d:5283:9200:3478::/64"
 
 images:
   frr: quay.io/frrouting/frr:10.7.1
