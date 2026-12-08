@@ -353,17 +353,21 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
     print(f"Configured TSIG keys ({key_names}) with recursion={cfg.recursion}")
 
 
-def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
-    """Create a Primary zone if missing."""
-    # Query the zone directly via zones/options/get instead of zones/list
-    # (Technitium v15.6.2 zones/list can omit existing parent Primary zones).
+def zone_exists(token: str, api_base: str, zone_name: str) -> bool:
+    """Return True if an authoritative zone exists, querying zones/options/get directly."""
+    # Avoid zones/list because Technitium v15.6.2 can omit existing parent Primary zones.
     opts_resp = api_request(
         api_base,
         "GET",
         "/api/zones/options/get",
         params={"token": token, "zone": zone_name},
     )
-    if opts_resp.get("status") == "ok":
+    return opts_resp.get("status") == "ok"
+
+
+def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
+    """Create a Primary zone if missing."""
+    if zone_exists(token, api_base, zone_name):
         print(f"Primary zone {zone_name} already exists")
         return
 
@@ -652,16 +656,17 @@ def main() -> int:
                 parent_zone=cfg.zone,
                 delegated_fqdn=sz.zone,
             )
-            ensure_record(
-                cfg,
-                token,
-                zone=cfg.zone,
-                domain=sz.zone,
-                record_type="NS",
-                ttl=3600,
-                rdata_field="nameServer",
-                rdata_value=cfg.nameserver_fqdn,
-            )
+            if not zone_exists(token, cfg.api_base, sz.zone):
+                ensure_record(
+                    cfg,
+                    token,
+                    zone=cfg.zone,
+                    domain=sz.zone,
+                    record_type="NS",
+                    ttl=3600,
+                    rdata_field="nameServer",
+                    rdata_value=cfg.nameserver_fqdn,
+                )
             ensure_primary_zone(token, cfg.api_base, sz.zone)
             ensure_soa_settings(cfg, token, sz.zone)
             configure_zone_options(
@@ -721,16 +726,17 @@ def main() -> int:
         )
 
         for tz in cfg.tenant_zones:
-            ensure_record(
-                cfg,
-                token,
-                zone=cfg.zone,
-                domain=tz.zone,
-                record_type="NS",
-                ttl=3600,
-                rdata_field="nameServer",
-                rdata_value=cfg.nameserver_fqdn,
-            )
+            if not zone_exists(token, cfg.api_base, tz.zone):
+                ensure_record(
+                    cfg,
+                    token,
+                    zone=cfg.zone,
+                    domain=tz.zone,
+                    record_type="NS",
+                    ttl=3600,
+                    rdata_field="nameServer",
+                    rdata_value=cfg.nameserver_fqdn,
+                )
 
             ensure_primary_zone(token, cfg.api_base, tz.zone)
             ensure_soa_settings(cfg, token, tz.zone)
