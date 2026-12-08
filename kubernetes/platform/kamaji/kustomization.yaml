@@ -5,6 +5,7 @@ resources:
   - namespace.yaml
   - runtimeclass.yaml
   - helmrelease.yaml
+  - pdb.yaml
   - networkpolicy.yaml
   - admission-policy.yaml
 generatorOptions:

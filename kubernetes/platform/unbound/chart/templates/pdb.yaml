@@ -1,0 +1,15 @@
+{{- if gt (int .Values.replicaCount) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "unbound.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "unbound.labels" . | indent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+{{ include "unbound.selectorLabels" . | indent 6 }}
+{{- end }}

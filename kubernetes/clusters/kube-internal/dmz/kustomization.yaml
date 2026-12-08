@@ -6,6 +6,7 @@ resources:
   - secrets.yaml
   - gateway-api-crds.yaml
   - cilium.yaml
+  - coredns.yaml
   - kubelet-csr-approver.yaml
   - unbound.yaml
   - proxmox-csi-node.yaml

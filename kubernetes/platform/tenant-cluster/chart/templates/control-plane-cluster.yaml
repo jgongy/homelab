@@ -217,4 +217,18 @@ spec:
               protocol: TCP
 {{- end }}
 {{- end }}
+{{- if gt (int .Values.controlPlane.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.clusterName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      kamaji.clastix.io/name: {{ .Values.clusterName }}
+      kamaji.clastix.io/component: deployment
+{{- end }}
 {{- end -}}

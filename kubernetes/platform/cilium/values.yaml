@@ -73,6 +73,10 @@ rollOutCiliumPods: true
 operator:
   replicas: 2
   rollOutPods: true
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+    maxUnavailable: null
   resources:
     requests:
       cpu: 10m

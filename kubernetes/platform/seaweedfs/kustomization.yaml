@@ -6,5 +6,6 @@ resources:
   - master.yaml
   - volume.yaml
   - filer.yaml
+  - pdb.yaml
   - configure-job.yaml
   - networkpolicy.yaml
