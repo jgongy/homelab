@@ -162,33 +162,6 @@ resource "opnsense_firewall_filter" "primary_to_management" {
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_software" {
-  enabled     = true
-  sequence    = 246
-  description = "Primary Network to Software Network"
-
-  interface = {
-    interface = [var.interfaces.primary]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.interfaces.primary
-    }
-
-    destination = {
-      net = var.interfaces.software
-    }
-  }
-}
-
 moved {
   from = opnsense_firewall_filter.primary_to_kube_control_plane_internal
   to   = opnsense_firewall_filter.primary_to_kube_platform_control_plane

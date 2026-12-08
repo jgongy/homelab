@@ -5,13 +5,13 @@ tailscale:
     tailscale_advertise_exit_node: false
   hosts:
     tailscale-00:
-      ansible_host: 10.0.2.150
+      ansible_host: 10.0.34.150
       tailscale_advertise_routes:
         - 10.0.0.0/8
         - fd0d:5283:9200::/48
       tailscale_advertise_exit_node: true
     tailscale-01:
-      ansible_host: 10.0.2.151
+      ansible_host: 10.0.34.151
       tailscale_advertise_routes:
         - 10.0.0.0/8
         - fd0d:5283:9200::/48

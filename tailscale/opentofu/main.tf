@@ -6,8 +6,8 @@ module "debian" {
   }
 
   network = {
-    gateway     = "10.0.2.1"
-    vlan        = 2
+    gateway     = "10.0.34.1"
+    vlan        = 3478
     bridge      = "vmbr0"
     dns_servers = ["fd0d:5283:9200:53::53", "10.16.0.53"]
   }
@@ -27,8 +27,8 @@ module "debian" {
         floating  = 768
       }
 
-      ip_address          = "10.0.2.150"
-      ip_mask             = 23
+      ip_address          = "10.0.34.150"
+      ip_mask             = 24
       install_guest_agent = true
 
       display = {
@@ -56,8 +56,8 @@ module "debian" {
         floating  = 768
       }
 
-      ip_address          = "10.0.2.151"
-      ip_mask             = 23
+      ip_address          = "10.0.34.151"
+      ip_mask             = 24
       install_guest_agent = true
 
       display = {
