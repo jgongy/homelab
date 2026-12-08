@@ -222,7 +222,7 @@ spec:
             - name: TS_ENABLE_HEALTH_CHECK
               value: "true"
             - name: TS_LOCAL_ADDR_PORT
-              value: ":9002"
+              value: "[::]:9002"
             - name: HOME
               value: "/tmp"
             - name: TS_AUTHKEY
