@@ -1,0 +1,18 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../platform/monitoring/db
+  - grafana-oidc-secret.yaml
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      version: v1
+      kind: Cluster
+      name: monitoring-db
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/nodeSelector
+        value:
+          role.homelab/pool: platform

@@ -1,0 +1,334 @@
+---
+fullnameOverride: vm
+
+syncJob:
+  enabled: false
+
+defaultDashboards:
+  enabled: false
+
+defaultRules:
+  enabled: false
+
+vmsingle:
+  enabled: false
+
+prometheus-node-exporter:
+  enabled: false
+
+kubeProxy:
+  enabled: false
+
+kubelet:
+  enabled: true
+
+kubeApiServer:
+  enabled: true
+
+coreDns:
+  enabled: true
+
+victoria-metrics-operator:
+  enabled: true
+  fullnameOverride: vm-operator
+  crds:
+    cleanup:
+      enabled: false
+  env:
+    - name: VM_USESTRICTSECURITY
+      value: "true"
+    - name: VM_USEDEFAULTRESOURCES
+      value: "false"
+  podSecurityContext:
+    enabled: true
+    fsGroup: 2000
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    enabled: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: true
+  resources:
+    requests:
+      cpu: 15m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+vmagent:
+  enabled: true
+  additionalRemoteWrites:
+    - url: http://vmsingle-vm-a.monitoring.svc.cluster.local:8428/api/v1/write
+    - url: http://vmsingle-vm-b.monitoring.svc.cluster.local:8428/api/v1/write
+  spec:
+    replicaCount: 2
+    scrapeInterval: 30s
+    selectAllByDefault: true
+    useStrictSecurity: true
+    useDefaultResources: false
+    statefulMode: true
+    statefulStorage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: proxmox-zfs
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+    podDisruptionBudget:
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: vmagent
+    resources:
+      requests:
+        cpu: 25m
+        memory: 96Mi
+      limits:
+        memory: 384Mi
+    configReloaderResources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        memory: 64Mi
+
+vmalert:
+  enabled: true
+  remoteWriteVMAgent: true
+  spec:
+    replicaCount: 2
+    evaluationInterval: 30s
+    selectAllByDefault: true
+    useStrictSecurity: true
+    useDefaultResources: false
+    datasource:
+      url: http://vmauth-vm-query.monitoring.svc.cluster.local:8427
+    remoteRead:
+      url: http://vmauth-vm-query.monitoring.svc.cluster.local:8427
+    podDisruptionBudget:
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: vmalert
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 192Mi
+    configReloaderResources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        memory: 64Mi
+
+alertmanager:
+  enabled: true
+  spec:
+    replicaCount: 2
+    selectAllByDefault: true
+    useStrictSecurity: true
+    useDefaultResources: false
+    podDisruptionBudget:
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: vmalertmanager
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    configReloaderResources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        memory: 64Mi
+  config:
+    route:
+      receiver: blackhole
+      group_by:
+        - alertname
+        - cluster
+        - namespace
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+    receivers:
+      - name: blackhole
+
+kube-state-metrics:
+  enabled: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 192Mi
+  securityContext:
+    enabled: true
+    runAsGroup: 65534
+    runAsUser: 65534
+    fsGroup: 65534
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+grafana:
+  enabled: true
+  fullnameOverride: vm-grafana
+  replicas: 2
+  persistence:
+    enabled: false
+  testFramework:
+    enabled: false
+  initChownData:
+    enabled: false
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      matchLabelKeys:
+        - pod-template-hash
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: grafana
+          app.kubernetes.io/instance: vm
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 472
+    runAsGroup: 472
+    fsGroup: 472
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    privileged: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+    seccompProfile:
+      type: RuntimeDefault
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+  sidecar:
+    resources:
+      requests:
+        cpu: 5m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    datasources:
+      enabled: false
+    dashboards:
+      enabled: true
+      skipReload: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: monitoring
+      provider:
+        updateIntervalSeconds: 10
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: VictoriaMetrics
+          uid: VictoriaMetrics
+          type: prometheus
+          access: proxy
+          url: http://vmauth-vm-query.monitoring.svc.cluster.local:8427
+          isDefault: true
+          jsonData:
+            timeInterval: 30s
+        - name: Alertmanager
+          uid: Alertmanager
+          type: alertmanager
+          access: proxy
+          url: http://vmalertmanager-vm.monitoring.svc.cluster.local:9093
+          jsonData:
+            implementation: prometheus
+  env:
+    GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+  envValueFrom:
+    GF_DATABASE_PASSWORD:
+      secretKeyRef:
+        name: monitoring-db-grafana
+        key: password
+    GF_AUTH_GENERIC_OAUTH_CLIENT_ID:
+      secretKeyRef:
+        name: grafana-oidc
+        key: client_id
+    GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+      secretKeyRef:
+        name: grafana-oidc
+        key: client_secret
+  extraSecretMounts:
+    - name: monitoring-db-ca
+      mountPath: /etc/grafana/pg-ca
+      secretName: monitoring-db-ca
+      readOnly: true
+  grafana.ini:
+    database:
+      type: postgres
+      host: monitoring-db-rw.monitoring.svc.cluster.local:5432
+      name: grafana
+      user: grafana
+      password: $__env{GF_DATABASE_PASSWORD}
+      ssl_mode: verify-full
+      ca_cert_path: /etc/grafana/pg-ca/ca.crt
+    auth:
+      disable_login_form: true
+      oauth_auto_login: true
+    auth.basic:
+      enabled: false
+    auth.generic_oauth:
+      enabled: true
+      name: OpenBao
+      allow_sign_up: true
+      scopes: openid profile email groups
+      email_attribute_path: email
+      login_attribute_path: preferred_username
+      name_attribute_path: name
+      role_attribute_path: "contains(groups[*], 'cluster-admins') && 'Admin' || 'Viewer'"
+      role_attribute_strict: true
+      allow_assign_grafana_admin: true
+    analytics:
+      check_for_updates: false
+      reporting_enabled: false
+    users:
+      allow_sign_up: false

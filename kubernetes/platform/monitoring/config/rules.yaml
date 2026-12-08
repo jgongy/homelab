@@ -1,0 +1,148 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-platform-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: node.health
+      rules:
+        - alert: NodeNotReady
+          expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node {{ $labels.node }} is NotReady"
+            description: "Kubernetes node {{ $labels.node }} has been in NotReady state for more than 3 minutes."
+        - alert: NodeMemoryHigh
+          expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High memory usage on {{ $labels.instance }}"
+            description: "Node memory utilization has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+        - alert: NodeDiskFilling
+          expr: |
+            (
+              1 - (
+                node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs"}
+                / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs"}
+              )
+            ) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Host filesystem filling up on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+            description: "Filesystem usage has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+    - name: kubernetes.workloads
+      rules:
+        - alert: PodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total[15m]) * 60 > 0.2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+            description: "Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} is restarting frequently."
+        - alert: PodNotReady
+          expr: max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Unknown"}) == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} not ready"
+            description: "Pod has been in Pending/Unknown phase for over 10 minutes."
+        - alert: ContainerOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) OOMKilled"
+            description: "Last termination reason for container {{ $labels.container }} was OOMKilled."
+        - alert: DeploymentReplicasMismatch
+          expr: |
+            (kube_deployment_spec_replicas != kube_deployment_status_replicas_available)
+            and (kube_deployment_spec_replicas > 0)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} replicas mismatch"
+            description: "Deployment has fewer available replicas than desired for more than 10 minutes."
+    - name: storage.health
+      rules:
+        - alert: PVCFillingUp
+          expr: (1 - (kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} >85% full"
+            description: "PersistentVolumeClaim usage has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+    - name: certmanager.health
+      rules:
+        - alert: CertManagerCertExpiringSoon
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expiring soon"
+            description: "TLS certificate expires in less than 14 days."
+        - alert: CertManagerCertNotReady
+          expr: certmanager_certificate_ready_status{condition="False"} == 1
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} not ready"
+            description: "cert-manager reports Certificate Ready condition is False."
+    - name: victoriametrics.ha
+      rules:
+        - alert: VMSingleDown
+          expr: up{job=~"vmsingle-.*"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VMSingle instance {{ $labels.instance }} is down"
+            description: "A VictoriaMetrics HA VMSingle replica is unreachable."
+        - alert: VMAgentQueueGrowing
+          expr: vm_persistentqueue_bytes_pending{job=~"vmagent-.*"} > 64 * 1024 * 1024
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "VMAgent persistent remote-write queue growing ({{ $labels.pod }})"
+            description: "VMAgent buffered remote-write queue exceeds 64 MiB — check VMSingle health."
+        - alert: VMAlertErrors
+          expr: rate(vmalert_execution_errors_total[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "VMAlert rule evaluation errors on {{ $labels.pod }}"
+            description: "VMAlert is experiencing rule evaluation or remote-read errors."
+    - name: cnpg.health
+      rules:
+        - alert: CNPGClusterNotHealthy
+          expr: cnpg_collector_up == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG instance {{ $labels.pod }} collector down"
+            description: "CloudNativePG PostgreSQL instance exporter reports down."
+        - alert: CNPGReplicationLag
+          expr: cnpg_pg_replication_lag > 30
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CNPG replication lag on {{ $labels.pod }}"
+            description: "PostgreSQL streaming replication lag exceeds 30 seconds."

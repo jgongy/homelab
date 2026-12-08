@@ -1,0 +1,137 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: vm-a
+  namespace: monitoring
+spec:
+  retentionPeriod: "30d"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    dedup.minScrapeInterval: "30s"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vmsingle-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 15Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vmsingle-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: vm-b
+  namespace: monitoring
+spec:
+  retentionPeriod: "30d"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    dedup.minScrapeInterval: "30s"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vmsingle-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 15Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vmsingle-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vmsingle-ha
+  namespace: monitoring
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: vmsingle-ha
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: vm-query
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  useStrictSecurity: true
+  useDefaultResources: false
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: vm-query
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  unauthorizedUserAccessSpec:
+    url_map:
+      - src_paths:
+          - ".*"
+        url_prefix:
+          - http://vmsingle-vm-a.monitoring.svc.cluster.local:8428
+          - http://vmsingle-vm-b.monitoring.svc.cluster.local:8428
+        load_balancing_policy: first_available
+        retry_status_codes:
+          - 500
+          - 502
+          - 503

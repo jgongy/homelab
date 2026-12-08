@@ -1,0 +1,53 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../../platform/monitoring/config
+  - gatus-config.yaml
+  - gatus-platform-networkpolicy.yaml
+  - platform-scrapes.yaml
+patches:
+  - target:
+      group: operator.victoriametrics.com
+      version: v1beta1
+      kind: VMSingle
+      name: vm-a
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/nodeSelector
+        value:
+          role.homelab/pool: platform
+  - target:
+      group: operator.victoriametrics.com
+      version: v1beta1
+      kind: VMSingle
+      name: vm-b
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/nodeSelector
+        value:
+          role.homelab/pool: platform
+  - target:
+      group: operator.victoriametrics.com
+      version: v1beta1
+      kind: VMAuth
+      name: vm-query
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/nodeSelector
+        value:
+          role.homelab/pool: platform
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: gatus
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value:
+          role.homelab/pool: platform

@@ -18,6 +18,7 @@ resources:
   - platform-harbor.yaml
   - platform-forgejo.yaml
   - platform-dns.yaml
+  - platform-monitoring.yaml
   - platform-multus.yaml
   - platform-kamaji.yaml
   - platform-vpc-gateway.yaml

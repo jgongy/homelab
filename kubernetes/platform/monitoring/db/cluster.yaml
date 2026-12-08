@@ -1,0 +1,51 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: monitoring-db
+  namespace: monitoring
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
+  bootstrap:
+    initdb:
+      database: grafana
+      owner: grafana
+      encoding: UTF8
+      secret:
+        name: monitoring-db-grafana
+  managed:
+    roles:
+      - name: gatus
+        ensure: present
+        login: true
+        passwordSecret:
+          name: monitoring-db-gatus
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: "64MB"
+  storage:
+    size: 4Gi
+    storageClass: proxmox-zfs
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: topology.kubernetes.io/zone
+    podAntiAffinityType: required
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: gatus
+  namespace: monitoring
+spec:
+  name: gatus
+  owner: gatus
+  cluster:
+    name: monitoring-db

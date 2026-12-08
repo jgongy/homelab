@@ -348,6 +348,44 @@ spec:
     passwordPolicyName: alphanumeric-32
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: monitoring-db-grafana-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/monitoring
+  name: grafana-db
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: monitoring-db-gatus-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/monitoring
+  name: gatus-db
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
 kind: UserpassAuthEngineUser
 metadata:
   name: platform-admin
@@ -546,6 +584,27 @@ spec:
   key: ${cluster_name}
   redirectURIs:
     - https://forgejo.${cluster_domain}/user/oauth2/OpenBao/callback
+  assignments:
+    - allow_all
+  clientType: confidential
+  idTokenTTL: 30m
+  accessTokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCClient
+metadata:
+  name: grafana
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: grafana
+  key: ${cluster_name}
+  redirectURIs:
+    - https://grafana.${cluster_domain}/login/generic_oauth
   assignments:
     - allow_all
   clientType: confidential

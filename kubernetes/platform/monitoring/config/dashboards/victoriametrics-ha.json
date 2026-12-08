@@ -1,0 +1,91 @@
+{
+  "uid": "homelab-victoriametrics-ha",
+  "title": "Homelab / VictoriaMetrics HA",
+  "tags": ["homelab", "victoriametrics"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": { "text": "VictoriaMetrics", "value": "VictoriaMetrics" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "VMSingle Replicas Up",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "sum(up{job=~\"vmsingle-.*\"})" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "VMAgent Replicas Up",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "sum(up{job=~\"vmagent-.*\"})" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active Series (max across VMSingle)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "max(vm_rows{type=\"storage/parts\"}) or max(vm_rows{type=\"indexdb/items\"})" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "VMAgent Buffered Queue (bytes)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "fieldConfig": { "defaults": { "unit": "bytes" } },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "sum(vm_persistentqueue_bytes_pending) or vector(0)" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "VMSingle Rows Added Rate (/s)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(vm_rows_added_to_storage_total[5m])",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "VMAgent Remote Write Samples/s by Destination",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod, url) (rate(vmagent_remotewrite_rows_pushed_after_relabel_total[5m]))",
+          "legendFormat": "{{pod}} -> {{url}}"
+        }
+      ]
+    }
+  ]
+}
