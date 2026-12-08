@@ -355,11 +355,27 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
 
 def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
     """Create a Primary zone if missing."""
-    list_resp = require_ok(
-        api_request(api_base, "GET", "/api/zones/list", params={"token": token}),
-        "zones/list",
-    )
-    zones = {z.get("name", "").lower(): z for z in (list_resp.get("response") or {}).get("zones") or []}
+    zones: dict[str, dict] = {}
+    page = 1
+    while True:
+        list_resp = require_ok(
+            api_request(
+                api_base,
+                "GET",
+                "/api/zones/list",
+                params={"token": token, "pageNumber": str(page), "zonesPerPage": "100"},
+            ),
+            "zones/list",
+        )
+        body = list_resp.get("response") or {}
+        for z in body.get("zones") or []:
+            name = str(z.get("name", "")).lower()
+            if name:
+                zones[name] = z
+        total_pages = int(body.get("totalPages") or 1)
+        if page >= total_pages:
+            break
+        page += 1
     if zone_name.lower() in zones:
         print(f"Primary zone {zone_name} already exists")
         return
