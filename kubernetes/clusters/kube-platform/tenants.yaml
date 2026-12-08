@@ -132,3 +132,45 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-oci-tailnet
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-external-secrets-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/tenants/oci-tailnet
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-oci
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-kamaji
+    - name: platform-cnpg
+    - name: platform-external-secrets-config
+    - name: platform-openbao-config
+    - name: platform-openbao-tenants-config
+    - name: tenant-internal-openbao
+    - name: tenant-oci-tailnet
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/tenants/oci
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

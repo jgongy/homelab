@@ -1,0 +1,43 @@
+stage: controlPlane
+clusterName: kube-oci
+kubernetesVersion: v1.37.3
+
+capi:
+  enabled: false
+
+openbaoAuthSync:
+  enabled: false
+
+controlPlane:
+  replicas: 2
+  dataStoreName: oci-postgres
+  apiHostname: api.oci.tenants.platform.kube.internal.jackie.gg
+  apiIPv4: 10.16.17.12
+  apiIPv6: "fd0d:5283:9200:ca01::12"
+  konnectivityAgentHostNetwork: true
+  konnectivityAgentResources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  resources:
+    kine:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  allowedEndpointSelectors:
+    - matchLabels:
+        app.kubernetes.io/name: kamaji-tailscale-proxy
+  additionalApiCidrs:
+    - 10.0.40.11/32
+    - 10.0.40.12/32
+    - "fd0d:5283:9200:4000::11/128"
+    - "fd0d:5283:9200:4000::12/128"
+    - "fd0d:5283:9200:4101::/64"
+  datastoreEgress:
+    port: 5432
+    matchLabels:
+      cnpg.io/cluster: kamaji-oci-db

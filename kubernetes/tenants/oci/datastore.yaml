@@ -1,0 +1,140 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kamaji-oci-db-superuser
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-apps
+    kind: ClusterSecretStore
+  target:
+    name: kamaji-oci-db-superuser
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/basic-auth
+      data:
+        username: postgres
+        password: "{{ .password }}"
+  data:
+    - secretKey: password
+      remoteRef:
+        key: tenants/kube-oci/db
+        property: value
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: kamaji-oci-db
+  namespace: tenant-oci
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: kamaji-oci-db-superuser
+  bootstrap:
+    initdb:
+      database: kamaji
+      owner: kamaji
+      encoding: UTF8
+  postgresql:
+    parameters:
+      max_connections: "200"
+      shared_buffers: "128MB"
+    pg_hba:
+      - hostssl all all all scram-sha-256
+  storage:
+    size: 4Gi
+    storageClass: proxmox-zfs
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+  affinity:
+    nodeSelector:
+      role.homelab/pool: platform
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kamaji-oci-db
+  namespace: tenant-oci
+spec:
+  description: Allow Kamaji controller, kube-oci control plane, and CNPG replication to reach kamaji-oci-db.
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: kamaji-oci-db
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: kamaji-oci-db
+        - matchLabels:
+            kamaji.clastix.io/component: deployment
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kamaji-system
+            app.kubernetes.io/name: kamaji
+            app.kubernetes.io/component: controller-manager
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+            app.kubernetes.io/name: cloudnative-pg
+        - matchLabels:
+            cnpg.io/cluster: kamaji-oci-db
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: kamaji-oci-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+            - port: "8000"
+              protocol: TCP
+---
+apiVersion: kamaji.clastix.io/v1alpha1
+kind: DataStore
+metadata:
+  name: oci-postgres
+spec:
+  driver: PostgreSQL
+  endpoints:
+    - kamaji-oci-db-rw.tenant-oci.svc.cluster.local:5432
+  basicAuth:
+    username:
+      secretReference:
+        name: kamaji-oci-db-superuser
+        namespace: tenant-oci
+        keyPath: username
+    password:
+      secretReference:
+        name: kamaji-oci-db-superuser
+        namespace: tenant-oci
+        keyPath: password
+  tlsConfig:
+    certificateAuthority:
+      certificate:
+        secretReference:
+          name: kamaji-oci-db-ca
+          namespace: tenant-oci
+          keyPath: ca.crt

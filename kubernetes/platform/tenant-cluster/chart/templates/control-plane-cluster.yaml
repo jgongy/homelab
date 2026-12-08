@@ -1,4 +1,5 @@
 {{- if eq .Values.stage "controlPlane" -}}
+{{- if .Values.capi.enabled -}}
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: Cluster
@@ -148,42 +149,116 @@ spec:
           drop:
             - ALL
     extraContainers:
-      - name: talos-csr-signer
-        image: {{ .Values.talos.csrSignerImage }}
-        imagePullPolicy: IfNotPresent
-        ports:
-          - name: grpc
-            containerPort: 50001
-            protocol: TCP
-        env:
-          - name: TALOS_TOKEN
-            valueFrom:
-              secretKeyRef:
-                name: {{ .Values.clusterName }}-talos-secrets
-                key: token
-        securityContext:
-{{ include "tenant-cluster.containerSecurityContext" . | indent 10 }}
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-          limits:
-            memory: 128Mi
-        volumeMounts:
-          - name: talos-ca
-            mountPath: /etc/talos-ca
-            readOnly: true
-          - name: talos-server-crt
-            mountPath: /etc/talos-server-crt
-            readOnly: true
+{{ include "tenant-cluster.talosCsrSignerContainer" . | indent 6 }}
     extraVolumes:
-      - name: talos-ca
-        secret:
-          secretName: {{ .Values.clusterName }}-talos-ca
-      - name: talos-server-crt
-        secret:
-          secretName: {{ .Values.clusterName }}-talos-csr-signer-tls
-{{- if or .Values.controlPlane.allowedVpcCidrs .Values.controlPlane.additionalApiCidrs }}
+{{ include "tenant-cluster.talosCsrSignerVolumes" . | indent 6 }}
+{{- else -}}
+---
+apiVersion: kamaji.clastix.io/v1alpha1
+kind: TenantControlPlane
+metadata:
+  name: {{ .Values.clusterName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  dataStore: {{ .Values.controlPlane.dataStoreName }}
+  kubernetes:
+    version: {{ .Values.kubernetesVersion }}
+    kubelet:
+      cgroupfs: systemd
+      preferredAddressTypes:
+        - InternalIP
+        - ExternalIP
+        - Hostname
+  networkProfile:
+    {{- with .Values.controlPlane.advertiseAddress }}
+    advertiseAddress: {{ . | quote }}
+    {{- end }}
+    podCidrs:
+{{- toYaml .Values.network.podCidrs | nindent 6 }}
+    serviceCidrs:
+{{- toYaml .Values.network.serviceCidrs | nindent 6 }}
+    certSANs:
+      - {{ .Values.controlPlane.apiHostname }}
+      {{- with .Values.controlPlane.tailscaleFqdn }}
+      - {{ . }}
+      {{- end }}
+      - {{ .Values.controlPlane.apiIPv4 }}
+      - {{ .Values.controlPlane.apiIPv6 }}
+  addons:
+    coreDNS: {}
+    konnectivity:
+      agent:
+        hostNetwork: {{ .Values.controlPlane.konnectivityAgentHostNetwork }}
+        {{- with .Values.controlPlane.konnectivityAgentResources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+  controlPlane:
+    service:
+      serviceType: LoadBalancer
+      additionalMetadata:
+        labels:
+          network.homelab/pool: hcp-controller
+        annotations:
+          lbipam.cilium.io/ips: {{ printf "%s,%s" .Values.controlPlane.apiIPv4 .Values.controlPlane.apiIPv6 | quote }}
+      additionalPorts:
+        - name: talos-csr-signer
+          port: 50001
+          targetPort: 50001
+          protocol: TCP
+    deployment:
+      replicas: {{ .Values.controlPlane.replicas }}
+      runtimeClassName: gvisor
+      nodeSelector:
+{{- toYaml .Values.controlPlane.nodeSelector | nindent 8 }}
+      tolerations:
+{{- toYaml .Values.controlPlane.tolerations | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          matchLabelKeys:
+            - pod-template-hash
+          labelSelector:
+            matchLabels:
+              kamaji.clastix.io/name: {{ .Values.clusterName }}
+      podAdditionalMetadata:
+        annotations:
+          dev.gvisor.spec.mount.konnectivity-uds.share: "pod"
+          dev.gvisor.spec.mount.konnectivity-uds.type: "tmpfs"
+          dev.gvisor.spec.mount.konnectivity-uds.options: "rw,rprivate"
+      podSecurityContext:
+{{ include "tenant-cluster.podSecurityContext" . | indent 8 }}
+      containerSecurityContexts:
+        apiServer:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        controllerManager:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        scheduler:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+      extraArgs:
+        controllerManager:
+          - --node-cidr-mask-size-ipv4={{ .Values.network.podNodeV4Mask }}
+          - --node-cidr-mask-size-ipv6={{ .Values.network.podNodeV6Mask }}
+      {{- with .Values.controlPlane.resources }}
+      resources:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      additionalContainers:
+{{ include "tenant-cluster.talosCsrSignerContainer" . | indent 8 }}
+      additionalVolumes:
+{{ include "tenant-cluster.talosCsrSignerVolumes" . | indent 8 }}
+{{- end }}
+{{- if or .Values.controlPlane.allowedVpcCidrs .Values.controlPlane.additionalApiCidrs .Values.controlPlane.allowedEndpointSelectors .Values.controlPlane.datastoreEgress }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -195,7 +270,20 @@ spec:
   endpointSelector:
     matchLabels:
       kamaji.clastix.io/component: deployment
+{{- if or .Values.controlPlane.allowedVpcCidrs .Values.controlPlane.additionalApiCidrs .Values.controlPlane.allowedEndpointSelectors }}
   ingress:
+{{- if .Values.controlPlane.allowedEndpointSelectors }}
+    - fromEndpoints:
+{{- toYaml .Values.controlPlane.allowedEndpointSelectors | nindent 8 }}
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "8132"
+              protocol: TCP
+            - port: "50001"
+              protocol: TCP
+{{- end }}
 {{- if .Values.controlPlane.allowedVpcCidrs }}
     - fromCIDR:
 {{- toYaml .Values.controlPlane.allowedVpcCidrs | nindent 8 }}
@@ -214,6 +302,17 @@ spec:
       toPorts:
         - ports:
             - port: "6443"
+              protocol: TCP
+{{- end }}
+{{- end }}
+{{- if .Values.controlPlane.datastoreEgress }}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+{{- toYaml .Values.controlPlane.datastoreEgress.matchLabels | nindent 12 }}
+      toPorts:
+        - ports:
+            - port: {{ (.Values.controlPlane.datastoreEgress.port | default 5432) | quote }}
               protocol: TCP
 {{- end }}
 {{- end }}

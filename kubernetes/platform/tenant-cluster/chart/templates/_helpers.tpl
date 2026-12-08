@@ -293,3 +293,43 @@ template:
           defaultIPv4: true
           defaultIPv6: true
 {{- end -}}
+
+{{- define "tenant-cluster.talosCsrSignerContainer" -}}
+- name: talos-csr-signer
+  image: {{ .Values.talos.csrSignerImage }}
+  imagePullPolicy: IfNotPresent
+  ports:
+    - name: grpc
+      containerPort: 50001
+      protocol: TCP
+  env:
+    - name: TALOS_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: {{ .Values.clusterName }}-talos-secrets
+          key: token
+  securityContext:
+{{ include "tenant-cluster.containerSecurityContext" . | indent 4 }}
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  volumeMounts:
+    - name: talos-ca
+      mountPath: /etc/talos-ca
+      readOnly: true
+    - name: talos-server-crt
+      mountPath: /etc/talos-server-crt
+      readOnly: true
+{{- end -}}
+
+{{- define "tenant-cluster.talosCsrSignerVolumes" -}}
+- name: talos-ca
+  secret:
+    secretName: {{ .Values.clusterName }}-talos-ca
+- name: talos-server-crt
+  secret:
+    secretName: {{ .Values.clusterName }}-talos-csr-signer-tls
+{{- end -}}

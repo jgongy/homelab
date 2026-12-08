@@ -51,6 +51,11 @@ TARGETS = (
         namespace="external-secrets",
         secret_name="openbao-approle-openbao-tenants-ca-signer",
     ),
+    AppRoleTarget(
+        role_suffix="kamaji-oci-tailscale",
+        namespace="external-secrets",
+        secret_name="openbao-approle-kamaji-oci-tailscale",
+    ),
 )
 
 

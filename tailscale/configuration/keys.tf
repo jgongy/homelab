@@ -1,0 +1,44 @@
+resource "tailscale_tailnet_key" "kamaji_oci_proxy" {
+  reusable            = false
+  ephemeral           = false
+  preauthorized       = true
+  tags                = ["tag:kamaji-oci"]
+  expiry              = 3600
+  recreate_if_invalid = "never"
+  description         = "1h key for kamaji-oci proxy"
+
+  depends_on = [tailscale_acl.this]
+}
+
+resource "tailscale_tailnet_key" "kube_oci_workers" {
+  for_each = toset(["00", "01"])
+
+  reusable            = false
+  ephemeral           = false
+  preauthorized       = true
+  tags                = ["tag:kube-oci"]
+  expiry              = 3600
+  recreate_if_invalid = "never"
+  description         = "1h key for kube-oci-worker-${each.key}"
+
+  depends_on = [tailscale_acl.this]
+}
+
+resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
+  mount = "infra"
+  name  = "kubernetes/kube-platform/kamaji-oci-tailscale"
+  data_json = jsonencode({
+    auth_key         = tailscale_tailnet_key.kamaji_oci_proxy.key
+    tailnet_dns_name = data.sops_file.tailscale.data["tailnet_dns_name"]
+  })
+}
+
+resource "vault_kv_secret_v2" "kube_oci_tailscale" {
+  mount = "infra"
+  name  = "kubernetes/kube-oci/tailscale"
+  data_json = jsonencode({
+    worker_00_auth_key = tailscale_tailnet_key.kube_oci_workers["00"].key
+    worker_01_auth_key = tailscale_tailnet_key.kube_oci_workers["01"].key
+    tailnet_dns_name   = data.sops_file.tailscale.data["tailnet_dns_name"]
+  })
+}

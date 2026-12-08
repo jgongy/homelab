@@ -1,0 +1,36 @@
+{
+	"grants": [
+		{
+			"src": ["autogroup:member"],
+			"dst": ["*"],
+			"ip":  ["*"],
+		},
+		{
+			"src": ["tag:kube-oci"],
+			"dst": ["tag:kamaji-oci"],
+			"ip":  ["tcp:6443", "tcp:8132", "tcp:50001"],
+		},
+	],
+
+	"ssh": [
+		{
+			"action": "check",
+			"src":    ["autogroup:member"],
+			"dst":    ["autogroup:self"],
+			"users":  ["autogroup:nonroot", "root"],
+		},
+	],
+
+	"tagOwners": {
+		"tag:kube-oci":   ["autogroup:admin", "tag:kube-oci"],
+		"tag:kamaji-oci": ["autogroup:admin", "tag:kamaji-oci"],
+	},
+
+	"tests": [
+		{
+			"src":    "tag:kube-oci",
+			"accept": ["tag:kamaji-oci:6443", "tag:kamaji-oci:8132", "tag:kamaji-oci:50001"],
+			"deny":   ["tag:kamaji-oci:22", "tag:kamaji-oci:443"],
+		},
+	],
+}

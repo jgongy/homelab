@@ -2,6 +2,12 @@
 # worker/CCM/CSI resources ("workers") are rendered for a tenant release.
 stage: controlPlane
 
+capi:
+  enabled: true
+
+openbaoAuthSync:
+  enabled: true
+
 clusterName: kube-internal
 kubernetesVersion: v1.37.3
 proxmoxPool: kube-internal
@@ -66,8 +72,14 @@ controlPlane:
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
   apiIPv4: 10.16.17.10
   apiIPv6: "fd0d:5283:9200:ca01::10"
+  tailscaleFqdn: ""
+  advertiseAddress: ""
+  konnectivityAgentHostNetwork: false
+  konnectivityAgentResources: {}
+  allowedEndpointSelectors: []
   allowedVpcCidrs: []
   additionalApiCidrs: []
+  datastoreEgress: {}
   resources:
     apiServer:
       requests:
@@ -81,6 +93,7 @@ controlPlane:
       requests:
         cpu: 10m
         memory: 48Mi
+    kine: {}
   nodeSelector:
     role.homelab/pool: hcp-controller
   tolerations:

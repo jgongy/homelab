@@ -54,6 +54,7 @@ tasks:
       - tofu fmt -check -recursive haproxy/opentofu
       - tofu fmt -check -recursive technitium/opentofu
       - tofu fmt -check -recursive tailscale/opentofu
+      - tofu fmt -check -recursive tailscale/configuration
 
   lint:scripts:
     desc: Validate repository Python helper scripts

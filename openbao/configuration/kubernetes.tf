@@ -71,6 +71,10 @@ resource "vault_policy" "kube_platform_eso_rotator" {
     path "auth/approle/role/kube-platform-openbao-tenants-ca-signer/secret-id" {
       capabilities = ["create", "update"]
     }
+
+    path "auth/approle/role/kube-platform-kamaji-oci-tailscale/secret-id" {
+      capabilities = ["create", "update"]
+    }
   EOT
 }
 
@@ -220,6 +224,10 @@ locals {
     capi_proxmox = {
       name        = "kube-platform-capi-proxmox"
       secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-platform/capi-proxmox"
+    }
+    kamaji_oci_tailscale = {
+      name        = "kube-platform-kamaji-oci-tailscale"
+      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-platform/kamaji-oci-tailscale"
     }
   }
 }

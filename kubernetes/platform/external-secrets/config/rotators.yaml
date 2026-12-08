@@ -553,3 +553,72 @@ spec:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: VaultDynamicSecret
           name: openbao-mint-openbao-tenants-ca-signer
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-kamaji-oci-tailscale
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/${cluster_name}-kamaji-oci-tailscale/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-kamaji-oci-tailscale
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-kamaji-oci-tailscale
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-mint-kamaji-oci-tailscale
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-kamaji-oci-tailscale
+spec:
+  conditions:
+    - namespaces:
+        - tenant-oci
+        - flux-system
+  provider:
+    vault:
+      server: https://openbao.internal.jackie.gg
+      path: infra
+      version: v2
+      auth:
+        appRole:
+          path: approle
+          roleRef:
+            name: openbao-approle-kamaji-oci-tailscale
+            namespace: external-secrets
+            key: role_id
+          secretRef:
+            name: openbao-approle-kamaji-oci-tailscale
+            namespace: external-secrets
+            key: secret_id
