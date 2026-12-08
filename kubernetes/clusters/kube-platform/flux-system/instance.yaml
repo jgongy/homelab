@@ -46,6 +46,12 @@ spec:
                     operator: Exists
                     effect: NoSchedule
       - target:
+          kind: Deployment
+          name: "(source-controller|kustomize-controller|helm-controller|notification-controller)"
+        patch: |
+          - op: remove
+            path: /spec/template/spec/containers/0/resources/limits/cpu
+      - target:
           kind: Namespace
           name: flux-system
         patch: |

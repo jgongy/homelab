@@ -21,3 +21,12 @@ containerSecurityContext:
         - ALL
     seccompProfile:
       type: RuntimeDefault
+
+resources:
+  manager:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: null
+      memory: 300Mi

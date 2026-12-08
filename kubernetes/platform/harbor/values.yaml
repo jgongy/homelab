@@ -46,7 +46,6 @@ nginx:
       cpu: 10m
       memory: 32Mi
     limits:
-      cpu: 100m
       memory: 128Mi
 
 portal:
@@ -55,7 +54,6 @@ portal:
       cpu: 10m
       memory: 32Mi
     limits:
-      cpu: 100m
       memory: 128Mi
 
 core:
@@ -65,7 +63,6 @@ core:
       cpu: 50m
       memory: 128Mi
     limits:
-      cpu: 500m
       memory: 512Mi
 
 jobservice:
@@ -76,7 +73,6 @@ jobservice:
       cpu: 25m
       memory: 64Mi
     limits:
-      cpu: 250m
       memory: 256Mi
 
 registry:
@@ -86,7 +82,6 @@ registry:
         cpu: 25m
         memory: 64Mi
       limits:
-        cpu: 500m
         memory: 512Mi
   controller:
     resources:
@@ -94,7 +89,6 @@ registry:
         cpu: 10m
         memory: 32Mi
       limits:
-        cpu: 100m
         memory: 128Mi
   existingSecret: harbor-registry-secret
   existingSecretKey: REGISTRY_HTTP_SECRET
@@ -106,6 +100,7 @@ trivy:
       cpu: 25m
       memory: 128Mi
     limits:
+      cpu: 1
       memory: 1Gi
 
 database:
@@ -128,5 +123,4 @@ redis:
         cpu: 25m
         memory: 64Mi
       limits:
-        cpu: 250m
         memory: 256Mi

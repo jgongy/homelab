@@ -41,6 +41,14 @@ spec:
               securityContext:
                 seccompProfile:
                   type: RuntimeDefault
+    - target:
+        group: apps
+        version: v1
+        kind: Deployment
+        name: capi-kamaji-controller-manager
+      patch: |
+        - op: remove
+          path: /spec/template/spec/containers/0/resources/limits/cpu
 ---
 apiVersion: operator.cluster.x-k8s.io/v1alpha2
 kind: BootstrapProvider
@@ -72,6 +80,14 @@ spec:
                 runAsNonRoot: true
                 seccompProfile:
                   type: RuntimeDefault
+    - target:
+        group: apps
+        version: v1
+        kind: Deployment
+        name: cabpt-controller-manager
+      patch: |
+        - op: remove
+          path: /spec/template/spec/containers/0/resources/limits/cpu
 ---
 apiVersion: operator.cluster.x-k8s.io/v1alpha2
 kind: InfrastructureProvider
@@ -88,6 +104,15 @@ spec:
   deployment:
     nodeSelector:
       role.homelab/pool: platform
+  patches:
+    - target:
+        group: apps
+        version: v1
+        kind: Deployment
+        name: capmox-controller-manager
+      patch: |
+        - op: remove
+          path: /spec/template/spec/containers/0/resources/limits/cpu
 ---
 apiVersion: operator.cluster.x-k8s.io/v1alpha2
 kind: IPAMProvider
@@ -101,3 +126,12 @@ spec:
   deployment:
     nodeSelector:
       role.homelab/pool: platform
+  patches:
+    - target:
+        group: apps
+        version: v1
+        kind: Deployment
+        name: capi-ipam-in-cluster-controller-manager
+      patch: |
+        - op: remove
+          path: /spec/template/spec/containers/0/resources/limits/cpu
