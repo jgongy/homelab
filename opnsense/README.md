@@ -74,8 +74,8 @@ Run from `/Users/jackie/github/homelab` (using `opentofu/proxmox.sops.yaml` for 
 
 ```bash
 for stack in vm interfaces dhcp firewall bgp wireguard; do
-  tofu -chdir="opnsense/opentofu/${stack}" init
-  tofu -chdir="opnsense/opentofu/${stack}" plan
+  ./scripts/tofu.py -chdir="opnsense/opentofu/${stack}" init
+  ./scripts/tofu.py -chdir="opnsense/opentofu/${stack}" plan
 done
 ```
 

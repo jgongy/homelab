@@ -35,6 +35,9 @@ includes:
   mikrotik:
     taskfile: ./mikrotik/Taskfile.yml
     dir: ./mikrotik
+  oci:
+    taskfile: ./oci/Taskfile.yml
+    dir: ./oci
   kubernetes:
     taskfile: ./kubernetes/Taskfile.yml
     dir: ./kubernetes
@@ -56,6 +59,7 @@ tasks:
     desc: Validate repository Python helper scripts
     cmds:
       - python3 -m py_compile scripts/sops-age-key.py
+      - python3 -m py_compile scripts/tofu.py
 
   sops:unlock:
     desc: Unlock ~/.config/sops/age/keys.txt.age into the RAM-only SOPS age agent
@@ -86,6 +90,7 @@ tasks:
       - task: proxmox:lint
       - task: omni:lint
       - task: mikrotik:lint
+      - task: oci:lint
       - task: kubernetes:lint
       - task: lint:tofu
       - task: lint:scripts

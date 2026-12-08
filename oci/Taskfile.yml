@@ -1,0 +1,23 @@
+---
+version: "3"
+
+tasks:
+  lint:
+    desc: Check OCI OpenTofu formatting
+    cmds:
+      - task: lint:tofu
+
+  lint:tofu:
+    desc: Check OCI OpenTofu formatting
+    cmds:
+      - tofu fmt -check -recursive opentofu
+
+  plan:state:
+    desc: Plan OCI OpenTofu remote state infrastructure
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu/state plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:state:
+    desc: Apply OCI OpenTofu remote state infrastructure
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu/state apply {{.CLI_ARGS}}

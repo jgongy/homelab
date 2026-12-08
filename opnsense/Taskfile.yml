@@ -61,62 +61,62 @@ tasks:
   plan:vm:
     desc: Plan OPNsense Proxmox VM hardware OpenTofu stack
     cmds:
-      - tofu -chdir=opentofu/vm plan -detailed-exitcode {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/vm plan -detailed-exitcode {{.CLI_ARGS}}
 
   plan:interfaces:
     desc: Plan OPNsense VLAN and VIP OpenTofu stack
     cmds:
-      - tofu -chdir=opentofu/interfaces plan -detailed-exitcode {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/interfaces plan -detailed-exitcode {{.CLI_ARGS}}
 
   plan:dhcp:
     desc: Plan OPNsense Kea DHCPv4 OpenTofu stack
     cmds:
-      - tofu -chdir=opentofu/dhcp plan -detailed-exitcode {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/dhcp plan -detailed-exitcode {{.CLI_ARGS}}
 
   plan:firewall:
     desc: Plan OPNsense firewall OpenTofu stack
     cmds:
-      - tofu -chdir=opentofu/firewall plan -detailed-exitcode {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/firewall plan -detailed-exitcode {{.CLI_ARGS}}
 
   plan:bgp:
     desc: Plan OPNsense FRR BGP OpenTofu stack
     cmds:
-      - tofu -chdir=opentofu/bgp plan -detailed-exitcode {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/bgp plan -detailed-exitcode {{.CLI_ARGS}}
 
   plan:wireguard:
     desc: Plan OPNsense WireGuard OpenTofu stack
     cmds:
-      - tofu -chdir=opentofu/wireguard plan -detailed-exitcode {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/wireguard plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:vm:
     desc: Apply OPNsense Proxmox VM hardware OpenTofu stack
     prompt: Apply OPNsense VM hardware OpenTofu changes?
     cmds:
-      - tofu -chdir=opentofu/vm apply {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/vm apply {{.CLI_ARGS}}
 
   apply:interfaces:
     desc: Apply OPNsense VLAN and VIP OpenTofu stack
     prompt: Apply OPNsense interfaces OpenTofu changes?
     cmds:
-      - tofu -chdir=opentofu/interfaces apply {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/interfaces apply {{.CLI_ARGS}}
 
   apply:dhcp:
     desc: Apply OPNsense Kea DHCPv4 OpenTofu stack
     prompt: Apply OPNsense DHCP OpenTofu changes?
     cmds:
-      - tofu -chdir=opentofu/dhcp apply {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/dhcp apply {{.CLI_ARGS}}
 
   apply:firewall:
     desc: Apply OPNsense firewall OpenTofu stack
     prompt: Apply OPNsense firewall OpenTofu changes?
     cmds:
-      - tofu -chdir=opentofu/firewall apply {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/firewall apply {{.CLI_ARGS}}
 
   apply:bgp:
     desc: Apply OPNsense FRR BGP OpenTofu stack
     prompt: Apply OPNsense FRR BGP OpenTofu changes?
     cmds:
-      - tofu -chdir=opentofu/bgp apply {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/bgp apply {{.CLI_ARGS}}
       # Temporary workaround until browningluke/opnsense sets neighbor family natively (remove once migrated).
       - task: ansible:frr
 
@@ -124,4 +124,4 @@ tasks:
     desc: Apply OPNsense WireGuard OpenTofu stack
     prompt: Apply OPNsense WireGuard OpenTofu changes?
     cmds:
-      - tofu -chdir=opentofu/wireguard apply {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu/wireguard apply {{.CLI_ARGS}}

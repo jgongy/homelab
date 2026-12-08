@@ -47,12 +47,12 @@ tasks:
   vm:plan:
     desc: Plan Omni Proxmox VM changes with OpenTofu
     cmds:
-      - tofu -chdir=opentofu plan {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu plan {{.CLI_ARGS}}
 
   vm:apply:
     desc: Provision Omni Proxmox VM with OpenTofu
     cmds:
-      - tofu -chdir=opentofu apply -auto-approve {{.CLI_ARGS}}
+      - ../scripts/tofu.py -chdir=opentofu apply -auto-approve {{.CLI_ARGS}}
 
   bootstrap:
     desc: Run full Omni Ansible bootstrap (OS prerequisites, OpenBao Agent, Omni, Proxmox provider)
@@ -67,7 +67,7 @@ tasks:
   up:
     desc: Stand up Omni from scratch (OpenBao, CertMate, DNS, VM, Omni, Proxmox provider)
     cmds:
-      - tofu -chdir=../openbao/configuration apply -var="enable_userpass_mfa=true" -auto-approve
+      - ../scripts/tofu.py -chdir=../openbao/configuration apply -var="enable_userpass_mfa=true" -auto-approve
       - cd ../certmate/ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml certmate/configure.yaml
       - cd ../technitium/dns && uv run octodns-validate --config-file=config.yaml && sops exec-env secrets.sops.yaml 'uv run octodns-sync --config-file=config.yaml --doit'
       - task: vm:apply

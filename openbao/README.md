@@ -12,8 +12,8 @@ Root tokens on both tiers are **permanently revoked** during Day-0 bootstrap aft
 ## 1. Provision VMs (OpenTofu)
 
 ```bash
-tofu -chdir=openbao/opentofu init
-tofu -chdir=openbao/opentofu apply
+./scripts/tofu.py -chdir=openbao/opentofu init
+./scripts/tofu.py -chdir=openbao/opentofu apply
 ```
 
 ---
@@ -37,8 +37,8 @@ Ansible installs rootless Podman (`podman-rootless.yaml`), pulls `ghcr.io/openba
 Step 1 applies policies, KV v2 (`certmate/`, `infra/`, `kube-dmz/`, `kube-internal/`), split PKI CRL/URL config + roles (`pki-tls/` `openbao-self`, `pki-mtls/` per-service mTLS client roles), `cert/` mTLS auth roles, Userpass mounts + `admin` users (from SOPS-encrypted `openbao/secrets.sops.yaml`), Identity groups, login rate limits, and the TOTP MFA method. Because `enable_userpass_mfa` defaults to `true` (so Day-2 applies remain fail-closed), explicitly pass `-var="enable_userpass_mfa=false"` until `admin` has scanned the TOTP QR code (if forgotten, re-run with `-var="enable_userpass_mfa=false"` via the `opentofu-admin` AppRole to recover):
 
 ```bash
-tofu -chdir=openbao/configuration init
-tofu -chdir=openbao/configuration apply -var="enable_userpass_mfa=false"
+./scripts/tofu.py -chdir=openbao/configuration init
+./scripts/tofu.py -chdir=openbao/configuration apply -var="enable_userpass_mfa=false"
 ```
 
 Self-enroll the `admin` user in TOTP via the Web UI **before** enforcing MFA:
@@ -50,7 +50,7 @@ Self-enroll the `admin` user in TOTP via the Web UI **before** enforcing MFA:
 Step 2 enforces TOTP MFA on cluster Userpass logins:
 
 ```bash
-tofu -chdir=openbao/configuration apply
+./scripts/tofu.py -chdir=openbao/configuration apply
 ```
 
 Step 3 enrolls and starts containerized `openbao-agent` on all OpenBao nodes for automated TLS certificate sync from OpenBao KV (`certmate/`):
@@ -75,7 +75,7 @@ Step 3 enrolls and starts containerized `openbao-agent` on all OpenBao nodes for
   export BAO_ADDR="https://openbao.internal.jackie.gg"
   bao login -method=userpass username=admin
   # Or single-phase login with the X-Vault-MFA header.
-  TOTP_ID="$(tofu -chdir=openbao/configuration output -raw cluster_totp_method_id)"
+  TOTP_ID="$(./scripts/tofu.py -chdir=openbao/configuration output -raw cluster_totp_method_id)"
   curl -fsS -H "X-Vault-MFA: {\"${TOTP_ID}\": \"123456\"}" \
     -d '{"password": "<cluster_admin_password>"}' \
     "${BAO_ADDR}/v1/auth/userpass/login/admin" | jq -r '.auth.client_token'
@@ -96,7 +96,7 @@ Admin passwords live encrypted in `openbao/secrets.sops.yaml`:
 
 ```bash
 sops openbao/secrets.sops.yaml
-tofu -chdir=openbao/configuration apply
+./scripts/tofu.py -chdir=openbao/configuration apply
 ```
 
 ### Post-Reboot Recovery (Operator + Cluster)
