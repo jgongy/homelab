@@ -10,6 +10,7 @@ spec:
   useDefaultResources: false
   extraArgs:
     dedup.minScrapeInterval: "30s"
+    memory.allowedPercent: "50"
   podMetadata:
     labels:
       app.kubernetes.io/part-of: vmsingle-ha
@@ -23,9 +24,9 @@ spec:
   resources:
     requests:
       cpu: 50m
-      memory: 192Mi
+      memory: 256Mi
     limits:
-      memory: 512Mi
+      memory: 768Mi
   configReloaderResources:
     requests:
       cpu: 5m
@@ -51,6 +52,7 @@ spec:
   useDefaultResources: false
   extraArgs:
     dedup.minScrapeInterval: "30s"
+    memory.allowedPercent: "50"
   podMetadata:
     labels:
       app.kubernetes.io/part-of: vmsingle-ha
@@ -64,9 +66,9 @@ spec:
   resources:
     requests:
       cpu: 50m
-      memory: 192Mi
+      memory: 256Mi
     limits:
-      memory: 512Mi
+      memory: 768Mi
   configReloaderResources:
     requests:
       cpu: 5m

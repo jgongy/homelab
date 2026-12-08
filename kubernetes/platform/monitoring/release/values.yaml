@@ -24,9 +24,37 @@ kubelet:
   vmScrape:
     spec:
       scrapeTimeout: "15s"
+      metricRelabelConfigs:
+        - action: labeldrop
+          regex: (uid)
+        - action: labeldrop
+          regex: (id|name)
+        - action: drop
+          source_labels: [__name__]
+          regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count|prober_probe_duration_seconds_bucket|kubelet_runtime_operations_duration_seconds_bucket|storage_operation_duration_seconds_bucket|kubelet_pod_start_duration_seconds_bucket|kubelet_pleg_relist_duration_seconds_bucket|kubelet_http_requests_duration_seconds_bucket|container_tasks_state|container_memory_failures_total)
+      relabelConfigs:
+        - action: labelmap
+          regex: __meta_kubernetes_node_label_(topology_kubernetes_io_zone|role_homelab_pool)
+        - sourceLabels: [__metrics_path__]
+          targetLabel: metrics_path
+        - targetLabel: job
+          replacement: kubelet
 
 kubeApiServer:
   enabled: true
+  vmScrape:
+    spec:
+      endpoints:
+        - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+          port: https
+          scheme: https
+          tlsConfig:
+            caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            serverName: kubernetes
+          metricRelabelConfigs:
+            - action: drop
+              source_labels: [__name__]
+              regex: (etcd_request_duration_seconds_bucket|apiserver_.*_bucket|workqueue_.*_bucket|grpc_.*_bucket)
 
 coreDns:
   enabled: true
@@ -246,9 +274,9 @@ grafana:
   resources:
     requests:
       cpu: 25m
-      memory: 128Mi
+      memory: 192Mi
     limits:
-      memory: 384Mi
+      memory: 512Mi
   sidecar:
     resources:
       requests:

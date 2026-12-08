@@ -142,6 +142,10 @@ spec:
       cnpg.io/podRole: instance
   podMetricsEndpoints:
     - port: metrics
+      metricRelabelConfigs:
+        - action: drop
+          source_labels: [__name__]
+          regex: cnpg_pg_settings_setting
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMPodScrape
@@ -172,3 +176,7 @@ spec:
       k8s-app: cilium-envoy
   endpoints:
     - port: envoy-metrics
+      metricRelabelConfigs:
+        - action: drop
+          source_labels: [__name__]
+          regex: envoy_.*_bucket
