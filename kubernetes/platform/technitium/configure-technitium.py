@@ -355,45 +355,35 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
 
 def ensure_primary_zone(token: str, api_base: str, zone_name: str) -> None:
     """Create a Primary zone if missing."""
-    zones: dict[str, dict] = {}
-    page = 1
-    while True:
-        list_resp = require_ok(
-            api_request(
-                api_base,
-                "GET",
-                "/api/zones/list",
-                params={"token": token, "pageNumber": str(page), "zonesPerPage": "100"},
-            ),
-            "zones/list",
-        )
-        body = list_resp.get("response") or {}
-        for z in body.get("zones") or []:
-            name = str(z.get("name", "")).lower()
-            if name:
-                zones[name] = z
-        total_pages = int(body.get("totalPages") or 1)
-        if page >= total_pages:
-            break
-        page += 1
-    if zone_name.lower() in zones:
+    # Query the zone directly via zones/options/get instead of zones/list
+    # (Technitium v15.6.2 zones/list can omit existing parent Primary zones).
+    opts_resp = api_request(
+        api_base,
+        "GET",
+        "/api/zones/options/get",
+        params={"token": token, "zone": zone_name},
+    )
+    if opts_resp.get("status") == "ok":
         print(f"Primary zone {zone_name} already exists")
         return
 
-    require_ok(
-        api_request(
-            api_base,
-            "POST",
-            "/api/zones/create",
-            form={
-                "token": token,
-                "zone": zone_name,
-                "type": "Primary",
-                "useSoaSerialDateScheme": "true",
-            },
-        ),
-        f"zones/create ({zone_name})",
+    create_resp = api_request(
+        api_base,
+        "POST",
+        "/api/zones/create",
+        form={
+            "token": token,
+            "zone": zone_name,
+            "type": "Primary",
+            "useSoaSerialDateScheme": "true",
+        },
     )
+    if create_resp.get("status") != "ok":
+        msg = str(create_resp.get("errorMessage") or "")
+        if "already exists" in msg.lower():
+            print(f"Primary zone {zone_name} already exists")
+            return
+        require_ok(create_resp, f"zones/create ({zone_name})")
     print(f"Created Primary zone {zone_name}")
 
 
