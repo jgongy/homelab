@@ -21,6 +21,9 @@ kubeProxy:
 
 kubelet:
   enabled: true
+  vmScrape:
+    spec:
+      scrapeTimeout: "15s"
 
 kubeApiServer:
   enabled: true
@@ -330,5 +333,7 @@ grafana:
     analytics:
       check_for_updates: false
       reporting_enabled: false
+    plugins:
+      preinstall: ""
     users:
       allow_sign_up: false

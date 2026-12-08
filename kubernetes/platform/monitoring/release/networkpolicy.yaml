@@ -112,6 +112,13 @@ spec:
         - ports:
             - port: "8429"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "8435"
+              protocol: TCP
   egress:
     - toEntities:
         - kube-apiserver
@@ -125,6 +132,8 @@ spec:
       toPorts:
         - ports:
             - port: "8428"
+              protocol: TCP
+            - port: "8429"
               protocol: TCP
     - toEntities:
         - cluster
@@ -149,6 +158,8 @@ spec:
             - port: "8428"
               protocol: TCP
             - port: "8429"
+              protocol: TCP
+            - port: "8435"
               protocol: TCP
             - port: "8443"
               protocol: TCP
@@ -211,6 +222,15 @@ spec:
         - ports:
             - port: "8428"
               protocol: TCP
+            - port: "8429"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "8435"
+              protocol: TCP
   egress:
     - toEntities:
         - kube-apiserver
@@ -240,6 +260,13 @@ spec:
         - ports:
             - port: "8427"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "8435"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:
@@ -247,6 +274,8 @@ spec:
       toPorts:
         - ports:
             - port: "8428"
+              protocol: TCP
+            - port: "8429"
               protocol: TCP
     - toEntities:
         - kube-apiserver
@@ -271,6 +300,8 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+            - port: "8435"
               protocol: TCP
   egress:
     - toEndpoints:
@@ -324,6 +355,13 @@ spec:
               protocol: TCP
     - fromEndpoints:
         - matchLabels:
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "8435"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
             app.kubernetes.io/name: vmalertmanager
       toPorts:
         - ports:
@@ -364,6 +402,8 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+            - port: "8435"
               protocol: TCP
             - port: "8081"
               protocol: TCP
