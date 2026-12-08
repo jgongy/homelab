@@ -30,6 +30,7 @@ resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
   data_json = jsonencode({
     auth_key         = tailscale_tailnet_key.kamaji_oci_proxy.key
     tailnet_dns_name = data.sops_file.tailscale.data["tailnet_dns_name"]
+    tailscale_ipv4   = ""
   })
 }
 
