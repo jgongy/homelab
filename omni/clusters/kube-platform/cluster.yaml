@@ -136,6 +136,8 @@ patches:
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
+                - network: "fd0d:5283:9200:c101::1/128"
+                  source: "fd0d:5283:9200:c101::11"
 ---
 kind: Workers
 name: worker-01
@@ -171,6 +173,8 @@ patches:
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
+                - network: "fd0d:5283:9200:c101::1/128"
+                  source: "fd0d:5283:9200:c101::12"
 ---
 kind: Workers
 name: worker-02
@@ -206,6 +210,8 @@ patches:
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
+                - network: "fd0d:5283:9200:c101::1/128"
+                  source: "fd0d:5283:9200:c101::13"
 ---
 kind: Workers
 name: hosted-control-plane-00
@@ -264,6 +270,8 @@ patches:
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
+                - network: "fd0d:5283:9200:c101::1/128"
+                  source: "fd0d:5283:9200:c101::21"
 ---
 kind: Workers
 name: hosted-control-plane-01
@@ -322,6 +330,8 @@ patches:
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
+                - network: "fd0d:5283:9200:c101::1/128"
+                  source: "fd0d:5283:9200:c101::22"
 ---
 kind: Workers
 name: gateway-00
