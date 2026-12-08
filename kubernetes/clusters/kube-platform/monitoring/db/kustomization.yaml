@@ -13,6 +13,6 @@ patches:
       namespace: monitoring
     patch: |
       - op: add
-        path: /spec/nodeSelector
+        path: /spec/affinity/nodeSelector
         value:
           role.homelab/pool: platform
