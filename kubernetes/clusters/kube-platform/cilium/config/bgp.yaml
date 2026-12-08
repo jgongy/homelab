@@ -70,8 +70,8 @@ metadata:
 spec:
   timers:
     connectRetryTimeSeconds: 15
-    holdTimeSeconds: 90
-    keepAliveTimeSeconds: 30
+    holdTimeSeconds: 9
+    keepAliveTimeSeconds: 3
   gracefulRestart:
     enabled: true
     restartTimeSeconds: 120
@@ -89,8 +89,8 @@ metadata:
 spec:
   timers:
     connectRetryTimeSeconds: 15
-    holdTimeSeconds: 90
-    keepAliveTimeSeconds: 30
+    holdTimeSeconds: 9
+    keepAliveTimeSeconds: 3
   gracefulRestart:
     enabled: true
     restartTimeSeconds: 120
@@ -108,8 +108,8 @@ metadata:
 spec:
   timers:
     connectRetryTimeSeconds: 15
-    holdTimeSeconds: 90
-    keepAliveTimeSeconds: 30
+    holdTimeSeconds: 9
+    keepAliveTimeSeconds: 3
   gracefulRestart:
     enabled: true
     restartTimeSeconds: 120
@@ -127,8 +127,8 @@ metadata:
 spec:
   timers:
     connectRetryTimeSeconds: 15
-    holdTimeSeconds: 90
-    keepAliveTimeSeconds: 30
+    holdTimeSeconds: 9
+    keepAliveTimeSeconds: 3
   gracefulRestart:
     enabled: true
     restartTimeSeconds: 120

@@ -133,8 +133,8 @@ resource "opnsense_quagga_bgp_neighbor" "kube_platform_v4" {
   description     = each.value.description
   peer_ip         = each.value.ip
   remote_as       = local.kube_platform_bgp_asn
-  keep_alive      = 30
-  hold_down       = 90
+  keep_alive      = 3
+  hold_down       = 9
   update_source   = "opt6"
   prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v4_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v4_out.id
@@ -147,8 +147,8 @@ resource "opnsense_quagga_bgp_neighbor" "kube_platform_v6" {
   description     = each.value.description
   peer_ip         = each.value.ip
   remote_as       = local.kube_platform_bgp_asn
-  keep_alive      = 30
-  hold_down       = 90
+  keep_alive      = 3
+  hold_down       = 9
   prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v6_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
 }
@@ -180,8 +180,8 @@ resource "opnsense_quagga_bgp_neighbor" "kube_hcp_v4" {
   description     = each.value.description
   peer_ip         = each.value.ip
   remote_as       = local.kube_platform_bgp_asn
-  keep_alive      = 30
-  hold_down       = 90
+  keep_alive      = 3
+  hold_down       = 9
   update_source   = "opt6"
   prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_hcp_v4_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v4_out.id
@@ -194,8 +194,8 @@ resource "opnsense_quagga_bgp_neighbor" "kube_hcp_v6" {
   description     = each.value.description
   peer_ip         = each.value.ip
   remote_as       = local.kube_platform_bgp_asn
-  keep_alive      = 30
-  hold_down       = 90
+  keep_alive      = 3
+  hold_down       = 9
   prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_hcp_v6_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
 }

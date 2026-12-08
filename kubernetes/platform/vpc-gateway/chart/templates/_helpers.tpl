@@ -112,10 +112,10 @@ router bgp {{ $vpc.asn }}
  neighbor {{ $root.Values.transit.ipv6Gateway }} bfd
  neighbor WORKERS_V4 peer-group
  neighbor WORKERS_V4 remote-as {{ $workerAsn }}
- neighbor WORKERS_V4 timers 10 30
+ neighbor WORKERS_V4 timers 3 9
  neighbor WORKERS_V6 peer-group
  neighbor WORKERS_V6 remote-as {{ $workerAsn }}
- neighbor WORKERS_V6 timers 10 30
+ neighbor WORKERS_V6 timers 3 9
  bgp listen range 10.100.0.0/{{ $lanV4Prefix }} peer-group WORKERS_V4
  bgp listen range {{ $vpcV6Prefix }} peer-group WORKERS_V6
  address-family ipv4 unicast
