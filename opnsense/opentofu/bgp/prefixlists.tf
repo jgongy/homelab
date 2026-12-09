@@ -157,3 +157,13 @@ resource "opnsense_quagga_bgp_prefixlist" "haproxy_anycast_v6_in" {
   network     = "fd0d:5283:9200:80::80/128"
   description = "Permit HAProxy IPv6 Anycast VIP."
 }
+
+resource "opnsense_quagga_bgp_prefixlist" "nat64_v6_in" {
+  enabled     = true
+  name        = "HAPROXY_ANYCAST_V6_IN"
+  number      = 20
+  ip_version  = "IPv6"
+  action      = "permit"
+  network     = "64:ff9b::/96"
+  description = "Permit Jool NAT64 well-known IPv6 prefix from network-routing nodes."
+}

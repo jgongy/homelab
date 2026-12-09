@@ -16,7 +16,7 @@ resource "opnsense_firewall_filter" "haproxy_to_gateway" {
     log         = false
 
     source = {
-      net = var.interfaces.haproxy
+      net = var.aliases.haproxy
     }
 
     destination = {

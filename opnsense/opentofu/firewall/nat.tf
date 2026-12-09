@@ -42,3 +42,26 @@ resource "opnsense_firewall_nat" "wireguard_ipv6_outbound_nat" {
     ip = opnsense_firewall_alias.wireguard_nat66_source.name
   }
 }
+
+resource "opnsense_firewall_nat" "ula_ipv6_outbound_nat" {
+  enabled     = true
+  sequence    = 110
+  interface   = local.interfaces.wan
+  ip_protocol = "inet6"
+  protocol    = "any"
+  log         = false
+  description = "Internal ULA IPv6 Outbound NAT66"
+
+  source = {
+    net = opnsense_firewall_alias.ipv6_ula.name
+  }
+
+  destination = {
+    invert = true
+    net    = opnsense_firewall_alias.internal_ipv6_local.name
+  }
+
+  target = {
+    ip = opnsense_firewall_alias.internal_nat66_source.name
+  }
+}

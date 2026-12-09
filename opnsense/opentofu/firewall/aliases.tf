@@ -204,6 +204,14 @@ resource "opnsense_firewall_alias" "wireguard_nat66_source" {
   description = "Dynamic global IPv6 source address for WireGuard Outbound NAT66"
 }
 
+resource "opnsense_firewall_alias" "internal_nat66_source" {
+  name        = "Internal_NAT66_Source"
+  type        = "dynipv6host"
+  interface   = local.interfaces.primary
+  content     = ["::66:1"]
+  description = "Dynamic global IPv6 source address for internal ULA Outbound NAT66"
+}
+
 moved {
   from = opnsense_firewall_alias.wireguard_ipv6_local
   to   = opnsense_firewall_alias.internal_ipv6_local

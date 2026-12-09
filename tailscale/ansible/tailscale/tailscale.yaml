@@ -40,6 +40,7 @@
         content: |
           net.ipv4.ip_forward = 1
           net.ipv6.conf.all.forwarding = 1
+          net.ipv6.conf.all.accept_ra = 2
       when: >-
         (tailscale_advertise_routes | default([]) | length > 0)
         or (tailscale_advertise_exit_node | default(false) | bool)

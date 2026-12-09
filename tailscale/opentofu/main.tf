@@ -6,10 +6,11 @@ module "debian" {
   }
 
   network = {
-    gateway     = "10.0.34.1"
-    vlan        = 3478
-    bridge      = "vmbr0"
-    dns_servers = ["fd0d:5283:9200:53::53", "10.16.0.53"]
+    gateway      = "10.0.34.1"
+    ipv6_gateway = "fd0d:5283:9200:3478::1"
+    vlan         = 3478
+    bridge       = "vmbr0"
+    dns_servers  = ["fd0d:5283:9200:53::53", "10.16.0.53"]
   }
 
   nodes = {
@@ -29,6 +30,8 @@ module "debian" {
 
       ip_address          = "10.0.34.150"
       ip_mask             = 24
+      ipv6_address        = "fd0d:5283:9200:3478::150"
+      ipv6_mask           = 64
       install_guest_agent = true
 
       display = {
@@ -58,6 +61,8 @@ module "debian" {
 
       ip_address          = "10.0.34.151"
       ip_mask             = 24
+      ipv6_address        = "fd0d:5283:9200:3478::151"
+      ipv6_mask           = 64
       install_guest_agent = true
 
       display = {
