@@ -398,10 +398,15 @@ resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool" {
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_haproxy" {
+moved {
+  from = opnsense_firewall_filter.primary_to_haproxy
+  to   = opnsense_firewall_filter.primary_to_network_routing
+}
+
+resource "opnsense_firewall_filter" "primary_to_network_routing" {
   enabled     = true
   sequence    = 291
-  description = "Primary Network to HAProxy Network."
+  description = "Primary Network to Network Routing Network."
 
   interface = {
     interface = [var.interfaces.primary]

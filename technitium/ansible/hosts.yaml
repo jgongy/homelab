@@ -2,7 +2,7 @@
 technitium:
   hosts:
     node0:
-      ansible_host: 10.0.53.5
+      ansible_host: technitium-00.dns.internal.jackie.gg
       octodns_token_key: TECHNITIUM_00_API_TOKEN
       technitium_anycast_enabled: true
       technitium_unicast_ipv4: "10.0.53.5"
@@ -13,7 +13,7 @@ technitium:
         - "10.16.0.53"
         - "fd0d:5283:9200:5300::6"
     node1:
-      ansible_host: 10.0.53.6
+      ansible_host: technitium-01.dns.internal.jackie.gg
       octodns_token_key: TECHNITIUM_01_API_TOKEN
       technitium_anycast_enabled: true
       technitium_unicast_ipv4: "10.0.53.6"

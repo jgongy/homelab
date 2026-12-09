@@ -5,6 +5,11 @@ service integrated-vtysh-config
 !
 ip prefix-list ANYCAST_V4_OUT seq 10 permit {{ haproxy_anycast_ipv4 }}/32
 ipv6 prefix-list ANYCAST_V6_OUT seq 10 permit {{ haproxy_anycast_ipv6 }}/128
+{% if jool_nat64_enabled | default(false) | bool %}
+ipv6 prefix-list NAT64_V6_OUT seq 10 permit {{ jool_nat64_pool6 | default('64:ff9b::/96') }}
+!
+ipv6 route {{ jool_nat64_pool6 | default('64:ff9b::/96') }} Null0
+{% endif %}
 !
 route-map RM_DENY_ALL deny 10
 exit
@@ -16,6 +21,14 @@ exit
 route-map RM_ANYCAST_V6_OUT permit 10
  match ipv6 address prefix-list ANYCAST_V6_OUT
 exit
+{% if jool_nat64_enabled | default(false) | bool %}
+route-map RM_ANYCAST_V6_OUT permit 20
+ match ipv6 address prefix-list NAT64_V6_OUT
+{% if jool_bgp_as_prepend | default(false) | bool %}
+ set as-path prepend {{ haproxy_anycast_local_asn }} {{ haproxy_anycast_local_asn }}
+{% endif %}
+exit
+{% endif %}
 !
 bfd
  profile haproxy-anycast
@@ -29,12 +42,12 @@ router bgp {{ haproxy_anycast_local_asn }}
  bgp router-id {{ haproxy_anycast_router_id }}
  bgp log-neighbor-changes
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} remote-as {{ haproxy_anycast_peer_asn }}
- neighbor {{ haproxy_anycast_bgp_peer_v4 }} description OPNsense Anycast HAProxy IPv4
+ neighbor {{ haproxy_anycast_bgp_peer_v4 }} description OPNsense Network Routing IPv4
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} timers 10 30
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} bfd
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} bfd profile haproxy-anycast
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} remote-as {{ haproxy_anycast_peer_asn }}
- neighbor {{ haproxy_anycast_bgp_peer_v6 }} description OPNsense Anycast HAProxy IPv6
+ neighbor {{ haproxy_anycast_bgp_peer_v6 }} description OPNsense Network Routing IPv6
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} timers 10 30
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} bfd
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} bfd profile haproxy-anycast

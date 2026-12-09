@@ -1,7 +1,12 @@
-resource "opnsense_firewall_filter" "haproxy_to_gateway" {
+moved {
+  from = opnsense_firewall_filter.haproxy_to_gateway
+  to   = opnsense_firewall_filter.network_routing_to_gateway
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_gateway" {
   enabled     = true
   sequence    = 850
-  description = "HAProxy Network to HAProxy Gateway."
+  description = "Network Routing Nodes to Gateway (BGP/BFD and Gateway)."
 
   interface = {
     interface = [var.interfaces.haproxy]
@@ -249,10 +254,15 @@ resource "opnsense_firewall_filter" "haproxy_to_certmate" {
   }
 }
 
-resource "opnsense_firewall_filter" "haproxy_to_internet_ipv4" {
+moved {
+  from = opnsense_firewall_filter.haproxy_to_internet_ipv4
+  to   = opnsense_firewall_filter.network_routing_to_internet_ipv4
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_internet_ipv4" {
   enabled     = true
   sequence    = 880
-  description = "HAProxy Network to Internet (IPv4)."
+  description = "Network Routing (HAProxy and Jool NAT64) to Internet (IPv4)."
 
   interface = {
     interface = [var.interfaces.haproxy]
@@ -277,10 +287,15 @@ resource "opnsense_firewall_filter" "haproxy_to_internet_ipv4" {
   }
 }
 
-resource "opnsense_firewall_filter" "haproxy_to_internet_ipv6" {
+moved {
+  from = opnsense_firewall_filter.haproxy_to_internet_ipv6
+  to   = opnsense_firewall_filter.network_routing_to_internet_ipv6
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_internet_ipv6" {
   enabled     = true
   sequence    = 881
-  description = "HAProxy Network to Internet (IPv6)."
+  description = "Network Routing (HAProxy and Jool NAT64) to Internet (IPv6)."
 
   interface = {
     interface = [var.interfaces.haproxy]

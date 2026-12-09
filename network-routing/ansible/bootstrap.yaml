@@ -1,5 +1,5 @@
 ---
-- name: Bootstrap HAProxy Debian VM
+- name: Bootstrap Network Routing Debian VM
   hosts: all
   tags:
     - debian_bootstrap
@@ -12,3 +12,6 @@
 
 - name: Install HAProxy
   ansible.builtin.import_playbook: haproxy/bootstrap.yaml
+
+- name: Configure Jool Stateful NAT64
+  ansible.builtin.import_playbook: jool/bootstrap.yaml

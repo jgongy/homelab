@@ -1,11 +1,21 @@
 moved {
-  from = module.anycast.proxmox_download_file.this["haproxy-01"]
-  to   = module.debian.proxmox_download_file.this["haproxy-01"]
+  from = module.debian.proxmox_download_file.this["haproxy-00"]
+  to   = module.debian.proxmox_download_file.this["network-routing-00"]
 }
 
 moved {
-  from = module.anycast.proxmox_virtual_environment_vm.this["haproxy-01"]
-  to   = module.debian.proxmox_virtual_environment_vm.this["haproxy-01"]
+  from = module.debian.proxmox_download_file.this["haproxy-01"]
+  to   = module.debian.proxmox_download_file.this["network-routing-01"]
+}
+
+moved {
+  from = module.debian.proxmox_virtual_environment_vm.this["haproxy-00"]
+  to   = module.debian.proxmox_virtual_environment_vm.this["network-routing-00"]
+}
+
+moved {
+  from = module.debian.proxmox_virtual_environment_vm.this["haproxy-01"]
+  to   = module.debian.proxmox_virtual_environment_vm.this["network-routing-01"]
 }
 
 module "debian" {
@@ -20,13 +30,13 @@ module "debian" {
     ipv6_gateway = "fd0d:5283:9200:8000::1"
     vlan         = 80
     bridge       = "vmbr0"
-    dns_servers  = ["fd0d:5283:9200:53::53", "10.16.0.53"]
+    dns_servers  = ["fd0d:5283:9200:53::53"]
   }
 
   nodes = {
-    "haproxy-00" = {
+    "network-routing-00" = {
       host_node           = "beelink-eq14-1"
-      description         = "HAProxy Instance (VLAN 80 Anycast)"
+      description         = "Network Routing (HAProxy Anycast + Jool NAT64)"
       datastore           = "local-zfs"
       vm_id               = 80002
       install_guest_agent = true
@@ -35,8 +45,8 @@ module "debian" {
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 768
-        floating  = 768
+        dedicated = 1024
+        floating  = 1024
       }
 
       ip_address   = "10.0.80.2"
@@ -55,9 +65,9 @@ module "debian" {
       }
     }
 
-    "haproxy-01" = {
+    "network-routing-01" = {
       host_node           = "beelink-eq14-2"
-      description         = "HAProxy Instance (VLAN 80 Anycast)"
+      description         = "Network Routing (HAProxy Anycast + Jool NAT64)"
       datastore           = "local-zfs"
       vm_id               = 80003
       install_guest_agent = true
@@ -66,8 +76,8 @@ module "debian" {
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 768
-        floating  = 768
+        dedicated = 1024
+        floating  = 1024
       }
 
       ip_address   = "10.0.80.3"

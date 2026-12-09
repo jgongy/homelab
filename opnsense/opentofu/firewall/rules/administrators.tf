@@ -439,10 +439,15 @@ moved {
   to   = opnsense_firewall_filter.administrators_to_haproxy
 }
 
-resource "opnsense_firewall_filter" "administrators_to_haproxy" {
+moved {
+  from = opnsense_firewall_filter.administrators_to_haproxy
+  to   = opnsense_firewall_filter.administrators_to_network_routing
+}
+
+resource "opnsense_firewall_filter" "administrators_to_network_routing" {
   enabled     = true
   sequence    = 254
-  description = "Administrators to HAProxy Network."
+  description = "Administrators to Network Routing Network."
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]

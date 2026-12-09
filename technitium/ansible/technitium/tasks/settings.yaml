@@ -14,7 +14,23 @@
     current_blocklist_urls: "{{ settings_resp.json.response.blockListUrls | default([], true) }}"
     current_forwarders: "{{ settings_resp.json.response.forwarders | default([], true) }}"
     current_forwarder_protocol: "{{ settings_resp.json.response.forwarderProtocol | default('Udp', true) }}"
+    current_prefer_ipv6: "{{ settings_resp.json.response.preferIPv6 | default(false) | bool }}"
     current_notify_allowed_networks: "{{ settings_resp.json.response.notifyAllowedNetworks | default([], true) }}"
+  no_log: true
+
+- name: Configure IPv6 preference for upstream recursion
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/settings/set"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      preferIPv6: "{{ 'true' if (technitium_prefer_ipv6 | default(false) | bool) else 'false' }}"
+    status_code: 200
+  register: set_prefer_ipv6_resp
+  changed_when: true
+  failed_when: (set_prefer_ipv6_resp.json.status | default('')) != 'ok'
+  when: (current_prefer_ipv6 | bool) != (technitium_prefer_ipv6 | default(false) | bool)
   no_log: true
 
 - name: Configure optional upstream DNS forwarders

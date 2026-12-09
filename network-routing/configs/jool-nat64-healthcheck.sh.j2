@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -u
+
+INTERVAL="{{ jool_healthcheck_interval }}"
+FAIL_THRESHOLD="{{ jool_healthcheck_fail_threshold }}"
+PASS_THRESHOLD="{{ jool_healthcheck_pass_threshold }}"
+LOCAL_ASN="{{ jool_bgp_local_asn }}"
+POOL6="{{ jool_nat64_pool6 }}"
+POOL4="{{ jool_pool4_ipv4 }}"
+BGP_PEER_V4="{{ jool_bgp_peer_v4 }}"
+
+pass_count=0
+fail_count=0
+
+check_jool() {
+  [[ -d /sys/module/jool ]] || return 1
+  jool -i default instance status 2>/dev/null | grep -q "Running" || return 1
+  jool -i default pool4 display --csv --no-headers 2>/dev/null | grep -q "${POOL4}" || return 1
+  ip -4 rule show 2>/dev/null | grep -qE "from ${POOL4}(/32)? lookup 64" || return 1
+  ip -4 route show table 64 2>/dev/null | grep -q "default via ${BGP_PEER_V4}" || return 1
+  return 0
+}
+
+while true; do
+  if check_jool; then
+    fail_count=0
+    if (( pass_count < PASS_THRESHOLD )); then
+      pass_count=$(( pass_count + 1 ))
+    fi
+  else
+    pass_count=0
+    if (( fail_count < FAIL_THRESHOLD )); then
+      fail_count=$(( fail_count + 1 ))
+    fi
+  fi
+
+  running_cfg="$(vtysh -c 'show running-config' 2>/dev/null || true)"
+  has_pool6=0
+  [[ "${running_cfg}" == *"network ${POOL6}"* ]] && has_pool6=1
+
+  if (( pass_count >= PASS_THRESHOLD )) && (( has_pool6 == 0 )); then
+    vtysh \
+      -c 'configure terminal' \
+      -c "router bgp ${LOCAL_ASN}" \
+      -c 'address-family ipv6 unicast' \
+      -c "network ${POOL6}" \
+      -c 'exit-address-family' >/dev/null 2>&1 || true
+  elif (( fail_count >= FAIL_THRESHOLD )) && (( has_pool6 == 1 )); then
+    vtysh \
+      -c 'configure terminal' \
+      -c "router bgp ${LOCAL_ASN}" \
+      -c 'address-family ipv6 unicast' \
+      -c "no network ${POOL6}" \
+      -c 'exit-address-family' >/dev/null 2>&1 || true
+  fi
+
+  sleep "${INTERVAL}"
+done

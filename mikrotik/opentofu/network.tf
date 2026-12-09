@@ -17,8 +17,14 @@ resource "routeros_ip_route" "default" {
   distance    = 1
 }
 
+resource "routeros_ipv6_route" "default" {
+  dst_address = "::/0"
+  gateway     = "fd0d:5283:9200:1000::1"
+  distance    = 1
+}
+
 # routeros_ip_dns does not support tofu import; applying once after granting write adopts the identical live settings in place.
 resource "routeros_ip_dns" "dns" {
-  servers               = ["10.16.0.53"]
+  servers               = ["fd0d:5283:9200:53::53"]
   allow_remote_requests = false
 }

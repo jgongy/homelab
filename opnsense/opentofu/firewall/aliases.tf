@@ -212,6 +212,43 @@ resource "opnsense_firewall_alias" "internal_nat66_source" {
   description = "Dynamic global IPv6 source address for internal ULA Outbound NAT66"
 }
 
+locals {
+  nat64_reserved_ipv4_cidrs = [
+    "0.0.0.0/8",
+    "100.64.0.0/10",
+    "127.0.0.0/8",
+    "169.254.0.0/16",
+    "224.0.0.0/4",
+    "240.0.0.0/4",
+  ]
+
+  nat64_non_global_ipv4_cidrs = concat(
+    tolist(opnsense_firewall_alias.rfc_1918.content),
+    local.nat64_reserved_ipv4_cidrs,
+  )
+
+  nat64_non_global_ipv6_cidrs = [
+    for cidr in local.nat64_non_global_ipv4_cidrs : (
+      tonumber(split(".", split("/", cidr)[0])[0]) * 256 + tonumber(split(".", split("/", cidr)[0])[1]) == 0 &&
+      tonumber(split(".", split("/", cidr)[0])[2]) * 256 + tonumber(split(".", split("/", cidr)[0])[3]) == 0
+      ? "64:ff9b::/${tonumber(split("/", cidr)[1]) + 96}"
+      : format(
+        "64:ff9b::%x:%x/%d",
+        tonumber(split(".", split("/", cidr)[0])[0]) * 256 + tonumber(split(".", split("/", cidr)[0])[1]),
+        tonumber(split(".", split("/", cidr)[0])[2]) * 256 + tonumber(split(".", split("/", cidr)[0])[3]),
+        tonumber(split("/", cidr)[1]) + 96,
+      )
+    )
+  ]
+}
+
+resource "opnsense_firewall_alias" "nat64_non_global" {
+  name        = "NAT64_Non_Global"
+  type        = "network"
+  content     = local.nat64_non_global_ipv6_cidrs
+  description = "RFC 6052 64:ff9b::/96 embeddings of RFC 1918 and non-global IPv4 ranges"
+}
+
 moved {
   from = opnsense_firewall_alias.wireguard_ipv6_local
   to   = opnsense_firewall_alias.internal_ipv6_local
@@ -223,7 +260,10 @@ resource "opnsense_firewall_alias" "internal_ipv6_local" {
   name = "Internal_IPv6_Local"
   type = "networkgroup"
   content = concat(
-    [opnsense_firewall_alias.ipv6_ula.name],
+    [
+      opnsense_firewall_alias.ipv6_ula.name,
+      opnsense_firewall_alias.nat64_non_global.name,
+    ],
     [for iface in local.all_internal_interfaces : "__${iface}_network"],
   )
   description = "Private IPv6 ULA and internal interface networks excluded from IPv6 internet rules"

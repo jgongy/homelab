@@ -1,0 +1,260 @@
+---
+- name: Configure Jool Stateful NAT64, policy routing, and NAT64 BGP healthcheck
+  hosts: jool
+  gather_facts: true
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Configure IPv4/IPv6 forwarding and router advertisement sysctls for Jool NAT64
+      become: true
+      ansible.posix.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/98-jool-nat64.conf
+        state: present
+        reload: true
+      loop:
+        - { name: "net.ipv4.ip_forward", value: "1" }
+        - { name: "net.ipv6.conf.all.forwarding", value: "1" }
+        - { name: "net.ipv6.conf.all.accept_ra", value: "2" }
+        - { name: "net.ipv6.conf.default.accept_ra", value: "2" }
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Ensure dummy0 systemd-networkd drop-in directory exists
+      become: true
+      ansible.builtin.file:
+        path: /etc/systemd/network/10-dummy0.network.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Configure Jool pool4 IPv4 address drop-in on dummy0
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/network/10-dummy0.network.d/20-jool-pool4.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Network]
+          Address={{ jool_pool4_ipv4 }}/32
+      when: jool_nat64_enabled | default(false) | bool
+      notify: Reload systemd-networkd
+
+    - name: Ensure eth0 systemd-networkd drop-in directory exists
+      become: true
+      ansible.builtin.file:
+        path: /etc/systemd/network/10-netplan-eth0.network.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Configure policy routing drop-in for Jool pool4 egress via OPNsense
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/network/10-netplan-eth0.network.d/20-jool-policy-route.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [RoutingPolicyRule]
+          Family=ipv4
+          From={{ jool_pool4_ipv4 }}/32
+          Table=64
+          Priority=100
+
+          [Route]
+          Destination=0.0.0.0/0
+          Gateway={{ jool_bgp_peer_v4 }}
+          GatewayOnLink=yes
+          Table=64
+      when: jool_nat64_enabled | default(false) | bool
+      notify: Reload systemd-networkd
+
+    - name: Flush systemd-networkd reload handler before verifying addresses and policy route
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for Jool pool4 IPv4 address on dummy0
+      ansible.builtin.command:
+        argv:
+          - ip
+          - addr
+          - show
+          - dev
+          - dummy0
+      register: jool_dummy0_addrs
+      until: (jool_pool4_ipv4 ~ '/32') in jool_dummy0_addrs.stdout
+      retries: 10
+      delay: 1
+      changed_when: false
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Wait for Jool policy routing rule to become active
+      ansible.builtin.command:
+        argv:
+          - ip
+          - -4
+          - rule
+          - show
+      register: jool_ip_rules
+      until: jool_ip_rules.stdout is search('from ' ~ (jool_pool4_ipv4 | regex_escape) ~ '(/32)? lookup 64')
+      retries: 10
+      delay: 1
+      changed_when: false
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Wait for Jool dedicated routing table 64 default route to become active
+      ansible.builtin.command:
+        argv:
+          - ip
+          - -4
+          - route
+          - show
+          - table
+          - "64"
+      register: jool_table64_routes
+      until: ('default via ' ~ jool_bgp_peer_v4) in jool_table64_routes.stdout
+      retries: 10
+      delay: 1
+      changed_when: false
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Install kernel headers, jool-dkms, and jool-tools
+      become: true
+      ansible.builtin.apt:
+        name:
+          - "linux-headers-{{ ansible_facts['kernel'] }}"
+          - linux-headers-cloud-amd64
+          - jool-dkms
+          - jool-tools
+        state: present
+        update_cache: true
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Check whether Debian stock jool.service unit exists
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /lib/systemd/system/jool.service
+        - /usr/lib/systemd/system/jool.service
+      register: stock_jool_unit_stats
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Disable stock jool.service to avoid conflict with jool-nat64.service
+      become: true
+      ansible.builtin.systemd_service:
+        name: jool.service
+        enabled: false
+        state: stopped
+      when:
+        - jool_nat64_enabled | default(false) | bool
+        - stock_jool_unit_stats.results | selectattr('stat.exists', 'equalto', true) | list | length > 0
+
+    - name: Ensure /etc/jool configuration directory exists
+      become: true
+      ansible.builtin.file:
+        path: /etc/jool
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Render Jool Stateful NAT64 configuration
+      become: true
+      ansible.builtin.template:
+        src: "{{ jool_configs_dir }}/jool.conf.j2"
+        dest: /etc/jool/jool.conf
+        owner: root
+        group: root
+        mode: "0644"
+      when: jool_nat64_enabled | default(false) | bool
+      notify: Restart Jool NAT64
+
+    - name: Install Jool Stateful NAT64 systemd service unit
+      become: true
+      ansible.builtin.copy:
+        src: "{{ jool_configs_dir }}/jool-nat64.service"
+        dest: /etc/systemd/system/jool-nat64.service
+        owner: root
+        group: root
+        mode: "0644"
+      when: jool_nat64_enabled | default(false) | bool
+      notify:
+        - Reload systemd daemon
+        - Restart Jool NAT64
+
+    - name: Install Jool NAT64 healthcheck script
+      become: true
+      ansible.builtin.template:
+        src: "{{ jool_configs_dir }}/jool-nat64-healthcheck.sh.j2"
+        dest: /usr/local/sbin/jool-nat64-healthcheck.sh
+        owner: root
+        group: root
+        mode: "0755"
+      when: jool_nat64_enabled | default(false) | bool
+      notify: Restart Jool NAT64 healthcheck
+
+    - name: Install Jool NAT64 healthcheck systemd service unit
+      become: true
+      ansible.builtin.copy:
+        src: "{{ jool_configs_dir }}/jool-nat64-healthcheck.service"
+        dest: /etc/systemd/system/jool-nat64-healthcheck.service
+        owner: root
+        group: root
+        mode: "0644"
+      when: jool_nat64_enabled | default(false) | bool
+      notify:
+        - Reload systemd daemon
+        - Restart Jool NAT64 healthcheck
+
+    - name: Flush daemon reloads and restarts before verifying Jool service state
+      ansible.builtin.meta: flush_handlers
+
+    - name: Ensure Jool NAT64 service is enabled and started
+      become: true
+      ansible.builtin.systemd_service:
+        name: jool-nat64.service
+        enabled: true
+        state: started
+      when: jool_nat64_enabled | default(false) | bool
+
+    - name: Ensure Jool NAT64 healthcheck service is enabled and started
+      become: true
+      ansible.builtin.systemd_service:
+        name: jool-nat64-healthcheck.service
+        enabled: true
+        state: started
+      when: jool_nat64_enabled | default(false) | bool
+
+  handlers:
+    - name: Reload systemd-networkd
+      become: true
+      ansible.builtin.command:
+        argv:
+          - networkctl
+          - reload
+      changed_when: true
+
+    - name: Reload systemd daemon
+      become: true
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Restart Jool NAT64
+      become: true
+      ansible.builtin.systemd_service:
+        name: jool-nat64.service
+        state: restarted
+
+    - name: Restart Jool NAT64 healthcheck
+      become: true
+      ansible.builtin.systemd_service:
+        name: jool-nat64-healthcheck.service
+        state: restarted

@@ -23,9 +23,9 @@ includes:
   cert-sync:
     taskfile: ./cert-sync/ansible/Taskfile.yml
     dir: ./cert-sync/ansible
-  haproxy:
-    taskfile: ./haproxy/ansible/Taskfile.yml
-    dir: ./haproxy/ansible
+  network-routing:
+    taskfile: ./network-routing/ansible/Taskfile.yml
+    dir: ./network-routing/ansible
   tailscale:
     taskfile: ./tailscale/ansible/Taskfile.yml
     dir: ./tailscale/ansible
@@ -51,7 +51,7 @@ tasks:
       - tofu fmt -check -recursive openbao/configuration
       - tofu fmt -check -recursive certmate/opentofu
       - tofu fmt -check -recursive cert-sync/opentofu
-      - tofu fmt -check -recursive haproxy/opentofu
+      - tofu fmt -check -recursive network-routing/opentofu
       - tofu fmt -check -recursive technitium/opentofu
       - tofu fmt -check -recursive tailscale/opentofu
       - tofu fmt -check -recursive tailscale/configuration
@@ -85,7 +85,7 @@ tasks:
       - task: openbao:lint
       - task: certmate:lint
       - task: cert-sync:lint
-      - task: haproxy:lint
+      - task: network-routing:lint
       - task: tailscale:lint
       - task: opnsense:lint
       - task: proxmox:lint
@@ -99,7 +99,7 @@ tasks:
   test:
     desc: Run all Podman Molecule integration test suites sequentially
     cmds:
-      - task: haproxy:test
+      - task: network-routing:test
       - task: technitium:test
       - task: openbao:test
       - task: cert-sync:test

@@ -9,26 +9,47 @@ LOCAL_ASN="{{ technitium_anycast_local_asn }}"
 ANYCAST_V4="{{ technitium_anycast_ipv4 }}"
 ANYCAST_V6="{{ technitium_anycast_ipv6 }}"
 
-pass_count=0
-fail_count=0
+pass_v4=0
+fail_v4=0
+pass_v6=0
+fail_v6=0
 
-check_dns() {
+check_dns_v4() {
   local target="$1"
   local out
   out="$(dig "@${target}" +time=1 +tries=1 +short "${QUERY}" A 2>/dev/null | head -n1 | tr -d '[:space:]')"
   [[ "${out}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
 }
 
+check_dns_v6() {
+  local target="$1"
+  local out
+  out="$(dig "@${target}" +time=1 +tries=1 +short "${QUERY}" AAAA 2>/dev/null | head -n1 | tr -d '[:space:]')"
+  [[ -n "${out}" && "${out}" == *:* && "${out}" =~ ^[0-9a-fA-F:]+$ ]]
+}
+
 while true; do
-  if check_dns "127.0.0.1" && check_dns "::1"; then
-    fail_count=0
-    if (( pass_count < PASS_THRESHOLD )); then
-      pass_count=$(( pass_count + 1 ))
+  if check_dns_v4 "127.0.0.1"; then
+    fail_v4=0
+    if (( pass_v4 < PASS_THRESHOLD )); then
+      pass_v4=$(( pass_v4 + 1 ))
     fi
   else
-    pass_count=0
-    if (( fail_count < FAIL_THRESHOLD )); then
-      fail_count=$(( fail_count + 1 ))
+    pass_v4=0
+    if (( fail_v4 < FAIL_THRESHOLD )); then
+      fail_v4=$(( fail_v4 + 1 ))
+    fi
+  fi
+
+  if check_dns_v6 "::1"; then
+    fail_v6=0
+    if (( pass_v6 < PASS_THRESHOLD )); then
+      pass_v6=$(( pass_v6 + 1 ))
+    fi
+  else
+    pass_v6=0
+    if (( fail_v6 < FAIL_THRESHOLD )); then
+      fail_v6=$(( fail_v6 + 1 ))
     fi
   fi
 
@@ -38,23 +59,33 @@ while true; do
   [[ "${running_cfg}" == *"network ${ANYCAST_V4}/32"* ]] && has_v4=1
   [[ "${running_cfg}" == *"network ${ANYCAST_V6}/128"* ]] && has_v6=1
 
-  if (( pass_count >= PASS_THRESHOLD )) && (( has_v4 == 0 || has_v6 == 0 )); then
+  if (( pass_v4 >= PASS_THRESHOLD )) && (( has_v4 == 0 )); then
     vtysh \
       -c 'configure terminal' \
       -c "router bgp ${LOCAL_ASN}" \
       -c 'address-family ipv4 unicast' \
       -c "network ${ANYCAST_V4}/32" \
-      -c 'exit-address-family' \
-      -c 'address-family ipv6 unicast' \
-      -c "network ${ANYCAST_V6}/128" \
       -c 'exit-address-family' >/dev/null 2>&1 || true
-  elif (( fail_count >= FAIL_THRESHOLD )) && (( has_v4 == 1 || has_v6 == 1 )); then
+  elif (( fail_v4 >= FAIL_THRESHOLD )) && (( has_v4 == 1 )); then
     vtysh \
       -c 'configure terminal' \
       -c "router bgp ${LOCAL_ASN}" \
       -c 'address-family ipv4 unicast' \
       -c "no network ${ANYCAST_V4}/32" \
-      -c 'exit-address-family' \
+      -c 'exit-address-family' >/dev/null 2>&1 || true
+  fi
+
+  if (( pass_v6 >= PASS_THRESHOLD )) && (( has_v6 == 0 )); then
+    vtysh \
+      -c 'configure terminal' \
+      -c "router bgp ${LOCAL_ASN}" \
+      -c 'address-family ipv6 unicast' \
+      -c "network ${ANYCAST_V6}/128" \
+      -c 'exit-address-family' >/dev/null 2>&1 || true
+  elif (( fail_v6 >= FAIL_THRESHOLD )) && (( has_v6 == 1 )); then
+    vtysh \
+      -c 'configure terminal' \
+      -c "router bgp ${LOCAL_ASN}" \
       -c 'address-family ipv6 unicast' \
       -c "no network ${ANYCAST_V6}/128" \
       -c 'exit-address-family' >/dev/null 2>&1 || true

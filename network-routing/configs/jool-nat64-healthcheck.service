@@ -1,0 +1,13 @@
+[Unit]
+Description=Jool NAT64 Healthcheck and FRR BGP Prefix Advertisement Daemon
+After=frr.service jool-nat64.service
+Wants=frr.service jool-nat64.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/jool-nat64-healthcheck.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

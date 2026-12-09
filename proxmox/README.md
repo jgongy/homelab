@@ -26,7 +26,7 @@ Declarative management for the 6-node Proxmox VE `9.1.7` cluster (`beelink-eq14-
 Proxmox OpenTofu automation uses two separate accounts so VM provisioning never carries cluster/RBAC mutation rights and never hits a circular dependency on OpenBao:
 
 1. **`opentofu@pve!provider`** (stored in `opentofu/proxmox.sops.yaml`):
-   - Used by all VM OpenTofu stacks (`openbao/opentofu/`, `cert-sync/opentofu/`, `certmate/opentofu/`, `haproxy/opentofu/`, `tailscale/opentofu/`, `technitium/opentofu/`).
+   - Used by all VM OpenTofu stacks (`openbao/opentofu/`, `cert-sync/opentofu/`, `certmate/opentofu/`, `network-routing/opentofu/`, `tailscale/opentofu/`, `technitium/opentofu/`).
    - Because `openbao/opentofu/` creates the OpenBao cluster itself, VM stacks intentionally read `proxmox.sops.yaml` instead of OpenBao to avoid bootstrap circularity.
    - Its `OpenTofu` role omits `Sys.Modify` and `User.Modify`.
 2. **`iac-cluster@pve!provider`** (stored in OpenBao KV v2 at `infra/proxmox/iac-cluster`):

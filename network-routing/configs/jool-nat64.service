@@ -1,0 +1,15 @@
+[Unit]
+Description=Jool Stateful NAT64 Kernel Instance
+After=systemd-networkd.service network-online.target
+Wants=network-online.target
+Before=frr.service jool-nat64-healthcheck.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/sbin/modprobe jool
+ExecStart=/usr/bin/jool file handle /etc/jool/jool.conf --force
+ExecStop=/usr/bin/jool instance remove default
+
+[Install]
+WantedBy=multi-user.target

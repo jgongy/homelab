@@ -26,6 +26,7 @@ technitium_blocklist_urls:
 
 technitium_forwarders: []
 technitium_forwarder_protocol: "Udp"
+technitium_prefer_ipv6: true
 
 technitium_query_logs_app_name: "Query Logs (MySQL)"
 technitium_query_logs_config:
@@ -67,11 +68,46 @@ technitium_split_horizon_config:
   networkGroupMap: "{{ technitium_split_horizon_network_group_map }}"
   groups: "{{ technitium_split_horizon_groups }}"
 
+technitium_dns64_app_name: "DNS64"
+technitium_dns64_config:
+  appPreference: 30
+  enableDns64: true
+  networkGroupMap:
+    "fd0d:5283:9200:1000::/64": "ipv6_only"
+    "fd0d:5283:9200:3000::/64": "ipv6_only"
+    "fd0d:5283:9200:3478::/64": "ipv6_only"
+    "fd0d:5283:9200:4000::/64": "ipv6_only"
+    "fd0d:5283:9200:4100::/56": "ipv6_only"
+    "fd0d:5283:9200:5300::/64": "ipv6_only"
+    "fd0d:5283:9200:8000::/64": "ipv6_only"
+    "fd0d:5283:9200:a000::/64": "ipv6_only"
+    "fd0d:5283:9200:c100::/64": "ipv6_only"
+    "fd0d:5283:9200:c101::/64": "ipv6_only"
+    "fd0d:5283:9200:ca00::/56": "ipv6_only"
+  groups:
+    - name: "ipv6_only"
+      enableDns64: true
+      dns64PrefixMap:
+        "0.0.0.0/0": "64:ff9b::/96"
+        "0.0.0.0/8": null
+        "10.0.0.0/8": null
+        "100.64.0.0/10": null
+        "127.0.0.0/8": null
+        "169.254.0.0/16": null
+        "172.16.0.0/12": null
+        "192.168.0.0/16": null
+        "224.0.0.0/4": null
+        "240.0.0.0/4": null
+      excludedIpv6:
+        - "::ffff:0:0/96"
+
 technitium_apps:
   - name: "{{ technitium_query_logs_app_name }}"
     config: "{{ technitium_query_logs_config }}"
   - name: "{{ technitium_split_horizon_app_name }}"
     config: "{{ technitium_split_horizon_config }}"
+  - name: "{{ technitium_dns64_app_name }}"
+    config: "{{ technitium_dns64_config }}"
 
 technitium_anycast_ipv4: "10.16.0.53"
 technitium_anycast_ipv6: "fd0d:5283:9200:53::53"

@@ -2,19 +2,26 @@
 haproxy:
   children:
     nodes:
+jool:
+  children:
+    nodes:
 nodes:
   hosts:
     node0:
       ansible_host: node-00.haproxy.internal.jackie.gg
       haproxy_anycast_enabled: true
       haproxy_anycast_router_id: "10.0.80.2"
+      jool_nat64_enabled: true
+      jool_pool4_ipv4: "10.0.80.10"
+      jool_bgp_as_prepend: false
       vm_dns_servers:
         - "fd0d:5283:9200:53::53"
-        - "10.16.0.53"
     node1:
       ansible_host: node-01.haproxy.internal.jackie.gg
       haproxy_anycast_enabled: true
       haproxy_anycast_router_id: "10.0.80.3"
+      jool_nat64_enabled: true
+      jool_pool4_ipv4: "10.0.80.11"
+      jool_bgp_as_prepend: true
       vm_dns_servers:
         - "fd0d:5283:9200:53::53"
-        - "10.16.0.53"

@@ -1,0 +1,29 @@
+{
+  "comment": "Stateful NAT64 configuration for network-routing host",
+  "instance": "default",
+  "framework": "netfilter",
+  "global": {
+    "pool6": "{{ jool_nat64_pool6 }}",
+    "lowest-ipv6-mtu": 1280
+  },
+  "pool4": [
+    {
+      "mark": 0,
+      "protocol": "TCP",
+      "prefix": "{{ jool_pool4_ipv4 }}/32",
+      "port range": "1024-65535"
+    },
+    {
+      "mark": 0,
+      "protocol": "UDP",
+      "prefix": "{{ jool_pool4_ipv4 }}/32",
+      "port range": "1024-65535"
+    },
+    {
+      "mark": 0,
+      "protocol": "ICMP",
+      "prefix": "{{ jool_pool4_ipv4 }}/32",
+      "port range": "1024-65535"
+    }
+  ]
+}
