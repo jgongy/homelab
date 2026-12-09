@@ -24,8 +24,6 @@ bpf:
   masquerade: true
 enableIPv4Masquerade: false
 enableIPv6Masquerade: true
-egressGateway:
-  enabled: true
 bgpControlPlane:
   enabled: true
 gatewayAPI:

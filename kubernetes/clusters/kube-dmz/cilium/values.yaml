@@ -9,5 +9,3 @@ bgpControlPlane:
     ipPool: "198.18.3.0/24"
 socketLB:
   hostNamespaceOnly: true
-egressGateway:
-  enabled: false
