@@ -94,7 +94,7 @@
       dns_servers = ["fd00::53", "169.254.1.1"]
 
       [network]
-      pasta_options = ["--dns-forward", "fd00::53", "--dns-host", "::1", "--dns-host", "127.0.0.53"]
+      pasta_options = ["--dns-forward", "fd00::53", "--dns-forward", "169.254.1.1", "--dns-host", "::1", "--dns-host", "127.0.0.53"]
   register: podman_dns_stub_config
   when:
     - podman_use_resolved_stub | default(true) | bool
