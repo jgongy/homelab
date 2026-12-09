@@ -6,29 +6,35 @@ nodes:
 desktops:
   hosts:
     beelink-eq14-1:
-      ansible_host: "10.0.1.201"
+      ansible_host: "fd0d:5283:9200:1000::201"
+      proxmox_ipv4_address: "10.0.1.201"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::201"
       proxmox_zfs_arc_max_bytes: 1652555776
     beelink-eq14-2:
-      ansible_host: "10.0.1.202"
+      ansible_host: "fd0d:5283:9200:1000::202"
+      proxmox_ipv4_address: "10.0.1.202"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::202"
       proxmox_zfs_arc_max_bytes: 1652555776
     hp-prodesk-600-1:
-      ansible_host: "10.0.1.203"
+      ansible_host: "fd0d:5283:9200:1000::203"
+      proxmox_ipv4_address: "10.0.1.203"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::203"
       proxmox_zfs_arc_max_bytes: 3353346048
     hp-prodesk-600-2:
-      ansible_host: "10.0.1.204"
+      ansible_host: "fd0d:5283:9200:1000::204"
+      proxmox_ipv4_address: "10.0.1.204"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::204"
       proxmox_zfs_arc_max_bytes: 3353346048
     hp-prodesk-600-3:
-      ansible_host: "10.0.1.205"
+      ansible_host: "fd0d:5283:9200:1000::205"
+      proxmox_ipv4_address: "10.0.1.205"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::205"
       proxmox_zfs_arc_max_bytes: 3353346048
 laptops:
   hosts:
     hp-envy:
-      ansible_host: "10.0.1.206"
+      ansible_host: "fd0d:5283:9200:1000::206"
+      proxmox_ipv4_address: "10.0.1.206"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::206"
       proxmox_zfs_arc_max_bytes: 608174080
 wan_bridge:

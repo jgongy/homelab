@@ -8,7 +8,7 @@ PodName=certmate
 Network=pasta
 UserNS=keep-id:uid=1000,gid=1000
 PublishPort=443:8443
-PublishPort=127.0.0.1:8000:8000
+PublishPort={{ certmate_local_bind_host }}:8000:8000
 
 [Service]
 ExecStartPre=/usr/bin/mkdir -p -m 0750 %t/certmate-bao-proxy

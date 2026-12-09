@@ -311,7 +311,7 @@
 
     - name: Wait for CertMate health endpoint to respond
       ansible.builtin.uri:
-        url: "http://127.0.0.1:8000/health"
+        url: "http://{{ certmate_local_bind_host }}:8000/health"
         method: GET
         status_code: 200
       register: certmate_health

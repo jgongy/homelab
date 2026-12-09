@@ -7,7 +7,7 @@
     - vars.yaml
 
   vars:
-    api_base: "http://127.0.0.1:8000"
+    api_base: "http://{{ certmate_local_bind_host }}:8000"
     auth_headers:
       Authorization: "Bearer {{ certmate_secrets.certmate_api_bearer_token }}"
     desired_domain_hooks:

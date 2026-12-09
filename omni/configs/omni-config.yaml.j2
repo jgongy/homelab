@@ -26,7 +26,7 @@ services:
     keyFile: "/tls/privkey.pem"
   siderolink:
     wireGuard:
-      endpoint: "0.0.0.0:50180"
+      endpoint: "[::]:50180"
       advertisedEndpoint: "{{ omni_wireguard_advertised_endpoint }}"
     eventSinkPort: 8091
     logServerPort: 8092

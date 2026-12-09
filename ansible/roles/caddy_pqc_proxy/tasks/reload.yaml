@@ -53,6 +53,6 @@
 
 - name: Wait for Caddy HTTPS port to listen
   ansible.builtin.wait_for:
-    host: "127.0.0.1"
+    host: "{{ '::1' if (ansible_facts['default_ipv6']['address'] is defined) else '127.0.0.1' }}"
     port: "{{ caddy_pqc_proxy_health_port }}"
     timeout: 30

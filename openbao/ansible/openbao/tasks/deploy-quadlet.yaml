@@ -54,7 +54,7 @@
         state: restarted
       when:
         - openbao_service_active.rc == 0
-        - openbao_config.changed or openbao_quadlet.changed
+        - openbao_config.changed or openbao_quadlet.changed or (podman_dns_stub_config.changed | default(false))
 
 - name: Wait for OpenBao port to listen
   ansible.builtin.wait_for:

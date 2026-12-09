@@ -12,7 +12,7 @@ omni_eula_email: "admin@internal.jackie.gg"
 
 omni_domain: "omni.talos.internal.jackie.gg"
 omni_node_domain: "node-00.omni.talos.internal.jackie.gg"
-omni_wireguard_advertised_endpoint: "10.0.14.80:50180"
+omni_wireguard_advertised_endpoint: "[fd0d:5283:9200:a000::80]:50180"
 omni_oidc_provider_url: "https://openbao.internal.jackie.gg/v1/identity/oidc/provider/homelab"
 omni_proxmox_upstream_base_url: "https://proxmox.internal.jackie.gg"
 omni_proxmox_api_url: "{{ omni_proxmox_upstream_base_url }}/api2/json"

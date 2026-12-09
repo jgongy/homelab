@@ -30,9 +30,12 @@ resource "proxmox_virtual_environment_vm" "this" {
       }
     }
     ip_config {
-      ipv4 {
-        address = "${each.value.ip_address}/${each.value.ip_mask}"
-        gateway = var.network.gateway
+      dynamic "ipv4" {
+        for_each = each.value.ip_address != null ? [1] : []
+        content {
+          address = "${each.value.ip_address}/${each.value.ip_mask}"
+          gateway = var.network.gateway
+        }
       }
       ipv6 {
         address = each.value.ipv6_address != null ? "${each.value.ipv6_address}/${each.value.ipv6_mask}" : "dhcp"

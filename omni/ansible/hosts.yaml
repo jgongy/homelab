@@ -2,4 +2,4 @@
 omni:
   hosts:
     omni-00:
-      ansible_host: 10.0.14.80
+      ansible_host: node-00.omni.talos.internal.jackie.gg

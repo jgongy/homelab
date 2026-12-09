@@ -6,11 +6,10 @@ module "debian" {
   }
 
   network = {
-    gateway      = "10.0.14.1"
     ipv6_gateway = "fd0d:5283:9200:a000::1"
     vlan         = 14
     bridge       = "vmbr0"
-    dns_servers  = ["fd0d:5283:9200:53::53", "10.16.0.53"]
+    dns_servers  = ["fd0d:5283:9200:53::53"]
   }
 
   nodes = {
@@ -28,8 +27,6 @@ module "debian" {
         floating  = 1024
       }
 
-      ip_address          = "10.0.14.10"
-      ip_mask             = 24
       ipv6_address        = "fd0d:5283:9200:a000::10"
       ipv6_mask           = 64
       install_guest_agent = true
@@ -58,8 +55,6 @@ module "debian" {
         floating  = 1024
       }
 
-      ip_address          = "10.0.14.11"
-      ip_mask             = 24
       ipv6_address        = "fd0d:5283:9200:a000::11"
       ipv6_mask           = 64
       install_guest_agent = true
@@ -88,8 +83,6 @@ module "debian" {
         floating  = 1024
       }
 
-      ip_address          = "10.0.14.12"
-      ip_mask             = 24
       ipv6_address        = "fd0d:5283:9200:a000::12"
       ipv6_mask           = 64
       install_guest_agent = true
@@ -118,8 +111,6 @@ module "debian" {
         floating  = 1024
       }
 
-      ip_address          = "10.0.14.17"
-      ip_mask             = 24
       ipv6_address        = "fd0d:5283:9200:a000::17"
       ipv6_mask           = 64
       install_guest_agent = true

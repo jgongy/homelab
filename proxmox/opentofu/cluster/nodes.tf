@@ -3,7 +3,7 @@ resource "proxmox_virtual_environment_dns" "nodes" {
 
   node_name = each.key
   domain    = "internal"
-  servers   = ["fd0d:5283:9200:53::53", "10.16.0.53"]
+  servers   = ["fd0d:5283:9200:53::53"]
 }
 
 resource "proxmox_virtual_environment_time" "nodes" {

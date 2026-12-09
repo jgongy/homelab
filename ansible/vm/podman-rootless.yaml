@@ -89,12 +89,12 @@
     mode: "0644"
     content: |
       # Managed by Ansible. Forward container DNS via pasta to host systemd-resolved
-      # so changing host upstream DNS servers does not require container restarts.
+      # over IPv6 (primary, works on IPv6-only hosts) and IPv4 (for dual-stack hosts).
       [containers]
-      dns_servers = ["169.254.1.1"]
+      dns_servers = ["fd00::53", "169.254.1.1"]
 
       [network]
-      pasta_options = ["--dns-host", "127.0.0.53"]
+      pasta_options = ["--dns-forward", "fd00::53", "--dns-host", "::1", "--dns-host", "127.0.0.53"]
   register: podman_dns_stub_config
   when:
     - podman_use_resolved_stub | default(true) | bool

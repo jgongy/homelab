@@ -108,7 +108,7 @@
           {{
             (
               ['127.0.0.1', '::1']
-              + (groups['nodes'] | map('extract', hostvars, 'ansible_host') | sort)
+              + (groups['nodes'] | map('extract', hostvars, 'proxmox_ipv4_address') | sort)
               + (groups['nodes'] | map('extract', hostvars, 'proxmox_ipv6_address') | sort)
             ) | join(',')
           }}

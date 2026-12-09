@@ -5,3 +5,4 @@ certmate_openbao_secrets_file: /tmp/molecule-certmate/pki_mtls_enroll_approle.so
 certmate_openbao_url: "http://127.0.0.1:18201"
 certmate_openbao_mtls_url: "https://mtls.openbao.test:8202"
 certmate_managed_certs: []
+certmate_local_bind_host: "127.0.0.1"
