@@ -17,7 +17,7 @@ metadata:
   name: cilium-ipv6
 spec:
   controllerName: io.cilium/gateway-controller
-  description: IPv6 single-stack Cilium GatewayClass for BGP LoadBalancer Gateways
+  description: IPv6 Cilium GatewayClass for BGP LoadBalancer Gateways
   parametersRef:
     group: cilium.io
     kind: CiliumGatewayClassConfig
