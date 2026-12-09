@@ -63,12 +63,6 @@ patches:
         - api.kube-platform.talos.internal.jackie.gg
         - fd0d:5283:9200:c100::10
         - fd0d:5283:9200:c100::11
-  - name: kube-controller-manager
-    inline:
-      apiVersion: v1alpha1
-      kind: KubeControllerManagerConfig
-      extraArgs:
-        node-cidr-mask-size: "64"
   - name: controller-kube-node
     inline:
       apiVersion: v1alpha1
