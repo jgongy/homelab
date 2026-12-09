@@ -11,7 +11,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bgp" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -22,33 +22,6 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bgp" {
     destination = {
       net  = var.interface_ips.kube_tenant
       port = "179"
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "kube_tenant_to_gateway_icmp" {
-  enabled     = true
-  sequence    = 351
-  description = "Tenant VPC Transit to Gateway ICMP."
-
-  interface = {
-    interface = [var.interfaces.kube_tenant]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "ICMP"
-    log         = false
-
-    source = {
-      net = var.interfaces.kube_tenant
-    }
-
-    destination = {
-      net = var.interface_ips.kube_tenant
     }
   }
 }
@@ -93,7 +66,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bfd" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "UDP"
     log         = false
 
@@ -121,7 +94,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_ntp" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "UDP"
     log         = false
 
@@ -154,7 +127,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_apiserver" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -187,7 +160,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_konnectivity" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -215,7 +188,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_talos_csr" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -243,7 +216,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_api" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -271,7 +244,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_dns" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP/UDP"
     log         = false
 
@@ -309,34 +282,6 @@ resource "opnsense_firewall_filter" "kube_tenant_to_tenant_ipv6" {
 
     destination = {
       net = var.aliases.kube_tenant_vpc_ula
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "kube_tenant_to_internet_ipv4" {
-  enabled     = true
-  sequence    = 365
-  description = "Tenant VPCs to Internet (IPv4)."
-
-  interface = {
-    interface = [var.interfaces.kube_tenant]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.interfaces.kube_tenant
-    }
-
-    destination = {
-      invert = true
-      net    = var.aliases.rfc_1918
     }
   }
 }

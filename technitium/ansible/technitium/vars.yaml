@@ -41,7 +41,6 @@ technitium_split_horizon_app_name: "Split Horizon"
 technitium_split_horizon_network_group_map:
   "10.0.4.0/23": "vlan4"
   "10.0.8.0/23": "vlan8"
-  "10.0.14.0/24": "vlan14"
   "fd0d:5283:9200:a000::/64": "vlan14"
 technitium_split_horizon_groups:
   - name: "vlan4"
@@ -58,7 +57,6 @@ technitium_split_horizon_groups:
     enabled: true
     translateReverseLookups: true
     externalToInternalTranslation:
-      "10.0.0.1": "10.0.14.1"
       "fd0d:5283:9200:1000::1": "fd0d:5283:9200:a000::1"
 technitium_split_horizon_config:
   appPreference: 40
@@ -123,10 +121,6 @@ technitium_forwarder_zones:
   - name: "platform.kube.internal.jackie.gg"
     protocol: "Udp"
     dnssec_validation: false
-    forwarders: >-
-      {{
-        ['fd0d:5283:9200:ca00::53', '10.16.16.53']
-        if (technitium_unicast_ipv6 is defined)
-        else ['10.16.16.53']
-      }}
+    forwarders:
+      - "fd0d:5283:9200:ca00::53"
 technitium_notify_allowed_networks: []

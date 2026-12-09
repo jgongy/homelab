@@ -1,31 +1,3 @@
-resource "opnsense_firewall_filter" "software_to_internet_ipv4" {
-  enabled     = true
-  sequence    = 596
-  description = "Software Network to Internet (IPv4)"
-
-  interface = {
-    interface = [var.interfaces.software]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.interfaces.software
-    }
-
-    destination = {
-      invert = true
-      net    = var.aliases.rfc_1918
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "software_to_internet_ipv6" {
   enabled     = true
   sequence    = 597
@@ -67,7 +39,7 @@ resource "opnsense_firewall_filter" "software_to_gateway" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "any"
     log         = false
 
@@ -94,7 +66,7 @@ resource "opnsense_firewall_filter" "software_to_haproxy" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "any"
     log         = false
 

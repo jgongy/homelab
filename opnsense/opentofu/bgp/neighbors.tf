@@ -5,21 +5,10 @@
 locals {
   kube_platform_bgp_asn = 64865
 
-  kube_platform_ipv4_peers = {
-    worker_00 = { ip = "10.0.23.11", description = "kube-platform worker-00 IPv4" }
-    worker_01 = { ip = "10.0.23.12", description = "kube-platform worker-01 IPv4" }
-    worker_02 = { ip = "10.0.23.13", description = "kube-platform worker-02 IPv4" }
-  }
-
   kube_platform_ipv6_peers = {
     worker_00 = { ip = "fd0d:5283:9200:c101::11", description = "kube-platform worker-00 IPv6" }
     worker_01 = { ip = "fd0d:5283:9200:c101::12", description = "kube-platform worker-01 IPv6" }
     worker_02 = { ip = "fd0d:5283:9200:c101::13", description = "kube-platform worker-02 IPv6" }
-  }
-
-  kube_hcp_ipv4_peers = {
-    hosted_control_plane_00 = { ip = "10.0.23.21", description = "kube-platform hosted-control-plane-00 IPv4." }
-    hosted_control_plane_01 = { ip = "10.0.23.22", description = "kube-platform hosted-control-plane-01 IPv4." }
   }
 
   kube_hcp_ipv6_peers = {
@@ -51,33 +40,6 @@ locals {
     haproxy_01 = { ip = "fd0d:5283:9200:8000::3", description = "network-routing-01 HAProxy and Jool NAT64 IPv6." }
   }
 
-  vpc_gateway_ipv4_peers = {
-    vpc_internal_0 = {
-      ip             = "10.0.40.11"
-      asn            = 65101
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_int_v4_in.id
-      description    = "vpc-internal-0 IPv4."
-    }
-    vpc_internal_1 = {
-      ip             = "10.0.40.12"
-      asn            = 65101
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_int_v4_in.id
-      description    = "vpc-internal-1 IPv4."
-    }
-    vpc_dmz_0 = {
-      ip             = "10.0.40.21"
-      asn            = 65102
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_dmz_v4_in.id
-      description    = "vpc-dmz-0 IPv4."
-    }
-    vpc_dmz_1 = {
-      ip             = "10.0.40.22"
-      asn            = 65102
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_dmz_v4_in.id
-      description    = "vpc-dmz-1 IPv4."
-    }
-  }
-
   vpc_gateway_ipv6_peers = {
     vpc_internal_0 = {
       ip             = "fd0d:5283:9200:4000::11"
@@ -107,16 +69,6 @@ locals {
 }
 
 moved {
-  from = opnsense_quagga_bgp_neighbor.kube_platform_v4["tenant_00"]
-  to   = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v4["tenant_00"]
-}
-
-moved {
-  from = opnsense_quagga_bgp_neighbor.kube_platform_v4["tenant_01"]
-  to   = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v4["tenant_01"]
-}
-
-moved {
   from = opnsense_quagga_bgp_neighbor.kube_platform_v6["tenant_00"]
   to   = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_00"]
 }
@@ -124,20 +76,6 @@ moved {
 moved {
   from = opnsense_quagga_bgp_neighbor.kube_platform_v6["tenant_01"]
   to   = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_01"]
-}
-
-resource "opnsense_quagga_bgp_neighbor" "kube_platform_v4" {
-  for_each = local.kube_platform_ipv4_peers
-
-  enabled         = true
-  description     = each.value.description
-  peer_ip         = each.value.ip
-  remote_as       = local.kube_platform_bgp_asn
-  keep_alive      = 3
-  hold_down       = 9
-  update_source   = "opt6"
-  prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v4_in.id
-  prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v4_out.id
 }
 
 resource "opnsense_quagga_bgp_neighbor" "kube_platform_v6" {
@@ -154,16 +92,6 @@ resource "opnsense_quagga_bgp_neighbor" "kube_platform_v6" {
 }
 
 moved {
-  from = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v4["tenant_00"]
-  to   = opnsense_quagga_bgp_neighbor.kube_hcp_v4["hosted_control_plane_00"]
-}
-
-moved {
-  from = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v4["tenant_01"]
-  to   = opnsense_quagga_bgp_neighbor.kube_hcp_v4["hosted_control_plane_01"]
-}
-
-moved {
   from = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_00"]
   to   = opnsense_quagga_bgp_neighbor.kube_hcp_v6["hosted_control_plane_00"]
 }
@@ -171,20 +99,6 @@ moved {
 moved {
   from = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_01"]
   to   = opnsense_quagga_bgp_neighbor.kube_hcp_v6["hosted_control_plane_01"]
-}
-
-resource "opnsense_quagga_bgp_neighbor" "kube_hcp_v4" {
-  for_each = local.kube_hcp_ipv4_peers
-
-  enabled         = true
-  description     = each.value.description
-  peer_ip         = each.value.ip
-  remote_as       = local.kube_platform_bgp_asn
-  keep_alive      = 3
-  hold_down       = 9
-  update_source   = "opt6"
-  prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_hcp_v4_in.id
-  prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v4_out.id
 }
 
 resource "opnsense_quagga_bgp_neighbor" "kube_hcp_v6" {
@@ -227,21 +141,6 @@ resource "opnsense_quagga_bgp_neighbor" "dns_anycast_v6" {
   bfd             = true
   prefix_list_in  = opnsense_quagga_bgp_prefixlist.dns_anycast_v6_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
-}
-
-resource "opnsense_quagga_bgp_neighbor" "vpc_gateway_v4" {
-  for_each = local.vpc_gateway_ipv4_peers
-
-  enabled         = true
-  description     = each.value.description
-  peer_ip         = each.value.ip
-  remote_as       = each.value.asn
-  keep_alive      = 10
-  hold_down       = 30
-  bfd             = true
-  update_source   = "opt10"
-  prefix_list_in  = each.value.prefix_list_in
-  prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v4_out.id
 }
 
 resource "opnsense_quagga_bgp_neighbor" "vpc_gateway_v6" {

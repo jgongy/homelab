@@ -40,8 +40,8 @@ moved {
 resource "opnsense_firewall_alias" "kube_platform_dns" {
   name        = "Kube_Platform_DNS"
   type        = "host"
-  content     = ["fd0d:5283:9200:ca00::53", "10.16.16.53"]
-  description = "Platform Kubernetes Technitium DNS VIPs"
+  content     = ["fd0d:5283:9200:ca00::53"]
+  description = "Platform Kubernetes Technitium DNS VIP"
 }
 
 resource "opnsense_firewall_alias" "internal_dns_resolvers" {
@@ -135,7 +135,7 @@ moved {
 resource "opnsense_firewall_alias" "kube_platform_lb_pool" {
   name        = "Kube_Platform_LB_Pool"
   type        = "network"
-  content     = ["10.16.16.0/24", "fd0d:5283:9200:ca00::/112"]
+  content     = ["fd0d:5283:9200:ca00::/112"]
   description = "Platform Kubernetes BGP LoadBalancer VIP Pool"
 }
 
@@ -154,15 +154,15 @@ moved {
 resource "opnsense_firewall_alias" "kube_hcp_pool" {
   name        = "Kube_HCP_Pool"
   type        = "network"
-  content     = ["10.16.17.0/24", "fd0d:5283:9200:ca01::/112"]
+  content     = ["fd0d:5283:9200:ca01::/112"]
   description = "Hosted Control Plane BGP LoadBalancer VIP Pool."
 }
 
 resource "opnsense_firewall_alias" "kube_tenant_vip_pool" {
   name        = "Kube_Tenant_VIP_Pool"
   type        = "network"
-  content     = ["10.16.32.0/20", "fd0d:5283:9200:4100::/56"]
-  description = "Tenant VPC Routed IPv4 LoadBalancer VIP and IPv6 ULA Subnets."
+  content     = ["fd0d:5283:9200:4100::/56"]
+  description = "Tenant VPC Routed IPv6 ULA Subnets."
 }
 
 resource "opnsense_firewall_alias" "kube_tenant_vpc_ula" {
@@ -175,8 +175,8 @@ resource "opnsense_firewall_alias" "kube_tenant_vpc_ula" {
 resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
   name        = "Kube_Platform_Tenant_API"
   type        = "host"
-  content     = ["10.16.16.11", "fd0d:5283:9200:ca00::11"]
-  description = "Platform Kubernetes Tenant API Gateway VIPs (Harbor and Tenant OpenBao)."
+  content     = ["fd0d:5283:9200:ca00::11"]
+  description = "Platform Kubernetes Tenant API Gateway VIP (Harbor and Tenant OpenBao)."
 }
 
 resource "opnsense_firewall_alias" "administrators" {

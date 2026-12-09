@@ -1,19 +1,4 @@
 moved {
-  from = opnsense_quagga_bgp_prefixlist.kube_internal_lb_v4_in
-  to   = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v4_in
-}
-
-resource "opnsense_quagga_bgp_prefixlist" "kube_platform_lb_v4_in" {
-  enabled     = true
-  name        = "KUBE_PLATFORM_LB_V4_IN"
-  number      = 10
-  ip_version  = "IPv4"
-  action      = "permit"
-  network     = "10.16.16.0/24 le 32"
-  description = "Permit kube-platform IPv4 LoadBalancer VIPs"
-}
-
-moved {
   from = opnsense_quagga_bgp_prefixlist.kube_internal_lb_v6_in
   to   = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v6_in
 }
@@ -69,21 +54,6 @@ resource "opnsense_quagga_bgp_prefixlist" "dns_anycast_v6_in" {
 }
 
 moved {
-  from = opnsense_quagga_bgp_prefixlist.kube_tenant_controller_v4_in
-  to   = opnsense_quagga_bgp_prefixlist.kube_hcp_v4_in
-}
-
-resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v4_in" {
-  enabled     = true
-  name        = "KUBE_HCP_V4_IN"
-  number      = 10
-  ip_version  = "IPv4"
-  action      = "permit"
-  network     = "10.16.17.0/24 le 32"
-  description = "Permit Kamaji hosted control plane IPv4 LoadBalancer VIPs."
-}
-
-moved {
   from = opnsense_quagga_bgp_prefixlist.kube_tenant_controller_v6_in
   to   = opnsense_quagga_bgp_prefixlist.kube_hcp_v6_in
 }
@@ -98,16 +68,6 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v6_in" {
   description = "Permit Kamaji hosted control plane IPv6 LoadBalancer VIPs."
 }
 
-resource "opnsense_quagga_bgp_prefixlist" "vpc_int_v4_in" {
-  enabled     = true
-  name        = "VPC_INT_V4_IN"
-  number      = 10
-  ip_version  = "IPv4"
-  action      = "permit"
-  network     = "10.16.32.0/24 le 32"
-  description = "Permit vpcint IPv4 LoadBalancer VIPs."
-}
-
 resource "opnsense_quagga_bgp_prefixlist" "vpc_int_v6_in" {
   enabled     = true
   name        = "VPC_INT_V6_IN"
@@ -116,16 +76,6 @@ resource "opnsense_quagga_bgp_prefixlist" "vpc_int_v6_in" {
   action      = "permit"
   network     = "fd0d:5283:9200:4101::/64 le 128"
   description = "Permit vpcint IPv6 ULA subnet."
-}
-
-resource "opnsense_quagga_bgp_prefixlist" "vpc_dmz_v4_in" {
-  enabled     = true
-  name        = "VPC_DMZ_V4_IN"
-  number      = 10
-  ip_version  = "IPv4"
-  action      = "permit"
-  network     = "10.16.33.0/24 le 32"
-  description = "Permit vpcdmz IPv4 LoadBalancer VIPs."
 }
 
 resource "opnsense_quagga_bgp_prefixlist" "vpc_dmz_v6_in" {

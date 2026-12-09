@@ -37,7 +37,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_gateway" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "any"
     log         = false
 
@@ -71,7 +71,7 @@ resource "opnsense_firewall_filter" "kube_platform_node_peering" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "any"
     log         = false
 
@@ -105,7 +105,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -140,7 +140,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_machine_api" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -175,7 +175,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_siderolink" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "UDP"
     log         = false
 
@@ -210,7 +210,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
+    ip_protocol = "inet6"
     protocol    = "TCP"
     log         = false
 
@@ -221,41 +221,6 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
     destination = {
       net  = "${var.aliases.haproxy},${var.aliases.haproxy_anycast}"
       port = "443"
-    }
-  }
-}
-
-moved {
-  from = opnsense_firewall_filter.kube_internal_to_internet_ipv4
-  to   = opnsense_firewall_filter.kube_platform_to_internet_ipv4
-}
-
-resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv4" {
-  for_each = local.kube_platform_interfaces
-
-  enabled     = true
-  sequence    = 345
-  description = "${each.value.label} to Internet (IPv4)"
-
-  interface = {
-    interface = [each.value.iface]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = each.value.iface
-    }
-
-    destination = {
-      invert = true
-      net    = var.aliases.rfc_1918
     }
   }
 }
