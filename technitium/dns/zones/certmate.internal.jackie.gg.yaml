@@ -3,7 +3,5 @@
 : type: ALIAS
   value: haproxy.internal.jackie.gg.
 node-00:
-  - type: A
-    value: 10.0.14.24
-  - type: AAAA
-    value: fd0d:5283:9200:a000::24
+  type: AAAA
+  value: fd0d:5283:9200:a000::24

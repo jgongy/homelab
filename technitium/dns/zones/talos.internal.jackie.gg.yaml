@@ -1,49 +1,31 @@
 ---
 api.kube-platform:
-  - type: A
-    value: 10.0.22.10
-  - type: AAAA
-    value: fd0d:5283:9200:c100::10
+  type: AAAA
+  value: fd0d:5283:9200:c100::10
 gateway-00.kube-platform:
-  - type: A
-    value: 10.0.23.31
-  - type: AAAA
-    value: fd0d:5283:9200:c101::31
+  type: AAAA
+  value: fd0d:5283:9200:c101::31
 gateway-01.kube-platform:
-  - type: A
-    value: 10.0.23.32
-  - type: AAAA
-    value: fd0d:5283:9200:c101::32
+  type: AAAA
+  value: fd0d:5283:9200:c101::32
 hosted-control-plane-00.kube-platform:
-  - type: A
-    value: 10.0.23.21
-  - type: AAAA
-    value: fd0d:5283:9200:c101::21
+  type: AAAA
+  value: fd0d:5283:9200:c101::21
 hosted-control-plane-01.kube-platform:
-  - type: A
-    value: 10.0.23.22
-  - type: AAAA
-    value: fd0d:5283:9200:c101::22
+  type: AAAA
+  value: fd0d:5283:9200:c101::22
 node-00.omni:
-  - type: A
-    value: 10.0.14.80
-  - type: AAAA
-    value: fd0d:5283:9200:a000::80
+  type: AAAA
+  value: fd0d:5283:9200:a000::80
 omni:
   type: CNAME
   value: haproxy.internal.jackie.gg.
 worker-00.kube-platform:
-  - type: A
-    value: 10.0.23.11
-  - type: AAAA
-    value: fd0d:5283:9200:c101::11
+  type: AAAA
+  value: fd0d:5283:9200:c101::11
 worker-01.kube-platform:
-  - type: A
-    value: 10.0.23.12
-  - type: AAAA
-    value: fd0d:5283:9200:c101::12
+  type: AAAA
+  value: fd0d:5283:9200:c101::12
 worker-02.kube-platform:
-  - type: A
-    value: 10.0.23.13
-  - type: AAAA
-    value: fd0d:5283:9200:c101::13
+  type: AAAA
+  value: fd0d:5283:9200:c101::13

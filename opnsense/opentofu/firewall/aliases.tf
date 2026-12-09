@@ -14,7 +14,7 @@ resource "opnsense_firewall_alias" "haproxy_anycast" {
 resource "opnsense_firewall_alias" "certmate" {
   name        = "CertMate"
   type        = "host"
-  content     = ["10.0.14.24", "fd0d:5283:9200:a000::24"]
+  content     = ["fd0d:5283:9200:a000::24"]
   description = "CertMate Server"
 }
 
@@ -68,9 +68,6 @@ resource "opnsense_firewall_alias" "openbao" {
   name = "OpenBao"
   type = "host"
   content = [
-    "10.0.14.10",
-    "10.0.14.11",
-    "10.0.14.12",
     "fd0d:5283:9200:a000::10",
     "fd0d:5283:9200:a000::11",
     "fd0d:5283:9200:a000::12",
@@ -119,14 +116,14 @@ resource "opnsense_firewall_alias" "ruckus_aps" {
 resource "opnsense_firewall_alias" "omni" {
   name        = "Omni"
   type        = "host"
-  content     = ["10.0.14.80", "fd0d:5283:9200:a000::80"]
+  content     = ["fd0d:5283:9200:a000::80"]
   description = "Sidero Omni"
 }
 
 resource "opnsense_firewall_alias" "openbao_operator" {
   name        = "OpenBao_Operator"
   type        = "host"
-  content     = ["10.0.14.17", "fd0d:5283:9200:a000::17"]
+  content     = ["fd0d:5283:9200:a000::17"]
   description = "OpenBao Operator Auto-Unseal Node"
 }
 
