@@ -24,13 +24,30 @@ resource "tailscale_tailnet_key" "kube_oci_workers" {
   depends_on = [tailscale_acl.this]
 }
 
+data "tailscale_devices" "kamaji_oci" {
+  filter {
+    name   = "hostname"
+    values = ["kamaji-oci"]
+  }
+}
+
+locals {
+  kamaji_oci_tailscale_ipv6 = try(
+    [
+      for addr in data.tailscale_devices.kamaji_oci.devices[0].addresses :
+      addr if strcontains(addr, ":")
+    ][0],
+    ""
+  )
+}
+
 resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
   mount = "infra"
   name  = "kubernetes/kube-platform/kamaji-oci-tailscale"
   data_json = jsonencode({
     auth_key         = tailscale_tailnet_key.kamaji_oci_proxy.key
     tailnet_dns_name = data.sops_file.tailscale.data["tailnet_dns_name"]
-    tailscale_ipv4   = ""
+    tailscale_ipv6   = local.kamaji_oci_tailscale_ipv6
   })
 }
 
