@@ -33,7 +33,6 @@ spec:
             - port: "53"
               protocol: TCP
     - toCIDR:
-        - 10.16.16.11/32
         - fd0d:5283:9200:ca00::11/128
       toPorts:
         - ports:
@@ -93,7 +92,6 @@ spec:
             - port: "53"
               protocol: TCP
     - toCIDR:
-        - 10.16.16.11/32
         - fd0d:5283:9200:ca00::11/128
       toPorts:
         - ports:
@@ -136,7 +134,6 @@ spec:
             - port: "9090"
               protocol: TCP
     - toCIDR:
-        - 10.16.17.11/32
         - fd0d:5283:9200:ca01::11/128
       toPorts:
         - ports:
@@ -179,7 +176,6 @@ spec:
             - port: "9090"
               protocol: TCP
     - toCIDR:
-        - 10.16.17.11/32
         - fd0d:5283:9200:ca01::11/128
       toPorts:
         - ports:

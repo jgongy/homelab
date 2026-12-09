@@ -25,5 +25,4 @@ spec:
     substitute:
       cluster_name: kube-dmz
       cluster_domain: dmz.tenants.platform.kube.internal.jackie.gg
-      gateway_ipv4: 10.16.33.10
       gateway_ipv6: "fd0d:5283:9200:4102:ca00::10"

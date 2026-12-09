@@ -1,14 +1,15 @@
 ipam:
   mode: kubernetes
 k8s:
-  requireIPv4PodCIDR: true
+  requireIPv4PodCIDR: false
   requireIPv6PodCIDR: true
 ipv4:
-  enabled: true
+  enabled: false
 ipv6:
   enabled: true
 routingMode: tunnel
 tunnelProtocol: geneve
+underlayProtocol: ipv6
 pmtuDiscovery:
   enabled: true
 loadBalancer:
@@ -17,11 +18,11 @@ loadBalancer:
 kubeProxyReplacement: true
 cni:
   exclusive: false
-k8sServiceHost: localhost
+k8sServiceHost: 127.0.0.1
 k8sServicePort: 7445
 bpf:
   masquerade: true
-enableIPv4Masquerade: true
+enableIPv4Masquerade: false
 enableIPv6Masquerade: true
 egressGateway:
   enabled: true

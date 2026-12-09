@@ -39,5 +39,4 @@ spec:
     substitute:
       cluster_name: kube-internal
       openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
-      openbao_tenants_ipv4: 10.16.16.11
       openbao_tenants_ipv6: "fd0d:5283:9200:ca00::11"

@@ -69,7 +69,7 @@ data:
       }
 
       CLIENT {
-        Clients = 10.100.0.0/16, 10.128.0.0/11, fd0d:5283:9200:4101::/64, fd00:10:128::/48;
+        Clients = fd0d:5283:9200:4101::/64, fd00:10:128::/48;
         Access_Type = RO;
         Protocols = 4;
       }
@@ -349,7 +349,10 @@ metadata:
     app.kubernetes.io/name: nfs-ganesha
 spec:
   type: ClusterIP
-  clusterIP: 10.160.0.20
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  clusterIP: "fd00:10:160::20"
   selector:
     app.kubernetes.io/name: nfs-ganesha
   ports:

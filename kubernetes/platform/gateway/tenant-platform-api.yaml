@@ -5,10 +5,8 @@ metadata:
   name: tenant-platform-api
   namespace: gateway-system
 spec:
-  gatewayClassName: cilium-dualstack
+  gatewayClassName: cilium-ipv6
   addresses:
-    - type: IPAddress
-      value: ${tenant_api_gateway_ipv4}
     - type: IPAddress
       value: ${tenant_api_gateway_ipv6}
   listeners:

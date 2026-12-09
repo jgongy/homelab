@@ -4,7 +4,7 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: allow-cilium-health
 spec:
-  description: Allow Cilium node/endpoint health checks (TCP 4240 and ICMPv4/ICMPv6 EchoRequest)
+  description: Allow Cilium node/endpoint health checks (TCP 4240 and ICMPv6 EchoRequest)
   endpointSelector:
     matchExpressions:
       - key: reserved:health
@@ -24,8 +24,6 @@ spec:
         - health
       icmps:
         - fields:
-            - family: IPv4
-              type: EchoRequest
             - family: IPv6
               type: EchoRequest
   egress:
@@ -43,8 +41,6 @@ spec:
         - health
       icmps:
         - fields:
-            - family: IPv4
-              type: EchoRequest
             - family: IPv6
               type: EchoRequest
 ---
@@ -60,11 +56,8 @@ spec:
         operator: Exists
   ingress:
     - fromCIDR:
-        - 10.0.2.0/23
         - fd0d:5283:9200:2000::/64
-        - 10.0.30.0/24
         - fd0d:5283:9200:3000::/64
-        - 10.0.34.0/24
         - fd0d:5283:9200:3478::/64
       toPorts:
         - ports:
@@ -88,7 +81,6 @@ spec:
             - port: "8081"
               protocol: TCP
     - toCIDR:
-        - 10.16.33.10/32
         - fd0d:5283:9200:4102:ca00::10/128
       toPorts:
         - ports:

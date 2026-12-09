@@ -29,7 +29,6 @@ spec:
             - port: "8200"
               protocol: TCP
     - toCIDR:
-        - 10.16.0.80/32
         - fd0d:5283:9200:80::80/128
       toPorts:
         - ports:

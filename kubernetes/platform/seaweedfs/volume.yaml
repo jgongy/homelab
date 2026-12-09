@@ -68,7 +68,7 @@ spec:
           args:
             - volume
             - -ip=$(POD_NAME).seaweedfs-volume.seaweedfs.svc.cluster.local
-            - -ip.bind=0.0.0.0
+            - -ip.bind=::
             - -port=8080
             - -port.grpc=18080
             - -master=seaweedfs-master-0.seaweedfs-master.seaweedfs.svc.cluster.local:9333,seaweedfs-master-1.seaweedfs-master.seaweedfs.svc.cluster.local:9333,seaweedfs-master-2.seaweedfs-master.seaweedfs.svc.cluster.local:9333

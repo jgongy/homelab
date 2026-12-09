@@ -5,7 +5,6 @@ metadata:
   name: kube-platform-lb-pool
 spec:
   blocks:
-    - cidr: 10.16.16.0/24
     - cidr: fd0d:5283:9200:ca00::/112
   allowFirstLastIPs: "No"
   serviceSelector:
@@ -21,7 +20,6 @@ metadata:
   name: kube-hcp-pool
 spec:
   blocks:
-    - cidr: 10.16.17.0/24
     - cidr: fd0d:5283:9200:ca01::/112
   allowFirstLastIPs: "No"
   serviceSelector:
@@ -66,25 +64,6 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
 metadata:
-  name: opnsense-ipv4
-spec:
-  timers:
-    connectRetryTimeSeconds: 15
-    holdTimeSeconds: 9
-    keepAliveTimeSeconds: 3
-  gracefulRestart:
-    enabled: true
-    restartTimeSeconds: 120
-  families:
-    - afi: ipv4
-      safi: unicast
-      advertisements:
-        matchLabels:
-          bgp: kube-platform-lb
----
-apiVersion: cilium.io/v2
-kind: CiliumBGPPeerConfig
-metadata:
   name: opnsense-ipv6
 spec:
   timers:
@@ -100,25 +79,6 @@ spec:
       advertisements:
         matchLabels:
           bgp: kube-platform-lb
----
-apiVersion: cilium.io/v2
-kind: CiliumBGPPeerConfig
-metadata:
-  name: opnsense-hcp-ipv4
-spec:
-  timers:
-    connectRetryTimeSeconds: 15
-    holdTimeSeconds: 9
-    keepAliveTimeSeconds: 3
-  gracefulRestart:
-    enabled: true
-    restartTimeSeconds: 120
-  families:
-    - afi: ipv4
-      safi: unicast
-      advertisements:
-        matchLabels:
-          bgp: kube-hcp
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
@@ -152,11 +112,6 @@ spec:
       localASN: 64865
       localPort: 179
       peers:
-        - name: opnsense-ipv4
-          peerASN: 64864
-          peerAddress: 10.0.23.1
-          peerConfigRef:
-            name: opnsense-ipv4
         - name: opnsense-ipv6
           peerASN: 64864
           peerAddress: fd0d:5283:9200:c101::1
@@ -176,11 +131,6 @@ spec:
       localASN: 64865
       localPort: 179
       peers:
-        - name: opnsense-hcp-ipv4
-          peerASN: 64864
-          peerAddress: 10.0.23.1
-          peerConfigRef:
-            name: opnsense-hcp-ipv4
         - name: opnsense-hcp-ipv6
           peerASN: 64864
           peerAddress: fd0d:5283:9200:c101::1

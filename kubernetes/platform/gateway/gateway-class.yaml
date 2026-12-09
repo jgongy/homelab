@@ -2,25 +2,24 @@
 apiVersion: cilium.io/v2alpha1
 kind: CiliumGatewayClassConfig
 metadata:
-  name: cilium-dualstack
+  name: cilium-ipv6
   namespace: kube-system
 spec:
   service:
     type: LoadBalancer
-    ipFamilyPolicy: RequireDualStack
+    ipFamilyPolicy: SingleStack
     ipFamilies:
-      - IPv4
       - IPv6
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
-  name: cilium-dualstack
+  name: cilium-ipv6
 spec:
   controllerName: io.cilium/gateway-controller
-  description: Dual-stack Cilium GatewayClass for BGP LoadBalancer Gateways
+  description: IPv6 single-stack Cilium GatewayClass for BGP LoadBalancer Gateways
   parametersRef:
     group: cilium.io
     kind: CiliumGatewayClassConfig
-    name: cilium-dualstack
+    name: cilium-ipv6
     namespace: kube-system

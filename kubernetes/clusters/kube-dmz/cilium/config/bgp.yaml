@@ -5,7 +5,6 @@ metadata:
   name: kube-dmz-lb-pool
 spec:
   blocks:
-    - cidr: 10.16.33.0/24
     - cidr: fd0d:5283:9200:4102:ca00::/112
   allowFirstLastIPs: "No"
 ---
@@ -27,25 +26,6 @@ spec:
             operator: NotIn
             values:
               - disabled
----
-apiVersion: cilium.io/v2
-kind: CiliumBGPPeerConfig
-metadata:
-  name: vpc-dmz-ipv4
-spec:
-  timers:
-    connectRetryTimeSeconds: 15
-    holdTimeSeconds: 9
-    keepAliveTimeSeconds: 3
-  gracefulRestart:
-    enabled: true
-    restartTimeSeconds: 120
-  families:
-    - afi: ipv4
-      safi: unicast
-      advertisements:
-        matchLabels:
-          bgp: kube-dmz-lb
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPPeerConfig
@@ -80,16 +60,6 @@ spec:
       localASN: 65202
       localPort: 179
       peers:
-        - name: vpc-dmz-0-ipv4
-          peerASN: 65102
-          peerAddress: 10.100.0.11
-          peerConfigRef:
-            name: vpc-dmz-ipv4
-        - name: vpc-dmz-1-ipv4
-          peerASN: 65102
-          peerAddress: 10.100.0.12
-          peerConfigRef:
-            name: vpc-dmz-ipv4
         - name: vpc-dmz-0-ipv6
           peerASN: 65102
           peerAddress: "fd0d:5283:9200:4102::11"

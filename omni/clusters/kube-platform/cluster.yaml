@@ -17,10 +17,8 @@ patches:
       apiVersion: v1alpha1
       kind: KubeNetworkConfig
       podSubnets:
-        - 172.20.0.0/16
         - fd00:172:20::/56
       serviceSubnets:
-        - 172.21.0.0/18
         - fd00:172:21::/112
   - name: cluster-kube-prism
     inline:
@@ -33,7 +31,6 @@ patches:
       kind: ResolverConfig
       nameservers:
         - address: fd0d:5283:9200:53::53
-        - address: 10.16.0.53
   - name: machine-sysctls
     inline:
       machine:
@@ -64,37 +61,29 @@ patches:
       kind: KubeAPIServerConfig
       certExtraSANs:
         - api.kube-platform.talos.internal.jackie.gg
-        - 10.0.22.10
         - fd0d:5283:9200:c100::10
-        - 10.0.22.11
         - fd0d:5283:9200:c100::11
   - name: kube-controller-manager
     inline:
       apiVersion: v1alpha1
       kind: KubeControllerManagerConfig
       extraArgs:
-        node-cidr-mask-size-ipv4: "24"
-        node-cidr-mask-size-ipv6: "64"
+        node-cidr-mask-size: "64"
   - name: controller-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.22.0/24
           - fd0d:5283:9200:c100::/64
-  - name: controller-dhcpv4
+  - name: controller-network
     inline:
-      apiVersion: v1alpha1
-      kind: DHCPv4Config
-      name: eth0
-      clientIdentifier: mac
-  - name: controller-vip-ipv4
-    inline:
-      apiVersion: v1alpha1
-      kind: Layer2VIPConfig
-      name: 10.0.22.10
-      link: eth0
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
   - name: controller-vip-ipv6
     inline:
       apiVersion: v1alpha1
@@ -114,7 +103,6 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/bgp-speaker: "true"
@@ -128,11 +116,8 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - 10.0.23.11/24
                 - fd0d:5283:9200:c101::11/64
               routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.23.1
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
@@ -151,7 +136,6 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/bgp-speaker: "true"
@@ -165,11 +149,8 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - 10.0.23.12/24
                 - fd0d:5283:9200:c101::12/64
               routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.23.1
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
@@ -188,7 +169,6 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/bgp-speaker: "true"
@@ -202,11 +182,8 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - 10.0.23.13/24
                 - fd0d:5283:9200:c101::13/64
               routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.23.1
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
@@ -228,7 +205,6 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/hcp-bgp-speaker: "true"
@@ -262,11 +238,8 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - 10.0.23.21/24
                 - fd0d:5283:9200:c101::21/64
               routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.23.1
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
@@ -288,7 +261,6 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/hcp-bgp-speaker: "true"
@@ -322,11 +294,8 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - 10.0.23.22/24
                 - fd0d:5283:9200:c101::22/64
               routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.23.1
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
@@ -345,7 +314,6 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/vpc-gateway: "true"
@@ -358,7 +326,6 @@ patches:
       kind: KubeletConfig
       config:
         allowedUnsafeSysctls:
-          - net.ipv4.ip_forward
           - net.ipv6.conf.all.forwarding
           - net.ipv6.conf.all.accept_ra
           - net.ipv6.conf.default.accept_ra
@@ -378,11 +345,8 @@ patches:
             - interface: eth0
               dhcp: false
               addresses:
-                - 10.0.23.31/24
                 - fd0d:5283:9200:c101::31/64
               routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.23.1
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
@@ -390,7 +354,7 @@ patches:
               dhcp: false
             - interface: eth2
               dhcp: false
-              mtu: 1446
+              mtu: 1426
 ---
 kind: Workers
 name: gateway-01
@@ -404,7 +368,6 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - 10.0.23.0/24
           - fd0d:5283:9200:c101::/64
       labels:
         network.homelab/vpc-gateway: "true"
@@ -417,7 +380,6 @@ patches:
       kind: KubeletConfig
       config:
         allowedUnsafeSysctls:
-          - net.ipv4.ip_forward
           - net.ipv6.conf.all.forwarding
           - net.ipv6.conf.all.accept_ra
           - net.ipv6.conf.default.accept_ra
@@ -437,11 +399,8 @@ patches:
             - interface: eth0
               dhcp: false
               addresses:
-                - 10.0.23.32/24
                 - fd0d:5283:9200:c101::32/64
               routes:
-                - network: 0.0.0.0/0
-                  gateway: 10.0.23.1
                 - network: "::/0"
                   gateway: "fd0d:5283:9200:c101::1"
                   metric: 2048
@@ -449,4 +408,4 @@ patches:
               dhcp: false
             - interface: eth2
               dhcp: false
-              mtu: 1446
+              mtu: 1426

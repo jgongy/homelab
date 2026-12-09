@@ -35,11 +35,6 @@ spec:
 {{- toYaml .Values.workers.zones | nindent 4 }}
   dnsServers:
 {{- toYaml .Values.network.dnsServers | nindent 4 }}
-  ipv4Config:
-    addresses:
-{{- toYaml .Values.network.ipamV4Pool | nindent 6 }}
-    gateway: {{ .Values.network.gatewayV4 }}
-    prefix: {{ .Values.network.nodeV4Prefix }}
   ipv6Config:
     addresses:
 {{- toYaml .Values.network.ipamV6Pool | nindent 6 }}
@@ -65,8 +60,7 @@ spec:
   {{- end }}
   controllerManager:
     extraArgs:
-      - --node-cidr-mask-size-ipv4={{ .Values.network.podNodeV4Mask }}
-      - --node-cidr-mask-size-ipv6={{ .Values.network.podNodeV6Mask }}
+      - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
     {{- with ((.Values.controlPlane.resources).controllerManager) }}
     resources:
       {{- toYaml . | nindent 6 }}
@@ -81,10 +75,9 @@ spec:
     serviceLabels:
       network.homelab/pool: hcp-controller
     serviceAnnotations:
-      lbipam.cilium.io/ips: {{ printf "%s,%s" .Values.controlPlane.apiIPv4 .Values.controlPlane.apiIPv6 | quote }}
+      lbipam.cilium.io/ips: {{ .Values.controlPlane.apiIPv6 | quote }}
     certSANs:
       - {{ .Values.controlPlane.apiHostname }}
-      - {{ .Values.controlPlane.apiIPv4 }}
       - {{ .Values.controlPlane.apiIPv6 }}
     additionalServicePorts:
       - name: talos-csr-signer
@@ -182,7 +175,6 @@ spec:
       {{- with .Values.controlPlane.tailscaleFqdn }}
       - {{ . }}
       {{- end }}
-      - {{ .Values.controlPlane.apiIPv4 }}
       - {{ .Values.controlPlane.apiIPv6 }}
   addons:
     coreDNS: {}
@@ -200,7 +192,7 @@ spec:
         labels:
           network.homelab/pool: hcp-controller
         annotations:
-          lbipam.cilium.io/ips: {{ printf "%s,%s" .Values.controlPlane.apiIPv4 .Values.controlPlane.apiIPv6 | quote }}
+          lbipam.cilium.io/ips: {{ .Values.controlPlane.apiIPv6 | quote }}
       additionalPorts:
         - name: talos-csr-signer
           port: 50001
@@ -269,8 +261,7 @@ spec:
               - ALL
       extraArgs:
         controllerManager:
-          - --node-cidr-mask-size-ipv4={{ .Values.network.podNodeV4Mask }}
-          - --node-cidr-mask-size-ipv6={{ .Values.network.podNodeV6Mask }}
+          - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
       {{- with .Values.controlPlane.resources }}
       resources:
         {{- toYaml . | nindent 8 }}

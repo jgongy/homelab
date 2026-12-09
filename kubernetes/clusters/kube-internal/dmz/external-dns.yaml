@@ -23,7 +23,6 @@ spec:
     namespace: flux-system
   postBuild:
     substitute:
-      dns_ipv4: 10.16.16.53
       dns_ipv6: "fd0d:5283:9200:ca00::53"
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

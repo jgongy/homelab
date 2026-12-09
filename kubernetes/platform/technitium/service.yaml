@@ -5,13 +5,12 @@ metadata:
   name: ${cluster_name}-technitium-dns
   namespace: dns
   annotations:
-    lbipam.cilium.io/ips: "${dns_ipv4},${dns_ipv6}"
+    lbipam.cilium.io/ips: "${dns_ipv6}"
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Cluster
-  ipFamilyPolicy: RequireDualStack
+  ipFamilyPolicy: SingleStack
   ipFamilies:
-    - IPv4
     - IPv6
   selector:
     app.kubernetes.io/name: technitium
@@ -32,7 +31,9 @@ metadata:
   namespace: dns
 spec:
   type: ClusterIP
-  ipFamilyPolicy: PreferDualStack
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
   selector:
     app.kubernetes.io/name: technitium
   ports:

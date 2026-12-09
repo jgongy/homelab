@@ -136,7 +136,6 @@ spec:
             - port: "443"
               protocol: TCP
     - toCIDR:
-        - 10.16.16.10/32
         - fd0d:5283:9200:ca00::10/128
       toPorts:
         - ports:
@@ -417,7 +416,6 @@ spec:
             - port: "443"
               protocol: TCP
     - toCIDR:
-        - 10.16.16.11/32
         - fd0d:5283:9200:ca00::11/128
       toPorts:
         - ports:

@@ -36,6 +36,6 @@ spec:
       literal: true
     - kind: Secret
       name: kube-oci-tailnet
-      valuesKey: kamaji_oci_tailscale_ipv4
+      valuesKey: kamaji_oci_tailscale_ipv6
       targetPath: controlPlane.advertiseAddress
       literal: true

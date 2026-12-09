@@ -68,7 +68,7 @@ spec:
           args:
             - master
             - -ip=$(POD_NAME).seaweedfs-master.seaweedfs.svc.cluster.local
-            - -ip.bind=0.0.0.0
+            - -ip.bind=::
             - -port=9333
             - -port.grpc=19333
             - -mdir=/data

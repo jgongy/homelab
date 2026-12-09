@@ -4,13 +4,11 @@ vpc:
   asn: 65101
   workerAsn: 65201
   transitBaseOctet: 11
-  ipv4VipPrefix: "10.16.32.0/24"
   ipv6Base: "fd0d:5283:9200:4101"
   ipv6VipPrefix: "fd0d:5283:9200:4101:ca00::/112"
   vrrpVridBase: 11
   enableInternetEgress: false
   gatewayVipIngress:
-    ipv4: "10.16.32.10/32"
     ipv6: "fd0d:5283:9200:4101:ca00::10/128"
   allowedIngressV6:
     - srcCidr: "fd0d:5283:9200:4102::/64"
@@ -22,15 +20,9 @@ vpc:
       protocol: tcp
       port: 443
   dns:
-    ipv4: "10.16.16.53"
     ipv6: "fd0d:5283:9200:ca00::53"
   hcpApi:
-    ipv4: "10.16.17.10/32"
     ipv6: "fd0d:5283:9200:ca01::10/128"
-  allowedEgressV4:
-    - cidr: "10.16.17.11/32"
-      protocol: tcp
-      port: 6443
   allowedEgressV6:
     - cidr: "fd0d:5283:9200:ca01::11/128"
       protocol: tcp

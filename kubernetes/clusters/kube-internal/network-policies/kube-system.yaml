@@ -132,7 +132,6 @@ spec:
       k8s-app: konnectivity-agent
   egress:
     - toCIDR:
-        - 10.16.17.10/32
         - fd0d:5283:9200:ca01::10/128
       toPorts:
         - ports:

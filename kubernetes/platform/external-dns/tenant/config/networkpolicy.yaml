@@ -16,7 +16,6 @@ spec:
             - port: "6443"
               protocol: TCP
     - toCIDR:
-        - ${dns_ipv4}/32
         - ${dns_ipv6}/128
       toPorts:
         - ports:

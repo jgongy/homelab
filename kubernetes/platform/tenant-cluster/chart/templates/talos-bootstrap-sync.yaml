@@ -64,7 +64,6 @@ spec:
             - port: "6443"
               protocol: TCP
     - toCIDR:
-        - {{ .Values.hcpPool.ipv4Cidr }}
         - {{ .Values.hcpPool.ipv6Cidr }}
       toPorts:
         - ports:

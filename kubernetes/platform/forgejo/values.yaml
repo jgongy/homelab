@@ -65,7 +65,7 @@ service:
   http:
     type: ClusterIP
     port: 3000
-    ipFamilyPolicy: PreferDualStack
+    ipFamilyPolicy: SingleStack
   ssh:
     type: ClusterIP
     port: 22

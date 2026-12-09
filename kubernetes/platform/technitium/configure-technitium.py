@@ -21,7 +21,6 @@ class TenantZoneConfig:
     tsig_key_name: str
     tsig_secret: str
     api_fqdn: str
-    api_ipv4: str
     api_ipv6: str
     query_acl: str
     update_acl: str
@@ -33,7 +32,6 @@ class ServiceZoneConfig:
     """Authoritative configuration for a static delegated platform service apex zone."""
 
     zone: str
-    ipv4: str
     ipv6: str
     query_acl: str
 
@@ -44,7 +42,6 @@ class Config:
 
     api_base: str
     zone: str
-    dns_ipv4: str
     dns_ipv6: str
     nameserver_fqdn: str
     query_access: str
@@ -121,18 +118,16 @@ def load_config() -> Config:
                     ready_interval_seconds=ready_interval_seconds,
                 ),
                 api_fqdn=f"api.{t_zone}",
-                api_ipv4=str(entry["api_ipv4"]).strip(),
                 api_ipv6=str(entry["api_ipv6"]).strip(),
                 query_acl=f"{query_access_shared_acl},{t_acl}",
-                update_acl=f"{t_acl},::1,127.0.0.0/8",
-                zone_transfer_acl=f"{t_acl},::1,127.0.0.0/8",
+                update_acl=f"{t_acl},::1",
+                zone_transfer_acl=f"{t_acl},::1",
             )
         )
 
     service_zones = tuple(
         ServiceZoneConfig(
             zone=str(entry["zone"]).strip(),
-            ipv4=str(entry["ipv4"]).strip(),
             ipv6=str(entry["ipv6"]).strip(),
             query_acl=f"{query_access_shared_acl},{str(entry['allowed_network_acl']).strip()}",
         )
@@ -142,7 +137,6 @@ def load_config() -> Config:
     return Config(
         api_base=require_env("TECHNITIUM_API_BASE").rstrip("/"),
         zone=zone,
-        dns_ipv4=require_env("DNS_IPV4"),
         dns_ipv6=require_env("DNS_IPV6"),
         nameserver_fqdn=f"ns1.{zone}",
         query_access=require_env("QUERY_ACCESS"),
@@ -632,16 +626,6 @@ def main() -> int:
             token,
             zone=cfg.zone,
             domain=cfg.nameserver_fqdn,
-            record_type="A",
-            ttl=3600,
-            rdata_field="ipAddress",
-            rdata_value=cfg.dns_ipv4,
-        )
-        ensure_record(
-            cfg,
-            token,
-            zone=cfg.zone,
-            domain=cfg.nameserver_fqdn,
             record_type="AAAA",
             ttl=3600,
             rdata_field="ipAddress",
@@ -690,16 +674,6 @@ def main() -> int:
                 ttl=3600,
                 rdata_field="nameServer",
                 rdata_value=cfg.nameserver_fqdn,
-            )
-            ensure_record(
-                cfg,
-                token,
-                zone=sz.zone,
-                domain=sz.zone,
-                record_type="A",
-                ttl=300,
-                rdata_field="ipAddress",
-                rdata_value=sz.ipv4,
             )
             ensure_record(
                 cfg,
@@ -761,16 +735,6 @@ def main() -> int:
                 ttl=3600,
                 rdata_field="nameServer",
                 rdata_value=cfg.nameserver_fqdn,
-            )
-            ensure_record(
-                cfg,
-                token,
-                zone=tz.zone,
-                domain=tz.api_fqdn,
-                record_type="A",
-                ttl=300,
-                rdata_field="ipAddress",
-                rdata_value=tz.api_ipv4,
             )
             ensure_record(
                 cfg,

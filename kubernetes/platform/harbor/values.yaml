@@ -7,7 +7,7 @@ externalURL: https://harbor.platform.kube.internal.jackie.gg
 
 ipFamily:
   ipv4:
-    enabled: true
+    enabled: false
   ipv6:
     enabled: true
 

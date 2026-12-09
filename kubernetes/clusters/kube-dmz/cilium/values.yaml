@@ -1,8 +1,12 @@
 cluster:
   name: kube-dmz
   id: 3
-k8sServiceHost: 10.16.17.11
+k8sServiceHost: fd0d:5283:9200:ca01::11
 k8sServicePort: 6443
+bgpControlPlane:
+  routerIDAllocation:
+    mode: ip-pool
+    ipPool: "198.18.3.0/24"
 socketLB:
   hostNamespaceOnly: true
 egressGateway:

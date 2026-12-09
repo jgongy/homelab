@@ -8,7 +8,6 @@ network:
   ipamV6Pool:
     - "fd0d:5283:9200:4102:1::1-fd0d:5283:9200:4102:1::1fff"
   nodeValidSubnets:
-    - 10.100.0.0/16
     - "fd0d:5283:9200:4102::/64"
   vlan: 20
 
@@ -16,17 +15,12 @@ controlPlane:
   replicas: 2
   dataStoreName: default
   apiHostname: api.dmz.tenants.platform.kube.internal.jackie.gg
-  apiIPv4: 10.16.17.11
   apiIPv6: "fd0d:5283:9200:ca01::11"
   allowedVpcCidrs:
-    - 10.0.40.21/32
-    - 10.0.40.22/32
     - "fd0d:5283:9200:4000::21/128"
     - "fd0d:5283:9200:4000::22/128"
     - "fd0d:5283:9200:4102::/64"
   additionalApiCidrs:
-    - 10.0.40.11/32
-    - 10.0.40.12/32
     - "fd0d:5283:9200:4000::11/128"
     - "fd0d:5283:9200:4000::12/128"
     - "fd0d:5283:9200:4101::/64"

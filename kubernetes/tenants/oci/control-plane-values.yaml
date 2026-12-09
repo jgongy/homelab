@@ -12,7 +12,6 @@ controlPlane:
   replicas: 2
   dataStoreName: oci-postgres
   apiHostname: api.oci.tenants.platform.kube.internal.jackie.gg
-  apiIPv4: 10.16.17.12
   apiIPv6: "fd0d:5283:9200:ca01::12"
   konnectivityAgentHostNetwork: true
   konnectivityAgentResources:
@@ -32,8 +31,6 @@ controlPlane:
     - matchLabels:
         app.kubernetes.io/name: kamaji-tailscale-proxy
   additionalApiCidrs:
-    - 10.0.40.11/32
-    - 10.0.40.12/32
     - "fd0d:5283:9200:4000::11/128"
     - "fd0d:5283:9200:4000::12/128"
     - "fd0d:5283:9200:4101::/64"

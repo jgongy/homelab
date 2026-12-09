@@ -15,14 +15,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 
 {{- define "unbound.conf" -}}
 server:
-    interface: 0.0.0.0
     interface: ::0
     port: {{ .Values.port }}
-    do-ip4: yes
+    do-ip4: no
     do-ip6: yes
     do-udp: yes
     do-tcp: yes
-    prefer-ip6: no
+    prefer-ip6: yes
 
     do-daemonize: no
     username: ""
@@ -56,7 +55,6 @@ server:
     prefetch-key: yes
 
     local-zone: "{{ .Values.healthDomain }}." static
-    local-data: "{{ .Values.healthDomain }}. IN A 127.0.0.1"
     local-data: "{{ .Values.healthDomain }}. IN AAAA ::1"
 
 {{- range .Values.accessControl }}

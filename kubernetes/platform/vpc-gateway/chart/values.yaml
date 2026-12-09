@@ -1,35 +1,21 @@
 transit:
-  ipv4SubnetPrefix: "10.0.40"
-  ipv4Gateway: "10.0.40.1"
+  bgpRouterIdPrefix: "198.18.40"
   ipv6Prefix: "fd0d:5283:9200:4000"
   ipv6Gateway: "fd0d:5283:9200:4000::1"
   upstreamAsn: 64864
 
 trunk:
   masterInterface: eth2
-  mtu: 1440
+  mtu: 1420
 
 dns:
-  ipv4: "10.16.0.53"
   ipv6: "fd0d:5283:9200:53::53"
 
 hcpPool:
-  ipv4: "10.16.17.0/24"
   ipv6: "fd0d:5283:9200:ca01::/112"
 
 tenantPlatformApi:
-  ipv4: "10.16.16.11"
   ipv6: "fd0d:5283:9200:ca00::11"
-
-adminIcmpCidrs:
-  - "10.0.2.0/23"
-  - "10.0.30.0/24"
-  - "10.0.34.0/24"
-
-adminV4Cidrs:
-  - "10.0.2.0/23"
-  - "10.0.30.0/24"
-  - "10.0.34.0/24"
 
 adminV6Cidrs:
   - "fd0d:5283:9200:2000::/64"
@@ -40,7 +26,6 @@ images:
   frr: quay.io/frrouting/frr:10.7.1
   iptables: registry.k8s.io/build-image/debian-iptables:v12.1.2
   keepalived: quay.io/metal3-io/keepalived:main_2026-11-30_fb1f1248dc01026f2e714167bdbb61a0579d5db2
-  keaDhcp4: docker.cloudsmith.io/isc/docker/kea-dhcp4:3.3.4
 
 vpc:
   name: ""
@@ -48,14 +33,10 @@ vpc:
   asn: 0
   workerAsn: 0
   transitBaseOctet: 0
-  ipv4VipPrefix: ""
   ipv6Base: ""
   ipv6VipPrefix: ""
   vrrpVridBase: 0
-  lanIpv4Prefix: 16
   enableInternetEgress: false
   gatewayVipIngress: {}
-  allowedIngressV4: []
   allowedIngressV6: []
-  allowedEgressV4: []
   allowedEgressV6: []

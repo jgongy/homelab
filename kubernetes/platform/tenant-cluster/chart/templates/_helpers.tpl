@@ -169,14 +169,12 @@ volumes:
         - port: "6443"
           protocol: TCP
 - toCIDR:
-    - {{ .Values.hcpPool.ipv4Cidr }}
     - {{ .Values.hcpPool.ipv6Cidr }}
   toPorts:
     - ports:
         - port: "6443"
           protocol: TCP
 - toCIDR:
-    - {{ .Values.proxmox.haproxyV4 }}
     - {{ .Values.proxmox.haproxyV6 }}
   toPorts:
     - ports:
@@ -290,7 +288,7 @@ template:
           vlan: {{ $root.Values.network.vlan }}
           model: virtio
           mtu: {{ $root.Values.network.mtu }}
-          defaultIPv4: true
+          defaultIPv4: false
           defaultIPv6: true
 {{- end -}}
 

@@ -10,7 +10,6 @@ spec:
   type: ClusterIP
   ipFamilyPolicy: {{ .Values.service.ipFamilyPolicy }}
   ipFamilies:
-    - IPv4
     - IPv6
   selector:
 {{ include "unbound.selectorLabels" . | indent 4 }}

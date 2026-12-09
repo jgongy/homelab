@@ -22,7 +22,6 @@ spec:
     substitute:
       cluster_name: kube-platform
       cluster_domain: platform.kube.internal.jackie.gg
-      dns_ipv4: 10.16.16.53
       dns_ipv6: "fd0d:5283:9200:ca00::53"
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

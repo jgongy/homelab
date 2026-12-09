@@ -42,7 +42,6 @@ spec:
     substitute:
       cluster_name: kube-platform
       cluster_domain: platform.kube.internal.jackie.gg
-      gateway_ipv4: 10.16.16.10
       gateway_ipv6: "fd0d:5283:9200:ca00::10"
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

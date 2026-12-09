@@ -58,9 +58,9 @@ spec:
                 - -Q
                 - -p
                 - {{ .Values.port | quote }}
-                - "@127.0.0.1"
+                - "@::1"
                 - {{ .Values.healthDomain | quote }}
-                - A
+                - AAAA
             initialDelaySeconds: 2
             periodSeconds: 20
             timeoutSeconds: 3
@@ -71,9 +71,9 @@ spec:
                 - -Q
                 - -p
                 - {{ .Values.port | quote }}
-                - "@127.0.0.1"
+                - "@::1"
                 - {{ .Values.healthDomain | quote }}
-                - A
+                - AAAA
             initialDelaySeconds: 5
             periodSeconds: 30
             timeoutSeconds: 3

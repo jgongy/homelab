@@ -477,7 +477,6 @@ spec:
             - port: "443"
               protocol: TCP
     - toCIDR:
-        - "${gateway_ipv4}/32"
         - "${gateway_ipv6}/128"
       toPorts:
         - ports:
@@ -522,7 +521,6 @@ spec:
             - port: "443"
               protocol: TCP
     - toCIDR:
-        - "${gateway_ipv4}/32"
         - "${gateway_ipv6}/128"
       toPorts:
         - ports:

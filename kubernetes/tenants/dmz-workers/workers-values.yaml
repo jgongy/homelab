@@ -8,7 +8,6 @@ network:
   ipamV6Pool:
     - "fd0d:5283:9200:4102:1::1-fd0d:5283:9200:4102:1::1fff"
   nodeValidSubnets:
-    - 10.100.0.0/16
     - "fd0d:5283:9200:4102::/64"
   vlan: 20
 

@@ -17,7 +17,6 @@ spec:
             - port: "6443"
               protocol: TCP
     - toCIDR:
-        - ${openbao_tenants_ipv4}/32
         - ${openbao_tenants_ipv6}/128
       toPorts:
         - ports:

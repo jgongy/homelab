@@ -1,6 +1,10 @@
 cluster:
   name: kube-platform
   id: 1
+bgpControlPlane:
+  routerIDAllocation:
+    mode: ip-pool
+    ipPool: "198.18.1.0/24"
 socketLB:
   hostNamespaceOnly: true
 hubble:

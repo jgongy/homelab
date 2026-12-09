@@ -69,13 +69,13 @@ data:
     {
       "TCP": {
         "6443": {
-          "TCPForward": "127.0.0.1:16443"
+          "TCPForward": "[::1]:16443"
         },
         "8132": {
-          "TCPForward": "127.0.0.1:18132"
+          "TCPForward": "[::1]:18132"
         },
         "50001": {
-          "TCPForward": "127.0.0.1:15000"
+          "TCPForward": "[::1]:15000"
         }
       }
     }
@@ -85,7 +85,7 @@ data:
         - name: listener_apiserver
           address:
             socket_address:
-              address: 127.0.0.1
+              address: "::1"
               port_value: 16443
           filter_chains:
             - filters:
@@ -98,7 +98,7 @@ data:
         - name: listener_konnectivity
           address:
             socket_address:
-              address: 127.0.0.1
+              address: "::1"
               port_value: 18132
           filter_chains:
             - filters:
@@ -111,7 +111,7 @@ data:
         - name: listener_talos_csr
           address:
             socket_address:
-              address: 127.0.0.1
+              address: "::1"
               port_value: 15000
           filter_chains:
             - filters:
@@ -124,7 +124,7 @@ data:
       clusters:
         - name: kube_oci_apiserver
           type: LOGICAL_DNS
-          dns_lookup_family: V4_PREFERRED
+          dns_lookup_family: V6_ONLY
           connect_timeout: 5s
           load_assignment:
             cluster_name: kube_oci_apiserver
@@ -137,7 +137,7 @@ data:
                           port_value: 6443
         - name: kube_oci_konnectivity
           type: LOGICAL_DNS
-          dns_lookup_family: V4_PREFERRED
+          dns_lookup_family: V6_ONLY
           connect_timeout: 5s
           load_assignment:
             cluster_name: kube_oci_konnectivity
@@ -150,7 +150,7 @@ data:
                           port_value: 8132
         - name: kube_oci_talos_csr
           type: LOGICAL_DNS
-          dns_lookup_family: V4_PREFERRED
+          dns_lookup_family: V6_ONLY
           connect_timeout: 5s
           load_assignment:
             cluster_name: kube_oci_talos_csr
@@ -345,14 +345,6 @@ spec:
             - port: "50001"
               protocol: TCP
     - toCIDRSet:
-        - cidr: 0.0.0.0/0
-          except:
-            - 10.0.0.0/8
-            - 100.64.0.0/10
-            - 127.0.0.0/8
-            - 169.254.0.0/16
-            - 172.16.0.0/12
-            - 192.168.0.0/16
         - cidr: "::/0"
           except:
             - "::1/128"

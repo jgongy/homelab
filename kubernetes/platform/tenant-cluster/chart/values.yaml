@@ -20,33 +20,23 @@ templateTagsBase:
 network:
   serviceDomain: cluster.local
   podCidrs:
-    - 10.128.0.0/11
     - "fd00:10:128::/48"
-  podNodeV4Mask: 24
   podNodeV6Mask: 64
   serviceCidrs:
-    - 10.160.0.0/16
     - "fd00:10:160::/112"
-  nodeV4Prefix: 16
   nodeV6Prefix: 64
-  gatewayV4: 10.100.0.1
   gatewayV6: "fd0d:5283:9200:4101::1"
-  ipamV4Pool:
-    - 10.100.1.1-10.100.31.254
   ipamV6Pool:
     - "fd0d:5283:9200:4101:1::1-fd0d:5283:9200:4101:1::1fff"
   nodeValidSubnets:
-    - 10.100.0.0/16
     - "fd0d:5283:9200:4101::/64"
   dnsServers:
-    - 10.16.16.53
     - "fd0d:5283:9200:ca00::53"
   ntpServers:
-    - 10.0.40.1
     - "fd0d:5283:9200:4000::1"
   vlan: 10
   bridge: vpctrunk
-  mtu: 1440
+  mtu: 1420
 
 harbor:
   baseUrl: https://harbor.platform.kube.internal.jackie.gg
@@ -70,7 +60,6 @@ controlPlane:
   replicas: 2
   dataStoreName: default
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
-  apiIPv4: 10.16.17.10
   apiIPv6: "fd0d:5283:9200:ca01::10"
   tailscaleFqdn: ""
   advertiseAddress: ""
@@ -121,7 +110,6 @@ workers:
 
 proxmox:
   apiUrl: https://proxmox.internal.jackie.gg/api2/json
-  haproxyV4: 10.16.0.80/32
   haproxyV6: fd0d:5283:9200:80::80/128
   region: homelab
   ccm:
@@ -138,5 +126,4 @@ proxmox:
     livenessProbeImage: registry.k8s.io/sig-storage/livenessprobe:v2.19.0
 
 hcpPool:
-  ipv4Cidr: 10.16.17.0/24
   ipv6Cidr: fd0d:5283:9200:ca01::/112

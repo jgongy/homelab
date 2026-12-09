@@ -34,16 +34,8 @@ spec:
 {{- end }}
 {{- if .Values.egress.allowPublicInternet }}
     - toCIDRSet:
-        - cidr: 0.0.0.0/0
-          except:
-            - 10.0.0.0/8
-            - 172.16.0.0/12
-            - 192.168.0.0/16
-            - 100.64.0.0/10
-            - 169.254.0.0/16
-            - 127.0.0.0/8
-            - 224.0.0.0/4
         - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
       toPorts:
         - ports:
             - port: "53"
