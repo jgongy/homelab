@@ -66,6 +66,8 @@ victoria-metrics-operator:
     cleanup:
       enabled: false
   env:
+    - name: VM_ENABLETCP6
+      value: "true"
     - name: VM_USESTRICTSECURITY
       value: "true"
     - name: VM_USEDEFAULTRESOURCES
