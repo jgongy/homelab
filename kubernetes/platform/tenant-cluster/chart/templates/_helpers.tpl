@@ -169,12 +169,6 @@ volumes:
         - port: "6443"
           protocol: TCP
 - toCIDR:
-    - {{ .Values.hcpPool.ipv6Cidr }}
-  toPorts:
-    - ports:
-        - port: "6443"
-          protocol: TCP
-- toCIDR:
     - {{ .Values.proxmox.haproxyV6 }}
   toPorts:
     - ports:

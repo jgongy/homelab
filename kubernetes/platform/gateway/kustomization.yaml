@@ -7,5 +7,6 @@ resources:
   - tls.yaml
   - gateway.yaml
   - tenant-platform-api.yaml
+  - tenant-internal-api.yaml
   - hubble.yaml
   - http-redirect.yaml

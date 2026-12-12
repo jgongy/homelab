@@ -271,7 +271,6 @@ spec:
       additionalVolumes:
 {{ include "tenant-cluster.talosCsrSignerVolumes" . | indent 8 }}
 {{- end }}
-{{- if or .Values.controlPlane.allowedVpcCidrs .Values.controlPlane.additionalApiCidrs .Values.controlPlane.allowedEndpointSelectors .Values.controlPlane.datastoreEgress }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -279,12 +278,24 @@ metadata:
   name: {{ .Values.clusterName }}-vpc-ingress
   namespace: {{ .Release.Namespace }}
 spec:
-  description: Allow only this tenant VPC to reach its Kamaji hosted control plane API, Konnectivity, and Talos CSR signer, plus optional approved peers on TCP 6443.
+  description: Allow only this tenant VPC, same-namespace helpers, and optional approved peers to reach this Kamaji hosted control plane, plus its configured datastore.
   endpointSelector:
     matchLabels:
       kamaji.clastix.io/component: deployment
-{{- if or .Values.controlPlane.allowedVpcCidrs .Values.controlPlane.additionalApiCidrs .Values.controlPlane.allowedEndpointSelectors }}
   ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: talos-bootstrap-sync
+{{- if .Values.capi.enabled }}
+        - matchLabels:
+            app.kubernetes.io/name: proxmox-ccm
+        - matchLabels:
+            app.kubernetes.io/name: proxmox-csi-controller
+{{- end }}
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
 {{- if .Values.controlPlane.allowedEndpointSelectors }}
     - fromEndpoints:
 {{- toYaml .Values.controlPlane.allowedEndpointSelectors | nindent 8 }}
@@ -317,9 +328,8 @@ spec:
             - port: "6443"
               protocol: TCP
 {{- end }}
-{{- end }}
-{{- if .Values.controlPlane.datastoreEgress }}
   egress:
+{{- if .Values.controlPlane.datastoreEgress }}
     - toEndpoints:
         - matchLabels:
 {{- toYaml .Values.controlPlane.datastoreEgress.matchLabels | nindent 12 }}
@@ -327,7 +337,15 @@ spec:
         - ports:
             - port: {{ (.Values.controlPlane.datastoreEgress.port | default 5432) | quote }}
               protocol: TCP
-{{- end }}
+{{- else }}
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kamaji-system
+            app.kubernetes.io/name: kamaji-etcd
+      toPorts:
+        - ports:
+            - port: "2379"
+              protocol: TCP
 {{- end }}
 {{- if gt (int .Values.controlPlane.replicas) 1 }}
 ---

@@ -63,12 +63,6 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
-    - toCIDR:
-        - {{ .Values.hcpPool.ipv6Cidr }}
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
 ---
 apiVersion: batch/v1
 kind: Job
