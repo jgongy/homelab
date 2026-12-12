@@ -16,12 +16,3 @@ resource "proxmox_harule" "opnsense" {
   }
   comment = "Routers Only"
 }
-
-resource "proxmox_harule" "any" {
-  rule      = "ha-group-Any"
-  type      = "node-affinity"
-  strict    = false
-  resources = ["vm:150"]
-  nodes     = { for node in local.nodes : node => 1 }
-  comment   = "Any"
-}

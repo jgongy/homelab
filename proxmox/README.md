@@ -37,7 +37,7 @@ Proxmox OpenTofu automation uses two separate accounts so VM provisioning never 
 
 1. On a Proxmox node (`ssh admin@10.0.1.201` + `sudo`), create the role, user, ACLs, and token if absent:
    ```bash
-   pveum role add IacCluster -privs "Datastore.Allocate,Datastore.Audit,Group.Allocate,Permissions.Modify,Pool.Allocate,Pool.Audit,Realm.AllocateUser,SDN.Allocate,SDN.Audit,SDN.Use,Sys.Audit,Sys.Modify,User.Modify,VM.Audit,VM.Backup,VM.Replicate"
+   pveum role add IacCluster -privs "Datastore.Allocate,Datastore.Audit,Group.Allocate,Permissions.Modify,Pool.Allocate,Pool.Audit,Realm.AllocateUser,SDN.Allocate,SDN.Audit,SDN.Use,Sys.Audit,Sys.Console,Sys.Modify,User.Modify,VM.Audit,VM.Backup,VM.Replicate"
    pveum user add iac-cluster@pve -comment "Declarative OpenTofu Proxmox cluster management"
    pveum aclmod / -user iac-cluster@pve -role IacCluster -propagate 1
    pveum user token add iac-cluster@pve provider -privsep 1
