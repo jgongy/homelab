@@ -571,3 +571,41 @@ spec:
   policies:
     - external-secrets-grafana-oidc
   tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-gatus-oidc
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "identity/oidc/client/gatus" {
+      capabilities = ["read"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-gatus-oidc
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-gatus-oidc
+  targetNamespaces:
+    targetNamespaces:
+      - monitoring
+  policies:
+    - external-secrets-gatus-oidc
+  tokenTTL: 300

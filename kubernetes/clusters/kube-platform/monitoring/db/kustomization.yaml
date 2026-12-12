@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../../../platform/monitoring/db
   - grafana-oidc-secret.yaml
+  - gatus-oidc-secret.yaml
 patches:
   - target:
       group: postgresql.cnpg.io

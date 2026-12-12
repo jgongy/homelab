@@ -650,6 +650,27 @@ spec:
   accessTokenTTL: 1h
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
+kind: IdentityOIDCClient
+metadata:
+  name: gatus
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: gatus
+  key: ${cluster_name}
+  redirectURIs:
+    - https://gatus.${cluster_domain}/authorization-code/callback
+  assignments:
+    - allow_all
+  clientType: confidential
+  idTokenTTL: 30m
+  accessTokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
 kind: IdentityOIDCProvider
 metadata:
   name: ${cluster_name}

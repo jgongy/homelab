@@ -12,6 +12,14 @@ data:
     storage:
       type: postgres
       path: "postgres://gatus:${GATUS_DB_PASSWORD}@monitoring-db-rw.monitoring.svc.cluster.local:5432/gatus?sslmode=verify-full&sslrootcert=/etc/gatus/pg-ca/ca.crt"
+    security:
+      oidc:
+        issuer-url: "https://openbao.platform.kube.internal.jackie.gg/v1/identity/oidc/provider/kube-platform"
+        redirect-url: "https://gatus.platform.kube.internal.jackie.gg/authorization-code/callback"
+        client-id: "${GATUS_OIDC_CLIENT_ID}"
+        client-secret: "${GATUS_OIDC_CLIENT_SECRET}"
+        scopes:
+          - openid
     endpoints:
       - name: OpenBao
         group: Platform

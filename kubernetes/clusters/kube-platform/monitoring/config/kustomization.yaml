@@ -52,3 +52,29 @@ patches:
         path: /spec/template/spec/nodeSelector
         value:
           role.homelab/pool: platform
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: GATUS_OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: gatus-oidc
+              key: client_id
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: GATUS_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: gatus-oidc
+              key: client_secret
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: gatus
+      namespace: monitoring
+    patch: |
+      - op: replace
+        path: /spec/hostnames/0
+        value: gatus.${cluster_domain}
