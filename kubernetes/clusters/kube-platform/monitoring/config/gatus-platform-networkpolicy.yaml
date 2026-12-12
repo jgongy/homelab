@@ -83,3 +83,11 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kamaji-system
+            app.kubernetes.io/name: kamaji-console
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP

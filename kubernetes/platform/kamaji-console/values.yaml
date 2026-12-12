@@ -32,11 +32,3 @@ resources:
 
 nodeSelector:
   role.homelab/pool: platform
-
-affinity:
-  podAntiAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      - labelSelector:
-          matchLabels:
-            app.kubernetes.io/name: kamaji-console
-        topologyKey: topology.kubernetes.io/zone

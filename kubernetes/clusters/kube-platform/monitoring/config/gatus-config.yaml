@@ -57,6 +57,12 @@ data:
         interval: 30s
         conditions:
           - "[STATUS] == 200"
+      - name: Kamaji Console
+        group: Platform
+        url: "https://kamaji.platform.kube.internal.jackie.gg/ui/auth/signin"
+        interval: 30s
+        conditions:
+          - "[STATUS] == 200"
       - name: Grafana
         group: Monitoring
         url: "https://grafana.platform.kube.internal.jackie.gg/api/health"

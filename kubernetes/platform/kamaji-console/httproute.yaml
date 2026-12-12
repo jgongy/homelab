@@ -26,6 +26,17 @@ spec:
     - matches:
         - path:
             type: PathPrefix
+            value: /ui/api/kubectl
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /ui
+            statusCode: 302
+    - matches:
+        - path:
+            type: PathPrefix
             value: /ui
       backendRefs:
         - name: kamaji-console

@@ -30,7 +30,7 @@ spec:
   postRenderers:
     - kustomize:
         patches:
-          # The image hardcodes HOSTNAME=0.0.0.0 (IPv4-only bind); listen on IPv6 and add TCP probes.
+          # Listen on IPv6, add HTTP probes, and spread replicas across zones.
           - target:
               kind: Deployment
               name: kamaji-console
@@ -45,16 +45,32 @@ spec:
               - op: add
                 path: /spec/template/spec/containers/0/readinessProbe
                 value:
-                  tcpSocket:
+                  httpGet:
+                    path: /ui/auth/signin
                     port: http
                   periodSeconds: 10
+                  timeoutSeconds: 3
               - op: add
                 path: /spec/template/spec/containers/0/livenessProbe
                 value:
-                  tcpSocket:
+                  httpGet:
+                    path: /ui/auth/signin
                     port: http
                   initialDelaySeconds: 15
                   periodSeconds: 20
+                  timeoutSeconds: 3
+              - op: add
+                path: /spec/template/spec/topologySpreadConstraints
+                value:
+                  - maxSkew: 1
+                    topologyKey: topology.kubernetes.io/zone
+                    whenUnsatisfiable: DoNotSchedule
+                    matchLabelKeys:
+                      - pod-template-hash
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: kamaji-console
+                        app.kubernetes.io/instance: kamaji-console
           # Replace the chart's cluster-wide Secret/workload read and TCP write access with read-only
           # TCP/DataStore access; each tenant-cluster chart release grants namespaced reads in its own namespace.
           - target:
