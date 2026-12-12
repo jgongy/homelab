@@ -1,0 +1,17 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: grafana-internal
+  namespace: monitoring
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  egress:
+    - toCIDR:
+        - fd0d:5283:9200:ca00::11/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

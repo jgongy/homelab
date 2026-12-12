@@ -1,0 +1,198 @@
+---
+fullnameOverride: vm
+
+syncJob:
+  enabled: false
+
+defaultDashboards:
+  enabled: false
+
+defaultRules:
+  enabled: false
+
+vmsingle:
+  enabled: false
+
+vmalert:
+  enabled: false
+
+alertmanager:
+  enabled: false
+
+grafana:
+  enabled: false
+
+prometheus-node-exporter:
+  enabled: false
+
+kubeProxy:
+  enabled: false
+
+kubeControllerManager:
+  enabled: false
+
+kubeScheduler:
+  enabled: false
+
+kubeEtcd:
+  enabled: false
+
+kubelet:
+  enabled: true
+  vmScrape:
+    spec:
+      scrapeTimeout: "15s"
+      metricRelabelConfigs:
+        - action: labeldrop
+          regex: (uid)
+        - action: labeldrop
+          regex: (id|name)
+        - action: drop
+          source_labels: [__name__]
+          regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count|prober_probe_duration_seconds_bucket|kubelet_runtime_operations_duration_seconds_bucket|storage_operation_duration_seconds_bucket|kubelet_pod_start_duration_seconds_bucket|kubelet_pleg_relist_duration_seconds_bucket|kubelet_http_requests_duration_seconds_bucket|container_tasks_state|container_memory_failures_total)
+      relabelConfigs:
+        - action: labelmap
+          regex: __meta_kubernetes_node_label_(topology_kubernetes_io_zone|role_homelab_pool)
+        - sourceLabels: [__metrics_path__]
+          targetLabel: metrics_path
+        - targetLabel: job
+          replacement: kubelet
+
+kubeApiServer:
+  enabled: true
+  vmScrape:
+    spec:
+      endpoints:
+        - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+          port: https
+          scheme: https
+          tlsConfig:
+            caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            serverName: kubernetes
+          metricRelabelConfigs:
+            - action: drop
+              source_labels: [__name__]
+              regex: (etcd_request_duration_seconds_bucket|apiserver_.*_bucket|workqueue_.*_bucket|grpc_.*_bucket)
+
+coreDns:
+  enabled: true
+
+victoria-metrics-operator:
+  enabled: true
+  fullnameOverride: vm-operator
+  crds:
+    cleanup:
+      enabled: false
+  env:
+    - name: VM_ENABLETCP6
+      value: "true"
+    - name: VM_USESTRICTSECURITY
+      value: "true"
+    - name: VM_USEDEFAULTRESOURCES
+      value: "false"
+  podSecurityContext:
+    enabled: true
+    fsGroup: 2000
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    enabled: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: true
+  resources:
+    requests:
+      cpu: 15m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+vmagent:
+  enabled: true
+  additionalRemoteWrites:
+    - url: https://[fd0d:5283:9200:4101:ca00::21]/dmz-a/api/v1/write
+      bearerTokenSecret:
+        name: dmz-remote-write-token
+        key: token
+      tlsConfig:
+        ca:
+          secret:
+            name: dmz-remote-write-ca
+            key: ca.crt
+        serverName: dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
+    - url: https://[fd0d:5283:9200:4101:ca00::21]/dmz-b/api/v1/write
+      bearerTokenSecret:
+        name: dmz-remote-write-token
+        key: token
+      tlsConfig:
+        ca:
+          secret:
+            name: dmz-remote-write-ca
+            key: ca.crt
+        serverName: dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
+  spec:
+    replicaCount: 2
+    scrapeInterval: 30s
+    selectAllByDefault: true
+    useStrictSecurity: true
+    useDefaultResources: false
+    externalLabels:
+      cluster: kube-dmz
+    statefulMode: true
+    statefulStorage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: proxmox-zfs
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+    podDisruptionBudget:
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: vmagent
+    resources:
+      requests:
+        cpu: 25m
+        memory: 96Mi
+      limits:
+        memory: 256Mi
+    configReloaderResources:
+      requests:
+        cpu: 5m
+        memory: 24Mi
+      limits:
+        memory: 64Mi
+
+kube-state-metrics:
+  enabled: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 192Mi
+  securityContext:
+    enabled: true
+    runAsGroup: 65534
+    runAsUser: 65534
+    fsGroup: 65534
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL

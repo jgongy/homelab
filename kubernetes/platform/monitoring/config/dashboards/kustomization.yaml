@@ -18,6 +18,3 @@ configMapGenerator:
   - name: grafana-dashboard-victoriametrics-ha
     files:
       - victoriametrics-ha.json
-  - name: grafana-dashboard-kamaji
-    files:
-      - kamaji.json

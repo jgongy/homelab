@@ -1,0 +1,66 @@
+---
+vmagent:
+  spec:
+    externalLabels:
+      cluster: kube-internal
+
+vmalert:
+  spec:
+    selectAllByDefault: false
+    ruleNamespaceSelector: {}
+    ruleSelector:
+      matchExpressions:
+        - key: monitoring.homelab/rules
+          operator: NotIn
+          values:
+            - dmz
+    externalLabels:
+      cluster: kube-internal
+
+kubeControllerManager:
+  enabled: false
+
+kubeScheduler:
+  enabled: false
+
+kubeEtcd:
+  enabled: false
+
+grafana:
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: VictoriaMetrics
+          uid: VictoriaMetrics
+          type: prometheus
+          access: proxy
+          url: http://vmauth-vm-query.monitoring.svc.cluster.local:8427
+          isDefault: true
+          jsonData:
+            timeInterval: 30s
+        - name: VictoriaMetrics-DMZ
+          uid: VictoriaMetrics-DMZ
+          type: prometheus
+          access: proxy
+          url: http://vmauth-dmz-query.monitoring.svc.cluster.local:8427
+          isDefault: false
+          jsonData:
+            timeInterval: 30s
+        - name: Alertmanager
+          uid: Alertmanager
+          type: alertmanager
+          access: proxy
+          url: http://vmalertmanager-vm.monitoring.svc.cluster.local:9093
+          jsonData:
+            implementation: prometheus
+  grafana.ini:
+    server:
+      domain: grafana.internal.tenants.platform.kube.internal.jackie.gg
+      root_url: https://grafana.internal.tenants.platform.kube.internal.jackie.gg
+    security:
+      cookie_secure: true
+    auth.generic_oauth:
+      auth_url: https://openbao.tenants.platform.kube.internal.jackie.gg/ui/vault/kube-internal/identity/oidc/provider/kube-internal/authorize
+      token_url: https://openbao.tenants.platform.kube.internal.jackie.gg/v1/kube-internal/identity/oidc/provider/kube-internal/token
+      api_url: https://openbao.tenants.platform.kube.internal.jackie.gg/v1/kube-internal/identity/oidc/provider/kube-internal/userinfo

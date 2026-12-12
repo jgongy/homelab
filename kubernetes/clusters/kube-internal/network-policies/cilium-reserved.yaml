@@ -72,6 +72,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
             app.kubernetes.io/name: flux-operator
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
   egress:
     - toEndpoints:
         - matchLabels:

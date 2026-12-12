@@ -16,4 +16,5 @@ resources:
   - platform-external-dns.yaml
   - platform-network-policies.yaml
   - platform-storage.yaml
+  - platform-monitoring.yaml
   - platform-dmz.yaml

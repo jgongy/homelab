@@ -1,0 +1,444 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dmz-ingest-tls
+  namespace: monitoring
+spec:
+  secretName: dmz-ingest-tls
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  commonName: dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
+  dnsNames:
+    - dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
+    - vmauth-dmz-ingest.monitoring.svc.cluster.local
+  ipAddresses:
+    - fd0d:5283:9200:4101:ca00::21
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: dmz-a
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    dedup.minScrapeInterval: "30s"
+    memory.allowedPercent: "50"
+    maxLabelsPerTimeseries: "40"
+    maxLabelValueLen: "512"
+    storage.maxHourlySeries: "150000"
+    storage.maxDailySeries: "300000"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vmsingle-dmz-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vmsingle-dmz-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: dmz-b
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    dedup.minScrapeInterval: "30s"
+    memory.allowedPercent: "50"
+    maxLabelsPerTimeseries: "40"
+    maxLabelValueLen: "512"
+    storage.maxHourlySeries: "150000"
+    storage.maxDailySeries: "300000"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vmsingle-dmz-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vmsingle-dmz-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vmsingle-dmz-ha
+  namespace: monitoring
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: vmsingle-dmz-ha
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMUser
+metadata:
+  name: dmz-writer
+  namespace: monitoring
+  labels:
+    monitoring.homelab/vmauth: dmz-ingest
+spec:
+  tokenRef:
+    name: dmz-remote-write-token
+    key: token
+  targetRefs:
+    - static:
+        url: http://vmsingle-dmz-a.monitoring.svc.cluster.local:8428
+      paths:
+        - /dmz-a/api/v1/write
+      drop_src_path_prefix_parts: 1
+      query_args:
+        - name: extra_label
+          values:
+            - cluster=kube-dmz
+    - static:
+        url: http://vmsingle-dmz-b.monitoring.svc.cluster.local:8428
+      paths:
+        - /dmz-b/api/v1/write
+      drop_src_path_prefix_parts: 1
+      query_args:
+        - name: extra_label
+          values:
+            - cluster=kube-dmz
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: dmz-ingest
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  selectAllByDefault: false
+  disableSelfServiceScrape: true
+  useStrictSecurity: true
+  useDefaultResources: false
+  userSelector:
+    matchLabels:
+      monitoring.homelab/vmauth: dmz-ingest
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: dmz-ingest
+  volumes:
+    - name: tls
+      secret:
+        secretName: dmz-ingest-tls
+  volumeMounts:
+    - name: tls
+      mountPath: /etc/vmauth/tls
+      readOnly: true
+  extraArgs:
+    tls: "true"
+    tlsCertFile: /etc/vmauth/tls/tls.crt
+    tlsKeyFile: /etc/vmauth/tls/tls.key
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: http
+      scheme: HTTPS
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 10
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+      scheme: HTTPS
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 10
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dmz-ingest-vip
+  namespace: monitoring
+  annotations:
+    lbipam.cilium.io/ips: "fd0d:5283:9200:4101:ca00::21"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: vmauth
+    app.kubernetes.io/instance: dmz-ingest
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8427
+      protocol: TCP
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: vmauth-dmz-ingest
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmauth
+      app.kubernetes.io/instance: dmz-ingest
+  endpoints:
+    - port: http
+      path: /metrics
+      scheme: https
+      tlsConfig:
+        ca:
+          secret:
+            name: dmz-ingest-tls
+            key: ca.crt
+        serverName: vmauth-dmz-ingest.monitoring.svc.cluster.local
+    - port: reloader-http
+      path: /metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: dmz-query
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  selectAllByDefault: false
+  useStrictSecurity: true
+  useDefaultResources: false
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: dmz-query
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  unauthorizedUserAccessSpec:
+    url_map:
+      - src_paths:
+          - ".*"
+        url_prefix:
+          - http://vmsingle-dmz-a.monitoring.svc.cluster.local:8428
+          - http://vmsingle-dmz-b.monitoring.svc.cluster.local:8428
+        load_balancing_policy: first_available
+        retry_status_codes:
+          - 500
+          - 502
+          - 503
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlert
+metadata:
+  name: dmz
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  evaluationInterval: 30s
+  selectAllByDefault: false
+  useStrictSecurity: true
+  useDefaultResources: false
+  ruleSelector:
+    matchLabels:
+      monitoring.homelab/rules: dmz
+  datasource:
+    url: http://vmauth-dmz-query.monitoring.svc.cluster.local:8427
+  notifier:
+    url: http://vmalertmanager-vm.monitoring.svc.cluster.local:9093
+  externalLabels:
+    cluster: kube-dmz
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmalert
+          app.kubernetes.io/instance: dmz
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-dmz-alerts
+  namespace: monitoring
+  labels:
+    monitoring.homelab/rules: dmz
+spec:
+  groups:
+    - name: dmz.ingest
+      rules:
+        - alert: DMZMetricsMissing
+          expr: absent(up{cluster="kube-dmz"}) == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No metrics received from kube-dmz"
+            description: "Isolated DMZ storage has not received any kube-dmz metrics for more than 5 minutes."
+    - name: dmz.node.health
+      rules:
+        - alert: DMZNodeNotReady
+          expr: kube_node_status_condition{cluster="kube-dmz",condition="Ready",status="true"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "DMZ node {{ $labels.node }} is NotReady"
+            description: "kube-dmz node {{ $labels.node }} has been NotReady for more than 3 minutes."
+        - alert: DMZNodeMemoryHigh
+          expr: (1 - (node_memory_MemAvailable_bytes{cluster="kube-dmz"} / node_memory_MemTotal_bytes{cluster="kube-dmz"})) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High memory usage on DMZ node {{ $labels.instance }}"
+            description: "DMZ node memory utilization has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+        - alert: DMZNodeDiskFilling
+          expr: |
+            (
+              1 - (
+                node_filesystem_avail_bytes{cluster="kube-dmz",fstype!~"tmpfs|overlay|squashfs|nsfs"}
+                / node_filesystem_size_bytes{cluster="kube-dmz",fstype!~"tmpfs|overlay|squashfs|nsfs"}
+              )
+            ) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DMZ filesystem filling up on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+            description: "Filesystem usage has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+    - name: dmz.workloads
+      rules:
+        - alert: DMZPodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total{cluster="kube-dmz"}[15m]) * 60 > 0.2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DMZ pod {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+            description: "Container {{ $labels.container }} in kube-dmz pod {{ $labels.namespace }}/{{ $labels.pod }} is restarting frequently."
+        - alert: DMZContainerOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{cluster="kube-dmz",reason="OOMKilled"} == 1
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DMZ container {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) OOMKilled"
+            description: "Last termination reason for kube-dmz container {{ $labels.container }} was OOMKilled."
+    - name: dmz.certmanager
+      rules:
+        - alert: DMZCertExpiringSoon
+          expr: (certmanager_certificate_expiration_timestamp_seconds{cluster="kube-dmz"} - time()) < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "DMZ certificate {{ $labels.namespace }}/{{ $labels.name }} expiring soon"
+            description: "kube-dmz TLS certificate expires in less than 14 days."
+        - alert: DMZCertNotReady
+          expr: certmanager_certificate_ready_status{cluster="kube-dmz",condition="False"} == 1
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "DMZ certificate {{ $labels.namespace }}/{{ $labels.name }} not ready"
+            description: "kube-dmz cert-manager reports Certificate Ready condition is False."

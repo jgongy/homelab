@@ -15,3 +15,4 @@ resources:
   - gateway.yaml
   - external-dns.yaml
   - network-policies.yaml
+  - monitoring.yaml
