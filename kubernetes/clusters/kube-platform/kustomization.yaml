@@ -21,6 +21,7 @@ resources:
   - platform-monitoring.yaml
   - platform-multus.yaml
   - platform-kamaji.yaml
+  - platform-kamaji-console.yaml
   - platform-vpc-gateway.yaml
   - platform-network-policies.yaml
   - platform-cluster-api-operator.yaml

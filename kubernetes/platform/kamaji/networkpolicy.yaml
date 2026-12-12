@@ -148,6 +148,9 @@ spec:
             app.kubernetes.io/name: kamaji
             app.kubernetes.io/component: controller-manager
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kamaji-system
+            app.kubernetes.io/name: kamaji-console
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: capi-system
             cluster.x-k8s.io/provider: cluster-api
         - matchLabels:

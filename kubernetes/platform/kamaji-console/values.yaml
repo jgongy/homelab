@@ -1,0 +1,42 @@
+---
+replicaCount: 2
+
+image:
+  tag: v0.2.1
+  pullPolicy: IfNotPresent
+
+credentialsSecret:
+  generate: false
+  name: kamaji-console
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  runAsGroup: 65533
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 128Mi
+  limits:
+    memory: 384Mi
+
+nodeSelector:
+  role.homelab/pool: platform
+
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: kamaji-console
+        topologyKey: topology.kubernetes.io/zone

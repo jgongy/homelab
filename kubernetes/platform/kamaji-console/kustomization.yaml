@@ -1,0 +1,16 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secrets.yaml
+  - helmrelease.yaml
+  - httproute.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: kamaji-console-values
+    namespace: flux-system
+    files:
+      - values.yaml
