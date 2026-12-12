@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   - vmsingle-ha.yaml
   - node-exporter.yaml
-  - kamaji.yaml
   - gatus.yaml
   - httproute.yaml
   - rules.yaml

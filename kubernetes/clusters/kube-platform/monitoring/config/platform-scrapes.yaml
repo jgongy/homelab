@@ -28,7 +28,7 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: kamaji
-      app.kubernetes.io/component: controller-manager
+      app.kubernetes.io/component: metrics
   endpoints:
     - port: metrics
 ---
