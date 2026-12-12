@@ -59,9 +59,15 @@ spec:
       app.kubernetes.io/name: victoria-metrics-operator
   ingress:
     - fromEntities:
-        - kube-apiserver
-        - remote-node
         - host
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: konnectivity-agent
       toPorts:
         - ports:
             - port: "9443"
