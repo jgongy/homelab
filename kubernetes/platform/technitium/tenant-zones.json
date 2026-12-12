@@ -11,6 +11,7 @@
     "tsig_key_name": "external-dns.dmz.tenants.${cluster_domain}",
     "tsig_secret_path": "/run/secrets/technitium/tsig-dmz-secret",
     "api_ipv6": "fd0d:5283:9200:ca01::11",
-    "tenant_network_acl": "fd0d:5283:9200:4000::21/128,fd0d:5283:9200:4000::22/128,fd0d:5283:9200:4102::/64"
+    "tenant_network_acl": "fd0d:5283:9200:4000::21/128,fd0d:5283:9200:4000::22/128,fd0d:5283:9200:4102::/64",
+    "extra_query_acl": "fd0d:5283:9200:4000::11/128,fd0d:5283:9200:4000::12/128,fd0d:5283:9200:4101::/64"
   }
 ]

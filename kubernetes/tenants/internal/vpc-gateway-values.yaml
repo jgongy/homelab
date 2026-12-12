@@ -30,3 +30,6 @@ vpc:
     - cidr: "fd0d:5283:9200:ca00::12/128"
       protocol: tcp
       port: 443
+    - cidr: "fd0d:5283:9200:4102:ca00::10/128"
+      protocol: tcp
+      port: 443

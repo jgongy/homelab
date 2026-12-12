@@ -108,6 +108,10 @@ def load_config() -> Config:
     for entry in raw_tenants:
         t_zone = str(entry["zone"]).strip()
         t_acl = str(entry["tenant_network_acl"]).strip()
+        extra_q_acl = str(entry.get("extra_query_acl", "")).strip()
+        q_parts = [query_access_shared_acl, t_acl]
+        if extra_q_acl:
+            q_parts.append(extra_q_acl)
         tenant_zones.append(
             TenantZoneConfig(
                 zone=t_zone,
@@ -119,7 +123,7 @@ def load_config() -> Config:
                 ),
                 api_fqdn=f"api.{t_zone}",
                 api_ipv6=str(entry["api_ipv6"]).strip(),
-                query_acl=f"{query_access_shared_acl},{t_acl}",
+                query_acl=",".join(q_parts),
                 update_acl=f"{t_acl},::1",
                 zone_transfer_acl=f"{t_acl},::1",
             )

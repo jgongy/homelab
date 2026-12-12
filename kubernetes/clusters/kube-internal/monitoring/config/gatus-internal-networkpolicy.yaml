@@ -48,3 +48,15 @@ spec:
         - ports:
             - port: "8427"
               protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:ca01::11/128
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4102:ca00::10/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -50,3 +50,19 @@ data:
         conditions:
           - "[CONNECTED] == true"
           - "[STATUS] == any(200, 401, 403)"
+      - name: Hubble UI (DMZ)
+        group: DMZ Cluster
+        url: "https://hubble.dmz.tenants.platform.kube.internal.jackie.gg/"
+        interval: 30s
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 168h"
+      - name: Kubernetes DMZ API
+        group: DMZ Cluster
+        url: "https://[fd0d:5283:9200:ca01::11]:6443/livez"
+        interval: 30s
+        client:
+          insecure: true
+        conditions:
+          - "[CONNECTED] == true"
+          - "[STATUS] == any(200, 401, 403)"

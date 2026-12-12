@@ -68,6 +68,12 @@ spec:
     - fromEntities:
         - host
         - remote-node
+    - fromCIDR:
+        - fd0d:5283:9200:4101::/64
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:
