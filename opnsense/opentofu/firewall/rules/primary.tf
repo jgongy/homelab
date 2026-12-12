@@ -1,7 +1,12 @@
-resource "opnsense_firewall_filter" "primary_to_gateway_and_net" {
+moved {
+  from = opnsense_firewall_filter.primary_to_gateway_and_net
+  to   = opnsense_firewall_filter.primary_to_gateway_ntp
+}
+
+resource "opnsense_firewall_filter" "primary_to_gateway_ntp" {
   enabled     = true
   sequence    = 41
-  description = "Primary Network to Primary Gateway/Network"
+  description = "Primary Network to Primary Gateway (NTP)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -12,7 +17,7 @@ resource "opnsense_firewall_filter" "primary_to_gateway_and_net" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "UDP"
     log         = false
 
     source = {
@@ -20,7 +25,62 @@ resource "opnsense_firewall_filter" "primary_to_gateway_and_net" {
     }
 
     destination = {
-      net = "${var.interfaces.primary},${var.interface_ips.primary}"
+      net  = var.interface_ips.primary
+      port = "123"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_gateway_icmp" {
+  enabled     = true
+  sequence    = 42
+  description = "Primary Network to Primary Gateway (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interface_ips.primary
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_gateway_icmp6" {
+  enabled     = true
+  sequence    = 43
+  description = "Primary Network to Primary Gateway (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interface_ips.primary
     }
   }
 }
@@ -81,33 +141,6 @@ resource "opnsense_firewall_filter" "primary_to_internet_ipv6" {
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_guest_gateway" {
-  enabled     = true
-  sequence    = 96
-  description = "Primary Network to Guest Gateway"
-
-  interface = {
-    interface = [var.interfaces.primary]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.interfaces.primary
-    }
-
-    destination = {
-      net = var.interface_ips.guest
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "primary_to_iot" {
   enabled     = true
   sequence    = 146
@@ -135,10 +168,15 @@ resource "opnsense_firewall_filter" "primary_to_iot" {
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_management" {
+moved {
+  from = opnsense_firewall_filter.primary_to_management
+  to   = opnsense_firewall_filter.primary_to_management_router
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_router" {
   enabled     = true
   sequence    = 196
-  description = "Primary Network to Management Network"
+  description = "Primary Network to OPNsense Management Gateway (SSH/HTTPS)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -149,7 +187,7 @@ resource "opnsense_firewall_filter" "primary_to_management" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -157,20 +195,16 @@ resource "opnsense_firewall_filter" "primary_to_management" {
     }
 
     destination = {
-      net = var.interfaces.management
+      net  = var.interface_ips.management
+      port = var.aliases.ports_ssh_https
     }
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.primary_to_kube_control_plane_internal
-  to   = opnsense_firewall_filter.primary_to_kube_platform_control_plane
-}
-
-resource "opnsense_firewall_filter" "primary_to_kube_platform_control_plane" {
+resource "opnsense_firewall_filter" "primary_to_management_router_icmp" {
   enabled     = true
-  sequence    = 256
-  description = "Primary Network to Platform Kubernetes Control Plane"
+  sequence    = 197
+  description = "Primary Network to OPNsense Management Gateway (ICMPv4)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -180,8 +214,8 @@ resource "opnsense_firewall_filter" "primary_to_kube_platform_control_plane" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet"
+    protocol    = "ICMP"
     log         = false
 
     source = {
@@ -189,20 +223,42 @@ resource "opnsense_firewall_filter" "primary_to_kube_platform_control_plane" {
     }
 
     destination = {
-      net = var.interfaces.kube_platform_control_plane
+      net = var.interface_ips.management
     }
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.primary_to_kube_worker_plane_internal
-  to   = opnsense_firewall_filter.primary_to_kube_platform_worker
-}
-
-resource "opnsense_firewall_filter" "primary_to_kube_platform_worker" {
+resource "opnsense_firewall_filter" "primary_to_management_router_icmp6" {
   enabled     = true
-  sequence    = 266
-  description = "Primary Network to Platform Kubernetes Workers"
+  sequence    = 198
+  description = "Primary Network to OPNsense Management Gateway (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.interface_ips.management
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_proxmox" {
+  enabled     = true
+  sequence    = 199
+  description = "Primary Network to Proxmox Cluster (SSH/API)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -213,7 +269,7 @@ resource "opnsense_firewall_filter" "primary_to_kube_platform_worker" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -221,7 +277,199 @@ resource "opnsense_firewall_filter" "primary_to_kube_platform_worker" {
     }
 
     destination = {
-      net = var.interfaces.kube_platform_worker
+      net  = var.aliases.proxmox
+      port = var.aliases.ports_proxmox_admin
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_proxmox_icmp" {
+  enabled     = true
+  sequence    = 200
+  description = "Primary Network to Proxmox Cluster (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.proxmox
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_proxmox_icmp6" {
+  enabled     = true
+  sequence    = 201
+  description = "Primary Network to Proxmox Cluster (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.proxmox
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_mikrotik" {
+  enabled     = true
+  sequence    = 202
+  description = "Primary Network to MikroTik Switch (Admin)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.aliases.mikrotik
+      port = var.aliases.ports_mikrotik_admin
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_mikrotik_icmp" {
+  enabled     = true
+  sequence    = 203
+  description = "Primary Network to MikroTik Switch (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.mikrotik
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_mikrotik_icmp6" {
+  enabled     = true
+  sequence    = 204
+  description = "Primary Network to MikroTik Switch (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.mikrotik
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_ruckus" {
+  enabled     = true
+  sequence    = 205
+  description = "Primary Network to Ruckus APs (Admin)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.aliases.ruckus_aps
+      port = var.aliases.ports_ruckus_admin
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_management_ruckus_icmp" {
+  enabled     = true
+  sequence    = 206
+  description = "Primary Network to Ruckus APs (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.ruckus_aps
     }
   }
 }
@@ -234,7 +482,7 @@ moved {
 resource "opnsense_firewall_filter" "primary_to_kube_platform_lb_pool" {
   enabled     = true
   sequence    = 276
-  description = "Primary Network to Platform Kubernetes LoadBalancer VIP Pool"
+  description = "Primary Network to Platform Kubernetes LoadBalancer VIP Pool (HTTP/HTTPS)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -244,8 +492,36 @@ resource "opnsense_firewall_filter" "primary_to_kube_platform_lb_pool" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.aliases.kube_platform_lb_pool
+      port = var.aliases.ports_http_https
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_platform_lb_pool_icmp6" {
+  enabled     = true
+  sequence    = 277
+  description = "Primary Network to Platform Kubernetes LoadBalancer VIP Pool (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -258,10 +534,120 @@ resource "opnsense_firewall_filter" "primary_to_kube_platform_lb_pool" {
   }
 }
 
+resource "opnsense_firewall_filter" "primary_to_kube_platform_dns" {
+  enabled     = true
+  sequence    = 278
+  description = "Primary Network to Platform Kubernetes Technitium DNS"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.aliases.kube_platform_dns
+      port = "53"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_dns_query" {
+  enabled     = true
+  sequence    = 283
+  description = "Primary Network to Technitium DNS Servers (DNS)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.aliases.technitium
+      port = "53"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_dns_icmp" {
+  enabled     = true
+  sequence    = 284
+  description = "Primary Network to Technitium DNS Servers (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.technitium
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_dns_icmp6" {
+  enabled     = true
+  sequence    = 285
+  description = "Primary Network to Technitium DNS Servers (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.technitium
+    }
+  }
+}
+
 resource "opnsense_firewall_filter" "primary_to_dns" {
   enabled     = true
   sequence    = 286
-  description = "Primary Network to DNS Network"
+  description = "Primary Network to Technitium DNS Servers (Admin)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -272,7 +658,7 @@ resource "opnsense_firewall_filter" "primary_to_dns" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -280,42 +666,16 @@ resource "opnsense_firewall_filter" "primary_to_dns" {
     }
 
     destination = {
-      net = var.interfaces.dns
+      net  = var.aliases.technitium
+      port = var.aliases.ports_technitium_admin
     }
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_dns_anycast" {
-  enabled     = true
-  sequence    = 287
-  description = "Primary Network to Anycast DNS VIPs"
-
-  interface = {
-    interface = [var.interfaces.primary]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.interfaces.primary
-    }
-
-    destination = {
-      net = var.aliases.dns_anycast
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "primary_to_kube_tenant" {
+resource "opnsense_firewall_filter" "primary_to_kube_hcp_pool_icmp6" {
   enabled     = true
   sequence    = 288
-  description = "Primary Network to Tenant VPC Transit Network."
+  description = "Primary Network to Hosted Control Plane LoadBalancer VIP Pool (ICMPv6)."
 
   interface = {
     interface = [var.interfaces.primary]
@@ -325,40 +685,8 @@ resource "opnsense_firewall_filter" "primary_to_kube_tenant" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.interfaces.primary
-    }
-
-    destination = {
-      net = var.interfaces.kube_tenant
-    }
-  }
-}
-
-moved {
-  from = opnsense_firewall_filter.primary_to_kube_tenant_controller_pool
-  to   = opnsense_firewall_filter.primary_to_kube_hcp_pool
-}
-
-resource "opnsense_firewall_filter" "primary_to_kube_hcp_pool" {
-  enabled     = true
-  sequence    = 289
-  description = "Primary Network to Hosted Control Plane LoadBalancer VIP Pool."
-
-  interface = {
-    interface = [var.interfaces.primary]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -371,10 +699,15 @@ resource "opnsense_firewall_filter" "primary_to_kube_hcp_pool" {
   }
 }
 
-resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool" {
+moved {
+  from = opnsense_firewall_filter.primary_to_kube_tenant_controller_pool
+  to   = opnsense_firewall_filter.primary_to_kube_hcp_pool
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_hcp_pool" {
   enabled     = true
-  sequence    = 290
-  description = "Primary Network to Tenant VPC LoadBalancer VIP Pool."
+  sequence    = 289
+  description = "Primary Network to Hosted Control Plane LoadBalancer VIP Pool (Kubernetes API)."
 
   interface = {
     interface = [var.interfaces.primary]
@@ -384,8 +717,8 @@ resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -393,7 +726,36 @@ resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool" {
     }
 
     destination = {
-      net = var.aliases.kube_tenant_vip_pool
+      net  = var.aliases.kube_hcp_pool
+      port = "6443"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool" {
+  enabled     = true
+  sequence    = 290
+  description = "Primary Network to Tenant VPC LoadBalancer VIP Pool (HTTP/HTTPS)."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.aliases.kube_tenant_vip_pool
+      port = var.aliases.ports_http_https
     }
   }
 }
@@ -406,7 +768,7 @@ moved {
 resource "opnsense_firewall_filter" "primary_to_network_routing" {
   enabled     = true
   sequence    = 291
-  description = "Primary Network to Network Routing Network."
+  description = "Primary Network to Network Routing Nodes (SSH)."
 
   interface = {
     interface = [var.interfaces.primary]
@@ -417,7 +779,7 @@ resource "opnsense_firewall_filter" "primary_to_network_routing" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -425,7 +787,8 @@ resource "opnsense_firewall_filter" "primary_to_network_routing" {
     }
 
     destination = {
-      net = var.interfaces.haproxy
+      net  = var.aliases.haproxy
+      port = "22"
     }
   }
 }
@@ -433,7 +796,7 @@ resource "opnsense_firewall_filter" "primary_to_network_routing" {
 resource "opnsense_firewall_filter" "primary_to_haproxy_anycast" {
   enabled     = true
   sequence    = 292
-  description = "Primary Network to Anycast HAProxy VIPs."
+  description = "Primary Network to Anycast HAProxy VIPs (HTTP/HTTPS/Omni)."
 
   interface = {
     interface = [var.interfaces.primary]
@@ -444,7 +807,143 @@ resource "opnsense_firewall_filter" "primary_to_haproxy_anycast" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.aliases.haproxy_anycast
+      port = var.aliases.ports_haproxy_anycast
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool_icmp6" {
+  enabled     = true
+  sequence    = 293
+  description = "Primary Network to Tenant VPC LoadBalancer VIP Pool (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.kube_tenant_vip_pool
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_network_routing_icmp" {
+  enabled     = true
+  sequence    = 294
+  description = "Primary Network to Network Routing Nodes (ICMPv4)."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.haproxy
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_network_routing_icmp6" {
+  enabled     = true
+  sequence    = 295
+  description = "Primary Network to Network Routing Nodes (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.haproxy
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_haproxy_anycast_icmp" {
+  enabled     = true
+  sequence    = 296
+  description = "Primary Network to Anycast HAProxy VIPs (ICMPv4)."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net = var.aliases.haproxy_anycast
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_haproxy_anycast_icmp6" {
+  enabled     = true
+  sequence    = 297
+  description = "Primary Network to Anycast HAProxy VIPs (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {

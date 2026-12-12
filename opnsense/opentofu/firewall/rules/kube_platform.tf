@@ -18,16 +18,16 @@ locals {
 }
 
 moved {
-  from = opnsense_firewall_filter.kube_internal_to_gateway
-  to   = opnsense_firewall_filter.kube_platform_to_gateway
+  from = opnsense_firewall_filter.kube_platform_to_gateway
+  to   = opnsense_firewall_filter.kube_platform_to_gateway_icmp6
 }
 
-resource "opnsense_firewall_filter" "kube_platform_to_gateway" {
+resource "opnsense_firewall_filter" "kube_platform_to_gateway_icmp6" {
   for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 300
-  description = "${each.value.label} to Gateway"
+  description = "${each.value.label} to Gateway (ICMPv6)"
 
   interface = {
     interface = [each.value.iface]
@@ -38,7 +38,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_gateway" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet6"
-    protocol    = "any"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -47,6 +47,64 @@ resource "opnsense_firewall_filter" "kube_platform_to_gateway" {
 
     destination = {
       net = each.value.gateway_ip
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_gateway_ntp" {
+  for_each = local.kube_platform_interfaces
+
+  enabled     = true
+  sequence    = 301
+  description = "${each.value.label} to Gateway (NTP)"
+
+  interface = {
+    interface = [each.value.iface]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "UDP"
+    log         = false
+
+    source = {
+      net = each.value.iface
+    }
+
+    destination = {
+      net  = each.value.gateway_ip
+      port = "123"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "kube_platform_worker_to_gateway_bgp" {
+  enabled     = true
+  sequence    = 302
+  description = "Platform Kubernetes Workers to Gateway (BGP)"
+
+  interface = {
+    interface = [var.interfaces.kube_platform_worker]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.interfaces.kube_platform_worker
+    }
+
+    destination = {
+      net  = var.interface_ips.kube_platform_worker
+      port = "179"
     }
   }
 }
@@ -219,7 +277,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
     }
 
     destination = {
-      net  = "${var.aliases.haproxy},${var.aliases.haproxy_anycast}"
+      net  = var.aliases.haproxy_anycast
       port = "443"
     }
   }

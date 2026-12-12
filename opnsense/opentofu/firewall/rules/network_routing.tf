@@ -1,12 +1,12 @@
 moved {
-  from = opnsense_firewall_filter.haproxy_to_gateway
-  to   = opnsense_firewall_filter.network_routing_to_gateway
+  from = opnsense_firewall_filter.network_routing_to_gateway
+  to   = opnsense_firewall_filter.network_routing_to_gateway_bgp
 }
 
-resource "opnsense_firewall_filter" "network_routing_to_gateway" {
+resource "opnsense_firewall_filter" "network_routing_to_gateway_bgp" {
   enabled     = true
   sequence    = 850
-  description = "Network Routing Nodes to Gateway (BGP/BFD and Gateway)."
+  description = "Network Routing Nodes to Gateway (BGP)."
 
   interface = {
     interface = [var.interfaces.haproxy]
@@ -17,7 +17,118 @@ resource "opnsense_firewall_filter" "network_routing_to_gateway" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.interface_ips.haproxy
+      port = "179"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_gateway_bfd" {
+  enabled     = true
+  sequence    = 851
+  description = "Network Routing Nodes to Gateway (BFD)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "UDP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.interface_ips.haproxy
+      port = "3784"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_gateway_ntp" {
+  enabled     = true
+  sequence    = 852
+  description = "Network Routing Nodes to Gateway (NTP)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "UDP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net  = var.interface_ips.haproxy
+      port = "123"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_gateway_icmp" {
+  enabled     = true
+  sequence    = 853
+  description = "Network Routing Nodes to Gateway (ICMPv4)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.haproxy
+    }
+
+    destination = {
+      net = var.interface_ips.haproxy
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_gateway_icmp6" {
+  enabled     = true
+  sequence    = 854
+  description = "Network Routing Nodes to Gateway (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {

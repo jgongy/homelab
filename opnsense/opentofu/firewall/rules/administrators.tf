@@ -1,7 +1,66 @@
-resource "opnsense_firewall_filter" "administrators_to_gateways" {
+resource "opnsense_firewall_filter" "administrators_to_gateways_icmp" {
+  enabled     = true
+  sequence    = 44
+  description = "Administrators to WireGuard/Tailscale Gateways (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = "${var.interface_ips.wireguard},${var.interface_ips.tailscale}"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_gateways_icmp6" {
+  enabled     = true
+  sequence    = 45
+  description = "Administrators to WireGuard/Tailscale Gateways (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = "${var.interface_ips.wireguard},${var.interface_ips.tailscale}"
+    }
+  }
+}
+
+moved {
+  from = opnsense_firewall_filter.administrators_to_gateways
+  to   = opnsense_firewall_filter.administrators_to_gateways_ntp
+}
+
+resource "opnsense_firewall_filter" "administrators_to_gateways_ntp" {
   enabled     = true
   sequence    = 46
-  description = "Administrators to WireGuard/Tailscale Gateways"
+  description = "Administrators to WireGuard/Tailscale Gateways (NTP)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -12,7 +71,7 @@ resource "opnsense_firewall_filter" "administrators_to_gateways" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "UDP"
     log         = false
 
     source = {
@@ -20,7 +79,8 @@ resource "opnsense_firewall_filter" "administrators_to_gateways" {
     }
 
     destination = {
-      net = "${var.interface_ips.wireguard},${var.interface_ips.tailscale}"
+      net  = "${var.interface_ips.wireguard},${var.interface_ips.tailscale}"
+      port = "123"
     }
   }
 }
@@ -183,10 +243,11 @@ moved {
   to   = opnsense_firewall_filter.administrators_to_management
 }
 
+# Preserve SSH across all of Management VLAN 99 so bare-metal Proxmox onboarding on DHCP / 10.0.1.250 keeps working.
 resource "opnsense_firewall_filter" "administrators_to_management" {
   enabled     = true
   sequence    = 197
-  description = "Administrators to Management Network"
+  description = "Administrators to Management Network (SSH Onboarding)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -197,7 +258,7 @@ resource "opnsense_firewall_filter" "administrators_to_management" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -205,20 +266,16 @@ resource "opnsense_firewall_filter" "administrators_to_management" {
     }
 
     destination = {
-      net = var.interfaces.management
+      net  = var.interfaces.management
+      port = "22"
     }
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_software
-  to   = opnsense_firewall_filter.administrators_to_software
-}
-
-resource "opnsense_firewall_filter" "administrators_to_software" {
+resource "opnsense_firewall_filter" "administrators_to_management_router" {
   enabled     = true
-  sequence    = 247
-  description = "Administrators to Software Network"
+  sequence    = 198
+  description = "Administrators to OPNsense Management Gateway (SSH/HTTPS)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -229,7 +286,308 @@ resource "opnsense_firewall_filter" "administrators_to_software" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.interface_ips.management
+      port = var.aliases.ports_ssh_https
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_router_icmp" {
+  enabled     = true
+  sequence    = 199
+  description = "Administrators to OPNsense Management Gateway (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.interface_ips.management
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_router_icmp6" {
+  enabled     = true
+  sequence    = 200
+  description = "Administrators to OPNsense Management Gateway (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.interface_ips.management
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_proxmox" {
+  enabled     = true
+  sequence    = 201
+  description = "Administrators to Proxmox Cluster (SSH/API)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.aliases.proxmox
+      port = var.aliases.ports_proxmox_admin
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_proxmox_icmp" {
+  enabled     = true
+  sequence    = 202
+  description = "Administrators to Proxmox Cluster (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.proxmox
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_proxmox_icmp6" {
+  enabled     = true
+  sequence    = 203
+  description = "Administrators to Proxmox Cluster (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.proxmox
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_mikrotik" {
+  enabled     = true
+  sequence    = 204
+  description = "Administrators to MikroTik Switch (Admin)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.aliases.mikrotik
+      port = var.aliases.ports_mikrotik_admin
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_mikrotik_icmp" {
+  enabled     = true
+  sequence    = 205
+  description = "Administrators to MikroTik Switch (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.mikrotik
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_mikrotik_icmp6" {
+  enabled     = true
+  sequence    = 206
+  description = "Administrators to MikroTik Switch (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.mikrotik
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_ruckus" {
+  enabled     = true
+  sequence    = 207
+  description = "Administrators to Ruckus APs (Admin)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.aliases.ruckus_aps
+      port = var.aliases.ports_ruckus_admin
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_management_ruckus_icmp" {
+  enabled     = true
+  sequence    = 208
+  description = "Administrators to Ruckus APs (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.ruckus_aps
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_software_icmp6" {
+  enabled     = true
+  sequence    = 246
+  description = "Administrators to Software Network (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -243,6 +601,39 @@ resource "opnsense_firewall_filter" "administrators_to_software" {
 }
 
 moved {
+  from = opnsense_firewall_filter.wireguard_to_software
+  to   = opnsense_firewall_filter.administrators_to_software
+}
+
+resource "opnsense_firewall_filter" "administrators_to_software" {
+  enabled     = true
+  sequence    = 247
+  description = "Administrators to Software Network (SSH)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.interfaces.software
+      port = "22"
+    }
+  }
+}
+
+moved {
   from = opnsense_firewall_filter.wireguard_to_dns
   to   = opnsense_firewall_filter.administrators_to_dns
 }
@@ -250,7 +641,7 @@ moved {
 resource "opnsense_firewall_filter" "administrators_to_dns" {
   enabled     = true
   sequence    = 248
-  description = "Administrators to DNS Network"
+  description = "Administrators to Technitium DNS Servers (Admin)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -261,7 +652,7 @@ resource "opnsense_firewall_filter" "administrators_to_dns" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -269,20 +660,16 @@ resource "opnsense_firewall_filter" "administrators_to_dns" {
     }
 
     destination = {
-      net = var.interfaces.dns
+      net  = var.aliases.technitium
+      port = var.aliases.ports_technitium_admin
     }
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_dns_anycast
-  to   = opnsense_firewall_filter.administrators_to_dns_anycast
-}
-
-resource "opnsense_firewall_filter" "administrators_to_dns_anycast" {
+resource "opnsense_firewall_filter" "administrators_to_dns_query" {
   enabled     = true
   sequence    = 249
-  description = "Administrators to Anycast DNS VIPs"
+  description = "Administrators to Technitium DNS Servers (DNS)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -293,7 +680,7 @@ resource "opnsense_firewall_filter" "administrators_to_dns_anycast" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
     log         = false
 
     source = {
@@ -301,7 +688,8 @@ resource "opnsense_firewall_filter" "administrators_to_dns_anycast" {
     }
 
     destination = {
-      net = var.aliases.dns_anycast
+      net  = var.aliases.technitium
+      port = "53"
     }
   }
 }
@@ -314,7 +702,7 @@ moved {
 resource "opnsense_firewall_filter" "administrators_to_kube_platform_lb_pool" {
   enabled     = true
   sequence    = 250
-  description = "Administrators to Platform Kubernetes LoadBalancer VIP Pool"
+  description = "Administrators to Platform Kubernetes LoadBalancer VIP Pool (HTTP/HTTPS)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -324,8 +712,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_platform_lb_pool" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -333,20 +721,16 @@ resource "opnsense_firewall_filter" "administrators_to_kube_platform_lb_pool" {
     }
 
     destination = {
-      net = var.aliases.kube_platform_lb_pool
+      net  = var.aliases.kube_platform_lb_pool
+      port = var.aliases.ports_http_https
     }
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_kube_tenant
-  to   = opnsense_firewall_filter.administrators_to_kube_tenant
-}
-
-resource "opnsense_firewall_filter" "administrators_to_kube_tenant" {
+resource "opnsense_firewall_filter" "administrators_to_kube_platform_dns" {
   enabled     = true
   sequence    = 251
-  description = "Administrators to Tenant VPC Transit Network."
+  description = "Administrators to Platform Kubernetes Technitium DNS"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -356,8 +740,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_tenant" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "TCP/UDP"
     log         = false
 
     source = {
@@ -365,7 +749,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_tenant" {
     }
 
     destination = {
-      net = var.interfaces.kube_tenant
+      net  = var.aliases.kube_platform_dns
+      port = "53"
     }
   }
 }
@@ -378,7 +763,7 @@ moved {
 resource "opnsense_firewall_filter" "administrators_to_kube_hcp_pool" {
   enabled     = true
   sequence    = 252
-  description = "Administrators to Hosted Control Plane LoadBalancer VIP Pool."
+  description = "Administrators to Hosted Control Plane LoadBalancer VIP Pool (Kubernetes API)."
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -388,8 +773,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_hcp_pool" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -397,7 +782,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_hcp_pool" {
     }
 
     destination = {
-      net = var.aliases.kube_hcp_pool
+      net  = var.aliases.kube_hcp_pool
+      port = "6443"
     }
   }
 }
@@ -410,7 +796,7 @@ moved {
 resource "opnsense_firewall_filter" "administrators_to_kube_tenant_vip_pool" {
   enabled     = true
   sequence    = 253
-  description = "Administrators to Tenant VPC LoadBalancer VIP Pool."
+  description = "Administrators to Tenant VPC LoadBalancer VIP Pool (HTTP/HTTPS)."
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -420,8 +806,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_tenant_vip_pool" {
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -429,7 +815,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_tenant_vip_pool" {
     }
 
     destination = {
-      net = var.aliases.kube_tenant_vip_pool
+      net  = var.aliases.kube_tenant_vip_pool
+      port = var.aliases.ports_http_https
     }
   }
 }
@@ -447,7 +834,7 @@ moved {
 resource "opnsense_firewall_filter" "administrators_to_network_routing" {
   enabled     = true
   sequence    = 254
-  description = "Administrators to Network Routing Network."
+  description = "Administrators to Network Routing Nodes (SSH)."
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -458,7 +845,7 @@ resource "opnsense_firewall_filter" "administrators_to_network_routing" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
     log         = false
 
     source = {
@@ -466,7 +853,8 @@ resource "opnsense_firewall_filter" "administrators_to_network_routing" {
     }
 
     destination = {
-      net = var.interfaces.haproxy
+      net  = var.aliases.haproxy
+      port = "22"
     }
   }
 }
@@ -479,7 +867,7 @@ moved {
 resource "opnsense_firewall_filter" "administrators_to_haproxy_anycast" {
   enabled     = true
   sequence    = 255
-  description = "Administrators to Anycast HAProxy VIPs."
+  description = "Administrators to Anycast HAProxy VIPs (HTTP/HTTPS/Omni)."
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -490,7 +878,224 @@ resource "opnsense_firewall_filter" "administrators_to_haproxy_anycast" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.aliases.haproxy_anycast
+      port = var.aliases.ports_haproxy_anycast
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_dns_icmp" {
+  enabled     = true
+  sequence    = 256
+  description = "Administrators to Technitium DNS Servers (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.technitium
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_dns_icmp6" {
+  enabled     = true
+  sequence    = 257
+  description = "Administrators to Technitium DNS Servers (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.technitium
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_kube_platform_lb_pool_icmp6" {
+  enabled     = true
+  sequence    = 258
+  description = "Administrators to Platform Kubernetes LoadBalancer VIP Pool (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.kube_platform_lb_pool
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_kube_hcp_pool_icmp6" {
+  enabled     = true
+  sequence    = 259
+  description = "Administrators to Hosted Control Plane LoadBalancer VIP Pool (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.kube_hcp_pool
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_kube_tenant_vip_pool_icmp6" {
+  enabled     = true
+  sequence    = 260
+  description = "Administrators to Tenant VPC LoadBalancer VIP Pool (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.kube_tenant_vip_pool
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_network_routing_icmp" {
+  enabled     = true
+  sequence    = 261
+  description = "Administrators to Network Routing Nodes (ICMPv4)."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.haproxy
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_network_routing_icmp6" {
+  enabled     = true
+  sequence    = 262
+  description = "Administrators to Network Routing Nodes (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.haproxy
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_haproxy_anycast_icmp" {
+  enabled     = true
+  sequence    = 263
+  description = "Administrators to Anycast HAProxy VIPs (ICMPv4)."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
     log         = false
 
     source = {
@@ -503,10 +1108,10 @@ resource "opnsense_firewall_filter" "administrators_to_haproxy_anycast" {
   }
 }
 
-resource "opnsense_firewall_filter" "administrators_to_kube_platform_control_plane" {
+resource "opnsense_firewall_filter" "administrators_to_haproxy_anycast_icmp6" {
   enabled     = true
-  sequence    = 257
-  description = "Administrators to Platform Kubernetes Control Plane"
+  sequence    = 264
+  description = "Administrators to Anycast HAProxy VIPs (ICMPv6)."
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -516,8 +1121,8 @@ resource "opnsense_firewall_filter" "administrators_to_kube_platform_control_pla
     action      = "pass"
     direction   = "in"
     quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -525,34 +1130,7 @@ resource "opnsense_firewall_filter" "administrators_to_kube_platform_control_pla
     }
 
     destination = {
-      net = var.interfaces.kube_platform_control_plane
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "administrators_to_kube_platform_worker" {
-  enabled     = true
-  sequence    = 267
-  description = "Administrators to Platform Kubernetes Workers"
-
-  interface = {
-    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.aliases.administrators
-    }
-
-    destination = {
-      net = var.interfaces.kube_platform_worker
+      net = var.aliases.haproxy_anycast
     }
   }
 }

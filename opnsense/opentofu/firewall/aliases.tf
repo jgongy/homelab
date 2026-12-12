@@ -109,8 +109,22 @@ resource "opnsense_firewall_alias" "rfc_1918" {
 resource "opnsense_firewall_alias" "ruckus_aps" {
   name        = "Ruckus_APs"
   type        = "host"
-  content     = ["10.0.0.16"]
-  description = "Ruckus Access Points"
+  content     = ["10.0.0.15", "10.0.0.16"]
+  description = "Ruckus Unleashed Master VIP and Access Points"
+}
+
+resource "opnsense_firewall_alias" "mikrotik" {
+  name        = "MikroTik"
+  type        = "host"
+  content     = ["10.0.0.10", "fd0d:5283:9200:1000::81"]
+  description = "MikroTik CRS304 Management Switch"
+}
+
+resource "opnsense_firewall_alias" "cert_sync" {
+  name        = "CertSync"
+  type        = "host"
+  content     = ["fd0d:5283:9200:a000::25"]
+  description = "CertSync Service VM"
 }
 
 resource "opnsense_firewall_alias" "omni" {
@@ -175,8 +189,57 @@ resource "opnsense_firewall_alias" "kube_tenant_vpc_ula" {
 resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
   name        = "Kube_Platform_Tenant_API"
   type        = "host"
-  content     = ["fd0d:5283:9200:ca00::11"]
-  description = "Platform Kubernetes Tenant API Gateway VIP (Harbor and Tenant OpenBao)."
+  content     = ["fd0d:5283:9200:ca00::11", "fd0d:5283:9200:ca00::12"]
+  description = "Platform Kubernetes Tenant API Gateway VIPs (Harbor, Tenant OpenBao, and Forgejo)."
+}
+
+resource "opnsense_firewall_alias" "ports_http_https" {
+  name        = "Ports_HTTP_HTTPS"
+  type        = "port"
+  content     = ["80", "443"]
+  description = "HTTP and HTTPS ports"
+}
+
+resource "opnsense_firewall_alias" "ports_haproxy_anycast" {
+  name        = "Ports_HAProxy_Anycast"
+  type        = "port"
+  content     = ["80", "443", "8100"]
+  description = "HAProxy Anycast ports (HTTP redirect, TLS passthrough, and Omni Kubernetes proxy)"
+}
+
+resource "opnsense_firewall_alias" "ports_ssh_https" {
+  name        = "Ports_SSH_HTTPS"
+  type        = "port"
+  content     = ["22", "443"]
+  description = "SSH and HTTPS management ports"
+}
+
+resource "opnsense_firewall_alias" "ports_proxmox_admin" {
+  name        = "Ports_Proxmox_Admin"
+  type        = "port"
+  content     = ["22", "8006"]
+  description = "Proxmox SSH and direct WebGUI/API ports"
+}
+
+resource "opnsense_firewall_alias" "ports_mikrotik_admin" {
+  name        = "Ports_MikroTik_Admin"
+  type        = "port"
+  content     = ["22", "80", "443", "8291"]
+  description = "MikroTik SSH, HTTP, HTTPS, and WinBox administration ports"
+}
+
+resource "opnsense_firewall_alias" "ports_ruckus_admin" {
+  name        = "Ports_Ruckus_Admin"
+  type        = "port"
+  content     = ["22", "80", "443"]
+  description = "Ruckus SSH, HTTP, and HTTPS administration ports"
+}
+
+resource "opnsense_firewall_alias" "ports_technitium_admin" {
+  name        = "Ports_Technitium_Admin"
+  type        = "port"
+  content     = ["22", "53443"]
+  description = "Technitium SSH and HTTPS Admin API ports"
 }
 
 resource "opnsense_firewall_alias" "administrators" {

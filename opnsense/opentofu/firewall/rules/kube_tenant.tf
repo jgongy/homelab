@@ -304,7 +304,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_internet_ipv6" {
     log         = false
 
     source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
+      net = var.aliases.kube_tenant_vpc_ula
     }
 
     destination = {

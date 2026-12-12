@@ -1,7 +1,12 @@
-resource "opnsense_firewall_filter" "management_to_gateway" {
+moved {
+  from = opnsense_firewall_filter.management_to_gateway
+  to   = opnsense_firewall_filter.management_to_gateway_ntp
+}
+
+resource "opnsense_firewall_filter" "management_to_gateway_ntp" {
   enabled     = true
   sequence    = 496
-  description = "Management Network to Management Gateway"
+  description = "Management Network to Management Gateway (NTP)"
 
   interface = {
     interface = [var.interfaces.management]
@@ -12,7 +17,62 @@ resource "opnsense_firewall_filter" "management_to_gateway" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet46"
-    protocol    = "any"
+    protocol    = "UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.management
+    }
+
+    destination = {
+      net  = var.interface_ips.management
+      port = "123"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "management_to_gateway_icmp" {
+  enabled     = true
+  sequence    = 497
+  description = "Management Network to Management Gateway (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.management]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
+    log         = false
+
+    source = {
+      net = var.interfaces.management
+    }
+
+    destination = {
+      net = var.interface_ips.management
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "management_to_gateway_icmp6" {
+  enabled     = true
+  sequence    = 498
+  description = "Management Network to Management Gateway (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.management]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
