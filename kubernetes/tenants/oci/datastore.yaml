@@ -112,6 +112,11 @@ spec:
             - port: "8000"
               protocol: TCP
 ---
+# Dedicated CNPG PostgreSQL + kine datastore for kube-oci instead of sharing
+# kamaji-etcd (default) with kube-internal and kube-dmz: isolates the
+# cloud/internet-facing cluster's control-plane state, storage quota, write
+# load, and credentials from on-prem tenants without operating a second
+# 3-node etcd quorum cluster.
 apiVersion: kamaji.clastix.io/v1alpha1
 kind: DataStore
 metadata:
