@@ -51,8 +51,6 @@ spec:
       app.kubernetes.io/name: webhook
   ingress:
     - fromEntities:
-        - kube-apiserver
-        - remote-node
         - host
       toPorts:
         - ports:

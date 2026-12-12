@@ -18,9 +18,11 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
             - port: "9440"
-              protocol: TCP
-            - port: "8443"
               protocol: TCP
   egress:
     - toEntities:

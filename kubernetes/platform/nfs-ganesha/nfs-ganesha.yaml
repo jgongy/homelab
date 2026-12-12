@@ -69,7 +69,7 @@ data:
       }
 
       CLIENT {
-        Clients = fd0d:5283:9200:4101::/64, fd00:10:128::/48;
+        Clients = fd0d:5283:9200:4101::/64;
         Access_Type = RO;
         Protocols = 4;
       }

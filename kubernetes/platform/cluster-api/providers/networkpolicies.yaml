@@ -6,7 +6,10 @@ metadata:
   namespace: capi-system
 spec:
   description: Allow CAPI core controller webhooks, management API access, and tenant control plane access.
-  endpointSelector: {}
+  endpointSelector:
+    matchLabels:
+      cluster.x-k8s.io/provider: cluster-api
+      control-plane: controller-manager
   ingress:
     - fromEntities:
         - kube-apiserver
@@ -16,9 +19,13 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
             - port: "9440"
               protocol: TCP
-            - port: "8443"
+            - port: "8081"
               protocol: TCP
   egress:
     - toEntities:
@@ -30,6 +37,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
+            kamaji.clastix.io/component: deployment
       toPorts:
         - ports:
             - port: "6443"
@@ -48,7 +56,10 @@ metadata:
   namespace: kamaji-capi-system
 spec:
   description: Allow Kamaji CAPI provider webhooks, management API access, and tenant control plane access.
-  endpointSelector: {}
+  endpointSelector:
+    matchLabels:
+      cluster.x-k8s.io/provider: kamaji
+      control-plane: controller-manager
   ingress:
     - fromEntities:
         - kube-apiserver
@@ -58,9 +69,13 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
             - port: "9440"
               protocol: TCP
-            - port: "8443"
+            - port: "8081"
               protocol: TCP
   egress:
     - toEntities:
@@ -72,6 +87,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
+            kamaji.clastix.io/component: deployment
       toPorts:
         - ports:
             - port: "6443"
@@ -90,7 +106,10 @@ metadata:
   namespace: cabpt-system
 spec:
   description: Allow Talos CAPI bootstrap provider webhooks, management API access, and tenant control plane access.
-  endpointSelector: {}
+  endpointSelector:
+    matchLabels:
+      cluster.x-k8s.io/provider: bootstrap-talos
+      control-plane: controller-manager
   ingress:
     - fromEntities:
         - kube-apiserver
@@ -100,9 +119,13 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
             - port: "9440"
               protocol: TCP
-            - port: "8443"
+            - port: "8081"
               protocol: TCP
   egress:
     - toEntities:
@@ -114,6 +137,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
+            kamaji.clastix.io/component: deployment
       toPorts:
         - ports:
             - port: "6443"
@@ -132,7 +156,10 @@ metadata:
   namespace: capmox-system
 spec:
   description: Allow CAPMOX controller webhooks, management and tenant API access, and Proxmox API access via HAProxy.
-  endpointSelector: {}
+  endpointSelector:
+    matchLabels:
+      cluster.x-k8s.io/provider: infrastructure-proxmox
+      control-plane: controller-manager
   ingress:
     - fromEntities:
         - kube-apiserver
@@ -142,9 +169,13 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
             - port: "9440"
               protocol: TCP
-            - port: "8443"
+            - port: "8081"
               protocol: TCP
   egress:
     - toEntities:
@@ -156,6 +187,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
+            kamaji.clastix.io/component: deployment
       toPorts:
         - ports:
             - port: "6443"
@@ -180,7 +212,10 @@ metadata:
   namespace: capi-ipam-in-cluster-system
 spec:
   description: Allow in-cluster IPAM provider webhooks and management Kubernetes API access.
-  endpointSelector: {}
+  endpointSelector:
+    matchLabels:
+      cluster.x-k8s.io/provider: ipam-in-cluster
+      control-plane: controller-manager
   ingress:
     - fromEntities:
         - kube-apiserver
@@ -190,9 +225,13 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
             - port: "9440"
               protocol: TCP
-            - port: "8443"
+            - port: "8081"
               protocol: TCP
   egress:
     - toEntities:

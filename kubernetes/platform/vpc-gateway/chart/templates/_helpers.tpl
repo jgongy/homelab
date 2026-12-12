@@ -178,7 +178,7 @@ COMMIT
 *filter
 :INPUT DROP [0:0]
 :FORWARD DROP [0:0]
-:OUTPUT ACCEPT [0:0]
+:OUTPUT DROP [0:0]
 -A INPUT -i lo -j ACCEPT
 -A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 -A INPUT -i net1 -p ipv6-icmp -j ACCEPT
@@ -187,6 +187,13 @@ COMMIT
 -A INPUT -i net1 -s {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 3784 -j ACCEPT
 -A INPUT -i net2 -s {{ $peerLanV6 }}/128 -p 112 -j ACCEPT
 -A INPUT -i net2 -s {{ $vpcV6Prefix }} -p tcp -m tcp --dport 179 -j ACCEPT
+-A OUTPUT -o lo -j ACCEPT
+-A OUTPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A OUTPUT -o net1 -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net2 -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net1 -d {{ $root.Values.transit.ipv6Gateway }}/128 -p tcp -m tcp --dport 179 -j ACCEPT
+-A OUTPUT -o net1 -d {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 3784 -j ACCEPT
+-A OUTPUT -o net2 -d {{ $peerLanV6 }}/128 -p 112 -j ACCEPT
 -A FORWARD -i net2 -o net1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 {{- if $gatewayVipIngress.ipv6 }}
 {{- range $cidr := $root.Values.adminV6Cidrs }}

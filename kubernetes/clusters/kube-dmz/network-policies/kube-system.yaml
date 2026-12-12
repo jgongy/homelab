@@ -138,9 +138,23 @@ spec:
             - port: "8132"
               protocol: TCP
     - toEntities:
-        - cluster
         - host
         - remote-node
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cert-manager
+            app.kubernetes.io/name: webhook
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: external-secrets
+            app.kubernetes.io/name: external-secrets-webhook
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s-app: kube-dns

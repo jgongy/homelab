@@ -6,7 +6,7 @@ metadata:
   namespace: forgejo
 spec:
   parentRefs:
-    - name: tenant-platform-api
+    - name: tenant-internal-api
       namespace: gateway-system
       sectionName: https
   hostnames:

@@ -54,10 +54,6 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: openbao
             component: server
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: openbao-tenants
-            app.kubernetes.io/name: openbao
-            component: server
       toPorts:
         - ports:
             - port: "8200"
@@ -127,10 +123,6 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: openbao
-            component: server
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: openbao-tenants
             app.kubernetes.io/name: openbao
             component: server
       toPorts:

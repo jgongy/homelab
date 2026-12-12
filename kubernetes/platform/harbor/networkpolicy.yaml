@@ -150,8 +150,19 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
-    - toEntities:
-        - world
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
       toPorts:
         - ports:
             - port: "443"
@@ -213,8 +224,19 @@ spec:
         - ports:
             - port: "6379"
               protocol: TCP
-    - toEntities:
-        - world
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
       toPorts:
         - ports:
             - port: "443"
@@ -267,8 +289,19 @@ spec:
         - ports:
             - port: "6379"
               protocol: TCP
-    - toEntities:
-        - world
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
       toPorts:
         - ports:
             - port: "443"
@@ -321,8 +354,19 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    - toEntities:
-        - world
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
       toPorts:
         - ports:
             - port: "443"
