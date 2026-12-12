@@ -16,8 +16,6 @@ spec:
   dnsNames:
     - dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
     - vmauth-dmz-ingest.monitoring.svc.cluster.local
-  ipAddresses:
-    - fd0d:5283:9200:4101:ca00::21
   issuerRef:
     group: cert-manager.io
     kind: ClusterIssuer
