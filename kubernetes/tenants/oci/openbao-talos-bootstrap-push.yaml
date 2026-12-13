@@ -14,32 +14,19 @@ spec:
   selector:
     secret:
       name: kube-oci-talos-secrets
+  template:
+    engineVersion: v2
+    mergePolicy: Replace
+    data:
+      token: '{{ index . "token" }}'
+      bootstrap_token_id: '{{ index . "bootstrap_token_id" }}'
+      bootstrap_token_secret: '{{ index . "bootstrap_token_secret" }}'
+      cluster_id: '{{ index . "cluster_id" }}'
+      cluster_secret: '{{ index . "cluster_secret" }}'
   data:
     - match:
-        secretKey: token
         remoteRef:
           remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
-          property: token
-    - match:
-        secretKey: bootstrap_token_id
-        remoteRef:
-          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
-          property: bootstrap_token_id
-    - match:
-        secretKey: bootstrap_token_secret
-        remoteRef:
-          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
-          property: bootstrap_token_secret
-    - match:
-        secretKey: cluster_id
-        remoteRef:
-          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
-          property: cluster_id
-    - match:
-        secretKey: cluster_secret
-        remoteRef:
-          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
-          property: cluster_secret
 ---
 apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret
