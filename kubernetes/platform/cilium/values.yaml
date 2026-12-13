@@ -13,6 +13,7 @@ underlayProtocol: ipv6
 pmtuDiscovery:
   enabled: true
 loadBalancer:
+  algorithm: maglev
   mode: dsr
   dsrDispatch: geneve
 kubeProxyReplacement: true

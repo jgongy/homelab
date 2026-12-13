@@ -1,3 +1,4 @@
+devices: "eth0"
 cluster:
   name: kube-platform
   id: 1
