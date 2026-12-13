@@ -123,7 +123,7 @@ vmagent:
           secret:
             name: dmz-remote-write-ca
             key: ca.crt
-        serverName: dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
+        serverName: dmz-metrics.internal.tenants.platform.kube.internal.jackie.gg
     - url: https://[fd0d:5283:9200:4101:ca00::21]/dmz-b/api/v1/write
       bearerTokenSecret:
         name: dmz-remote-write-token
@@ -133,7 +133,7 @@ vmagent:
           secret:
             name: dmz-remote-write-ca
             key: ca.crt
-        serverName: dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
+        serverName: dmz-metrics.internal.tenants.platform.kube.internal.jackie.gg
   spec:
     replicaCount: 2
     scrapeInterval: 30s

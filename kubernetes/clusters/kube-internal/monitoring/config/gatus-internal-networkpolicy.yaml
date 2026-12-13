@@ -43,7 +43,7 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: vmauth
-            app.kubernetes.io/instance: dmz-ingest
+            app.kubernetes.io/instance: dmz-metrics
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: vmauth

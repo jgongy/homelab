@@ -10,7 +10,7 @@ patches:
       group: cilium.io
       version: v2
       kind: CiliumNetworkPolicy
-      name: vmauth-dmz-ingest
+      name: vmauth-dmz-metrics
       namespace: monitoring
     patch: |
       - op: replace

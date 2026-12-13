@@ -24,9 +24,9 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
-  - name: DMZ Ingest (VMAuth)
+  - name: DMZ Metrics (VMAuth)
     group: Monitoring
-    url: "https://vmauth-dmz-ingest.monitoring.svc.cluster.local:8427/health"
+    url: "https://vmauth-dmz-metrics.monitoring.svc.cluster.local:8427/health"
     interval: 30s
     conditions:
       - "[STATUS] == 200"

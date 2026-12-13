@@ -9,11 +9,11 @@ metadata:
 data:
   name: dmz
   cluster: kube-dmz
-  ingestName: dmz-ingest
-  tlsName: dmz-ingest-tls
-  fqdn: dmz-ingest.internal.tenants.platform.kube.internal.jackie.gg
-  ingestSvcFqdn: vmauth-dmz-ingest.monitoring.svc.cluster.local
-  vipName: dmz-ingest-vip
+  ingestName: dmz-metrics
+  tlsName: dmz-metrics-tls
+  fqdn: dmz-metrics.internal.tenants.platform.kube.internal.jackie.gg
+  ingestSvcFqdn: vmauth-dmz-metrics.monitoring.svc.cluster.local
+  vipName: dmz-metrics-vip
   vipIp: "fd0d:5283:9200:4101:ca00::21"
   externalTrafficPolicy: Cluster
   singleA: dmz-a
@@ -28,6 +28,6 @@ data:
   tokenSecret: dmz-remote-write-token
   queryName: dmz-query
   queryUrl: http://vmauth-dmz-query.monitoring.svc.cluster.local:8427
-  cnpIngestName: vmauth-dmz-ingest
+  cnpIngestName: vmauth-dmz-metrics
   cnpSingleName: vmsingle-dmz
   cnpQueryName: vmauth-dmz-query

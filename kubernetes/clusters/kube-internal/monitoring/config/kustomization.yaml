@@ -28,7 +28,7 @@ patches:
         value:
           name: homelab-ca
           secret:
-            secretName: dmz-ingest-tls
+            secretName: dmz-metrics-tls
             items:
               - key: ca.crt
                 path: ca.crt
