@@ -12,6 +12,37 @@ tasks:
     cmds:
       - tofu fmt -check -recursive opentofu
 
+  prepare:image:
+    desc: Download, verify, and convert Talos ARM64 OCI VMDK image into local cache
+    vars:
+      TALOS_VERSION: "v1.14.7"
+      TALOS_SCHEMATIC_ID: "723466da79a2fb0e8d1e8c96804f6e4d6840b141d9cf3d029384c53472ac9c13"
+      TALOS_QCOW2_SHA512: "a118ce84f8a5dbe645d26e3012fcd4e38b2a7ea1015c61ba170d76f84e1fcee9ee65402da1ba6761edcf35e950553ab51ffd8b6619b90c83249c8d79a2f90246"
+      TALOS_IMAGE_DIR: "{{.HOME}}/.cache/homelab/talos-oci"
+      TALOS_QCOW2_PATH: "{{.TALOS_IMAGE_DIR}}/talos-{{.TALOS_VERSION}}-723466da-oracle-arm64.qcow2"
+      TALOS_VMDK_PATH: "{{.TALOS_IMAGE_DIR}}/talos-{{.TALOS_VERSION}}-723466da-oracle-arm64.vmdk"
+    status:
+      - test -s "{{.TALOS_VMDK_PATH}}"
+      - printf '%s  %s\n' "{{.TALOS_QCOW2_SHA512}}" "{{.TALOS_QCOW2_PATH}}" | shasum -a 512 -c - >/dev/null
+    cmds:
+      - |
+        set -euo pipefail
+        mkdir -p "{{.TALOS_IMAGE_DIR}}"
+        if ! printf '%s  %s\n' "{{.TALOS_QCOW2_SHA512}}" "{{.TALOS_QCOW2_PATH}}" | shasum -a 512 -c - >/dev/null 2>&1; then
+          tmp_qcow2="{{.TALOS_QCOW2_PATH}}.tmp.$$"
+          rm -f "$tmp_qcow2"
+          curl -fsSL --retry 3 \
+            "https://factory.talos.dev/image/{{.TALOS_SCHEMATIC_ID}}/{{.TALOS_VERSION}}/oracle-arm64.qcow2" \
+            -o "$tmp_qcow2"
+          printf '%s  %s\n' "{{.TALOS_QCOW2_SHA512}}" "$tmp_qcow2" | shasum -a 512 -c -
+          mv -f "$tmp_qcow2" "{{.TALOS_QCOW2_PATH}}"
+        fi
+        tmp_vmdk="{{.TALOS_VMDK_PATH}}.tmp.$$"
+        rm -f "$tmp_vmdk"
+        qemu-img convert -f qcow2 -O vmdk -o subformat=streamOptimized \
+          "{{.TALOS_QCOW2_PATH}}" "$tmp_vmdk"
+        mv -f "$tmp_vmdk" "{{.TALOS_VMDK_PATH}}"
+
   plan:state:
     desc: Plan OCI OpenTofu remote state infrastructure
     cmds:
@@ -21,3 +52,22 @@ tasks:
     desc: Apply OCI OpenTofu remote state infrastructure
     cmds:
       - ../scripts/tofu.py -chdir=opentofu/state apply {{.CLI_ARGS}}
+
+  init:kube-oci:
+    desc: Initialize OCI OpenTofu kube-oci stack
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu/kube-oci init {{.CLI_ARGS}}
+
+  plan:kube-oci:
+    desc: Plan OCI OpenTofu kube-oci worker infrastructure
+    deps:
+      - prepare:image
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu/kube-oci plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:kube-oci:
+    desc: Apply OCI OpenTofu kube-oci worker infrastructure
+    deps:
+      - prepare:image
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu/kube-oci apply {{.CLI_ARGS}}

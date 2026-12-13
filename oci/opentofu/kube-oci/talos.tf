@@ -1,0 +1,191 @@
+data "vault_kv_secret_v2" "kamaji_oci_tailscale" {
+  mount = "infra"
+  name  = "kubernetes/kube-platform/kamaji-oci-tailscale"
+}
+
+data "vault_kv_secret_v2" "kube_oci_tailscale" {
+  mount = "infra"
+  name  = "kubernetes/kube-oci/tailscale"
+}
+
+data "vault_kv_secret_v2" "talos_secrets" {
+  mount = "infra"
+  name  = "kubernetes/kube-oci/talos-bootstrap/talos-secrets"
+}
+
+data "vault_kv_secret_v2" "k8s_ca" {
+  mount = "infra"
+  name  = "kubernetes/kube-oci/talos-bootstrap/k8s-ca"
+}
+
+data "vault_kv_secret_v2" "talos_ca" {
+  mount = "infra"
+  name  = "kubernetes/kube-oci/talos-bootstrap/talos-ca"
+}
+
+locals {
+  worker_bootstrap = {
+    "00" = {
+      auth_key      = data.vault_kv_secret_v2.kube_oci_tailscale.data["worker_00_auth_key"]
+      has_data_disk = true
+      node_labels   = { "storage.homelab/oci-data" = "true" }
+    }
+    "01" = {
+      auth_key      = data.vault_kv_secret_v2.kube_oci_tailscale.data["worker_01_auth_key"]
+      has_data_disk = false
+      node_labels   = {}
+    }
+  }
+
+  kamaji_api_endpoint = "https://[${data.vault_kv_secret_v2.kamaji_oci_tailscale.data["tailscale_ipv6"]}]:6443"
+  bootstrap_token     = "${data.vault_kv_secret_v2.talos_secrets.data["bootstrap_token_id"]}.${data.vault_kv_secret_v2.talos_secrets.data["bootstrap_token_secret"]}"
+  talos_ca_crt_b64    = base64encode("${trimspace(data.vault_kv_secret_v2.talos_ca.data["tls.crt"])}\n")
+  k8s_ca_crt_pem      = "${trimspace(data.vault_kv_secret_v2.k8s_ca.data["tls.crt"])}\n"
+
+  talos_worker_docs = {
+    for key, w in local.worker_bootstrap : key => concat(
+      [
+        {
+          version = "v1alpha1"
+          debug   = false
+          persist = true
+          machine = {
+            type  = "worker"
+            token = data.vault_kv_secret_v2.talos_secrets.data["token"]
+            ca = {
+              crt = local.talos_ca_crt_b64
+              key = ""
+            }
+            certSANs = []
+            sysctls = {
+              "net.ipv6.conf.all.accept_ra"      = "2"
+              "net.ipv6.conf.all.forwarding"     = "1"
+              "net.ipv6.conf.default.accept_ra"  = "2"
+              "net.ipv6.conf.default.forwarding" = "1"
+            }
+            features = {
+              diskQuotaSupport = true
+            }
+          }
+          cluster = {
+            token = local.bootstrap_token
+          }
+        },
+        {
+          apiVersion    = "v1alpha1"
+          kind          = "DiscoveryIdentityConfig"
+          clusterID     = data.vault_kv_secret_v2.talos_secrets.data["cluster_id"]
+          clusterSecret = data.vault_kv_secret_v2.talos_secrets.data["cluster_secret"]
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "ResolverConfig"
+          hostDNS = {
+            enabled              = true
+            forwardKubeDNSToHost = true
+          }
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "VolumeConfig"
+          name       = "EPHEMERAL"
+          mount = {
+            secure = true
+          }
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "FilesystemTrimConfig"
+          interval   = "168h0m0s"
+        },
+        {
+          apiVersion        = "v1alpha1"
+          kind              = "SecurityProfileConfig"
+          workloadIsolation = true
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "HostnameConfig"
+          auto       = "off"
+          hostname   = "kube-oci-worker-${key}"
+        },
+        {
+          apiVersion  = "v1alpha1"
+          kind        = "KubeClusterConfig"
+          clusterName = var.cluster_name
+          endpoint    = local.kamaji_api_endpoint
+        },
+        merge(
+          {
+            apiVersion = "v1alpha1"
+            kind       = "KubeNodeConfig"
+            nodeIP = {
+              validSubnets = [oci_core_subnet.workers.ipv6cidr_block]
+            }
+          },
+          length(w.node_labels) > 0 ? { labels = w.node_labels } : {}
+        ),
+        {
+          apiVersion = "v1alpha1"
+          kind       = "KubeletConfig"
+          image      = "ghcr.io/siderolabs/kubelet:${var.kubernetes_version}"
+          config     = {}
+          extraArgs = {
+            "rotate-server-certificates" = "true"
+          }
+          defaultRuntimeSeccompProfileEnabled = true
+        },
+        {
+          apiVersion     = "v1alpha1"
+          kind           = "KubeNetworkConfig"
+          dnsDomain      = "cluster.local"
+          podSubnets     = [var.pod_cidr]
+          serviceSubnets = [var.service_cidr]
+        },
+        {
+          apiVersion  = "v1alpha1"
+          kind        = "KubeAPIServerCAConfig"
+          acceptedCAs = [local.k8s_ca_crt_pem]
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "KubePrismConfig"
+          port       = 7445
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "ExtensionServiceConfig"
+          name       = "tailscale"
+          environment = [
+            "TS_AUTHKEY=${w.auth_key}",
+            "TS_AUTH_ONCE=true",
+            "TS_HOSTNAME=kube-oci-worker-${key}",
+            "TS_ACCEPT_DNS=false",
+            "TS_EXTRA_ARGS=--advertise-tags=tag:kube-oci --snat-subnet-routes=false",
+          ]
+        },
+      ],
+      w.has_data_disk ? [
+        {
+          apiVersion = "v1alpha1"
+          kind       = "UserVolumeConfig"
+          name       = "oci-data"
+          volumeType = "partition"
+          provisioning = {
+            diskSelector = {
+              match = "!system_disk && disk.size >= 90u * GB"
+            }
+            minSize = "90GB"
+          }
+          filesystem = {
+            type = "xfs"
+          }
+        },
+      ] : []
+    )
+  }
+
+  talos_worker_configs = {
+    for key, docs in local.talos_worker_docs : key => join("---\n", [for doc in docs : yamlencode(doc)])
+  }
+}
