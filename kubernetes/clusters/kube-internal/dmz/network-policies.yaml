@@ -27,3 +27,6 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
+  postBuild:
+    substitute:
+      hcp_api_ipv6: "fd0d:5283:9200:ca01::11"

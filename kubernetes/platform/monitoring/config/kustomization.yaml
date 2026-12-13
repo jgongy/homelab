@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - vmsingle-ha.yaml
   - ../node-exporter
+  - ../scrapes/managed
   - gatus.yaml
   - httproute.yaml
   - rules.yaml

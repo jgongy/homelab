@@ -2,7 +2,20 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - default-deny-all.yaml
+  - ../../../platform/network-policies/tenant
   - cilium-reserved.yaml
-  - kube-system.yaml
   - external-secrets-oci.yaml
+patches:
+  - target:
+      group: cilium.io
+      version: v2
+      kind: CiliumNetworkPolicy
+      name: konnectivity-agent
+      namespace: kube-system
+    patch: |
+      - op: add
+        path: /spec/egress/3/toEndpoints/0
+        value:
+          matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+            app.kubernetes.io/name: cloudnative-pg

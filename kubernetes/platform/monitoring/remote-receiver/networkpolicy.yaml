@@ -2,16 +2,16 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: vmauth-dmz-ingest
+  name: vmauth-receiver-ingest
   namespace: monitoring
 spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: vmauth
-      app.kubernetes.io/instance: dmz-ingest
+      app.kubernetes.io/instance: receiver-ingest
   ingress:
     - fromCIDR:
-        - fd0d:5283:9200:4102::/64
+        - ::/128
       toPorts:
         - ports:
             - port: "8427"
@@ -43,7 +43,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: vmsingle
-            app.kubernetes.io/part-of: vmsingle-dmz-ha
+            app.kubernetes.io/part-of: vmsingle-receiver-ha
       toPorts:
         - ports:
             - port: "8428"
@@ -60,21 +60,21 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: vmsingle-dmz
+  name: vmsingle-receiver
   namespace: monitoring
 spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: vmsingle
-      app.kubernetes.io/part-of: vmsingle-dmz-ha
+      app.kubernetes.io/part-of: vmsingle-receiver-ha
   ingress:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: vmauth
-            app.kubernetes.io/instance: dmz-ingest
+            app.kubernetes.io/instance: receiver-ingest
         - matchLabels:
             app.kubernetes.io/name: vmauth
-            app.kubernetes.io/instance: dmz-query
+            app.kubernetes.io/instance: receiver-query
         - matchLabels:
             app.kubernetes.io/name: vmagent
       toPorts:
@@ -101,13 +101,13 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: vmauth-dmz-query
+  name: vmauth-receiver-query
   namespace: monitoring
 spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: vmauth
-      app.kubernetes.io/instance: dmz-query
+      app.kubernetes.io/instance: receiver-query
   ingress:
     - fromEndpoints:
         - matchLabels:
@@ -131,7 +131,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: vmsingle
-            app.kubernetes.io/part-of: vmsingle-dmz-ha
+            app.kubernetes.io/part-of: vmsingle-receiver-ha
       toPorts:
         - ports:
             - port: "8428"

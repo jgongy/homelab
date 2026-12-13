@@ -4,9 +4,16 @@ kind: Kustomization
 resources:
   - ../../../../platform/monitoring/config
   - dashboards
-  - gatus-config.yaml
   - gatus-platform-networkpolicy.yaml
   - platform-scrapes.yaml
+configMapGenerator:
+  - name: gatus-config
+    namespace: monitoring
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - config.yaml=gatus.yaml
 patches:
   - target:
       group: operator.victoriametrics.com
@@ -68,13 +75,3 @@ patches:
             secretKeyRef:
               name: gatus-oidc
               key: client_secret
-  - target:
-      group: gateway.networking.k8s.io
-      version: v1
-      kind: HTTPRoute
-      name: gatus
-      namespace: monitoring
-    patch: |
-      - op: replace
-        path: /spec/hostnames/0
-        value: gatus.${cluster_domain}

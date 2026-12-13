@@ -1,0 +1,88 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-remote-alerts
+  namespace: monitoring
+  labels:
+    monitoring.homelab/rules: remote
+spec:
+  groups:
+    - name: remote.ingest
+      rules:
+        - alert: RemoteMetricsMissing
+          expr: absent(up) == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No metrics received from {{ $externalLabels.cluster }}"
+            description: "Isolated storage for {{ $externalLabels.cluster }} has not received any metrics for more than 5 minutes."
+    - name: remote.node.health
+      rules:
+        - alert: RemoteNodeNotReady
+          expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $externalLabels.cluster }} node {{ $labels.node }} is NotReady"
+            description: "{{ $externalLabels.cluster }} node {{ $labels.node }} has been NotReady for more than 3 minutes."
+        - alert: RemoteNodeMemoryHigh
+          expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High memory usage on {{ $externalLabels.cluster }} node {{ $labels.instance }}"
+            description: "{{ $externalLabels.cluster }} node memory utilization has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+        - alert: RemoteNodeDiskFilling
+          expr: |
+            (
+              1 - (
+                node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs"}
+                / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs"}
+              )
+            ) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $externalLabels.cluster }} filesystem filling up on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+            description: "Filesystem usage has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+    - name: remote.workloads
+      rules:
+        - alert: RemotePodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total[15m]) * 60 > 0.2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $externalLabels.cluster }} pod {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+            description: "Container {{ $labels.container }} in {{ $externalLabels.cluster }} pod {{ $labels.namespace }}/{{ $labels.pod }} is restarting frequently."
+        - alert: RemoteContainerOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $externalLabels.cluster }} container {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) OOMKilled"
+            description: "Last termination reason for {{ $externalLabels.cluster }} container {{ $labels.container }} was OOMKilled."
+    - name: remote.certmanager
+      rules:
+        - alert: RemoteCertExpiringSoon
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $externalLabels.cluster }} certificate {{ $labels.namespace }}/{{ $labels.name }} expiring soon"
+            description: "{{ $externalLabels.cluster }} TLS certificate expires in less than 14 days."
+        - alert: RemoteCertNotReady
+          expr: certmanager_certificate_ready_status{condition="False"} == 1
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $externalLabels.cluster }} certificate {{ $labels.namespace }}/{{ $labels.name }} not ready"
+            description: "{{ $externalLabels.cluster }} cert-manager reports Certificate Ready condition is False."

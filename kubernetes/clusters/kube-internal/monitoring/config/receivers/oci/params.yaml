@@ -1,0 +1,33 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: receiver-params
+  namespace: receiver-oci
+  annotations:
+    config.kubernetes.io/local-config: "true"
+data:
+  name: oci
+  cluster: kube-oci
+  ingestName: oci-metrics
+  tlsName: oci-metrics-tls
+  fqdn: oci-metrics.internal.tenants.platform.kube.internal.jackie.gg
+  ingestSvcFqdn: vmauth-oci-metrics.monitoring.svc.cluster.local
+  vipName: oci-metrics-vip
+  vipIp: "fd0d:5283:9200:4101:ca00::22"
+  externalTrafficPolicy: Local
+  singleA: oci-a
+  singleB: oci-b
+  singleAUrl: http://vmsingle-oci-a.monitoring.svc.cluster.local:8428
+  singleBUrl: http://vmsingle-oci-b.monitoring.svc.cluster.local:8428
+  pathA: /oci-a/api/v1/write
+  pathB: /oci-b/api/v1/write
+  extraLabel: cluster=kube-oci
+  partOf: vmsingle-oci-ha
+  writerName: oci-writer
+  tokenSecret: oci-remote-write-token
+  queryName: oci-query
+  queryUrl: http://vmauth-oci-query.monitoring.svc.cluster.local:8427
+  cnpIngestName: vmauth-oci-metrics
+  cnpSingleName: vmsingle-oci
+  cnpQueryName: vmauth-oci-query

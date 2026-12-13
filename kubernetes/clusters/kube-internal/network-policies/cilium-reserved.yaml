@@ -2,51 +2,6 @@
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: allow-cilium-health
-spec:
-  description: Allow Cilium node/endpoint health checks (TCP 4240 and ICMPv6 EchoRequest)
-  endpointSelector:
-    matchExpressions:
-      - key: reserved:health
-        operator: Exists
-  ingress:
-    - fromEntities:
-        - host
-        - remote-node
-        - health
-      toPorts:
-        - ports:
-            - port: "4240"
-              protocol: TCP
-    - fromEntities:
-        - host
-        - remote-node
-        - health
-      icmps:
-        - fields:
-            - family: IPv6
-              type: EchoRequest
-  egress:
-    - toEntities:
-        - host
-        - remote-node
-        - health
-      toPorts:
-        - ports:
-            - port: "4240"
-              protocol: TCP
-    - toEntities:
-        - host
-        - remote-node
-        - health
-      icmps:
-        - fields:
-            - family: IPv6
-              type: EchoRequest
----
-apiVersion: cilium.io/v2
-kind: CiliumClusterwideNetworkPolicy
-metadata:
   name: allow-cilium-ingress
 spec:
   description: Allow internal clients to reach Cilium Gateway Envoy and Envoy to reach exposed namespaces

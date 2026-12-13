@@ -24,3 +24,6 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  postBuild:
+    substitute:
+      hcp_api_ipv6: "fd0d:5283:9200:ca01::10"
