@@ -103,6 +103,7 @@ spec:
               port: health
             initialDelaySeconds: 5
             periodSeconds: 5
+            timeoutSeconds: 3
             failureThreshold: 12
           livenessProbe:
             httpGet:
@@ -110,12 +111,14 @@ spec:
               port: health
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 3
           readinessProbe:
             httpGet:
               path: /ready
               port: health
             initialDelaySeconds: 5
-            periodSeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 5
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

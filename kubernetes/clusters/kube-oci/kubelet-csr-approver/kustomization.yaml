@@ -20,3 +20,22 @@ patches:
         value:
           secretRef:
             name: kube-oci-kubeconfig
+      - op: replace
+        path: /spec/postRenderers/0/kustomize/patches/0/patch
+        value: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: kubelet-csr-approver
+          spec:
+            template:
+              spec:
+                topologySpreadConstraints:
+                  - maxSkew: 1
+                    topologyKey: kubernetes.io/hostname
+                    whenUnsatisfiable: DoNotSchedule
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: kubelet-csr-approver
+                    matchLabelKeys:
+                      - pod-template-hash
