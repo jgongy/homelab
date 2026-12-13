@@ -10,7 +10,8 @@ spec:
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:
-    memory.allowedPercent: "50"
+    memory.allowedPercent: "40"
+    maxConcurrentInserts: "16"
   podMetadata:
     labels:
       app.kubernetes.io/part-of: vlsingle-ha
@@ -46,7 +47,8 @@ spec:
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:
-    memory.allowedPercent: "50"
+    memory.allowedPercent: "40"
+    maxConcurrentInserts: "16"
   podMetadata:
     labels:
       app.kubernetes.io/part-of: vlsingle-ha
