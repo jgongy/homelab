@@ -28,8 +28,12 @@ network:
   gatewayV6: "fd0d:5283:9200:4101::1"
   ipamV6Pool:
     - "fd0d:5283:9200:4101:1::1-fd0d:5283:9200:4101:1::1fff"
+  # Exclude the ephemeral CAPMOX NoCloud IPAM range (1::/80) so Talos/kubelet/Cilium
+  # select the persistent MAC-based SLAAC IP from boot #1 instead of switching IPs
+  # after a reboot (while keeping 1::x on eth0 for CAPMOX initial readiness checks).
   nodeValidSubnets:
     - "fd0d:5283:9200:4101::/64"
+    - "!fd0d:5283:9200:4101:1::/80"
   dnsServers:
     - "fd0d:5283:9200:ca00::53"
   ntpServers:

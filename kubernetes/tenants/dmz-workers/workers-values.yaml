@@ -8,8 +8,11 @@ network:
   gatewayV6: "fd0d:5283:9200:4102::1"
   ipamV6Pool:
     - "fd0d:5283:9200:4102:1::1-fd0d:5283:9200:4102:1::1fff"
+  # Exclude the ephemeral CAPMOX NoCloud IPAM range (1::/80) so nodes bind to their
+  # persistent SLAAC IP from boot #1 and keep the same Node/CiliumNode IP across reboots.
   nodeValidSubnets:
     - "fd0d:5283:9200:4102::/64"
+    - "!fd0d:5283:9200:4102:1::/80"
   vlan: 20
 
 workers:
