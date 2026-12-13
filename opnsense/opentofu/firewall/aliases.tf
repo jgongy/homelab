@@ -238,8 +238,8 @@ resource "opnsense_firewall_alias" "ports_proxmox_admin" {
 resource "opnsense_firewall_alias" "ports_mikrotik_admin" {
   name        = "Ports_MikroTik_Admin"
   type        = "port"
-  content     = ["22", "80", "443", "8291"]
-  description = "MikroTik SSH, HTTP, HTTPS, and WinBox administration ports"
+  content     = ["22", "443", "8291"]
+  description = "MikroTik SSH, HTTPS, and WinBox administration ports"
 }
 
 resource "opnsense_firewall_alias" "ports_ruckus_admin" {
@@ -314,6 +314,13 @@ locals {
       )
     )
   ]
+}
+
+resource "opnsense_firewall_alias" "ipv4_non_global" {
+  name        = "IPv4_Non_Global"
+  type        = "network"
+  content     = local.nat64_non_global_ipv4_cidrs
+  description = "RFC 1918 and non-global IPv4 ranges excluded from IPv4 internet rules"
 }
 
 resource "opnsense_firewall_alias" "nat64_non_global" {

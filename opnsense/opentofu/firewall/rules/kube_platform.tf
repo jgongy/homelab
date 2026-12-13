@@ -1,18 +1,20 @@
 locals {
   kube_platform_interfaces = {
     control_plane = {
-      iface      = var.interfaces.kube_platform_control_plane
-      gateway_ip = var.interface_ips.kube_platform_control_plane
-      peer_iface = var.interfaces.kube_platform_worker
-      label      = "Platform Kubernetes Control Plane"
-      peer_label = "Platform Kubernetes Workers"
+      iface           = var.interfaces.kube_platform_control_plane
+      gateway_ip      = var.interface_ips.kube_platform_control_plane
+      peer_iface      = var.interfaces.kube_platform_worker
+      peer_gateway_ip = var.interface_ips.kube_platform_worker
+      label           = "Platform Kubernetes Control Plane"
+      peer_label      = "Platform Kubernetes Workers"
     }
     worker = {
-      iface      = var.interfaces.kube_platform_worker
-      gateway_ip = var.interface_ips.kube_platform_worker
-      peer_iface = var.interfaces.kube_platform_control_plane
-      label      = "Platform Kubernetes Workers"
-      peer_label = "Platform Kubernetes Control Plane"
+      iface           = var.interfaces.kube_platform_worker
+      gateway_ip      = var.interface_ips.kube_platform_worker
+      peer_iface      = var.interfaces.kube_platform_control_plane
+      peer_gateway_ip = var.interface_ips.kube_platform_control_plane
+      label           = "Platform Kubernetes Workers"
+      peer_label      = "Platform Kubernetes Control Plane"
     }
   }
 }
@@ -105,6 +107,64 @@ resource "opnsense_firewall_filter" "kube_platform_worker_to_gateway_bgp" {
     destination = {
       net  = var.interface_ips.kube_platform_worker
       port = "179"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "kube_platform_block_gateway_self" {
+  for_each = local.kube_platform_interfaces
+
+  enabled     = true
+  sequence    = 305
+  description = "${each.value.label} Block Own Gateway"
+
+  interface = {
+    interface = [each.value.iface]
+  }
+
+  filter = {
+    action      = "block"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = true
+
+    source = {
+      net = "any"
+    }
+
+    destination = {
+      net = each.value.gateway_ip
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "kube_platform_block_peer_gateway" {
+  for_each = local.kube_platform_interfaces
+
+  enabled     = true
+  sequence    = 306
+  description = "${each.value.label} Block ${each.value.peer_label} Gateway"
+
+  interface = {
+    interface = [each.value.iface]
+  }
+
+  filter = {
+    action      = "block"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet46"
+    protocol    = "any"
+    log         = true
+
+    source = {
+      net = "any"
+    }
+
+    destination = {
+      net = each.value.peer_gateway_ip
     }
   }
 }

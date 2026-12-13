@@ -23,6 +23,7 @@ module "rules" {
     openbao_operator          = opnsense_firewall_alias.openbao_operator.name
     proxmox                   = opnsense_firewall_alias.proxmox.name
     rfc_1918                  = opnsense_firewall_alias.rfc_1918.name
+    ipv4_non_global           = opnsense_firewall_alias.ipv4_non_global.name
     ruckus_aps                = opnsense_firewall_alias.ruckus_aps.name
     mikrotik                  = opnsense_firewall_alias.mikrotik.name
     cert_sync                 = opnsense_firewall_alias.cert_sync.name

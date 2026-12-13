@@ -90,7 +90,7 @@ moved {
   to   = opnsense_firewall_filter.administrators_to_internet
 }
 
-# IPv4-only: inet prevents !RFC_1918 from matching internal IPv6 ULA VLANs; IPv6 egress is handled separately via !Internal_IPv6_Local and WAN NAT66.
+# IPv4-only: inet prevents !IPv4_Non_Global from matching internal IPv6 ULA VLANs; IPv6 egress is handled separately via !Internal_IPv6_Local and WAN NAT66.
 resource "opnsense_firewall_filter" "administrators_to_internet" {
   enabled     = true
   sequence    = 47
@@ -114,7 +114,7 @@ resource "opnsense_firewall_filter" "administrators_to_internet" {
 
     destination = {
       invert = true
-      net    = var.aliases.rfc_1918
+      net    = var.aliases.ipv4_non_global
     }
   }
 }

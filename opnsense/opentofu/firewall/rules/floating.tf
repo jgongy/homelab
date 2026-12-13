@@ -26,7 +26,7 @@ resource "opnsense_firewall_filter" "dns_allow_external_for_internal_ipv4" {
 
     destination = {
       invert = true
-      net    = var.aliases.rfc_1918
+      net    = var.aliases.ipv4_non_global
       port   = "53"
     }
   }
@@ -86,6 +86,33 @@ resource "opnsense_firewall_filter" "dns_block_external" {
       invert = true
       net    = var.aliases.internal_dns
       port   = "53"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "block_internal_to_wanip" {
+  enabled     = true
+  sequence    = 7
+  description = "Block Internal Networks to WAN IP (IPv4)"
+
+  interface = {
+    interface = var.all_internal_interfaces
+  }
+
+  filter = {
+    action      = "block"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "any"
+    log         = true
+
+    source = {
+      net = "any"
+    }
+
+    destination = {
+      net = var.interface_ips.wan
     }
   }
 }

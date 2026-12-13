@@ -225,7 +225,7 @@ resource "opnsense_firewall_filter" "dns_to_internet_ipv4" {
 
     destination = {
       invert = true
-      net    = var.aliases.rfc_1918
+      net    = var.aliases.ipv4_non_global
     }
   }
 }
