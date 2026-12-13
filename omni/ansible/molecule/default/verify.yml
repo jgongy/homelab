@@ -406,6 +406,89 @@
               Authorization: "{{ cp_auth_header }}"
             status_code: 404
 
+        - name: Reject path traversal and obfuscated node paths on proxmox-node-filter
+          ansible.builtin.command:
+            argv:
+              - curl
+              - -sS
+              - --path-as-is
+              - -o
+              - /dev/null
+              - -w
+              - "%{http_code}"
+              - -H
+              - "Authorization: {{ cp_auth_header }}"
+              - "http://{{ omni_proxmox_node_filter_listen }}{{ item.path }}"
+          loop:
+            - { path: "/kube-platform-control-plane/api2/json/nodes/beelink-eq14-1/../hp-prodesk-600-1/qemu", status: "400" }
+            - { path: "/kube-platform-control-plane/api2/json/version/../nodes/hp-prodesk-600-1/qemu", status: "400" }
+            - { path: "/kube-platform-control-plane/api2/json/%6eodes/hp-prodesk-600-1/qemu", status: "403" }
+            - { path: "/kube-platform-control-plane/api2/json/nodes/beelink-eq14-1/%2e%2e/hp-prodesk-600-1/qemu", status: "400" }
+            - { path: "/kube-platform-control-plane/api2/json//nodes", status: "400" }
+            - { path: "/kube-platform-control-plane/api2/json/nodes/.", status: "400" }
+          register: filter_bypass_cmds
+          changed_when: false
+
+        - name: Assert all traversal and obfuscated requests returned expected denial status
+          ansible.builtin.assert:
+            that:
+              - item.stdout == item.item.status
+          loop: "{{ filter_bypass_cmds.results }}"
+
+        - name: Allow percent-encoded cross-node UPID task status through kube-platform-control-plane route
+          vars:
+            encoded_upid_path: >-
+              /kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks/UPID%3Ahp-prodesk-600-1%3A00000001%3A00000001%3A00000001%3Aimgcopy%3A%3Aomni-cp%40pve%21provider%3A/status
+          ansible.builtin.command:
+            argv:
+              - curl
+              - -sS
+              - --path-as-is
+              - -o
+              - /dev/null
+              - -w
+              - "%{http_code}"
+              - -H
+              - "Authorization: {{ cp_auth_header }}"
+              - "http://{{ omni_proxmox_node_filter_listen }}{{ encoded_upid_path }}"
+          register: filter_encoded_upid_cmd
+          changed_when: false
+
+        - name: Assert percent-encoded UPID task status succeeded
+          ansible.builtin.assert:
+            that:
+              - filter_encoded_upid_cmd.stdout == '200'
+
+    - name: Read MainPID of omni-proxmox-node-filter.service
+      become: true
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - show
+          - -p
+          - MainPID
+          - --value
+          - omni-proxmox-node-filter.service
+      register: filter_pid_cmd
+      changed_when: false
+
+    - name: Read runtime UID of omni-proxmox-node-filter process
+      become: true
+      ansible.builtin.command:
+        argv:
+          - ps
+          - -o
+          - uid=
+          - -p
+          - "{{ filter_pid_cmd.stdout | trim }}"
+      register: filter_uid_cmd
+      changed_when: false
+
+    - name: Assert proxmox-node-filter runs as non-root UID
+      ansible.builtin.assert:
+        that:
+          - (filter_uid_cmd.stdout | trim | int) > 0
+
     - name: Assert proxmox-node-filter strips disallowed nodes from /nodes and /cluster/resources
       ansible.builtin.assert:
         that:

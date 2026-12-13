@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import partial
 import http.client
@@ -11,10 +12,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 from pathlib import Path
+import re
 import ssl
 import sys
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
+
+MAX_REQUEST_BODY_BYTES = 1024 * 1024 * 1024  # 1 GiB limit for ISO uploads
 
 HOP_BY_HOP_HEADERS = frozenset(
     {
@@ -29,6 +33,16 @@ HOP_BY_HOP_HEADERS = frozenset(
         "content-length",
     }
 )
+
+
+class RequestValidationError(Exception):
+    """Structured HTTP validation error returned directly by the proxy."""
+
+    def __init__(self, status: int, field: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.field = field
+        self.message = message
 
 
 @dataclass(frozen=True)
@@ -89,32 +103,64 @@ class ProxyConfig:
         )
 
 
-def parse_route_request(raw_target: str) -> tuple[str, str, str] | None:
-    """Split /<route>/api2/json... into (route_name, api_path, query)."""
+def _has_control_or_backslash(value: str) -> bool:
+    return "\\" in value or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value)
+
+
+def _extract_connection_tokens(headers: Iterable[tuple[str, str]]) -> set[str]:
+    tokens: set[str] = set()
+    for key, value in headers:
+        if key.lower() == "connection":
+            for item in value.split(","):
+                token = item.strip().lower()
+                if token:
+                    tokens.add(token)
+    return tokens
+
+
+def parse_route_request(raw_target: str) -> tuple[str, list[str], str]:
+    """Validate and canonicalize /<route>/api2/json... into (route_name, api_segments, query)."""
+    if not raw_target.startswith("/") or _has_control_or_backslash(raw_target):
+        raise RequestValidationError(400, "path", "request target must be a clean origin-form path")
+
     parsed = urlsplit(raw_target)
-    path = parsed.path
-    if not path.startswith("/"):
-        return None
-    segments = path[1:].split("/", 1)
-    if len(segments) != 2:
-        return None
-    route_name, rest = segments
-    api_path = f"/{rest}"
-    if api_path != "/api2/json" and not api_path.startswith("/api2/json/"):
-        return None
-    return route_name, api_path, parsed.query
+    if parsed.scheme or parsed.netloc or parsed.fragment:
+        raise RequestValidationError(400, "path", "absolute URIs and fragments are not permitted")
+    if "//" in parsed.path:
+        raise RequestValidationError(400, "path", "empty path segments are not permitted")
+
+    path = parsed.path[:-1] if len(parsed.path) > 1 and parsed.path.endswith("/") else parsed.path
+    if path == "/":
+        raise RequestValidationError(404, "route", "invalid Proxmox provider route")
+
+    decoded_segments: list[str] = []
+    for raw_seg in path[1:].split("/"):
+        if not raw_seg:
+            raise RequestValidationError(400, "path", "empty path segments are not permitted")
+        if re.search(r"%(?![0-9a-fA-F]{2})", raw_seg):
+            raise RequestValidationError(400, "path", "malformed percent encoding in path")
+        if re.search(r"%(?:2f|5c|00)", raw_seg, re.IGNORECASE):
+            raise RequestValidationError(400, "path", "encoded delimiters and NUL bytes are not permitted")
+
+        decoded = unquote(raw_seg)
+        if decoded in {"", ".", ".."} or "/" in decoded or _has_control_or_backslash(decoded):
+            raise RequestValidationError(400, "path", "path traversal or invalid character in path segment")
+        decoded_segments.append(decoded)
+
+    if len(decoded_segments) < 3 or decoded_segments[1:3] != ["api2", "json"]:
+        raise RequestValidationError(404, "route", "invalid Proxmox provider route")
+
+    return decoded_segments[0], decoded_segments[1:], parsed.query
 
 
-def extract_target_node(api_path: str) -> str | None:
-    """Return the node segment when api_path targets /api2/json/nodes/<node>(/...)."""
-    subpath = api_path[len("/api2/json") :]
-    parts = [part for part in subpath.split("/") if part]
-    if len(parts) >= 2 and parts[0] == "nodes":
-        return parts[1]
+def extract_target_node(api_segments: list[str]) -> str | None:
+    """Return the node segment when api_segments targets /api2/json/nodes/<node>(/...)."""
+    if len(api_segments) >= 4 and api_segments[2] == "nodes":
+        return api_segments[3]
     return None
 
 
-def is_cross_node_task_read(method: str, api_path: str) -> bool:
+def is_cross_node_task_read(method: str, api_segments: list[str]) -> bool:
     """Allow read-only UPID task status/log polling on non-allowlisted nodes.
 
     When HAProxy routes a storage upload for an allowlisted node through another
@@ -125,20 +171,20 @@ def is_cross_node_task_read(method: str, api_path: str) -> bool:
     """
     if method not in {"GET", "HEAD"}:
         return False
-    subpath = api_path[len("/api2/json") :]
-    parts = [part for part in subpath.split("/") if part]
-    if len(parts) != 5 or parts[0] != "nodes" or parts[1] in {".", ".."} or parts[2] != "tasks":
+    if len(api_segments) != 7 or api_segments[:3] != ["api2", "json", "nodes"]:
         return False
-    upid = unquote(parts[3])
+    if api_segments[3] in {"", ".", ".."} or api_segments[4] != "tasks":
+        return False
+    upid = api_segments[5]
     return (
         upid.startswith("UPID:")
         and "/" not in upid
         and ".." not in upid
-        and parts[4] in {"status", "log"}
+        and api_segments[6] in {"status", "log"}
     )
 
 
-def filter_response_payload(api_path: str, payload: Any, allowed_nodes: frozenset[str]) -> Any:
+def filter_response_payload(api_segments: list[str], payload: Any, allowed_nodes: frozenset[str]) -> Any:
     """Restrict node listings in Proxmox JSON responses to allowed_nodes."""
     if not isinstance(payload, dict):
         return payload
@@ -146,8 +192,7 @@ def filter_response_payload(api_path: str, payload: Any, allowed_nodes: frozense
     if not isinstance(data, list):
         return payload
 
-    normalized = api_path.rstrip("/")
-    if normalized == "/api2/json/nodes":
+    if api_segments == ["api2", "json", "nodes"]:
         filtered = [
             entry
             for entry in data
@@ -155,7 +200,7 @@ def filter_response_payload(api_path: str, payload: Any, allowed_nodes: frozense
         ]
         return {**payload, "data": filtered}
 
-    if normalized == "/api2/json/cluster/resources":
+    if api_segments == ["api2", "json", "cluster", "resources"]:
         filtered = [
             entry
             for entry in data
@@ -180,6 +225,10 @@ class NodeFilterHandler(BaseHTTPRequestHandler):
         self.ssl_context = ssl_context
         super().__init__(*args, **kwargs)
 
+    def setup(self) -> None:
+        super().setup()
+        self.connection.settimeout(self.config.timeout_seconds)
+
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         # Suppress default stderr HTTP logging; explicit request logging avoids sensitive header exposure.
         return
@@ -195,22 +244,23 @@ class NodeFilterHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _handle_request(self) -> None:
-        parsed = parse_route_request(self.path)
-        if parsed is None:
-            self._send_json_error(404, "route", "invalid Proxmox provider route")
+        try:
+            route_name, api_segments, query = parse_route_request(self.path)
+        except RequestValidationError as exc:
+            self._send_json_error(exc.status, exc.field, exc.message)
             return
 
-        route_name, api_path, query = parsed
         route = self.config.routes.get(route_name)
         if route is None:
             self._send_json_error(404, "route", f"unknown provider route {route_name!r}")
             return
 
-        target_node = extract_target_node(api_path)
+        api_path = "/" + "/".join(api_segments)
+        target_node = extract_target_node(api_segments)
         if (
             target_node is not None
             and target_node not in route.allowed_nodes
-            and not is_cross_node_task_read(self.command, api_path)
+            and not is_cross_node_task_read(self.command, api_segments)
         ):
             logging.warning(
                 "Blocked %s %s for route %s (node %s not in allowlist)",
@@ -226,22 +276,48 @@ class NodeFilterHandler(BaseHTTPRequestHandler):
             )
             return
 
-        content_length_raw = self.headers.get("Content-Length")
-        req_body: bytes | None = None
-        if content_length_raw is not None:
-            content_length = int(content_length_raw)
-            req_body = self.rfile.read(content_length) if content_length > 0 else b""
+        if self.headers.get("Transfer-Encoding") is not None:
+            self._send_json_error(400, "transfer-encoding", "Transfer-Encoding is not supported")
+            return
 
+        content_length_values = self.headers.get_all("Content-Length", [])
+        req_body: bytes | None = None
+        if len(content_length_values) > 1:
+            self._send_json_error(400, "content-length", "multiple Content-Length headers are not permitted")
+            return
+        if len(content_length_values) == 1:
+            raw_cl = content_length_values[0].strip()
+            if not raw_cl.isdigit():
+                self._send_json_error(400, "content-length", "invalid Content-Length header")
+                return
+            try:
+                content_length = int(raw_cl)
+            except ValueError:
+                self._send_json_error(400, "content-length", "invalid Content-Length header")
+                return
+            if content_length > MAX_REQUEST_BODY_BYTES:
+                self._send_json_error(413, "content-length", "request body exceeds maximum allowed size")
+                return
+            if content_length > 0:
+                req_body = self.rfile.read(content_length)
+                if len(req_body) != content_length:
+                    self._send_json_error(400, "content-length", "incomplete request body")
+                    return
+            else:
+                req_body = b""
+
+        req_items = list(self.headers.items())
+        req_skip_headers = HOP_BY_HOP_HEADERS | _extract_connection_tokens(req_items) | {"host", "accept-encoding"}
         forward_headers: dict[str, str] = {}
-        for key, value in self.headers.items():
-            lower = key.lower()
-            if lower in HOP_BY_HOP_HEADERS or lower in {"host", "accept-encoding"}:
+        for key, value in req_items:
+            if key.lower() in req_skip_headers:
                 continue
             forward_headers[key] = value
         # Request uncompressed upstream payloads so node listings can be inspected and filtered cleanly.
         forward_headers["Accept-Encoding"] = "identity"
 
-        upstream_target = f"{self.config.upstream_base_path}{api_path}"
+        encoded_api_path = "/" + "/".join(quote(seg, safe=":@!._-~") for seg in api_segments)
+        upstream_target = f"{self.config.upstream_base_path}{encoded_api_path}"
         if query:
             upstream_target = f"{upstream_target}?{query}"
 
@@ -267,24 +343,24 @@ class NodeFilterHandler(BaseHTTPRequestHandler):
             if conn is not None:
                 conn.close()
 
-        normalized = api_path.rstrip("/")
         if (
             self.command == "GET"
             and resp_status == 200
-            and normalized in {"/api2/json/nodes", "/api2/json/cluster/resources"}
+            and api_segments in (["api2", "json", "nodes"], ["api2", "json", "cluster", "resources"])
         ):
             try:
                 decoded = json.loads(resp_body.decode("utf-8"))
-                filtered = filter_response_payload(api_path, decoded, route.allowed_nodes)
+                filtered = filter_response_payload(api_segments, decoded, route.allowed_nodes)
                 resp_body = json.dumps(filtered, separators=(",", ":")).encode("utf-8")
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 logging.error("Failed to filter JSON payload for %s: %s", api_path, exc)
                 self._send_json_error(502, "upstream", "invalid JSON from Proxmox API")
                 return
 
+        resp_skip_headers = HOP_BY_HOP_HEADERS | _extract_connection_tokens(resp_headers)
         self.send_response(resp_status, resp_reason)
         for key, value in resp_headers:
-            if key.lower() in HOP_BY_HOP_HEADERS:
+            if key.lower() in resp_skip_headers:
                 continue
             self.send_header(key, value)
         self.send_header("Content-Length", str(len(resp_body)))
