@@ -27,9 +27,10 @@
 	],
 
 	"tagOwners": {
-		"tag:kube-oci":    ["autogroup:admin", "tag:kube-oci"],
-		"tag:kamaji-oci":  ["autogroup:admin", "tag:kamaji-oci"],
-		"tag:oci-metrics": ["autogroup:admin", "tag:oci-metrics"],
+		"tag:opentofu":    ["autogroup:admin"],
+		"tag:kube-oci":    ["autogroup:admin", "tag:opentofu"],
+		"tag:kamaji-oci":  ["autogroup:admin", "tag:opentofu"],
+		"tag:oci-metrics": ["autogroup:admin", "tag:opentofu"],
 	},
 
 	"tests": [
