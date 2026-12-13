@@ -15,7 +15,7 @@ data:
   ingestSvcFqdn: vmauth-oci-metrics.monitoring.svc.cluster.local
   vipName: oci-metrics-vip
   vipIp: "fd0d:5283:9200:4101:ca00::22"
-  externalTrafficPolicy: Local
+  externalTrafficPolicy: Cluster
   singleA: oci-a
   singleB: oci-b
   singleAUrl: http://vmsingle-oci-a.monitoring.svc.cluster.local:8428
