@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - config.yaml
   - gateway.yaml
+  - tsig-source-store.yaml
   - ../../openbao/ca-signer-script
 patches:
   - target:

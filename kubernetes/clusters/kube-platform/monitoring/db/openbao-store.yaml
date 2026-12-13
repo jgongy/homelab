@@ -1,0 +1,32 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-monitoring
+  namespace: monitoring
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-monitoring
+spec:
+  conditions:
+    - namespaces:
+        - monitoring
+  provider:
+    vault:
+      server: https://openbao.openbao.svc.cluster.local:8200
+      path: apps
+      version: v2
+      caProvider:
+        type: Secret
+        name: openbao-server-tls
+        namespace: external-secrets
+        key: ca.crt
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: external-secrets-monitoring
+          serviceAccountRef:
+            name: external-secrets-monitoring
+            namespace: monitoring

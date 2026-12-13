@@ -1,0 +1,32 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-monitoring
+  namespace: monitoring
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-monitoring
+spec:
+  conditions:
+    - namespaces:
+        - monitoring
+  provider:
+    vault:
+      server: https://${openbao_tenants_domain}
+      namespace: ${cluster_name}
+      path: apps
+      version: v2
+      auth:
+        jwt:
+          path: kubernetes
+          role: external-secrets-monitoring
+          kubernetesServiceAccountToken:
+            serviceAccountRef:
+              name: external-secrets-monitoring
+              namespace: monitoring
+            audiences:
+              - https://kubernetes.default.svc.cluster.local
+            expirationSeconds: 600

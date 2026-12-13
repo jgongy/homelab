@@ -22,6 +22,10 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-dmz
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

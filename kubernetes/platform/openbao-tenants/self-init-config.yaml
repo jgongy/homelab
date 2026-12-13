@@ -49,6 +49,7 @@ data:
             path "+/identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/pki/roles/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/pki/config/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+            path "+/admin/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/apps/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "sys/raw/*" { capabilities = ["deny"] }
             path "sys/generate-root/*" { capabilities = ["deny"] }

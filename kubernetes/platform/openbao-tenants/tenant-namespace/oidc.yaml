@@ -51,7 +51,7 @@ spec:
     targetNamespace: ${cluster_name}
     serviceAccount:
       name: vault-config-operator
-  path: apps/data/openbao
+  path: admin/data/openbao
   name: admin
   isKVSecretsEngineV2: true
   kvSecretRetainPolicy: Retain

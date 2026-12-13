@@ -19,4 +19,6 @@ spec:
     name: flux-system
   postBuild:
     substitute:
+      cluster_name: kube-internal
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
       dns_ipv6: "fd0d:5283:9200:ca00::53"

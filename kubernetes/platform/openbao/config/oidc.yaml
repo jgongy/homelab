@@ -111,7 +111,7 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  path: apps/data/openbao
+  path: admin/data/openbao
   name: admin
   isKVSecretsEngineV2: true
   kvSecretRetainPolicy: Retain

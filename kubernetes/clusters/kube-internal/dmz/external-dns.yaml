@@ -23,6 +23,8 @@ spec:
     namespace: flux-system
   postBuild:
     substitute:
+      cluster_name: kube-dmz
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
       dns_ipv6: "fd0d:5283:9200:ca00::53"
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1

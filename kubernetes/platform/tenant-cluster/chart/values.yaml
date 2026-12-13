@@ -95,7 +95,6 @@ talos:
   version: v1.14
   kubeletImage: ghcr.io/siderolabs/kubelet:v1.37.3
   csrSignerImage: ghcr.io/clastix/talos-csr-signer@sha256:827b62b5fc2859d66f06f5c1f8d2473ab7109d0600d551269d8ddb98e4a39a18
-  openbaoSecretStore: openbao-apps
   syncImage: python:3.13-alpine
 
 workers:

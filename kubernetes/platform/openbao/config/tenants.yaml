@@ -444,3 +444,129 @@ spec:
   secretKey: value
   secretFormat:
     passwordPolicyName: lowercase-alnum-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-tenant-kube-internal
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/tenants/kube-internal/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/tenants/kube-internal/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-tenant-kube-internal
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-kube-internal
+  targetNamespaces:
+    targetNamespaces:
+      - tenant-internal
+  policies:
+    - external-secrets-tenant-kube-internal
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-tenant-kube-dmz
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/tenants/kube-dmz/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/tenants/kube-dmz/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-tenant-kube-dmz
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-kube-dmz
+  targetNamespaces:
+    targetNamespaces:
+      - tenant-dmz
+  policies:
+    - external-secrets-tenant-kube-dmz
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-tenant-kube-oci
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/tenants/kube-oci/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/tenants/kube-oci/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-tenant-kube-oci
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-kube-oci
+  targetNamespaces:
+    targetNamespaces:
+      - tenant-oci
+  policies:
+    - external-secrets-tenant-kube-oci
+  tokenTTL: 300

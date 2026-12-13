@@ -37,6 +37,10 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -96,6 +100,10 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
