@@ -8,6 +8,7 @@ resources:
   - tailscale-proxy.yaml
   - oci-metrics-proxy.yaml
   - openbao-kubeconfig-sync.yaml
+  - openbao-talos-bootstrap-push.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

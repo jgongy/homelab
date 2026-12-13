@@ -53,3 +53,8 @@ output "mikrotik_iac_reader_role_id" {
   description = "Scoped OpenBao AppRole role ID for mikrotik/opentofu."
   value       = vault_approle_auth_backend_role.mikrotik_iac_reader.role_id
 }
+
+output "oci_kube_oci_reader_role_id" {
+  description = "Scoped OpenBao AppRole role ID for oci/opentofu/kube-oci."
+  value       = vault_approle_auth_backend_role.oci_kube_oci_reader.role_id
+}

@@ -888,3 +888,32 @@ resource "vault_approle_auth_backend_role" "mikrotik_iac_reader" {
   secret_id_bound_cidrs = local.haproxy_bound_cidrs
   secret_id_ttl         = 0
 }
+
+resource "vault_policy" "oci_kube_oci_reader" {
+  name = "oci-kube-oci-reader"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/kamaji-oci-tailscale" {
+      capabilities = ["read"]
+    }
+
+    path "${vault_mount.infra.path}/data/kubernetes/kube-oci/tailscale" {
+      capabilities = ["read"]
+    }
+
+    path "${vault_mount.infra.path}/data/kubernetes/kube-oci/talos-bootstrap/*" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "oci_kube_oci_reader" {
+  backend               = "approle"
+  role_name             = "oci-kube-oci-reader"
+  token_policies        = [vault_policy.oci_kube_oci_reader.name]
+  token_ttl             = 300
+  token_max_ttl         = 900
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 0
+}

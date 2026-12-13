@@ -75,6 +75,10 @@ resource "vault_policy" "kube_platform_eso_rotator" {
     path "auth/approle/role/kube-platform-kamaji-oci-tailscale/secret-id" {
       capabilities = ["create", "update"]
     }
+
+    path "auth/approle/role/kube-platform-kube-oci-bootstrap/secret-id" {
+      capabilities = ["create", "update"]
+    }
   EOT
 }
 
@@ -317,6 +321,31 @@ resource "vault_approle_auth_backend_role" "kube_platform_openbao_tenants_ca_sig
   token_policies        = [vault_policy.kube_platform_openbao_tenants_ca_signer.name]
   token_ttl             = 60
   token_max_ttl         = 120
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_platform_kube_oci_bootstrap" {
+  name = "kube-platform-kube-oci-bootstrap"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/kubernetes/kube-oci/talos-bootstrap/*" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${vault_mount.infra.path}/metadata/kubernetes/kube-oci/talos-bootstrap/*" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_kube_oci_bootstrap" {
+  backend               = "approle"
+  role_name             = "kube-platform-kube-oci-bootstrap"
+  token_policies        = [vault_policy.kube_platform_kube_oci_bootstrap.name]
+  token_ttl             = 30
+  token_max_ttl         = 60
   token_bound_cidrs     = local.haproxy_bound_cidrs
   secret_id_bound_cidrs = local.haproxy_bound_cidrs
   secret_id_ttl         = 172800

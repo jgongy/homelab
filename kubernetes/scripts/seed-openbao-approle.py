@@ -56,6 +56,11 @@ TARGETS = (
         namespace="external-secrets",
         secret_name="openbao-approle-kamaji-oci-tailscale",
     ),
+    AppRoleTarget(
+        role_suffix="kube-oci-bootstrap",
+        namespace="external-secrets",
+        secret_name="openbao-approle-kube-oci-bootstrap",
+    ),
 )
 
 

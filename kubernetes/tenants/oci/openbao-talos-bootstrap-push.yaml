@@ -1,0 +1,86 @@
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-talos-secrets
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-kube-oci-bootstrap
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: kube-oci-talos-secrets
+  data:
+    - match:
+        secretKey: token
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
+          property: token
+    - match:
+        secretKey: bootstrap_token_id
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
+          property: bootstrap_token_id
+    - match:
+        secretKey: bootstrap_token_secret
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
+          property: bootstrap_token_secret
+    - match:
+        secretKey: cluster_id
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
+          property: cluster_id
+    - match:
+        secretKey: cluster_secret
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-secrets
+          property: cluster_secret
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-k8s-ca
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-kube-oci-bootstrap
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: kube-oci-ca
+  data:
+    - match:
+        secretKey: tls.crt
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/k8s-ca
+          property: tls.crt
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-talos-ca
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-kube-oci-bootstrap
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: kube-oci-talos-ca
+  data:
+    - match:
+        secretKey: tls.crt
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/talos-ca
+          property: tls.crt
