@@ -11,6 +11,7 @@ data:
     kind: Policy
     omitStages:
       - RequestReceived
+    omitManagedFields: true
     rules:
       - level: None
         nonResourceURLs:
@@ -19,9 +20,8 @@ data:
           - /readyz*
           - /version
           - /metrics
-      - level: None
-        users:
-          - system:kube-proxy
+          - /openapi*
+          - /swagger*
       - level: None
         resources:
           - group: coordination.k8s.io
@@ -30,17 +30,38 @@ data:
           - group: ""
             resources:
               - endpoints
+              - events
+              - pods/status
+              - nodes/status
+              - persistentvolumes/status
+              - persistentvolumeclaims/status
+          - group: apps
+            resources:
+              - deployments/status
+              - replicasets/status
+              - statefulsets/status
+              - daemonsets/status
+          - group: batch
+            resources:
+              - jobs/status
           - group: discovery.k8s.io
             resources:
               - endpointslices
+          - group: cilium.io
+            resources:
+              - ciliumendpoints
+              - ciliumidentities
+              - ciliumnodes
       - level: Metadata
         resources:
           - group: ""
             resources:
-              - secrets
-              - configmaps
-          - group: authentication.k8s.io
-          - group: authorization.k8s.io
+              - pods/exec
+              - pods/attach
+              - pods/portforward
+              - pods/proxy
+              - services/proxy
+              - nodes/proxy
       - level: RequestResponse
         verbs:
           - create
@@ -53,6 +74,60 @@ data:
           - group: certificates.k8s.io
           - group: admissionregistration.k8s.io
       - level: Metadata
+        verbs:
+          - create
+          - update
+          - patch
+          - delete
+          - deletecollection
+        resources:
+          - group: ""
+            resources:
+              - secrets
+              - configmaps
+              - serviceaccounts
+              - serviceaccounts/token
+          - group: authentication.k8s.io
+          - group: authorization.k8s.io
+      - level: None
+        verbs:
+          - get
+          - list
+          - watch
+        users:
+          - system:kube-controller-manager
+          - system:kube-scheduler
+          - system:kube-proxy
+          - system:apiserver
+          - kubernetes-super-admin
+      - level: None
+        verbs:
+          - get
+          - list
+          - watch
+        userGroups:
+          - system:nodes
+          - system:serviceaccounts
+      - level: Metadata
+        verbs:
+          - get
+          - list
+          - watch
+        resources:
+          - group: ""
+            resources:
+              - secrets
+      - level: Metadata
+        verbs:
+          - create
+          - update
+          - patch
+          - delete
+          - deletecollection
+          - impersonate
+          - bind
+          - escalate
+      - level: None
 ---
 apiVersion: v1
 kind: ConfigMap

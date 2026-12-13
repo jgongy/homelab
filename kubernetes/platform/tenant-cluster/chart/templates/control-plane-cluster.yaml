@@ -60,6 +60,11 @@ spec:
       - --audit-policy-file=/etc/kubernetes/audit/audit-policy.yaml
       - --audit-log-path=-
       - --audit-log-format=json
+      - --audit-log-mode=batch
+      - --audit-log-batch-buffer-size=1024
+      - --audit-log-batch-max-size=100
+      - --audit-log-batch-max-wait=2s
+      - --audit-log-truncate-enabled=true
       - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
     extraVolumeMounts:
       - name: encryption-config
@@ -78,15 +83,22 @@ spec:
   controllerManager:
     extraArgs:
       - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
+      - --leader-elect-lease-duration=30s
+      - --leader-elect-renew-deadline=20s
+      - --leader-elect-retry-period=5s
     {{- with ((.Values.controlPlane.resources).controllerManager) }}
     resources:
       {{- toYaml . | nindent 6 }}
     {{- end }}
-  {{- with ((.Values.controlPlane.resources).scheduler) }}
   scheduler:
+    extraArgs:
+      - --leader-elect-lease-duration=30s
+      - --leader-elect-renew-deadline=20s
+      - --leader-elect-retry-period=5s
+    {{- with ((.Values.controlPlane.resources).scheduler) }}
     resources:
       {{- toYaml . | nindent 6 }}
-  {{- end }}
+    {{- end }}
   network:
     serviceType: LoadBalancer
     serviceLabels:
@@ -116,12 +128,12 @@ spec:
         failureThreshold: 48
       liveness:
         periodSeconds: 10
-        timeoutSeconds: 5
+        timeoutSeconds: 10
         failureThreshold: 5
       readiness:
         periodSeconds: 5
-        timeoutSeconds: 5
-        failureThreshold: 3
+        timeoutSeconds: 10
+        failureThreshold: 6
     podAdditionalMetadata:
       annotations:
         dev.gvisor.spec.mount.konnectivity-uds.share: "pod"
@@ -243,12 +255,12 @@ spec:
           failureThreshold: 48
         liveness:
           periodSeconds: 10
-          timeoutSeconds: 5
+          timeoutSeconds: 10
           failureThreshold: 5
         readiness:
           periodSeconds: 5
-          timeoutSeconds: 5
-          failureThreshold: 3
+          timeoutSeconds: 10
+          failureThreshold: 6
       nodeSelector:
 {{- toYaml .Values.controlPlane.nodeSelector | nindent 8 }}
       tolerations:
@@ -295,9 +307,21 @@ spec:
           - --audit-policy-file=/etc/kubernetes/audit/audit-policy.yaml
           - --audit-log-path=-
           - --audit-log-format=json
+          - --audit-log-mode=batch
+          - --audit-log-batch-buffer-size=1024
+          - --audit-log-batch-max-size=100
+          - --audit-log-batch-max-wait=2s
+          - --audit-log-truncate-enabled=true
           - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
         controllerManager:
           - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
+          - --leader-elect-lease-duration=30s
+          - --leader-elect-renew-deadline=20s
+          - --leader-elect-retry-period=5s
+        scheduler:
+          - --leader-elect-lease-duration=30s
+          - --leader-elect-renew-deadline=20s
+          - --leader-elect-retry-period=5s
       additionalVolumeMounts:
         apiServer:
           - name: encryption-config
