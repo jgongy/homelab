@@ -14,6 +14,7 @@ vmalert:
           operator: NotIn
           values:
             - dmz
+            - oci
     externalLabels:
       cluster: kube-internal
 
@@ -44,6 +45,14 @@ grafana:
           type: prometheus
           access: proxy
           url: http://vmauth-dmz-query.monitoring.svc.cluster.local:8427
+          isDefault: false
+          jsonData:
+            timeInterval: 30s
+        - name: VictoriaMetrics-OCI
+          uid: VictoriaMetrics-OCI
+          type: prometheus
+          access: proxy
+          url: http://vmauth-oci-query.monitoring.svc.cluster.local:8427
           isDefault: false
           jsonData:
             timeInterval: 30s

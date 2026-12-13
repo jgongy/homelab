@@ -193,6 +193,20 @@ resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
   description = "Platform Kubernetes Tenant API Gateway VIPs (Harbor, Tenant OpenBao, and Forgejo)."
 }
 
+resource "opnsense_firewall_alias" "kube_platform_hcp" {
+  name        = "Kube_Platform_HCP"
+  type        = "host"
+  content     = ["fd0d:5283:9200:c101::21", "fd0d:5283:9200:c101::22"]
+  description = "Platform Kubernetes Hosted Control Plane Nodes."
+}
+
+resource "opnsense_firewall_alias" "kube_internal_oci_metrics" {
+  name        = "Kube_Internal_OCI_Metrics"
+  type        = "host"
+  content     = ["fd0d:5283:9200:4101:ca00::22"]
+  description = "Internal Kubernetes Isolated OCI Metrics Receiver VIP."
+}
+
 resource "opnsense_firewall_alias" "ports_http_https" {
   name        = "Ports_HTTP_HTTPS"
   type        = "port"

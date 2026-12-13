@@ -1,0 +1,424 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: oci-metrics-tls
+  namespace: monitoring
+spec:
+  secretName: oci-metrics-tls
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  commonName: oci-metrics.internal.tenants.platform.kube.internal.jackie.gg
+  dnsNames:
+    - oci-metrics.internal.tenants.platform.kube.internal.jackie.gg
+    - vmauth-oci-metrics.monitoring.svc.cluster.local
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: oci-a
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    dedup.minScrapeInterval: "30s"
+    memory.allowedPercent: "50"
+    maxLabelsPerTimeseries: "40"
+    maxLabelValueLen: "512"
+    storage.maxHourlySeries: "150000"
+    storage.maxDailySeries: "300000"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vmsingle-oci-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vmsingle-oci-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: oci-b
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    dedup.minScrapeInterval: "30s"
+    memory.allowedPercent: "50"
+    maxLabelsPerTimeseries: "40"
+    maxLabelValueLen: "512"
+    storage.maxHourlySeries: "150000"
+    storage.maxDailySeries: "300000"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vmsingle-oci-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vmsingle-oci-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vmsingle-oci-ha
+  namespace: monitoring
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: vmsingle-oci-ha
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMUser
+metadata:
+  name: oci-writer
+  namespace: monitoring
+  labels:
+    monitoring.homelab/vmauth: oci-metrics
+spec:
+  tokenRef:
+    name: oci-remote-write-token
+    key: token
+  targetRefs:
+    - static:
+        url: http://vmsingle-oci-a.monitoring.svc.cluster.local:8428
+      paths:
+        - /oci-a/api/v1/write
+      drop_src_path_prefix_parts: 1
+      query_args:
+        - name: extra_label
+          values:
+            - cluster=kube-oci
+    - static:
+        url: http://vmsingle-oci-b.monitoring.svc.cluster.local:8428
+      paths:
+        - /oci-b/api/v1/write
+      drop_src_path_prefix_parts: 1
+      query_args:
+        - name: extra_label
+          values:
+            - cluster=kube-oci
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: oci-metrics
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  selectAllByDefault: false
+  disableSelfServiceScrape: true
+  useStrictSecurity: true
+  useDefaultResources: false
+  userSelector:
+    matchLabels:
+      monitoring.homelab/vmauth: oci-metrics
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: oci-metrics
+  volumes:
+    - name: tls
+      secret:
+        secretName: oci-metrics-tls
+  volumeMounts:
+    - name: tls
+      mountPath: /etc/vmauth/tls
+      readOnly: true
+  extraArgs:
+    tls: "true"
+    tlsCertFile: /etc/vmauth/tls/tls.crt
+    tlsKeyFile: /etc/vmauth/tls/tls.key
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: http
+      scheme: HTTPS
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 10
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+      scheme: HTTPS
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 10
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-metrics-vip
+  namespace: monitoring
+  annotations:
+    lbipam.cilium.io/ips: "fd0d:5283:9200:4101:ca00::22"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: vmauth
+    app.kubernetes.io/instance: oci-metrics
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8427
+      protocol: TCP
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: vmauth-oci-metrics
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmauth
+      app.kubernetes.io/instance: oci-metrics
+  endpoints:
+    - port: http
+      path: /metrics
+      scheme: https
+      tlsConfig:
+        ca:
+          secret:
+            name: oci-metrics-tls
+            key: ca.crt
+        serverName: vmauth-oci-metrics.monitoring.svc.cluster.local
+    - port: reloader-http
+      path: /metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: oci-query
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  selectAllByDefault: false
+  useStrictSecurity: true
+  useDefaultResources: false
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: oci-query
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  unauthorizedUserAccessSpec:
+    url_map:
+      - src_paths:
+          - ".*"
+        url_prefix:
+          - http://vmsingle-oci-a.monitoring.svc.cluster.local:8428
+          - http://vmsingle-oci-b.monitoring.svc.cluster.local:8428
+        load_balancing_policy: first_available
+        retry_status_codes:
+          - 500
+          - 502
+          - 503
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlert
+metadata:
+  name: oci
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  evaluationInterval: 30s
+  selectAllByDefault: false
+  useStrictSecurity: true
+  useDefaultResources: false
+  ruleSelector:
+    matchLabels:
+      monitoring.homelab/rules: oci
+  datasource:
+    url: http://vmauth-oci-query.monitoring.svc.cluster.local:8427
+  notifier:
+    url: http://vmalertmanager-vm.monitoring.svc.cluster.local:9093
+  externalLabels:
+    cluster: kube-oci
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmalert
+          app.kubernetes.io/instance: oci
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-oci-alerts
+  namespace: monitoring
+  labels:
+    monitoring.homelab/rules: oci
+spec:
+  groups:
+    - name: oci.ingest
+      rules:
+        - alert: OCIMetricsMissing
+          expr: absent(up{cluster="kube-oci"}) == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No metrics received from kube-oci"
+            description: "Isolated OCI storage has not received any kube-oci metrics for more than 5 minutes."
+    - name: oci.node.health
+      rules:
+        - alert: OCINodeNotReady
+          expr: kube_node_status_condition{cluster="kube-oci",condition="Ready",status="true"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "OCI node {{ $labels.node }} is NotReady"
+            description: "kube-oci node {{ $labels.node }} has been NotReady for more than 3 minutes."
+        - alert: OCINodeMemoryHigh
+          expr: (1 - (node_memory_MemAvailable_bytes{cluster="kube-oci"} / node_memory_MemTotal_bytes{cluster="kube-oci"})) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High memory usage on OCI node {{ $labels.instance }}"
+            description: "OCI node memory utilization has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+        - alert: OCINodeDiskFilling
+          expr: |
+            (
+              1 - (
+                node_filesystem_avail_bytes{cluster="kube-oci",fstype!~"tmpfs|overlay|squashfs|nsfs"}
+                / node_filesystem_size_bytes{cluster="kube-oci",fstype!~"tmpfs|overlay|squashfs|nsfs"}
+              )
+            ) * 100 > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "OCI filesystem filling up on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+            description: "Filesystem usage has exceeded 85% (current: {{ printf \"%.1f\" $value }}%)."
+    - name: oci.workloads
+      rules:
+        - alert: OCIPodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total{cluster="kube-oci"}[15m]) * 60 > 0.2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "OCI pod {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+            description: "Container {{ $labels.container }} in kube-oci pod {{ $labels.namespace }}/{{ $labels.pod }} is restarting frequently."
+        - alert: OCIContainerOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{cluster="kube-oci",reason="OOMKilled"} == 1
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "OCI container {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) OOMKilled"
+            description: "Last termination reason for kube-oci container {{ $labels.container }} was OOMKilled."

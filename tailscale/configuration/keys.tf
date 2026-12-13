@@ -10,6 +10,18 @@ resource "tailscale_tailnet_key" "kamaji_oci_proxy" {
   depends_on = [tailscale_acl.this]
 }
 
+resource "tailscale_tailnet_key" "oci_metrics_proxy" {
+  reusable            = false
+  ephemeral           = false
+  preauthorized       = true
+  tags                = ["tag:oci-metrics"]
+  expiry              = 3600
+  recreate_if_invalid = "never"
+  description         = "1h key for oci-metrics proxy"
+
+  depends_on = [tailscale_acl.this]
+}
+
 resource "tailscale_tailnet_key" "kube_oci_workers" {
   for_each = toset(["00", "01"])
 
@@ -31,10 +43,25 @@ data "tailscale_devices" "kamaji_oci" {
   }
 }
 
+data "tailscale_devices" "oci_metrics" {
+  filter {
+    name   = "hostname"
+    values = ["oci-metrics"]
+  }
+}
+
 locals {
   kamaji_oci_tailscale_ipv6 = try(
     [
       for addr in data.tailscale_devices.kamaji_oci.devices[0].addresses :
+      addr if strcontains(addr, ":")
+    ][0],
+    ""
+  )
+
+  oci_metrics_tailscale_ipv6 = try(
+    [
+      for addr in data.tailscale_devices.oci_metrics.devices[0].addresses :
       addr if strcontains(addr, ":")
     ][0],
     ""
@@ -45,9 +72,11 @@ resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
   mount = "infra"
   name  = "kubernetes/kube-platform/kamaji-oci-tailscale"
   data_json = jsonencode({
-    auth_key         = tailscale_tailnet_key.kamaji_oci_proxy.key
-    tailnet_dns_name = data.sops_file.tailscale.data["tailnet_dns_name"]
-    tailscale_ipv6   = local.kamaji_oci_tailscale_ipv6
+    auth_key                   = tailscale_tailnet_key.kamaji_oci_proxy.key
+    oci_metrics_auth_key       = tailscale_tailnet_key.oci_metrics_proxy.key
+    tailnet_dns_name           = data.sops_file.tailscale.data["tailnet_dns_name"]
+    tailscale_ipv6             = local.kamaji_oci_tailscale_ipv6
+    oci_metrics_tailscale_ipv6 = local.oci_metrics_tailscale_ipv6
   })
 }
 

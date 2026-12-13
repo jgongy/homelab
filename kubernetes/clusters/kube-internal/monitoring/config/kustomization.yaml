@@ -5,6 +5,8 @@ resources:
   - ../../../../platform/monitoring/config
   - dmz-receiver.yaml
   - dmz-receiver-networkpolicy.yaml
+  - oci-receiver.yaml
+  - oci-receiver-networkpolicy.yaml
   - internal-scrapes.yaml
   - gatus-config.yaml
   - gatus-internal-networkpolicy.yaml

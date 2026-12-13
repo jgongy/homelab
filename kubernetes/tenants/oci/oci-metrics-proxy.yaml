@@ -1,0 +1,338 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: oci-metrics-tailscale-proxy
+  namespace: tenant-oci
+automountServiceAccountToken: true
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: oci-metrics-tailscale-state
+  namespace: tenant-oci
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+type: Opaque
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: oci-metrics-tailscale-proxy
+  namespace: tenant-oci
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["oci-metrics-tailscale-state"]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: oci-metrics-tailscale-proxy
+  namespace: tenant-oci
+subjects:
+  - kind: ServiceAccount
+    name: oci-metrics-tailscale-proxy
+    namespace: tenant-oci
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: oci-metrics-tailscale-proxy
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-metrics-tailscale
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-metrics-tailscale
+    creationPolicy: Owner
+  data:
+    - secretKey: auth_key
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_metrics_auth_key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-metrics-tailnet
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-metrics-tailnet
+    creationPolicy: Owner
+  data:
+    - secretKey: tailscale_ipv6
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_metrics_tailscale_ipv6
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-metrics-endpoint
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-oci-kubeconfig-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-metrics-tailnet
+  data:
+    - match:
+        secretKey: tailscale_ipv6
+        remoteRef:
+          remoteKey: kube-oci-metrics
+          property: tailscale_ipv6
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oci-metrics-tailscale-proxy-config
+  namespace: tenant-oci
+data:
+  serve.json: |
+    {
+      "TCP": {
+        "8427": {
+          "TCPForward": "[::1]:18427"
+        }
+      }
+    }
+  envoy.yaml: |
+    static_resources:
+      listeners:
+        - name: listener_oci_metrics
+          address:
+            socket_address:
+              address: "::1"
+              port_value: 18427
+          filter_chains:
+            - filters:
+                - name: envoy.filters.network.tcp_proxy
+                  typed_config:
+                    "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+                    stat_prefix: oci_metrics_tcp
+                    cluster: kube_internal_oci_metrics
+                    idle_timeout: 300s
+      clusters:
+        - name: kube_internal_oci_metrics
+          type: STATIC
+          connect_timeout: 5s
+          load_assignment:
+            cluster_name: kube_internal_oci_metrics
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: "fd0d:5283:9200:4101:ca00::22"
+                          port_value: 443
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oci-metrics-tailscale-proxy
+  namespace: tenant-oci
+  labels:
+    app.kubernetes.io/name: oci-metrics-tailscale-proxy
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: oci-metrics-tailscale-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: oci-metrics-tailscale-proxy
+    spec:
+      runtimeClassName: gvisor
+      nodeSelector:
+        role.homelab/pool: hcp-controller
+      tolerations:
+        - key: role.homelab/pool
+          operator: Equal
+          value: hcp-controller
+          effect: NoSchedule
+      serviceAccountName: oci-metrics-tailscale-proxy
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tailscale
+          image: ghcr.io/tailscale/tailscale:v1.106.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TS_KUBE_SECRET
+              value: oci-metrics-tailscale-state
+            - name: TS_USERSPACE
+              value: "true"
+            - name: TS_AUTH_ONCE
+              value: "true"
+            - name: TS_HOSTNAME
+              value: oci-metrics
+            - name: TS_ACCEPT_DNS
+              value: "false"
+            - name: TS_EXTRA_ARGS
+              value: "--advertise-tags=tag:oci-metrics"
+            - name: TS_SOCKET
+              value: "/tmp/tailscaled.sock"
+            - name: TS_SERVE_CONFIG
+              value: "/config/serve.json"
+            - name: TS_ENABLE_HEALTH_CHECK
+              value: "true"
+            - name: TS_LOCAL_ADDR_PORT
+              value: "[::]:9002"
+            - name: HOME
+              value: "/tmp"
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: oci-metrics-tailscale
+                  key: auth_key
+          ports:
+            - name: health
+              containerPort: 9002
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: tailscale-run
+              mountPath: /var/run/tailscale
+            - name: tailscale-lib
+              mountPath: /var/lib/tailscale
+        - name: tcp-forwarder
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --concurrency
+            - "1"
+            - --log-level
+            - warn
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: oci-metrics-tailscale-proxy-config
+        - name: tmp
+          emptyDir: {}
+        - name: tailscale-run
+          emptyDir: {}
+        - name: tailscale-lib
+          emptyDir: {}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: oci-metrics-tailscale-proxy
+  namespace: tenant-oci
+spec:
+  description: Allow oci-metrics-tailscale-proxy to store state in Kubernetes, forward Tailscale traffic to the kube-internal OCI metrics receiver VIP, and reach Tailscale control/DERP/WireGuard endpoints.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: oci-metrics-tailscale-proxy
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9002"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4101:ca00::22/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: "::/0"
+          except:
+            - "::1/128"
+            - "fc00::/7"
+            - "fe80::/10"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "3478"
+              protocol: UDP
+            - port: "1024"
+              endPort: 65535
+              protocol: UDP

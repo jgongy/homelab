@@ -136,6 +136,7 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca01::11/128
+        - fd0d:5283:9200:ca01::12/128
       toPorts:
         - ports:
             - port: "6443"
@@ -178,6 +179,7 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca01::11/128
+        - fd0d:5283:9200:ca01::12/128
       toPorts:
         - ports:
             - port: "6443"

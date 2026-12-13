@@ -6,6 +6,7 @@ resources:
   - datastore.yaml
   - control-plane.yaml
   - tailscale-proxy.yaml
+  - oci-metrics-proxy.yaml
   - openbao-kubeconfig-sync.yaml
 generatorOptions:
   disableNameSuffixHash: true

@@ -5,3 +5,4 @@ resources:
   - default-deny-all.yaml
   - cilium-reserved.yaml
   - kube-system.yaml
+  - external-secrets-oci.yaml

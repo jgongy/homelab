@@ -5,3 +5,4 @@ resources:
   - ../../../../platform/monitoring/db
   - grafana-oidc-secret.yaml
   - dmz-remote-write-secret.yaml
+  - oci-remote-write-secret.yaml

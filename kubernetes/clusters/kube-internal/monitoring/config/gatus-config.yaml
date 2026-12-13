@@ -41,6 +41,13 @@ data:
         conditions:
           - "[STATUS] == 200"
           - "[CERTIFICATE_EXPIRATION] > 168h"
+      - name: OCI Metrics (VMAuth)
+        group: Monitoring
+        url: "https://vmauth-oci-metrics.monitoring.svc.cluster.local:8427/health"
+        interval: 30s
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 168h"
       - name: Kubernetes Internal API
         group: Internal Cluster
         url: "https://kubernetes.default.svc/livez"
@@ -60,6 +67,15 @@ data:
       - name: Kubernetes DMZ API
         group: DMZ Cluster
         url: "https://[fd0d:5283:9200:ca01::11]:6443/livez"
+        interval: 30s
+        client:
+          insecure: true
+        conditions:
+          - "[CONNECTED] == true"
+          - "[STATUS] == any(200, 401, 403)"
+      - name: Kubernetes OCI API
+        group: OCI Cluster
+        url: "https://[fd0d:5283:9200:ca01::12]:6443/livez"
         interval: 30s
         client:
           insecure: true

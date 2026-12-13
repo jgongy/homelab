@@ -283,6 +283,34 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
   }
 }
 
+resource "opnsense_firewall_filter" "kube_platform_hcp_to_oci_metrics" {
+  enabled     = true
+  sequence    = 340
+  description = "Platform Kubernetes HCP Nodes to Internal OCI Metrics Receiver."
+
+  interface = {
+    interface = [var.interfaces.kube_platform_worker]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.kube_platform_hcp
+    }
+
+    destination = {
+      net  = var.aliases.kube_internal_oci_metrics
+      port = "443"
+    }
+  }
+}
+
 moved {
   from = opnsense_firewall_filter.kube_internal_to_internet_ipv6
   to   = opnsense_firewall_filter.kube_platform_to_internet_ipv6

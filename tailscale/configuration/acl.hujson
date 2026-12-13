@@ -10,6 +10,11 @@
 			"dst": ["tag:kamaji-oci"],
 			"ip":  ["tcp:6443", "tcp:8132", "tcp:50001"],
 		},
+		{
+			"src": ["tag:kube-oci"],
+			"dst": ["tag:oci-metrics"],
+			"ip":  ["tcp:8427"],
+		},
 	],
 
 	"ssh": [
@@ -22,8 +27,9 @@
 	],
 
 	"tagOwners": {
-		"tag:kube-oci":   ["autogroup:admin", "tag:kube-oci"],
-		"tag:kamaji-oci": ["autogroup:admin", "tag:kamaji-oci"],
+		"tag:kube-oci":    ["autogroup:admin", "tag:kube-oci"],
+		"tag:kamaji-oci":  ["autogroup:admin", "tag:kamaji-oci"],
+		"tag:oci-metrics": ["autogroup:admin", "tag:oci-metrics"],
 	},
 
 	"tests": [
@@ -31,6 +37,11 @@
 			"src":    "tag:kube-oci",
 			"accept": ["tag:kamaji-oci:6443", "tag:kamaji-oci:8132", "tag:kamaji-oci:50001"],
 			"deny":   ["tag:kamaji-oci:22", "tag:kamaji-oci:443"],
+		},
+		{
+			"src":    "tag:kube-oci",
+			"accept": ["tag:oci-metrics:8427"],
+			"deny":   ["tag:oci-metrics:22", "tag:oci-metrics:443", "tag:oci-metrics:6443"],
 		},
 	],
 }

@@ -8,6 +8,7 @@ resources:
   - openbao-storage-secrets.yaml
   - openbao-monitoring-secrets.yaml
   - openbao-flux-dmz.yaml
+  - openbao-flux-oci.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

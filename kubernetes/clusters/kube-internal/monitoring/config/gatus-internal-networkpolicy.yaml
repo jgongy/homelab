@@ -44,12 +44,17 @@ spec:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: vmauth
             app.kubernetes.io/instance: dmz-ingest
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: oci-metrics
       toPorts:
         - ports:
             - port: "8427"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca01::11/128
+        - fd0d:5283:9200:ca01::12/128
       toPorts:
         - ports:
             - port: "6443"
