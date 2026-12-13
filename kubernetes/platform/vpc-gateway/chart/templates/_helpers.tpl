@@ -162,6 +162,8 @@ vrrp_instance VI_2_V6 {
 {{- $vpc := $root.Values.vpc -}}
 {{- $dnsV6 := include "vpc-gateway.dnsV6" $root -}}
 {{- $hcpV6 := include "vpc-gateway.hcpV6" $root -}}
+{{- $transitOctet := add (int $vpc.transitBaseOctet) $idx -}}
+{{- $transitV6 := printf "%s::%d" $root.Values.transit.ipv6Prefix $transitOctet -}}
 {{- $vpcV6Prefix := printf "%s::/64" $vpc.ipv6Base -}}
 {{- $ipv6VipPrefix := $vpc.ipv6VipPrefix | default (printf "%s:ca00::/112" $vpc.ipv6Base) -}}
 {{- $peerLanOctet := sub 12 $idx -}}
@@ -189,8 +191,12 @@ COMMIT
 -A INPUT -i net2 -s {{ $vpcV6Prefix }} -p tcp -m tcp --dport 179 -j ACCEPT
 -A OUTPUT -o lo -j ACCEPT
 -A OUTPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
--A OUTPUT -o net1 -p ipv6-icmp -j ACCEPT
--A OUTPUT -o net2 -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net1 -s {{ $transitV6 }}/128 -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net1 -s fe80::/10 -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net1 -s ::/128 -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net2 -s {{ $vpcV6Prefix }} -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net2 -s fe80::/10 -p ipv6-icmp -j ACCEPT
+-A OUTPUT -o net2 -s ::/128 -p ipv6-icmp -j ACCEPT
 -A OUTPUT -o net1 -d {{ $root.Values.transit.ipv6Gateway }}/128 -p tcp -m tcp --dport 179 -j ACCEPT
 -A OUTPUT -o net1 -d {{ $root.Values.transit.ipv6Gateway }}/128 -p udp -m udp --dport 3784 -j ACCEPT
 -A OUTPUT -o net2 -d {{ $peerLanV6 }}/128 -p 112 -j ACCEPT

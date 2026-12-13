@@ -232,7 +232,7 @@ spec:
   ipFamilyPolicy: SingleStack
   ipFamilies:
     - IPv6
-  externalTrafficPolicy: Local
+  externalTrafficPolicy: Cluster
   selector:
     app.kubernetes.io/name: vmauth
     app.kubernetes.io/instance: dmz-ingest
