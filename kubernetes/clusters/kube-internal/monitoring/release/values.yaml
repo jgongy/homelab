@@ -62,6 +62,18 @@ grafana:
           url: http://vmalertmanager-vm.monitoring.svc.cluster.local:9093
           jsonData:
             implementation: prometheus
+        - name: VictoriaLogs
+          uid: VictoriaLogs
+          type: victoriametrics-logs-datasource
+          access: proxy
+          url: http://vmauth-vl-query.monitoring.svc.cluster.local:8427
+          isDefault: false
+        - name: VictoriaLogs-DMZ
+          uid: VictoriaLogs-DMZ
+          type: victoriametrics-logs-datasource
+          access: proxy
+          url: http://vmauth-dmz-logs-query.monitoring.svc.cluster.local:8427
+          isDefault: false
   grafana.ini:
     server:
       domain: grafana.internal.tenants.platform.kube.internal.jackie.gg

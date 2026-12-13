@@ -245,6 +245,48 @@ grafana:
     enabled: false
   initChownData:
     enabled: false
+  extraInitContainers:
+    - name: install-victorialogs-plugin
+      image: ghcr.io/oras-project/oras:v1.4.0
+      imagePullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -ec
+        - |
+          REF="harbor.platform.kube.internal.jackie.gg/charts/victoriametrics-logs-datasource:v0.36.1"
+          ZIP="/tmp/victoriametrics-logs-datasource-v0.36.1.zip"
+          SHA="f2eb7cc22d034009448ea6a97e715391dabcbd54b146ebf110d3ba2322396bfa"
+          rm -rf /var/lib/grafana/plugins/victoriametrics-logs-datasource "$ZIP"
+          oras pull -o /tmp "$REF"
+          echo "$SHA  $ZIP" | sha256sum -c -
+          mkdir -p /var/lib/grafana/plugins
+          unzip -qo "$ZIP" -d /var/lib/grafana/plugins
+          chmod 755 /var/lib/grafana/plugins/victoriametrics-logs-datasource/victoriametrics_logs_backend_plugin_*
+          rm -f "$ZIP"
+      env:
+        - name: HOME
+          value: /tmp
+        - name: DOCKER_CONFIG
+          value: /tmp/.docker
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 192Mi
+      volumeMounts:
+        - name: storage
+          mountPath: /var/lib/grafana
+        - name: tmp
+          mountPath: /tmp
   podDisruptionBudget:
     minAvailable: 1
   topologySpreadConstraints:
@@ -315,6 +357,12 @@ grafana:
           url: http://vmalertmanager-vm.monitoring.svc.cluster.local:9093
           jsonData:
             implementation: prometheus
+        - name: VictoriaLogs
+          uid: VictoriaLogs
+          type: victoriametrics-logs-datasource
+          access: proxy
+          url: http://vmauth-vl-query.monitoring.svc.cluster.local:8427
+          isDefault: false
   env:
     GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
   envValueFrom:

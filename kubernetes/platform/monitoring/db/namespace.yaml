@@ -13,3 +13,10 @@ metadata:
   name: monitoring-node-exporter
   labels:
     pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring-logs
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

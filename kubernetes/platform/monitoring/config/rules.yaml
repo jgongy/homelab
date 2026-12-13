@@ -146,3 +146,13 @@ spec:
           annotations:
             summary: "CNPG replication lag on {{ $labels.pod }}"
             description: "PostgreSQL streaming replication lag exceeds 30 seconds."
+    - name: victorialogs.ha
+      rules:
+        - alert: VLSingleDown
+          expr: up{job=~"vlsingle-.*"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VLSingle instance {{ $labels.instance }} is down"
+            description: "A VictoriaLogs HA VLSingle replica is unreachable."

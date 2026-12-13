@@ -1,0 +1,128 @@
+---
+apiVersion: operator.victoriametrics.com/v1
+kind: VLSingle
+metadata:
+  name: vl-a
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  retentionMaxDiskSpaceUsageBytes: "4GiB"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    memory.allowedPercent: "50"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vlsingle-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 96Mi
+    limits:
+      memory: 384Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vlsingle-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: operator.victoriametrics.com/v1
+kind: VLSingle
+metadata:
+  name: vl-b
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  retentionMaxDiskSpaceUsageBytes: "4GiB"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    memory.allowedPercent: "50"
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vlsingle-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 25m
+      memory: 96Mi
+    limits:
+      memory: 384Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vlsingle-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vlsingle-ha
+  namespace: monitoring
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: vlsingle-ha
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: vl-query
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  selectAllByDefault: false
+  useStrictSecurity: true
+  useDefaultResources: false
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: vl-query
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  unauthorizedUserAccessSpec:
+    url_map:
+      - src_paths:
+          - ".*"
+        url_prefix:
+          - http://vlsingle-vl-a.monitoring.svc.cluster.local:9428
+          - http://vlsingle-vl-b.monitoring.svc.cluster.local:9428
+        load_balancing_policy: first_available
+        retry_status_codes:
+          - 500
+          - 502
+          - 503
