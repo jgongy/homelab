@@ -210,18 +210,19 @@ patches:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-          # Disable SLAAC so Cilium BPF masquerading (which picks a single IPv6
-          # address per interface and prefers SLAAC GUA over static ULA) always
-          # SNATs egress to static ULA fd0d:5283:9200:c101::21 for OPNsense and
-          # vpc-internal /128 rules; internet egress uses OPNsense NAT66.
+          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
+          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
+          # gateway and on-link GUA prefix route (preventing asymmetric routing with
+          # sibling VLAN 23 workers that hold SLAAC GUAs), while Cilium BPF masquerading
+          # (which picks a single IPv6 address per interface and prefers SLAAC GUA over
+          # static ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::21 for
+          # OPNsense and vpc-internal /128 rules; internet egress uses OPNsense NAT66.
           # Can be removed once Cilium supports IPv6-only underlays for
-          # CiliumEgressGatewayPolicy (v1.20.5 still requires an IPv4 underlay)
-          # or supports per-route source selection with BPF masquerading.
-          net.ipv6.conf.all.accept_ra: "0"
-          net.ipv6.conf.default.accept_ra: "0"
+          # CiliumEgressGatewayPolicy (v1.20.5 still requires an IPv4 underlay) or
+          # supports per-route source selection with BPF masquerading.
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
+          net.ipv6.conf.eth0.accept_ra: "2"
           net.ipv6.conf.eth0.autoconf: "0"
   - name: hosted-control-plane-00-gvisor-annotations
     inline:
@@ -279,18 +280,19 @@ patches:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-          # Disable SLAAC so Cilium BPF masquerading (which picks a single IPv6
-          # address per interface and prefers SLAAC GUA over static ULA) always
-          # SNATs egress to static ULA fd0d:5283:9200:c101::22 for OPNsense and
-          # vpc-internal /128 rules; internet egress uses OPNsense NAT66.
+          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
+          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
+          # gateway and on-link GUA prefix route (preventing asymmetric routing with
+          # sibling VLAN 23 workers that hold SLAAC GUAs), while Cilium BPF masquerading
+          # (which picks a single IPv6 address per interface and prefers SLAAC GUA over
+          # static ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::22 for
+          # OPNsense and vpc-internal /128 rules; internet egress uses OPNsense NAT66.
           # Can be removed once Cilium supports IPv6-only underlays for
-          # CiliumEgressGatewayPolicy (v1.20.5 still requires an IPv4 underlay)
-          # or supports per-route source selection with BPF masquerading.
-          net.ipv6.conf.all.accept_ra: "0"
-          net.ipv6.conf.default.accept_ra: "0"
+          # CiliumEgressGatewayPolicy (v1.20.5 still requires an IPv4 underlay) or
+          # supports per-route source selection with BPF masquerading.
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
+          net.ipv6.conf.eth0.accept_ra: "2"
           net.ipv6.conf.eth0.autoconf: "0"
   - name: hosted-control-plane-01-gvisor-annotations
     inline:
