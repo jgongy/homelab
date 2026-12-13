@@ -138,9 +138,9 @@ spec:
     providerid: proxmox
     providerdata: |
       node: hp-prodesk-600-1
-      cores: 2
+      cores: 4
       sockets: 1
-      memory: 6144
+      memory: 8192
       disk_size: 48
       storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
@@ -171,9 +171,9 @@ spec:
     providerid: proxmox
     providerdata: |
       node: hp-prodesk-600-2
-      cores: 2
+      cores: 4
       sockets: 1
-      memory: 6144
+      memory: 8192
       disk_size: 48
       storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
