@@ -95,6 +95,8 @@ registry:
 
 trivy:
   enabled: true
+  podLabels:
+    policy.homelab/allow-cpu-limit: "true"
   resources:
     requests:
       cpu: 25m

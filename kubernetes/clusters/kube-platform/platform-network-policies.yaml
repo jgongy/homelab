@@ -9,6 +9,7 @@ spec:
     - name: platform-cilium-config
     - name: platform-flux
     - name: platform-flux-web
+    - name: platform-kubelet-csr-approver
     - name: platform-external-secrets-config
     - name: platform-proxmox-csi
     - name: platform-cert-manager-config
