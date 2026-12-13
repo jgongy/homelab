@@ -39,6 +39,12 @@ patches:
           net.ipv6.conf.default.accept_ra: "2"
           net.ipv6.conf.all.forwarding: "1"
           net.ipv6.conf.default.forwarding: "1"
+  - name: cluster-kubelet-serving-certs
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeletConfig
+      extraArgs:
+        rotate-server-certificates: "true"
 ---
 kind: ControlPlane
 machineClass:
