@@ -288,12 +288,14 @@ spec:
             capabilities:
               drop:
                 - ALL
+          # Envoy under gVisor consumes ~115-135Mi RSS at baseline and under load;
+          # 128Mi starves the sandbox netstack and stalls Tailscale forwarding.
           resources:
             requests:
               cpu: 10m
               memory: 48Mi
             limits:
-              memory: 128Mi
+              memory: 256Mi
           volumeMounts:
             - name: config
               mountPath: /etc/envoy
