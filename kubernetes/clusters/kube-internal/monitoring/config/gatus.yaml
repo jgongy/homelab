@@ -26,14 +26,14 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: DMZ Metrics (VMAuth)
     group: Monitoring
-    url: "https://vmauth-dmz-metrics.monitoring.svc.cluster.local:8427/health"
+    url: "https://vmauth-dmz-metrics.monitoring.svc.cluster.local:8426/health"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: OCI Metrics (VMAuth)
     group: Monitoring
-    url: "https://vmauth-oci-metrics.monitoring.svc.cluster.local:8427/health"
+    url: "https://vmauth-oci-metrics.monitoring.svc.cluster.local:8426/health"
     interval: 30s
     conditions:
       - "[STATUS] == 200"

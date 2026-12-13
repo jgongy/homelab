@@ -21,6 +21,10 @@ spec:
       priorityClassName: system-cluster-critical
       serviceAccountName: seaweedfs-csi-controller-sa
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
       containers:

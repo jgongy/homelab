@@ -21,6 +21,7 @@ spec:
     spec:
       priorityClassName: system-node-critical
       serviceAccountName: seaweedfs-csi-node-sa
+      automountServiceAccountToken: false
       containers:
         - name: seaweedfs-mount
           image: docker.io/chrislusf/seaweedfs-mount:v1.4.41

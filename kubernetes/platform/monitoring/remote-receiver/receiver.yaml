@@ -162,6 +162,7 @@ metadata:
   namespace: monitoring
 spec:
   replicaCount: 2
+  internalListenPort: "8426"
   selectAllByDefault: false
   disableSelfServiceScrape: true
   useStrictSecurity: true
@@ -191,10 +192,13 @@ spec:
     tls: "true"
     tlsCertFile: /etc/vmauth/tls/tls.crt
     tlsKeyFile: /etc/vmauth/tls/tls.key
+    tlsMinVersion: TLS13
+    maxConcurrentRequests: "100"
+    maxConcurrentPerUserRequests: "50"
   livenessProbe:
     httpGet:
       path: /health
-      port: http
+      port: internal
       scheme: HTTPS
     periodSeconds: 5
     timeoutSeconds: 5
@@ -202,7 +206,7 @@ spec:
   readinessProbe:
     httpGet:
       path: /health
-      port: http
+      port: internal
       scheme: HTTPS
     periodSeconds: 5
     timeoutSeconds: 5
@@ -253,7 +257,7 @@ spec:
       app.kubernetes.io/name: vmauth
       app.kubernetes.io/instance: receiver-ingest
   endpoints:
-    - port: http
+    - port: internal
       path: /metrics
       scheme: https
       tlsConfig:
@@ -272,6 +276,7 @@ metadata:
   namespace: monitoring
 spec:
   replicaCount: 2
+  internalListenPort: "8426"
   selectAllByDefault: false
   useStrictSecurity: true
   useDefaultResources: false

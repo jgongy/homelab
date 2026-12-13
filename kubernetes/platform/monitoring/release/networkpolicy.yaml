@@ -161,6 +161,8 @@ spec:
               protocol: TCP
             - port: "8200"
               protocol: TCP
+            - port: "8426"
+              protocol: TCP
             - port: "8427"
               protocol: TCP
             - port: "8428"

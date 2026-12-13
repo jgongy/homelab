@@ -23,6 +23,12 @@ spec:
         - ports:
             - port: "8427"
               protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8426"
+              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: gatus
@@ -30,7 +36,7 @@ spec:
             app.kubernetes.io/name: vmagent
       toPorts:
         - ports:
-            - port: "8427"
+            - port: "8426"
               protocol: TCP
     - fromEndpoints:
         - matchLabels:

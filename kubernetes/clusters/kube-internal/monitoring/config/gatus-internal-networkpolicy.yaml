@@ -50,7 +50,7 @@ spec:
             app.kubernetes.io/instance: oci-metrics
       toPorts:
         - ports:
-            - port: "8427"
+            - port: "8426"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca01::11/128
