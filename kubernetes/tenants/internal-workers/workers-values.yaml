@@ -2,6 +2,7 @@ stage: workers
 clusterName: kube-internal
 kubernetesVersion: v1.37.3
 proxmoxPool: kube-internal
+storage: zfs-kube-internal
 workers:
   memoryMiB: 5120
   vmIDRange:

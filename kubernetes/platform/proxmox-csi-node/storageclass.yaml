@@ -10,7 +10,7 @@ allowVolumeExpansion: true
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer
 parameters:
-  storage: local-zfs
+  storage: ${proxmox_zfs_storage}
   csi.storage.k8s.io/fstype: ext4
   ssd: "true"
   cache: none

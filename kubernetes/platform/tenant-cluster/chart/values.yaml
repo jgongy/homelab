@@ -11,7 +11,7 @@ openbaoAuthSync:
 clusterName: kube-internal
 kubernetesVersion: v1.37.3
 proxmoxPool: kube-internal
-storage: local-zfs
+storage: zfs-kube-internal
 templateTagsBase:
   - talos
   - nocloud

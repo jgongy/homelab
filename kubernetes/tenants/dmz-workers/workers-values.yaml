@@ -2,6 +2,7 @@ stage: workers
 clusterName: kube-dmz
 kubernetesVersion: v1.37.3
 proxmoxPool: kube-dmz
+storage: zfs-kube-dmz
 
 network:
   gatewayV6: "fd0d:5283:9200:4102::1"

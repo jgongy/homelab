@@ -20,3 +20,6 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
+  postBuild:
+    substitute:
+      proxmox_zfs_storage: zfs-kube-dmz

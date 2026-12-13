@@ -11,7 +11,7 @@ spec:
       sockets: 1
       memory: 6144
       disk_size: 40
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 22
       network_firewall: false
@@ -43,7 +43,7 @@ spec:
       sockets: 1
       memory: 5120
       disk_size: 48
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 23
       network_firewall: false
@@ -76,7 +76,7 @@ spec:
       sockets: 1
       memory: 5120
       disk_size: 48
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 23
       network_firewall: false
@@ -109,7 +109,7 @@ spec:
       sockets: 1
       memory: 5120
       disk_size: 48
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 23
       network_firewall: false
@@ -142,7 +142,7 @@ spec:
       sockets: 1
       memory: 6144
       disk_size: 48
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 23
       network_firewall: false
@@ -175,7 +175,7 @@ spec:
       sockets: 1
       memory: 6144
       disk_size: 48
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 23
       network_firewall: false
@@ -208,7 +208,7 @@ spec:
       sockets: 1
       memory: 2048
       disk_size: 24
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 23
       network_firewall: false
@@ -247,7 +247,7 @@ spec:
       sockets: 1
       memory: 2048
       disk_size: 24
-      storage_selector: 'name == "local-zfs"'
+      storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
       vlan: 23
       network_firewall: false
