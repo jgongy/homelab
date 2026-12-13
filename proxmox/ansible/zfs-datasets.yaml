@@ -1,0 +1,115 @@
+---
+- name: Create isolated backup directory and migrate existing router backups
+  hosts: nodes
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Ensure isolated Proxmox backup root directory exists
+      ansible.builtin.file:
+        path: /var/lib/vz/backups
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Ensure isolated Proxmox backup dump directory exists
+      ansible.builtin.file:
+        path: /var/lib/vz/backups/dump
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Check legacy /var/lib/vz/dump directory
+      ansible.builtin.stat:
+        path: /var/lib/vz/dump
+      register: proxmox_legacy_dump_dir
+      check_mode: false
+
+    - name: Find existing vzdump backup artifacts in /var/lib/vz/dump
+      ansible.builtin.find:
+        paths: /var/lib/vz/dump
+        patterns: "vzdump-*"
+        file_type: file
+      register: proxmox_legacy_vzdump_files
+      when: proxmox_legacy_dump_dir.stat.exists and proxmox_legacy_dump_dir.stat.isdir
+
+    - name: Move existing vzdump artifacts into /var/lib/vz/backups/dump
+      ansible.builtin.command:
+        argv:
+          - /bin/mv
+          - -n
+          - "{{ item.path }}"
+          - /var/lib/vz/backups/dump/
+      loop: "{{ proxmox_legacy_vzdump_files.files | default([]) }}"
+      when: (proxmox_legacy_vzdump_files.files | default([])) | length > 0
+      changed_when: true
+
+- name: Create platform ZFS dataset on Proxmox desktop nodes
+  hosts: desktops
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check whether rpool/data/kube-platform dataset exists
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/zfs
+          - list
+          - -H
+          - -o
+          - name
+          - rpool/data/kube-platform
+      register: proxmox_zfs_platform_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Create rpool/data/kube-platform ZFS dataset
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/zfs
+          - create
+          - -p
+          - rpool/data/kube-platform
+      when: proxmox_zfs_platform_check.rc != 0
+      changed_when: true
+
+- name: Create tenant and template ZFS datasets on ProDesk nodes
+  hosts: media_storage
+  become: true
+  gather_facts: false
+
+  vars:
+    proxmox_prodesk_datasets:
+      - rpool/data/kube-internal
+      - rpool/data/kube-dmz
+      - rpool/data/templates
+
+  tasks:
+    - name: Check existing tenant and template ZFS datasets
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/zfs
+          - list
+          - -H
+          - -o
+          - name
+          - "{{ item }}"
+      loop: "{{ proxmox_prodesk_datasets }}"
+      register: proxmox_prodesk_dataset_checks
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Create missing tenant and template ZFS datasets
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/zfs
+          - create
+          - -p
+          - "{{ item.item }}"
+      loop: "{{ proxmox_prodesk_dataset_checks.results }}"
+      when: item.rc != 0
+      changed_when: true

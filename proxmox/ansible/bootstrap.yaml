@@ -16,3 +16,6 @@
 
 - name: Provision Proxmox LVM-thin media storage pool on unused ProDesk SATA SSDs
   ansible.builtin.import_playbook: media-storage.yaml
+
+- name: Provision per-tenant ZFS datasets and isolated backup directory
+  ansible.builtin.import_playbook: zfs-datasets.yaml

@@ -3,7 +3,7 @@ resource "proxmox_backup_job" "opnsense_beelink_eq14_1" {
   node           = "beelink-eq14-1"
   vmid           = ["125"]
   schedule       = "*/12:00"
-  storage        = proxmox_storage_directory.local.id
+  storage        = proxmox_storage_directory.local_backups.id
   mode           = "snapshot"
   compress       = "zstd"
   notes_template = "{{guestname}}"
@@ -18,7 +18,7 @@ resource "proxmox_backup_job" "opnsense_beelink_eq14_2" {
   node           = "beelink-eq14-2"
   vmid           = ["125"]
   schedule       = "*/12:00"
-  storage        = proxmox_storage_directory.local.id
+  storage        = proxmox_storage_directory.local_backups.id
   mode           = "snapshot"
   compress       = "zstd"
   notes_template = "{{guestname}}"

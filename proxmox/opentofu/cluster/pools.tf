@@ -12,3 +12,8 @@ resource "proxmox_virtual_environment_pool" "kube_dmz" {
   pool_id = "kube-dmz"
   comment = "Tenant kube-dmz Kubernetes worker VMs."
 }
+
+resource "proxmox_virtual_environment_pool" "templates" {
+  pool_id = "templates"
+  comment = "Read-only VM templates shared with CAPMOX."
+}

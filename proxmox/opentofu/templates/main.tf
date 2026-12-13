@@ -22,7 +22,7 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
   started       = false
   on_boot       = false
   migrate       = false
-  pool_id       = "kubernetes"
+  pool_id       = "templates"
   tags          = sort(["talos", "nocloud", var.talos_version, each.key])
   bios          = "ovmf"
   machine       = "q35"
@@ -43,13 +43,13 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
   }
 
   efi_disk {
-    datastore_id      = "local-zfs"
+    datastore_id      = "zfs-templates"
     type              = "4m"
     pre_enrolled_keys = false
   }
 
   disk {
-    datastore_id = "local-zfs"
+    datastore_id = "zfs-templates"
     interface    = "scsi0"
     import_from  = proxmox_download_file.talos_nocloud[each.key].id
     ssd          = true
@@ -60,7 +60,7 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
   }
 
   initialization {
-    datastore_id = "local-zfs"
+    datastore_id = "zfs-templates"
     interface    = "ide2"
   }
 
