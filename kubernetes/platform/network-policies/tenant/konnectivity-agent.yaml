@@ -29,6 +29,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: external-secrets
             app.kubernetes.io/name: external-secrets-webhook
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: metrics-server
       toPorts:
         - ports:
             - port: "10250"

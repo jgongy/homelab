@@ -1,0 +1,18 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-admission-policies
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-cilium-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/admission-policies
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
