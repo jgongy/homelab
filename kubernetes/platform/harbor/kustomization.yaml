@@ -7,6 +7,7 @@ resources:
   - httproute.yaml
   - bootstrap-job.yaml
   - chart-mirror-job.yaml
+  - grafana-plugin-mirror-job.yaml
   - networkpolicy.yaml
 generatorOptions:
   disableNameSuffixHash: true
