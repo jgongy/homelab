@@ -2,6 +2,9 @@
 '1':
   type: PTR
   value: opnsense-00.router.internal.jackie.gg.
+'10':
+  type: PTR
+  value: crs304.switches.internal.jackie.gg.
 '15':
   type: PTR
   value: ruckus.ap.internal.jackie.gg.

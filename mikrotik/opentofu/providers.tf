@@ -40,19 +40,20 @@ terraform {
 
 provider "sops" {}
 
-data "sops_file" "cluster_approle" {
-  source_file = "${path.module}/../../openbao/secrets/cluster_approle.sops.yaml"
+data "sops_file" "mikrotik_iac_approle" {
+  source_file = "${path.module}/../../openbao/secrets/mikrotik_iac_approle.sops.yaml"
 }
 
 provider "vault" {
-  address = "https://openbao.internal.jackie.gg"
+  address          = "https://openbao.internal.jackie.gg"
+  skip_child_token = true
 
   auth_login {
     path = "auth/approle/login"
 
     parameters = {
-      role_id   = data.sops_file.cluster_approle.data["role_id"]
-      secret_id = data.sops_file.cluster_approle.data["secret_id"]
+      role_id   = data.sops_file.mikrotik_iac_approle.data["role_id"]
+      secret_id = data.sops_file.mikrotik_iac_approle.data["secret_id"]
     }
   }
 }
@@ -63,7 +64,8 @@ ephemeral "vault_kv_secret_v2" "mikrotik_iac" {
 }
 
 provider "routeros" {
-  hosturl  = "http://10.0.0.10"
-  username = ephemeral.vault_kv_secret_v2.mikrotik_iac.data["username"]
-  password = ephemeral.vault_kv_secret_v2.mikrotik_iac.data["password"]
+  hosturl        = "https://crs304.switches.internal.jackie.gg"
+  ca_certificate = "${path.module}/../../ca-cert/root/ca.crt"
+  username       = ephemeral.vault_kv_secret_v2.mikrotik_iac.data["username"]
+  password       = ephemeral.vault_kv_secret_v2.mikrotik_iac.data["password"]
 }

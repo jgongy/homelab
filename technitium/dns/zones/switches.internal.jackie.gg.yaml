@@ -1,0 +1,6 @@
+---
+crs304:
+  - type: A
+    value: 10.0.0.10
+  - type: AAAA
+    value: fd0d:5283:9200:1000::81

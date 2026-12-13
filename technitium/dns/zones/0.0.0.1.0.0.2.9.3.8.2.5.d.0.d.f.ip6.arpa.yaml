@@ -5,6 +5,9 @@
 '1.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: beelink-eq14-1.proxmox.internal.jackie.gg.
+'1.8.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: crs304.switches.internal.jackie.gg.
 '2.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: beelink-eq14-2.proxmox.internal.jackie.gg.
