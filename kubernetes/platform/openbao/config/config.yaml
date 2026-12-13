@@ -274,48 +274,6 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: external-secrets-apps
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  type: acl
-  policy: |
-    path "apps/data/*" {
-      capabilities = ["read"]
-    }
-
-    path "apps/metadata/*" {
-      capabilities = ["read", "list"]
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: KubernetesAuthEngineRole
-metadata:
-  name: external-secrets-apps
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: kubernetes
-  targetServiceAccounts:
-    - external-secrets
-  targetNamespaces:
-    targetNamespaces:
-      - external-secrets
-  policies:
-    - external-secrets-apps
-  tokenTTL: 300
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Policy
-metadata:
   name: external-secrets-dns
   namespace: openbao
 spec:
@@ -652,29 +610,6 @@ spec:
   policies:
     - external-secrets-flux-oidc
   tokenTTL: 300
----
-apiVersion: external-secrets.io/v1
-kind: ClusterSecretStore
-metadata:
-  name: openbao-apps
-spec:
-  provider:
-    vault:
-      server: https://openbao.openbao.svc.cluster.local:8200
-      path: apps
-      version: v2
-      caProvider:
-        type: Secret
-        name: openbao-server-tls
-        namespace: external-secrets
-        key: ca.crt
-      auth:
-        kubernetes:
-          mountPath: kubernetes
-          role: external-secrets-apps
-          serviceAccountRef:
-            name: external-secrets
-            namespace: external-secrets
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount
