@@ -13,8 +13,7 @@ vmalert:
         - key: monitoring.homelab/rules
           operator: NotIn
           values:
-            - dmz
-            - oci
+            - remote
     externalLabels:
       cluster: kube-internal
 
