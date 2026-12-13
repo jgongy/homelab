@@ -9,3 +9,12 @@ bgpControlPlane:
     ipPool: "198.18.3.0/24"
 socketLB:
   hostNamespaceOnly: true
+encryption:
+  enabled: true
+  type: wireguard
+  nodeEncryption: true
+  strictMode:
+    egress:
+      enabled: false
+    ingress:
+      enabled: false
