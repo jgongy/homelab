@@ -1,0 +1,3 @@
+providerRegex: "^kube-oci-worker-.*$"
+providerIpPrefixes:
+  - "2603:c020:4027:6401::/64"

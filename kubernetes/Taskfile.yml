@@ -95,3 +95,18 @@ tasks:
       - kubectl wait --for=condition=Ready kustomization/flux-system kustomization/platform-dmz -n flux-system --timeout=5m
       - kubectl wait --for=condition=Ready externalsecret/kube-dmz-kubeconfig -n flux-dmz --timeout=5m
       - kubectl wait --for=condition=Ready kustomization --all -n flux-dmz --timeout=15m
+
+  kube-oci:bootstrap:
+    desc: Wait for OpenBao kubeconfig sync and reconcile remote OCI infrastructure from kube-internal
+    cmds:
+      - task: kube-internal:with-kubeconfig
+        vars:
+          WAIT_CMD: kubectl wait --for=condition=Ready pushsecret/push-kube-oci-kubeconfig -n tenant-oci --timeout=5m
+          TARGET: kube-oci:bootstrap:apply
+
+  kube-oci:bootstrap:apply:
+    cmds:
+      - kubectl annotate --overwrite gitrepository/flux-system -n flux-system "reconcile.fluxcd.io/requestedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      - kubectl wait --for=condition=Ready kustomization/flux-system kustomization/platform-oci -n flux-system --timeout=5m
+      - kubectl wait --for=condition=Ready externalsecret/kube-oci-kubeconfig -n flux-oci --timeout=5m
+      - kubectl wait --for=condition=Ready kustomization --all -n flux-oci --timeout=15m

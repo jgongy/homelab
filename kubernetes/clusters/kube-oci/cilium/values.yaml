@@ -1,0 +1,16 @@
+cluster:
+  name: kube-oci
+  id: 4
+# Keep k8sServiceHost: 127.0.0.1, k8sServicePort: 7445 (Talos KubePrism), and
+# bpf.masquerade: true / enableIPv6Masquerade: true from platform/cilium/values.yaml.
+bgpControlPlane:
+  enabled: false
+gatewayAPI:
+  enabled: false
+envoy:
+  enabled: false
+socketLB:
+  hostNamespaceOnly: true
+hubble:
+  ui:
+    enabled: false

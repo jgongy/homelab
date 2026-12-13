@@ -20,3 +20,4 @@ resources:
   - platform-storage.yaml
   - platform-monitoring.yaml
   - platform-dmz.yaml
+  - platform-oci.yaml

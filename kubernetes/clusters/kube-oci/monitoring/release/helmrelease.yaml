@@ -1,0 +1,38 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: victoria-metrics
+  namespace: flux-oci
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  interval: 5m
+  timeout: 15m
+  releaseName: vm
+  targetNamespace: monitoring
+  storageNamespace: monitoring
+  chart:
+    spec:
+      chart: victoria-metrics-k8s-stack
+      version: 0.100.0
+      sourceRef:
+        kind: HelmRepository
+        name: victoriametrics
+        namespace: flux-system
+      interval: 15m
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: monitoring-oci-values
+    - kind: Secret
+      name: kube-oci-metrics-values
+      valuesKey: values.yaml

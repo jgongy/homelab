@@ -1,0 +1,25 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-metrics-server
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-cilium-config
+    - name: oci-kubelet-csr-approver-config
+    - name: oci-network-policies
+    - name: oci-admission-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/clusters/kube-oci/metrics-server
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
