@@ -10,8 +10,10 @@ spec:
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:
-    memory.allowedPercent: "40"
-    maxConcurrentInserts: "16"
+    memory.allowedPercent: "30"
+  extraEnvs:
+    - name: GOMEMLIMIT
+      value: 480MiB
   podMetadata:
     labels:
       app.kubernetes.io/part-of: vlsingle-ha
@@ -25,9 +27,9 @@ spec:
   resources:
     requests:
       cpu: 25m
-      memory: 96Mi
+      memory: 128Mi
     limits:
-      memory: 384Mi
+      memory: 640Mi
   affinity:
     podAntiAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
@@ -47,8 +49,10 @@ spec:
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:
-    memory.allowedPercent: "40"
-    maxConcurrentInserts: "16"
+    memory.allowedPercent: "30"
+  extraEnvs:
+    - name: GOMEMLIMIT
+      value: 480MiB
   podMetadata:
     labels:
       app.kubernetes.io/part-of: vlsingle-ha
@@ -62,9 +66,9 @@ spec:
   resources:
     requests:
       cpu: 25m
-      memory: 96Mi
+      memory: 128Mi
     limits:
-      memory: 384Mi
+      memory: 640Mi
   affinity:
     podAntiAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:

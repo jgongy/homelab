@@ -9,12 +9,17 @@ remoteWrite:
   - url: http://vlsingle-vl-a.monitoring.svc.cluster.local:9428
   - url: http://vlsingle-vl-b.monitoring.svc.cluster.local:9428
 
+env:
+  - name: GOMEMLIMIT
+    value: 160MiB
+
 extraArgs:
   envflag.enable: true
   envflag.prefix: VL_
   loggerFormat: json
   enableTCP6: true
   tmpDataPath: /var/lib/vl-collector
+  memory.allowedPercent: "30"
 
 persistence:
   volume:
@@ -49,7 +54,7 @@ resources:
     cpu: 10m
     memory: 32Mi
   limits:
-    memory: 128Mi
+    memory: 256Mi
 
 tolerations:
   - operator: Exists
