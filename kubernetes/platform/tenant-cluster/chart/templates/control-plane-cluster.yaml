@@ -106,21 +106,21 @@ spec:
     strategy:
       type: RollingUpdate
       rollingUpdate:
-        maxSurge: 1
-        maxUnavailable: 0
+        maxSurge: 0
+        maxUnavailable: 1
     probes:
       startup:
         initialDelaySeconds: 5
         periodSeconds: 5
-        timeoutSeconds: 3
-        failureThreshold: 24
+        timeoutSeconds: 5
+        failureThreshold: 48
       liveness:
         periodSeconds: 10
-        timeoutSeconds: 3
+        timeoutSeconds: 5
         failureThreshold: 5
       readiness:
         periodSeconds: 5
-        timeoutSeconds: 3
+        timeoutSeconds: 5
         failureThreshold: 3
     podAdditionalMetadata:
       annotations:
@@ -233,14 +233,14 @@ spec:
       strategy:
         type: RollingUpdate
         rollingUpdate:
-          maxSurge: 1
-          maxUnavailable: 0
+          maxSurge: 0
+          maxUnavailable: 1
       probes:
         startup:
           initialDelaySeconds: 5
           periodSeconds: 5
           timeoutSeconds: 5
-          failureThreshold: 36
+          failureThreshold: 48
         liveness:
           periodSeconds: 10
           timeoutSeconds: 5
