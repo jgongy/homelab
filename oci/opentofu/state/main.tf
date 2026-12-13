@@ -122,7 +122,7 @@ resource "oci_identity_policy" "tofu_state" {
   statements = [
     "Allow service objectstorage-${local.region} to manage object-family in compartment ${oci_identity_compartment.homelab.name}",
     "Allow group '${data.oci_identity_domains.default.domains[0].display_name}'/'${oci_identity_domains_group.tofu_state_writers.display_name}' to read buckets in compartment ${oci_identity_compartment.homelab.name} where target.bucket.name='${oci_objectstorage_bucket.tofu_state.name}'",
-    "Allow group '${data.oci_identity_domains.default.domains[0].display_name}'/'${oci_identity_domains_group.tofu_state_writers.display_name}' to manage objects in compartment ${oci_identity_compartment.homelab.name} where target.bucket.name='${oci_objectstorage_bucket.tofu_state.name}'",
+    "Allow group '${data.oci_identity_domains.default.domains[0].display_name}'/'${oci_identity_domains_group.tofu_state_writers.display_name}' to manage objects in compartment ${oci_identity_compartment.homelab.name} where all {target.bucket.name='${oci_objectstorage_bucket.tofu_state.name}', request.permission != 'OBJECT_VERSION_DELETE'}",
   ]
 }
 

@@ -44,8 +44,8 @@ data "sops_file" "tailscale" {
   source_file = "${path.module}/tailscale.sops.yaml"
 }
 
-data "sops_file" "cluster_approle" {
-  source_file = "${path.module}/../../openbao/secrets/cluster_approle.sops.yaml"
+data "sops_file" "tailscale_config_approle" {
+  source_file = "${path.module}/../../openbao/secrets/tailscale_config_approle.sops.yaml"
 }
 
 provider "tailscale" {
@@ -55,14 +55,15 @@ provider "tailscale" {
 }
 
 provider "vault" {
-  address = "https://openbao.internal.jackie.gg"
+  address          = "https://openbao.internal.jackie.gg"
+  skip_child_token = true
 
   auth_login {
     path = "auth/approle/login"
 
     parameters = {
-      role_id   = data.sops_file.cluster_approle.data["role_id"]
-      secret_id = data.sops_file.cluster_approle.data["secret_id"]
+      role_id   = data.sops_file.tailscale_config_approle.data["role_id"]
+      secret_id = data.sops_file.tailscale_config_approle.data["secret_id"]
     }
   }
 }

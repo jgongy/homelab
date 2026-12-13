@@ -176,6 +176,28 @@ resource "vault_pki_secret_backend_role" "openbao_self" {
   ou                 = ["Homelab CA"]
 }
 
+resource "vault_pki_secret_backend_role" "mikrotik_tls" {
+  backend                     = vault_mount.pki_tls.path
+  name                        = "mikrotik-tls"
+  allowed_domains             = ["crs304.switches.internal.jackie.gg"]
+  allow_subdomains            = false
+  allow_bare_domains          = true
+  allow_localhost             = false
+  allow_wildcard_certificates = false
+  allow_ip_sans               = true
+  server_flag                 = true
+  client_flag                 = false
+  max_ttl                     = "31536000"
+  ttl                         = "31536000"
+  key_type                    = "ec"
+  key_bits                    = 256
+  country                     = ["US"]
+  province                    = ["NY"]
+  locality                    = ["NY"]
+  organization                = ["Homelab"]
+  ou                          = ["Homelab CA"]
+}
+
 # Client mTLS PKI intermediate CA mount and issuance roles.
 resource "vault_mount" "pki_mtls" {
   path                  = "pki-mtls"
@@ -806,6 +828,60 @@ resource "vault_approle_auth_backend_role" "pki_mtls_enroll" {
   backend               = "approle"
   role_name             = "pki-mtls-enroll"
   token_policies        = [vault_policy.pki_mtls_enroll.name]
+  token_ttl             = 300
+  token_max_ttl         = 900
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 0
+}
+
+resource "vault_policy" "tailscale_config_writer" {
+  name = "tailscale-config-writer"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/kamaji-oci-tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${vault_mount.infra.path}/metadata/kubernetes/kube-platform/kamaji-oci-tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${vault_mount.infra.path}/data/kubernetes/kube-oci/tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${vault_mount.infra.path}/metadata/kubernetes/kube-oci/tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "tailscale_config_writer" {
+  backend               = "approle"
+  role_name             = "tailscale-config-writer"
+  token_policies        = [vault_policy.tailscale_config_writer.name]
+  token_ttl             = 300
+  token_max_ttl         = 900
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 0
+}
+
+resource "vault_policy" "mikrotik_iac_reader" {
+  name = "mikrotik-iac-reader"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/mikrotik/iac" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "mikrotik_iac_reader" {
+  backend               = "approle"
+  role_name             = "mikrotik-iac-reader"
+  token_policies        = [vault_policy.mikrotik_iac_reader.name]
   token_ttl             = 300
   token_max_ttl         = 900
   token_bound_cidrs     = local.haproxy_bound_cidrs
