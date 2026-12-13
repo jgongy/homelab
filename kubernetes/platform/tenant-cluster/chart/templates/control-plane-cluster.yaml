@@ -53,11 +53,28 @@ spec:
   addons:
     coreDNS: {}
     konnectivity: {}
-  {{- with ((.Values.controlPlane.resources).apiServer) }}
   apiServer:
+    extraArgs:
+      - --encryption-provider-config=/etc/kubernetes/encryption/encryption-config.yaml
+      - --encryption-provider-config-automatic-reload=true
+      - --audit-policy-file=/etc/kubernetes/audit/audit-policy.yaml
+      - --audit-log-path=-
+      - --audit-log-format=json
+      - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
+    extraVolumeMounts:
+      - name: encryption-config
+        mountPath: /etc/kubernetes/encryption
+        readOnly: true
+      - name: audit-policy
+        mountPath: /etc/kubernetes/audit
+        readOnly: true
+      - name: auth-config
+        mountPath: /etc/kubernetes/auth
+        readOnly: true
+    {{- with ((.Values.controlPlane.resources).apiServer) }}
     resources:
       {{- toYaml . | nindent 6 }}
-  {{- end }}
+    {{- end }}
   controllerManager:
     extraArgs:
       - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
@@ -145,6 +162,18 @@ spec:
 {{ include "tenant-cluster.talosCsrSignerContainer" . | indent 6 }}
     extraVolumes:
 {{ include "tenant-cluster.talosCsrSignerVolumes" . | indent 6 }}
+      - name: encryption-config
+        secret:
+          secretName: {{ .Values.clusterName }}-encryption-config
+          defaultMode: 0440
+      - name: audit-policy
+        configMap:
+          name: {{ .Values.clusterName }}-audit-policy
+          defaultMode: 0440
+      - name: auth-config
+        configMap:
+          name: {{ .Values.clusterName }}-auth-config
+          defaultMode: 0440
 {{- else -}}
 ---
 apiVersion: kamaji.clastix.io/v1alpha1
@@ -260,8 +289,26 @@ spec:
             drop:
               - ALL
       extraArgs:
+        apiServer:
+          - --encryption-provider-config=/etc/kubernetes/encryption/encryption-config.yaml
+          - --encryption-provider-config-automatic-reload=true
+          - --audit-policy-file=/etc/kubernetes/audit/audit-policy.yaml
+          - --audit-log-path=-
+          - --audit-log-format=json
+          - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
         controllerManager:
           - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
+      additionalVolumeMounts:
+        apiServer:
+          - name: encryption-config
+            mountPath: /etc/kubernetes/encryption
+            readOnly: true
+          - name: audit-policy
+            mountPath: /etc/kubernetes/audit
+            readOnly: true
+          - name: auth-config
+            mountPath: /etc/kubernetes/auth
+            readOnly: true
       {{- with .Values.controlPlane.resources }}
       resources:
         {{- toYaml . | nindent 8 }}
@@ -270,6 +317,18 @@ spec:
 {{ include "tenant-cluster.talosCsrSignerContainer" . | indent 8 }}
       additionalVolumes:
 {{ include "tenant-cluster.talosCsrSignerVolumes" . | indent 8 }}
+        - name: encryption-config
+          secret:
+            secretName: {{ .Values.clusterName }}-encryption-config
+            defaultMode: 0440
+        - name: audit-policy
+          configMap:
+            name: {{ .Values.clusterName }}-audit-policy
+            defaultMode: 0440
+        - name: auth-config
+          configMap:
+            name: {{ .Values.clusterName }}-auth-config
+            defaultMode: 0440
 {{- end }}
 ---
 apiVersion: cilium.io/v2
