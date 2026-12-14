@@ -122,6 +122,7 @@ metadata:
   namespace: flux-system
 spec:
   dependsOn:
+    - name: platform-harbor
     - name: tenant-dmz
   interval: 10m
   retryInterval: 1m

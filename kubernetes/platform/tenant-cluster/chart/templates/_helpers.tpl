@@ -238,7 +238,7 @@ template:
       - |
         apiVersion: v1alpha1
         kind: StaticHostConfig
-        name: {{ .Values.harbor.staticHostIpv6 }}
+        name: {{ .Values.harbor.staticHostIpv6 | quote }}
         hostnames:
           - {{ $harborHost }}
 {{- end }}

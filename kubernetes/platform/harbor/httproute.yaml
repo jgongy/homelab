@@ -6,9 +6,6 @@ metadata:
   namespace: harbor
 spec:
   parentRefs:
-    - name: tenant-platform-api
-      namespace: gateway-system
-      sectionName: https
     - name: tenant-internal-api
       namespace: gateway-system
       sectionName: harbor-https
@@ -18,3 +15,33 @@ spec:
     - backendRefs:
         - name: harbor
           port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: harbor-dmz-mirror
+  namespace: harbor
+spec:
+  parentRefs:
+    - name: tenant-platform-api
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - harbor.${cluster_domain}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v2/
+          method: GET
+        - path:
+            type: PathPrefix
+            value: /v2/
+          method: HEAD
+        - path:
+            type: Exact
+            value: /service/token
+          method: GET
+      backendRefs:
+        - name: harbor-dmz-mirror
+          port: 8080

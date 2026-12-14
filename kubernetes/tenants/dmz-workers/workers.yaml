@@ -28,3 +28,11 @@ spec:
     - kind: ConfigMap
       name: kube-dmz-workers-values
       valuesKey: workers-values.yaml
+    - kind: Secret
+      name: kube-dmz-harbor-pull
+      valuesKey: username
+      targetPath: harbor.auth.username
+    - kind: Secret
+      name: kube-dmz-harbor-pull
+      valuesKey: password
+      targetPath: harbor.auth.password

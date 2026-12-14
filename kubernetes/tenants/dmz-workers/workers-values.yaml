@@ -35,3 +35,15 @@ proxmox:
   csi:
     secretStore: openbao-tenant-proxmox
     secretKey: kubernetes/kube-dmz/proxmox-csi
+
+harbor:
+  staticHostIpv6: "fd0d:5283:9200:ca00::11"
+  mirrors:
+    - host: docker.io
+      proxyProject: proxy-dockerhub
+    - host: ghcr.io
+      proxyProject: proxy-ghcr
+    - host: quay.io
+      proxyProject: proxy-quay
+    - host: registry.k8s.io
+      proxyProject: proxy-registry-k8s
