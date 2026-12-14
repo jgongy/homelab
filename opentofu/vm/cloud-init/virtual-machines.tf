@@ -18,6 +18,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   }
   stop_on_destroy     = true
   reboot_after_update = each.value.reboot_after_update
+  tablet_device       = each.value.tablet_device
 
   initialization {
     datastore_id        = each.value.datastore

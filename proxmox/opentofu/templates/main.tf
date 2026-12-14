@@ -22,6 +22,7 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
   started       = false
   on_boot       = false
   migrate       = false
+  tablet_device = false
   pool_id       = "templates"
   tags          = sort(["talos", "nocloud", var.talos_version, each.key])
   bios          = "ovmf"
@@ -75,5 +76,11 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
     vlan_id  = 10
     model    = "virtio"
     firewall = false
+  }
+
+  lifecycle {
+    replace_triggered_by = [
+      proxmox_download_file.talos_nocloud[each.key].id,
+    ]
   }
 }

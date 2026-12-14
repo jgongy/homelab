@@ -10,6 +10,7 @@ resource "proxmox_virtual_environment_vm" "opnsense" {
   started             = true
   stop_on_destroy     = true
   reboot_after_update = false
+  tablet_device       = false
 
   agent {
     enabled = true

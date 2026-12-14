@@ -36,6 +36,7 @@ variable "nodes" {
     install_guest_agent = optional(bool, false)
     snippets_datastore  = optional(string, "local")
     reboot_after_update = optional(bool, false)
+    tablet_device       = optional(bool, false)
 
     display = object({
       device = optional(string, "socket")
