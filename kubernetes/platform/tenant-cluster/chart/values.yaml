@@ -15,7 +15,7 @@ storage: zfs-kube-internal
 templateTagsBase:
   - talos
   - nocloud
-  - v1.14.7
+  - v1.14.8
 
 network:
   serviceDomain: cluster.local

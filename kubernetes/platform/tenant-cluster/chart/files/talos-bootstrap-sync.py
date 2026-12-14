@@ -24,6 +24,8 @@ CLUSTER_NAME_LABEL = "cluster.x-k8s.io/cluster-name"
 BOOTSTRAP_TOKEN_TYPE = "bootstrap.kubernetes.io/token"
 RBAC_API_GROUP = "rbac.authorization.k8s.io"
 RBAC_BINDINGS_PATH = f"/apis/{RBAC_API_GROUP}/v1/clusterrolebindings"
+RBAC_DEFAULT_ROLES_PATH = f"/apis/{RBAC_API_GROUP}/v1/namespaces/default/roles"
+RBAC_DEFAULT_ROLEBINDINGS_PATH = f"/apis/{RBAC_API_GROUP}/v1/namespaces/default/rolebindings"
 KUBE_CERT_SECTIONS = ("etcd", "k8s", "k8saggregator")
 TLS_KEYS = ("tls.crt", "tls.key")
 TALOS_SECRET_KEYS = (
@@ -365,8 +367,27 @@ def sync_tenant_bootstrap_token(tenant: KubeClient, cfg: Config, token_id: str, 
     )
 
 
+def _ensure_rbac_resource(
+    tenant: KubeClient,
+    collection_path: str,
+    kind_label: str,
+    name: str,
+    payload: dict[str, object],
+) -> None:
+    """Create a tenant RBAC resource idempotently if missing."""
+    status, body = tenant.request("GET", f"{collection_path}/{name}")
+    if status == 200:
+        return
+    if status != 404:
+        raise RuntimeError(f"GET tenant {kind_label} {name} failed ({status}): {body}")
+    c_status, c_body = tenant.request("POST", collection_path, payload)
+    if c_status not in (200, 201, 409):
+        raise RuntimeError(f"POST tenant {kind_label} {name} failed ({c_status}): {c_body}")
+    print(f"Ensured tenant {kind_label} {name}", flush=True)
+
+
 def ensure_tenant_bootstrap_rbac(tenant: KubeClient, cfg: Config) -> None:
-    """Ensure kubelet TLS bootstrap and auto-approval ClusterRoleBindings exist."""
+    """Ensure kubelet TLS bootstrap, auto-approval, and node EndpointSlice RBAC exist."""
     bindings = (
         ("kubeadm:kubelet-bootstrap", "system:node-bootstrapper", cfg.bootstrap_auth_group),
         (
@@ -381,11 +402,6 @@ def ensure_tenant_bootstrap_rbac(tenant: KubeClient, cfg: Config) -> None:
         ),
     )
     for name, role_name, group_name in bindings:
-        status, body = tenant.request("GET", f"{RBAC_BINDINGS_PATH}/{name}")
-        if status == 200:
-            continue
-        if status != 404:
-            raise RuntimeError(f"GET tenant ClusterRoleBinding {name} failed ({status}): {body}")
         payload = {
             "apiVersion": f"{RBAC_API_GROUP}/v1",
             "kind": "ClusterRoleBinding",
@@ -393,10 +409,42 @@ def ensure_tenant_bootstrap_rbac(tenant: KubeClient, cfg: Config) -> None:
             "roleRef": {"apiGroup": RBAC_API_GROUP, "kind": "ClusterRole", "name": role_name},
             "subjects": [{"apiGroup": RBAC_API_GROUP, "kind": "Group", "name": group_name}],
         }
-        c_status, c_body = tenant.request("POST", RBAC_BINDINGS_PATH, payload)
-        if c_status not in (200, 201, 409):
-            raise RuntimeError(f"POST tenant ClusterRoleBinding {name} failed ({c_status}): {c_body}")
-        print(f"Ensured tenant ClusterRoleBinding {name}", flush=True)
+        _ensure_rbac_resource(tenant, RBAC_BINDINGS_PATH, "ClusterRoleBinding", name, payload)
+
+    # Talos k8s.EndpointController watches default/kubernetes EndpointSlice via field selector.
+    talos_nodes_role = "system:talos-nodes"
+    _ensure_rbac_resource(
+        tenant,
+        RBAC_DEFAULT_ROLES_PATH,
+        "Role default",
+        talos_nodes_role,
+        {
+            "apiVersion": f"{RBAC_API_GROUP}/v1",
+            "kind": "Role",
+            "metadata": {"name": talos_nodes_role, "namespace": "default"},
+            "rules": [
+                {
+                    "apiGroups": ["discovery.k8s.io"],
+                    "resources": ["endpointslices"],
+                    "resourceNames": ["kubernetes"],
+                    "verbs": ["get", "list", "watch"],
+                }
+            ],
+        },
+    )
+    _ensure_rbac_resource(
+        tenant,
+        RBAC_DEFAULT_ROLEBINDINGS_PATH,
+        "RoleBinding default",
+        talos_nodes_role,
+        {
+            "apiVersion": f"{RBAC_API_GROUP}/v1",
+            "kind": "RoleBinding",
+            "metadata": {"name": talos_nodes_role, "namespace": "default"},
+            "roleRef": {"apiGroup": RBAC_API_GROUP, "kind": "Role", "name": talos_nodes_role},
+            "subjects": [{"apiGroup": RBAC_API_GROUP, "kind": "Group", "name": "system:nodes"}],
+        },
+    )
 
 
 def main() -> int:
