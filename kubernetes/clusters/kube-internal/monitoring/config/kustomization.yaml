@@ -5,6 +5,7 @@ resources:
   - ../../../../platform/monitoring/config
   - ../../../../platform/monitoring/remote-receiver-rules
   - receivers/dmz
+  - receivers/dmz-logs
   - receivers/oci
   - gatus-internal-networkpolicy.yaml
 configMapGenerator:

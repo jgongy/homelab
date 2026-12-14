@@ -1,0 +1,30 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: receiver-logs-params
+  namespace: receiver-dmz-logs
+  annotations:
+    config.kubernetes.io/local-config: "true"
+data:
+  ingestName: dmz-logs
+  tlsName: dmz-logs-tls
+  fqdn: dmz-logs.internal.tenants.platform.kube.internal.jackie.gg
+  ingestSvcFqdn: vmauth-dmz-logs.monitoring.svc.cluster.local
+  vipName: dmz-logs-vip
+  vipIp: "fd0d:5283:9200:4101:ca00::23"
+  externalTrafficPolicy: Cluster
+  singleA: vl-dmz-a
+  singleB: vl-dmz-b
+  singleAUrl: http://vlsingle-vl-dmz-a.monitoring.svc.cluster.local:9428
+  singleBUrl: http://vlsingle-vl-dmz-b.monitoring.svc.cluster.local:9428
+  pathA: /vl-dmz-a/insert/native
+  pathB: /vl-dmz-b/insert/native
+  extraFieldsHeader: "VL-Extra-Fields: cluster=kube-dmz"
+  partOf: vlsingle-dmz-ha
+  writerName: dmz-logs-writer
+  tokenSecret: dmz-logs-write-token
+  queryName: dmz-logs-query
+  cnpIngestName: vmauth-dmz-logs
+  cnpSingleName: vlsingle-dmz
+  cnpQueryName: vmauth-dmz-logs-query

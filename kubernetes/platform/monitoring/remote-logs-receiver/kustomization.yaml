@@ -1,0 +1,242 @@
+---
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - receiver.yaml
+  - networkpolicy.yaml
+replacements:
+  # Populate spec/label/annotation fields BEFORE renaming metadata.name so all
+  # target selectors below continue matching the placeholder names.
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.tlsName
+    targets:
+      - select: { kind: Certificate, name: receiver-logs-tls }
+        fieldPaths: [spec.secretName]
+      - select: { kind: VMAuth, name: receiver-logs-ingest }
+        fieldPaths: [spec.volumes.0.secret.secretName]
+      - select: { kind: VMServiceScrape, name: vmauth-receiver-logs-ingest }
+        fieldPaths: [spec.endpoints.0.tlsConfig.ca.secret.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.fqdn
+    targets:
+      - select: { kind: Certificate, name: receiver-logs-tls }
+        fieldPaths: [spec.commonName, spec.dnsNames.0]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.ingestSvcFqdn
+    targets:
+      - select: { kind: Certificate, name: receiver-logs-tls }
+        fieldPaths: [spec.dnsNames.1]
+      - select: { kind: VMServiceScrape, name: vmauth-receiver-logs-ingest }
+        fieldPaths: [spec.endpoints.0.tlsConfig.serverName]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.partOf
+    targets:
+      - select: { kind: VLSingle, name: receiver-logs-a }
+        fieldPaths:
+          - spec.podMetadata.labels.[app.kubernetes.io/part-of]
+          - spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution.0.labelSelector.matchLabels.[app.kubernetes.io/part-of]
+      - select: { kind: VLSingle, name: receiver-logs-b }
+        fieldPaths:
+          - spec.podMetadata.labels.[app.kubernetes.io/part-of]
+          - spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution.0.labelSelector.matchLabels.[app.kubernetes.io/part-of]
+      - select: { kind: PodDisruptionBudget, name: vlsingle-receiver-ha }
+        fieldPaths:
+          - spec.selector.matchLabels.[app.kubernetes.io/part-of]
+      - select: { kind: CiliumNetworkPolicy, name: vmauth-receiver-logs-ingest }
+        fieldPaths:
+          - spec.egress.0.toEndpoints.0.matchLabels.[app.kubernetes.io/part-of]
+      - select: { kind: CiliumNetworkPolicy, name: vlsingle-receiver-logs }
+        fieldPaths:
+          - spec.endpointSelector.matchLabels.[app.kubernetes.io/part-of]
+      - select: { kind: CiliumNetworkPolicy, name: vmauth-receiver-logs-query }
+        fieldPaths:
+          - spec.egress.0.toEndpoints.0.matchLabels.[app.kubernetes.io/part-of]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.ingestName
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths:
+          - metadata.labels.[monitoring.homelab/vmauth]
+      - select: { kind: VMAuth, name: receiver-logs-ingest }
+        fieldPaths:
+          - spec.userSelector.matchLabels.[monitoring.homelab/vmauth]
+          - spec.topologySpreadConstraints.0.labelSelector.matchLabels.[app.kubernetes.io/instance]
+      - select: { kind: Service, name: receiver-logs-vip }
+        fieldPaths:
+          - spec.selector.[app.kubernetes.io/instance]
+      - select: { kind: VMServiceScrape, name: vmauth-receiver-logs-ingest }
+        fieldPaths:
+          - spec.selector.matchLabels.[app.kubernetes.io/instance]
+      - select: { kind: CiliumNetworkPolicy, name: vmauth-receiver-logs-ingest }
+        fieldPaths:
+          - spec.endpointSelector.matchLabels.[app.kubernetes.io/instance]
+      - select: { kind: CiliumNetworkPolicy, name: vlsingle-receiver-logs }
+        fieldPaths:
+          - spec.ingress.0.fromEndpoints.0.matchLabels.[app.kubernetes.io/instance]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.tokenSecret
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths: [spec.tokenRef.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.singleAUrl
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths: [spec.targetRefs.0.static.url]
+      - select: { kind: VMAuth, name: receiver-logs-query }
+        fieldPaths: [spec.unauthorizedUserAccessSpec.url_map.0.url_prefix.0]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.singleBUrl
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths: [spec.targetRefs.1.static.url]
+      - select: { kind: VMAuth, name: receiver-logs-query }
+        fieldPaths: [spec.unauthorizedUserAccessSpec.url_map.0.url_prefix.1]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.pathA
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths: [spec.targetRefs.0.paths.0]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.pathB
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths: [spec.targetRefs.1.paths.0]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.extraFieldsHeader
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths:
+          - spec.targetRefs.0.headers.0
+          - spec.targetRefs.1.headers.0
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.vipIp
+    targets:
+      - select: { kind: Service, name: receiver-logs-vip }
+        fieldPaths:
+          - metadata.annotations.[lbipam.cilium.io/ips]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.externalTrafficPolicy
+    targets:
+      - select: { kind: Service, name: receiver-logs-vip }
+        fieldPaths: [spec.externalTrafficPolicy]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.queryName
+    targets:
+      - select: { kind: VMAuth, name: receiver-logs-query }
+        fieldPaths:
+          - spec.topologySpreadConstraints.0.labelSelector.matchLabels.[app.kubernetes.io/instance]
+      - select: { kind: CiliumNetworkPolicy, name: vlsingle-receiver-logs }
+        fieldPaths:
+          - spec.ingress.0.fromEndpoints.1.matchLabels.[app.kubernetes.io/instance]
+      - select: { kind: CiliumNetworkPolicy, name: vmauth-receiver-logs-query }
+        fieldPaths:
+          - spec.endpointSelector.matchLabels.[app.kubernetes.io/instance]
+  # Rename metadata.name last so all above selectors still find placeholder names.
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.tlsName
+    targets:
+      - select: { kind: Certificate, name: receiver-logs-tls }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.singleA
+    targets:
+      - select: { kind: VLSingle, name: receiver-logs-a }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.singleB
+    targets:
+      - select: { kind: VLSingle, name: receiver-logs-b }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.partOf
+    targets:
+      - select: { kind: PodDisruptionBudget, name: vlsingle-receiver-ha }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.writerName
+    targets:
+      - select: { kind: VMUser, name: receiver-logs-writer }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.ingestName
+    targets:
+      - select: { kind: VMAuth, name: receiver-logs-ingest }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.vipName
+    targets:
+      - select: { kind: Service, name: receiver-logs-vip }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.cnpIngestName
+    targets:
+      - select: { kind: VMServiceScrape, name: vmauth-receiver-logs-ingest }
+        fieldPaths: [metadata.name]
+      - select: { kind: CiliumNetworkPolicy, name: vmauth-receiver-logs-ingest }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.queryName
+    targets:
+      - select: { kind: VMAuth, name: receiver-logs-query }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.cnpSingleName
+    targets:
+      - select: { kind: CiliumNetworkPolicy, name: vlsingle-receiver-logs }
+        fieldPaths: [metadata.name]
+  - source:
+      kind: ConfigMap
+      name: receiver-logs-params
+      fieldPath: data.cnpQueryName
+    targets:
+      - select: { kind: CiliumNetworkPolicy, name: vmauth-receiver-logs-query }
+        fieldPaths: [metadata.name]

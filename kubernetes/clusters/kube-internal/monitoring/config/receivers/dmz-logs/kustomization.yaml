@@ -1,0 +1,19 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - params.yaml
+components:
+  - ../../../../../../platform/monitoring/remote-logs-receiver
+patches:
+  - target:
+      group: cilium.io
+      version: v2
+      kind: CiliumNetworkPolicy
+      name: vmauth-dmz-logs
+      namespace: monitoring
+    patch: |
+      - op: replace
+        path: /spec/ingress/0/fromCIDR
+        value:
+          - fd0d:5283:9200:4102::/64

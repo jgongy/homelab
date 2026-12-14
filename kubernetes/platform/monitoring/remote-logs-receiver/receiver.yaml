@@ -1,0 +1,298 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: receiver-logs-tls
+  namespace: monitoring
+spec:
+  secretName: receiver-logs-tls
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  commonName: receiver-logs.example
+  dnsNames:
+    - receiver-logs.example
+    - vmauth-receiver-logs-ingest.monitoring.svc.cluster.local
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: operator.victoriametrics.com/v1
+kind: VLSingle
+metadata:
+  name: receiver-logs-a
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  retentionMaxDiskSpaceUsageBytes: "4GiB"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    memory.allowedPercent: "30"
+  extraEnvs:
+    - name: GOMEMLIMIT
+      value: 320MiB
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vlsingle-receiver-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 15m
+      memory: 96Mi
+    limits:
+      memory: 448Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vlsingle-receiver-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: operator.victoriametrics.com/v1
+kind: VLSingle
+metadata:
+  name: receiver-logs-b
+  namespace: monitoring
+spec:
+  retentionPeriod: "14d"
+  retentionMaxDiskSpaceUsageBytes: "4GiB"
+  useStrictSecurity: true
+  useDefaultResources: false
+  extraArgs:
+    memory.allowedPercent: "30"
+  extraEnvs:
+    - name: GOMEMLIMIT
+      value: 320MiB
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: vlsingle-receiver-ha
+  storage:
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 5Gi
+  resources:
+    requests:
+      cpu: 15m
+      memory: 96Mi
+    limits:
+      memory: 448Mi
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: vlsingle-receiver-ha
+          topologyKey: topology.kubernetes.io/zone
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vlsingle-receiver-ha
+  namespace: monitoring
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: vlsingle-receiver-ha
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMUser
+metadata:
+  name: receiver-logs-writer
+  namespace: monitoring
+  labels:
+    monitoring.homelab/vmauth: receiver-logs-ingest
+spec:
+  tokenRef:
+    name: receiver-logs-write-token
+    key: token
+  targetRefs:
+    - static:
+        url: http://vlsingle-receiver-logs-a.monitoring.svc.cluster.local:9428
+      paths:
+        - /receiver-logs-a/insert/native
+      drop_src_path_prefix_parts: 1
+      headers:
+        - "VL-Extra-Fields: cluster=kube-receiver"
+    - static:
+        url: http://vlsingle-receiver-logs-b.monitoring.svc.cluster.local:9428
+      paths:
+        - /receiver-logs-b/insert/native
+      drop_src_path_prefix_parts: 1
+      headers:
+        - "VL-Extra-Fields: cluster=kube-receiver"
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: receiver-logs-ingest
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  internalListenPort: "8426"
+  selectAllByDefault: false
+  disableSelfServiceScrape: true
+  useStrictSecurity: true
+  useDefaultResources: false
+  userSelector:
+    matchLabels:
+      monitoring.homelab/vmauth: receiver-logs-ingest
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: receiver-logs-ingest
+  volumes:
+    - name: tls
+      secret:
+        secretName: receiver-logs-tls
+  volumeMounts:
+    - name: tls
+      mountPath: /etc/vmauth/tls
+      readOnly: true
+  extraArgs:
+    tls: "true"
+    tlsCertFile: /etc/vmauth/tls/tls.crt
+    tlsKeyFile: /etc/vmauth/tls/tls.key
+    tlsMinVersion: TLS13
+    maxConcurrentRequests: "100"
+    maxConcurrentPerUserRequests: "50"
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: internal
+      scheme: HTTPS
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 10
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: internal
+      scheme: HTTPS
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 10
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: receiver-logs-vip
+  namespace: monitoring
+  annotations:
+    lbipam.cilium.io/ips: "::"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Cluster
+  selector:
+    app.kubernetes.io/name: vmauth
+    app.kubernetes.io/instance: receiver-logs-ingest
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8427
+      protocol: TCP
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: vmauth-receiver-logs-ingest
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmauth
+      app.kubernetes.io/instance: receiver-logs-ingest
+  endpoints:
+    - port: internal
+      path: /metrics
+      scheme: https
+      tlsConfig:
+        ca:
+          secret:
+            name: receiver-logs-tls
+            key: ca.crt
+        serverName: vmauth-receiver-logs-ingest.monitoring.svc.cluster.local
+    - port: reloader-http
+      path: /metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAuth
+metadata:
+  name: receiver-logs-query
+  namespace: monitoring
+spec:
+  replicaCount: 2
+  internalListenPort: "8426"
+  selectAllByDefault: false
+  useStrictSecurity: true
+  useDefaultResources: false
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: vmauth
+          app.kubernetes.io/instance: receiver-logs-query
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 128Mi
+  configReloaderResources:
+    requests:
+      cpu: 5m
+      memory: 24Mi
+    limits:
+      memory: 64Mi
+  unauthorizedUserAccessSpec:
+    url_map:
+      - src_paths:
+          - ".*"
+        url_prefix:
+          - http://vlsingle-receiver-logs-a.monitoring.svc.cluster.local:9428
+          - http://vlsingle-receiver-logs-b.monitoring.svc.cluster.local:9428
+        load_balancing_policy: first_available
+        retry_status_codes:
+          - 500
+          - 502
+          - 503

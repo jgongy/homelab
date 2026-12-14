@@ -6,4 +6,5 @@ resources:
   - openbao-store.yaml
   - grafana-oidc-secret.yaml
   - dmz-remote-write-secret.yaml
+  - dmz-logs-write-secret.yaml
   - oci-remote-write-secret.yaml

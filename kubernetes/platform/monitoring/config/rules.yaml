@@ -156,3 +156,19 @@ spec:
           annotations:
             summary: "VLSingle instance {{ $labels.instance }} is down"
             description: "A VictoriaLogs HA VLSingle replica is unreachable."
+        - alert: VLAgentErrors
+          expr: rate(vl_remotewrite_errors_total[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "vlagent remote-write errors on {{ $labels.pod }}"
+            description: "VictoriaLogs collector {{ $labels.pod }} is experiencing remote-write errors."
+        - alert: VLAgentDroppedRows
+          expr: rate(vl_remotewrite_dropped_rows_total[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "vlagent dropping log rows on {{ $labels.pod }}"
+            description: "VictoriaLogs collector {{ $labels.pod }} is dropping log rows before ingestion."

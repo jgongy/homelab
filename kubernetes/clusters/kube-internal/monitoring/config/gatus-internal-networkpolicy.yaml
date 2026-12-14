@@ -47,6 +47,10 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: dmz-logs
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmauth
             app.kubernetes.io/instance: oci-metrics
       toPorts:
         - ports:
