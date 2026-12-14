@@ -1,0 +1,31 @@
+# TODO(ipv4-dual-stack): Allow IPv4 ICMP EchoRequest for Cilium dual-stack health probes
+# on kube-oci; remove this file and its kustomization entry once kube-oci returns to IPv6-only.
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-cilium-health-ipv4
+spec:
+  description: Allow IPv4 ICMP EchoRequest for Cilium dual-stack health endpoint probes
+  endpointSelector:
+    matchExpressions:
+      - key: reserved:health
+        operator: Exists
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+        - health
+      icmps:
+        - fields:
+            - family: IPv4
+              type: EchoRequest
+  egress:
+    - toEntities:
+        - host
+        - remote-node
+        - health
+      icmps:
+        - fields:
+            - family: IPv4
+              type: EchoRequest

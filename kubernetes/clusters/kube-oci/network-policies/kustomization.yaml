@@ -3,3 +3,5 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../../platform/network-policies/base
+  # TODO(ipv4-dual-stack): Remove cilium-health-ipv4.yaml once kube-oci returns to IPv6-only.
+  - cilium-health-ipv4.yaml
