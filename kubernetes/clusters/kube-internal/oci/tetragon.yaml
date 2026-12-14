@@ -1,0 +1,66 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-tetragon-prereqs
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-cilium-config
+    - name: oci-network-policies
+    - name: oci-admission-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/platform/tetragon/prereqs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-tetragon-release
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-tetragon-prereqs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-oci/tetragon/release
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-tetragon-policies
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-tetragon-release
+    - name: oci-monitoring-release
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/platform/tetragon/policies
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
