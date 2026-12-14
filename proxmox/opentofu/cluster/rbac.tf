@@ -233,6 +233,40 @@ resource "proxmox_virtual_environment_user" "kubernetes_ccm" {
   comment = "Kubernetes Proxmox Cloud Controller Manager"
 }
 
+resource "proxmox_virtual_environment_role" "proxmox_ccm_cluster_audit" {
+  role_id    = "ProxmoxCCMClusterAudit"
+  privileges = ["Sys.Audit"]
+}
+
+# Proxmox requires non-propagating root Sys.Audit for /cluster/ha/groups metadata lookups.
+resource "proxmox_acl" "kubernetes_ccm_user_root_audit" {
+  path      = "/"
+  user_id   = proxmox_virtual_environment_user.kubernetes_ccm.user_id
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm_cluster_audit.role_id
+  propagate = false
+}
+
+resource "proxmox_acl" "kubernetes_ccm_kube_platform_root_audit" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-platform"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm_cluster_audit.role_id
+  propagate = false
+}
+
+resource "proxmox_acl" "kubernetes_ccm_kube_internal_root_audit" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-internal"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm_cluster_audit.role_id
+  propagate = false
+}
+
+resource "proxmox_acl" "kubernetes_ccm_kube_dmz_root_audit" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-dmz"
+  role_id   = proxmox_virtual_environment_role.proxmox_ccm_cluster_audit.role_id
+  propagate = false
+}
+
 resource "proxmox_virtual_environment_user" "kubernetes_csi" {
   user_id = "kubernetes-csi@pve"
   enabled = true
@@ -424,6 +458,26 @@ resource "proxmox_virtual_environment_user" "kubernetes_capi" {
   user_id = "kubernetes-capi@pve"
   enabled = true
   comment = "Cluster API Provider for Proxmox (CAPMOX)."
+}
+
+resource "proxmox_virtual_environment_role" "proxmox_capi_cluster_audit" {
+  role_id    = "ProxmoxCAPIClusterAudit"
+  privileges = ["Sys.Audit"]
+}
+
+# CAPMOX needs non-propagating root Sys.Audit for /cluster/status lookups during VM reconciliation and deletion.
+resource "proxmox_acl" "kubernetes_capi_user_root_audit" {
+  path      = "/"
+  user_id   = proxmox_virtual_environment_user.kubernetes_capi.user_id
+  role_id   = proxmox_virtual_environment_role.proxmox_capi_cluster_audit.role_id
+  propagate = false
+}
+
+resource "proxmox_acl" "kubernetes_capi_kube_platform_root_audit" {
+  path      = "/"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_capi.user_id}!kube-platform"
+  role_id   = proxmox_virtual_environment_role.proxmox_capi_cluster_audit.role_id
+  propagate = false
 }
 
 locals {
