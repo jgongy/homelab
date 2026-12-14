@@ -48,6 +48,8 @@ spec:
               value: pulpcore.app.settings
             - name: PULP_SETTINGS
               value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+            - name: ENVIRONMENTS_FOR_DYNACONF
+              value: "false"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -120,6 +122,8 @@ spec:
               value: pulpcore.app.settings
             - name: PULP_SETTINGS
               value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+            - name: ENVIRONMENTS_FOR_DYNACONF
+              value: "false"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -206,6 +210,8 @@ spec:
               value: pulpcore.app.settings
             - name: PULP_SETTINGS
               value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+            - name: ENVIRONMENTS_FOR_DYNACONF
+              value: "false"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -273,6 +279,8 @@ spec:
               value: pulpcore.app.settings
             - name: PULP_SETTINGS
               value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+            - name: ENVIRONMENTS_FOR_DYNACONF
+              value: "false"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
