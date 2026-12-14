@@ -6,6 +6,7 @@ metadata:
   namespace: seaweedfs
 spec:
   instances: 3
+  failoverDelay: 10
   imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
   bootstrap:
     initdb:
@@ -18,6 +19,11 @@ spec:
     parameters:
       max_connections: "200"
       shared_buffers: "128MB"
+      wal_keep_size: "256MB"
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
   storage:
     size: 4Gi
     storageClass: proxmox-zfs
