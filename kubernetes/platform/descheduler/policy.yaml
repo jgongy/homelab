@@ -27,9 +27,19 @@ profiles:
             - "DoNotSchedule"
             - "ScheduleAnyway"
           topologyBalanceNodeFit: true
+      - name: "LowNodeUtilization"
+        args:
+          useDeviationThresholds: true
+          thresholds:
+            cpu: 4
+            memory: 6
+          targetThresholds:
+            cpu: 5
+            memory: 8
     plugins:
       balance:
         enabled:
+          - "LowNodeUtilization"
           - "RemoveDuplicates"
           - "RemovePodsViolatingTopologySpreadConstraint"
       deschedule:

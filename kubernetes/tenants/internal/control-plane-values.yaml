@@ -4,7 +4,7 @@ kubernetesVersion: v1.37.3
 proxmoxPool: kube-internal
 
 controlPlane:
-  replicas: 2
+  replicas: 1
   runtimeClassName: ""
   dataStoreName: default
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg

@@ -15,7 +15,8 @@ network:
   vlan: 20
 
 controlPlane:
-  replicas: 2
+  replicas: 1
+  runtimeClassName: ""
   dataStoreName: default
   apiHostname: api.dmz.tenants.platform.kube.internal.jackie.gg
   apiIPv6: "fd0d:5283:9200:ca01::11"

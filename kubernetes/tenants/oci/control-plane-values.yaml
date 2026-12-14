@@ -19,7 +19,8 @@ openbaoAuthSync:
   enabled: false
 
 controlPlane:
-  replicas: 2
+  replicas: 1
+  runtimeClassName: ""
   dataStoreName: oci-postgres
   apiHostname: api.oci.tenants.platform.kube.internal.jackie.gg
   apiIPv6: "fd0d:5283:9200:ca01::12"

@@ -1,0 +1,52 @@
+apiVersion: "descheduler/v1alpha2"
+kind: "DeschedulerPolicy"
+# Scope descheduling to the platform worker pool so lightly-requested tainted pools
+# (control-plane, vpc-gateway, hcp-controller) do not drag down the LowNodeUtilization mean.
+nodeSelector: "role.homelab/pool=platform"
+maxNoOfPodsToEvictPerNode: 5
+maxNoOfPodsToEvictPerNamespace: 5
+profiles:
+  - name: default
+    pluginConfig:
+      - name: "DefaultEvictor"
+        args:
+          nodeFit: true
+          minPodAge: 5m
+          podProtections:
+            defaultDisabled:
+              - "PodsWithLocalStorage"
+            extraEnabled:
+              - "PodsWithPVC"
+      - name: "LowNodeUtilization"
+        args:
+          useDeviationThresholds: true
+          thresholds:
+            cpu: 4
+            memory: 6
+          targetThresholds:
+            cpu: 5
+            memory: 8
+      - name: "RemoveDuplicates"
+      - name: "RemovePodsViolatingInterPodAntiAffinity"
+      - name: "RemovePodsViolatingNodeAffinity"
+        args:
+          nodeAffinityType:
+            - "requiredDuringSchedulingIgnoredDuringExecution"
+      - name: "RemovePodsViolatingNodeTaints"
+      - name: "RemovePodsViolatingTopologySpreadConstraint"
+        args:
+          constraints:
+            - "DoNotSchedule"
+            - "ScheduleAnyway"
+          topologyBalanceNodeFit: true
+    plugins:
+      balance:
+        enabled:
+          - "LowNodeUtilization"
+          - "RemoveDuplicates"
+          - "RemovePodsViolatingTopologySpreadConstraint"
+      deschedule:
+        enabled:
+          - "RemovePodsViolatingInterPodAntiAffinity"
+          - "RemovePodsViolatingNodeAffinity"
+          - "RemovePodsViolatingNodeTaints"

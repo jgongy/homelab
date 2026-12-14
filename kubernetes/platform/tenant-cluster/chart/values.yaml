@@ -67,8 +67,10 @@ harbor:
       proxyProject: proxy-factory-talos
 
 controlPlane:
-  replicas: 2
-  runtimeClassName: gvisor
+  # Temporarily run single-replica native runc control planes to keep 4-core Prodesk hosts
+  # below saturation; gvisor RuntimeClass and Talos extensions remain installed for easy re-enable.
+  replicas: 1
+  runtimeClassName: ""
   dataStoreName: default
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
   apiIPv6: "fd0d:5283:9200:ca01::10"

@@ -30,6 +30,7 @@ metadata:
   namespace: tenant-oci
 spec:
   instances: 2
+  failoverDelay: 15
   imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
   enableSuperuserAccess: true
   superuserSecret:
