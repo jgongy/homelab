@@ -20,3 +20,4 @@ resources:
   - admission-policies.yaml
   - tetragon.yaml
   - monitoring.yaml
+  - zot.yaml

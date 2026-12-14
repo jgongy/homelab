@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - openbao-ca.yaml
   - openbao-kubeconfig-sync.yaml
+  - zot-secrets-sync.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

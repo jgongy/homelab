@@ -1,0 +1,31 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-zot
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-gateway
+    - name: dmz-external-secrets-config
+    - name: dmz-proxmox-csi-node
+    - name: dmz-network-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/platform/zot
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-dmz
+      cluster_domain: dmz.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+      zot_gateway_ipv6: "fd0d:5283:9200:4102:ca00::11"

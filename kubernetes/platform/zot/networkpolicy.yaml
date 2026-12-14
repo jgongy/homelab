@@ -1,0 +1,20 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: zot
+  namespace: zot
+spec:
+  description: Allow only Cilium Gateway Ingress and host probes into zot; deny all egress.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: zot
+  ingress:
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+  egress: []

@@ -1,0 +1,47 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": {
+    "rootDirectory": "/var/lib/zot",
+    "dedupe": true,
+    "gc": true,
+    "gcDelay": "1h",
+    "gcInterval": "24h"
+  },
+  "http": {
+    "address": "::",
+    "port": "5000",
+    "realm": "zot",
+    "auth": {
+      "htpasswd": {
+        "path": "/etc/zot/auth/htpasswd"
+      },
+      "failDelay": 1
+    },
+    "accessControl": {
+      "repositories": {
+        "artifacts/**": {
+          "policies": [
+            {
+              "users": ["promoter"],
+              "actions": ["read", "create", "update", "delete"]
+            },
+            {
+              "users": ["cloud-pull"],
+              "actions": ["read"]
+            }
+          ],
+          "defaultPolicy": [],
+          "anonymousPolicy": []
+        },
+        "**": {
+          "policies": [],
+          "defaultPolicy": [],
+          "anonymousPolicy": []
+        }
+      }
+    }
+  },
+  "log": {
+    "level": "info"
+  }
+}

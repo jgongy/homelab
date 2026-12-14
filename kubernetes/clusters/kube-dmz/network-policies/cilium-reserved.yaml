@@ -38,8 +38,17 @@ spec:
         - ports:
             - port: "8081"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: zot
+            app.kubernetes.io/name: zot
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4102:ca00::10/128
+        - fd0d:5283:9200:4102:ca00::11/128
       toPorts:
         - ports:
             - port: "443"
