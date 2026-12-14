@@ -8,7 +8,7 @@
     "gcInterval": "24h"
   },
   "http": {
-    "address": "::",
+    "address": "[::]",
     "port": "5000",
     "realm": "zot",
     "auth": {
