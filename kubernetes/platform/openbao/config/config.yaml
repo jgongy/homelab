@@ -618,6 +618,48 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
+  name: external-secrets-pulp
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/pulp/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/pulp/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-pulp
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-pulp
+  targetNamespaces:
+    targetNamespaces:
+      - pulp
+  policies:
+    - external-secrets-pulp
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
   name: external-secrets-kamaji-console
   namespace: openbao
 spec:

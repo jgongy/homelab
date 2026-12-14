@@ -1,0 +1,36 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pulp-db
+  namespace: pulp
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
+  bootstrap:
+    initdb:
+      database: pulp
+      owner: pulp
+      encoding: UTF8
+      secret:
+        name: pulp-db-app
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: "64MB"
+      work_mem: "4MB"
+  storage:
+    size: 5Gi
+    storageClass: proxmox-zfs
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+    nodeSelector:
+      role.homelab/pool: platform

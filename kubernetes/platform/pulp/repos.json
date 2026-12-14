@@ -1,0 +1,40 @@
+{
+  "deb_repos": [
+    {
+      "name": "fex-emu-ppa-noble",
+      "base_path": "fex-emu-ppa-noble",
+      "url": "https://ppa.launchpadcontent.net/fex-emu/fex/ubuntu/",
+      "distributions": "noble",
+      "components": "main",
+      "architectures": "arm64",
+      "policy": "on_demand",
+      "download_concurrency": 1,
+      "retain_repo_versions": 1
+    },
+    {
+      "name": "ubuntu-ports-noble",
+      "base_path": "ubuntu-ports-noble",
+      "url": "https://ports.ubuntu.com/ubuntu-ports/",
+      "distributions": "noble noble-updates noble-security",
+      "components": "main",
+      "architectures": "arm64",
+      "policy": "on_demand",
+      "download_concurrency": 1,
+      "retain_repo_versions": 1
+    }
+  ],
+  "file_repos": [
+    {
+      "name": "curated-files",
+      "base_path": "files",
+      "retain_repo_versions": 1,
+      "files": [
+        {
+          "relative_path": "steamcmd/steamcmd_linux.tar.gz",
+          "url": "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz",
+          "sha256": "cebf0046bfd08cf45da6bc094ae47aa39ebf4155e5ede41373b579b8f1071e7c"
+        }
+      ]
+    }
+  ]
+}

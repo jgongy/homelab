@@ -1,0 +1,27 @@
+ALLOWED_HOSTS:
+  - "*"
+ANALYTICS: false
+CACHE_ENABLED: false
+CONTENT_ORIGIN: "https://pulp.${cluster_domain}"
+CONTENT_PATH_PREFIX: "/pulp/content/"
+DB_ENCRYPTION_KEY: "/etc/pulp/certs/database_fields.symmetric.key"
+ENABLED_PLUGINS:
+  - pulp_deb
+  - pulp_file
+ORPHAN_PROTECTION_TIME: 60
+SECURE_PROXY_SSL_HEADER:
+  - HTTP_X_FORWARDED_PROTO
+  - https
+USE_X_FORWARDED_HOST: true
+WORKER_TYPE: pulpcore
+DATABASES:
+  default:
+    ENGINE: django.db.backends.postgresql
+    NAME: pulp
+    USER: pulp
+    HOST: pulp-db-rw.pulp.svc.cluster.local
+    PORT: "5432"
+    CONN_MAX_AGE: 0
+    OPTIONS:
+      sslmode: verify-full
+      sslrootcert: /pg-ssl/ca.crt

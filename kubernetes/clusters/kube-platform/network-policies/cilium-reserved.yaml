@@ -94,6 +94,14 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: pulp
+            app.kubernetes.io/name: pulp
+      toPorts:
+        - ports:
+            - port: "24816"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: dns
             app.kubernetes.io/name: technitium
       toPorts:

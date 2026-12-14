@@ -1,0 +1,331 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulp
+  namespace: pulp
+  labels:
+    app.kubernetes.io/name: pulp
+spec:
+  replicas: 1
+  # Recreate prevents multi-attach on the RWO PVC shared by api, content, and worker.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pulp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pulp
+        network.homelab/l7-dns: "true"
+    spec:
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 700
+        runAsGroup: 700
+        fsGroup: 700
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: pulp-init
+          image: ghcr.io/pulp/pulp-minimal:3.126.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/pulp-init/init.py
+          env:
+            - name: HOME
+              value: /var/lib/pulp
+            - name: TMPDIR
+              value: /tmp
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: DJANGO_SETTINGS_MODULE
+              value: pulpcore.app.settings
+            - name: PULP_SETTINGS
+              value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: pulp-data
+              mountPath: /var/lib/pulp
+            - name: tmp
+              mountPath: /tmp
+            - name: pulp-settings
+              mountPath: /etc/pulp/settings.yaml
+              subPath: settings.yaml
+              readOnly: true
+            - name: pulp-runtime-secrets
+              mountPath: /run/secrets/pulp-runtime
+              readOnly: true
+            - name: pulp-db-encryption-key
+              mountPath: /etc/pulp/certs
+              readOnly: true
+            - name: pulp-db-ca
+              mountPath: /pg-ssl
+              readOnly: true
+            - name: pulp-init-script
+              mountPath: /opt/pulp-init
+              readOnly: true
+            - name: pulp-admin
+              mountPath: /run/secrets/pulp-admin
+              readOnly: true
+      containers:
+        - name: pulp-api
+          image: ghcr.io/pulp/pulp-minimal:3.126.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - pulpcore-api
+            - --bind
+            - "[::]:24817"
+            - --workers
+            - "1"
+            - --timeout
+            - "90"
+            - --max-requests
+            - "500"
+            - --max-requests-jitter
+            - "50"
+            - --no-control-socket
+            - --chdir
+            - /tmp
+            - --access-logfile
+            - "-"
+          ports:
+            - name: api
+              containerPort: 24817
+              protocol: TCP
+          env:
+            - name: HOME
+              value: /var/lib/pulp
+            - name: TMPDIR
+              value: /tmp
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: DJANGO_SETTINGS_MODULE
+              value: pulpcore.app.settings
+            - name: PULP_SETTINGS
+              value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+              path: /pulp/api/v3/status/
+              port: api
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /pulp/api/v3/status/
+              port: api
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /pulp/api/v3/status/
+              port: api
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: pulp-data
+              mountPath: /var/lib/pulp
+            - name: tmp
+              mountPath: /tmp
+            - name: pulp-settings
+              mountPath: /etc/pulp/settings.yaml
+              subPath: settings.yaml
+              readOnly: true
+            - name: pulp-runtime-secrets
+              mountPath: /run/secrets/pulp-runtime
+              readOnly: true
+            - name: pulp-db-encryption-key
+              mountPath: /etc/pulp/certs
+              readOnly: true
+            - name: pulp-db-ca
+              mountPath: /pg-ssl
+              readOnly: true
+        - name: pulp-content
+          image: ghcr.io/pulp/pulp-minimal:3.126.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - pulpcore-content
+            - --bind
+            - "[::]:24816"
+            - --workers
+            - "1"
+            - --timeout
+            - "90"
+            - --max-requests
+            - "500"
+            - --max-requests-jitter
+            - "50"
+            - --no-control-socket
+            - --chdir
+            - /tmp
+            - --access-logfile
+            - "-"
+          ports:
+            - name: content
+              containerPort: 24816
+              protocol: TCP
+          env:
+            - name: HOME
+              value: /var/lib/pulp
+            - name: TMPDIR
+              value: /tmp
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: DJANGO_SETTINGS_MODULE
+              value: pulpcore.app.settings
+            - name: PULP_SETTINGS
+              value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+              path: /pulp/content/
+              port: content
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /pulp/content/
+              port: content
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /pulp/content/
+              port: content
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: pulp-data
+              mountPath: /var/lib/pulp
+            - name: tmp
+              mountPath: /tmp
+            - name: pulp-settings
+              mountPath: /etc/pulp/settings.yaml
+              subPath: settings.yaml
+              readOnly: true
+            - name: pulp-runtime-secrets
+              mountPath: /run/secrets/pulp-runtime
+              readOnly: true
+            - name: pulp-db-encryption-key
+              mountPath: /etc/pulp/certs
+              readOnly: true
+            - name: pulp-db-ca
+              mountPath: /pg-ssl
+              readOnly: true
+        - name: pulp-worker
+          image: ghcr.io/pulp/pulp-minimal:3.126.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - pulpcore-worker
+          env:
+            - name: HOME
+              value: /var/lib/pulp
+            - name: TMPDIR
+              value: /tmp
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: DJANGO_SETTINGS_MODULE
+              value: pulpcore.app.settings
+            - name: PULP_SETTINGS
+              value: /etc/pulp/settings.yaml,/run/secrets/pulp-runtime/secrets.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 256Mi
+            limits:
+              memory: 1024Mi
+          volumeMounts:
+            - name: pulp-data
+              mountPath: /var/lib/pulp
+            - name: tmp
+              mountPath: /tmp
+            - name: pulp-settings
+              mountPath: /etc/pulp/settings.yaml
+              subPath: settings.yaml
+              readOnly: true
+            - name: pulp-runtime-secrets
+              mountPath: /run/secrets/pulp-runtime
+              readOnly: true
+            - name: pulp-db-encryption-key
+              mountPath: /etc/pulp/certs
+              readOnly: true
+            - name: pulp-db-ca
+              mountPath: /pg-ssl
+              readOnly: true
+      volumes:
+        - name: pulp-data
+          persistentVolumeClaim:
+            claimName: pulp-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: pulp-settings
+          configMap:
+            name: pulp-settings
+        - name: pulp-runtime-secrets
+          secret:
+            secretName: pulp-runtime-secrets
+        - name: pulp-init-script
+          configMap:
+            name: pulp-init-script
+            defaultMode: 0555
+        - name: pulp-db-encryption-key
+          secret:
+            secretName: pulp-db-encryption-key
+        - name: pulp-db-ca
+          secret:
+            secretName: pulp-db-ca
+        - name: pulp-admin
+          secret:
+            secretName: pulp-admin
