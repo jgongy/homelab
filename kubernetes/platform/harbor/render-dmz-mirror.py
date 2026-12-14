@@ -24,7 +24,7 @@ def load_repos(path: Path) -> list[str]:
             continue
         if not line.startswith("proxy-"):
             raise ValueError(f"Repository must start with proxy-: {line!r}")
-        if line.startswith("/") or line.endswith("/") or "//" in line or ".." in line:
+        if "/" not in line or line.startswith("/") or line.endswith("/") or "//" in line or ".." in line:
             raise ValueError(f"Invalid repository path segments: {line!r}")
         if not VALID_REPO_RE.match(line):
             raise ValueError(f"Invalid characters in repository: {line!r}")
@@ -80,8 +80,19 @@ def build_envoy_config(repos: list[str], harbor_host: str, htpasswd_envoy_path: 
             }
         )
 
+    # containerd sends both the unprefixed upstream repo scope and the Harbor proxy-* scope
+    # sorted alphabetically; Envoy QueryParameterMatcher inspects only the first scope param.
+    token_repos: list[str] = []
+    seen_token_repos: set[str] = set()
     for repo in repos:
-        raw_scope = f"repository:{repo}:pull"
+        upstream_repo = repo.split("/", 1)[1]
+        for candidate in (repo, upstream_repo):
+            if candidate not in seen_token_repos:
+                seen_token_repos.add(candidate)
+                token_repos.append(candidate)
+
+    for scope_repo in token_repos:
+        raw_scope = f"repository:{scope_repo}:pull"
         encoded_scope = urllib.parse.quote(raw_scope, safe="")
         for scope_match in (
             {"exact": raw_scope},
@@ -101,6 +112,7 @@ def build_envoy_config(repos: list[str], harbor_host: str, htpasswd_envoy_path: 
                 }
             )
 
+    for repo in repos:
         for kind in ("manifests", "blobs"):
             for method in ("GET", "HEAD"):
                 harbor_routes.append(
