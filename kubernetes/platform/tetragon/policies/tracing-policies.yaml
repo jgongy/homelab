@@ -13,6 +13,7 @@ spec:
         - index: 0
           type: file
       selectors:
+        # Host-credential and runtime socket paths stay strict across every container binary.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
@@ -31,10 +32,32 @@ spec:
                 - /etc/sudoers
                 - /root/.ssh/
                 - /run/containerd/containerd.sock
-                - /etc/kubernetes/
                 # Narrow to kubelet PKI/kubeconfig so CSI pods under /var/lib/kubelet/pods/ do not trigger false positives.
                 - /var/lib/kubelet/pki/
                 - /var/lib/kubelet/kubeconfig
+          matchActions:
+            - action: Post
+        # Kamaji tenant control planes and Proxmox CCM/CSI mount tenant PKI/kubeconfigs at /etc/kubernetes/
+        # (Talos host secrets live under /system/secrets/kubernetes/); isolating this selector keeps other
+        # sensitive paths watched even for these binaries while catching unexpected readers of /etc/kubernetes/.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/local/bin/kube-
+                - /bin/proxmox-
+                - /csi-
+                - /livenessprobe
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /etc/kubernetes/
           matchActions:
             - action: Post
 ---
@@ -52,18 +75,67 @@ spec:
         - index: 0
           type: cred
       selectors:
+        # matchCapabilityChanges alone matches both gains and drops, causing benign startup false positives
+        # when non-root entrypoints (e.g. Harbor, Kamaji Console) drop containerd-shim caps to {};
+        # pairing matchCapabilities filters out drops. Because commit_creds runs before the new cred takes
+        # effect on current, security_bprm_check below catches the first exec following an elevation.
+        # Tetragon v1.8.0 supports one matchBinaries entry per selector; NotPrefix covers both runc and FRR daemons.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
               values:
                 - host_ns
-          # Tetragon v1.8.0 supports one matchBinaries entry per selector; NotPrefix covers both runc and FRR daemons.
           matchBinaries:
             - operator: NotPrefix
               values:
                 - /usr/bin/runc
                 - /usr/lib/frr/
           matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_ADMIN
+                - CAP_SYS_PTRACE
+                - CAP_SYS_MODULE
+                - DAC_OVERRIDE
+                - CAP_SETUID
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_ADMIN
+                - CAP_SYS_PTRACE
+                - CAP_SYS_MODULE
+                - DAC_OVERRIDE
+                - CAP_SETUID
+          matchActions:
+            - action: Post
+    - call: security_bprm_check
+      syscall: false
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_ADMIN
+                - CAP_SYS_PTRACE
+                - CAP_SYS_MODULE
+                - DAC_OVERRIDE
+                - CAP_SETUID
+          matchCapabilities:
             - type: Effective
               operator: In
               values:
@@ -94,11 +166,15 @@ spec:
               operator: NotIn
               values:
                 - host_ns
+          # Exclude Postgres binaries (/usr/lib/postgresql/) because CloudNativePG invokes /bin/sh via
+          # system() for WAL archive_command and pg_rewind during failovers; non-Postgres binaries and
+          # downstream file/token/tampering policies remain monitored.
           matchBinaries:
             - operator: NotPrefix
               values:
                 - /usr/bin/runc
                 - /usr/share/grafana/data/plugins-bundled/
+                - /usr/lib/postgresql/
           matchArgs:
             - index: 0
               operator: Postfix
