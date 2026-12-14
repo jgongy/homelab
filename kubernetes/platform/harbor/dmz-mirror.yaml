@@ -8,6 +8,12 @@ metadata:
     kustomize.toolkit.fluxcd.io/substitute: disabled
 data:
   envoy.yaml: |
+    layered_runtime:
+      layers:
+        - name: static_layer_0
+          static_layer:
+            "re2.max_program_size.error_level": 2048
+            "re2.max_program_size.warn_level": 2048
     static_resources:
       listeners:
         - name: listener_http
