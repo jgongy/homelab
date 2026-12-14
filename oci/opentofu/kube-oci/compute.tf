@@ -62,8 +62,11 @@ resource "oci_core_instance" "workers" {
   ]
 
   lifecycle {
-    # Prevent Ephemeral 1h Tailscale key refreshes in OpenBao from recreating live workers.
-    ignore_changes = [metadata["user_data"]]
+    # Prevent Ephemeral 1h Tailscale key refreshes and Talos image rebuilds from recreating live workers.
+    ignore_changes = [
+      metadata["user_data"],
+      source_details[0].source_id,
+    ]
   }
 }
 
