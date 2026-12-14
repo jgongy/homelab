@@ -9,3 +9,4 @@ images:
     newTag: v4.3.2-thick
 patches:
   - path: patch-daemonset.yaml
+  - path: patch-configmap.yaml

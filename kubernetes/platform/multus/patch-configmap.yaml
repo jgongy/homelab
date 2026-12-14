@@ -1,0 +1,21 @@
+---
+# Keep Multus's generated CNI config in its own directory so gateway nodes wait
+# for Multus after a reboot instead of starting pods with Cilium alone.
+# Paired with the containerd conf_dir override in omni/clusters/kube-platform/cluster.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: multus-daemon-config
+  namespace: kube-system
+data:
+  daemon-config.json: |
+    {
+        "chrootDir": "/hostroot",
+        "cniVersion": "0.3.1",
+        "logLevel": "verbose",
+        "logToStderr": true,
+        "cniConfigDir": "/host/var/lib/cni/multus-cri-net.d",
+        "multusAutoconfigDir": "/host/etc/cni/net.d",
+        "multusConfigFile": "auto",
+        "socketDir": "/host/run/multus/"
+    }

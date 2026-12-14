@@ -41,7 +41,15 @@ spec:
             limits:
               cpu: null
               memory: "256Mi"
+          volumeMounts:
+            - name: multus-cri-cni-dir
+              mountPath: /host/var/lib/cni/multus-cri-net.d
       volumes:
         - name: multus-conf-dir
           hostPath:
             path: /var/lib/cni/multus/net.d
+        # Dedicated directory for Multus's CNI config so gateway nodes wait for Multus on boot.
+        - name: multus-cri-cni-dir
+          hostPath:
+            path: /var/lib/cni/multus-cri-net.d
+            type: DirectoryOrCreate
