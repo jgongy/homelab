@@ -452,7 +452,7 @@
               payload:
                 type: "cert"
                 config:
-                  max_lease_ttl: "1152h"
+                  max_lease_ttl: "4h"
             - path: approle
               payload:
                 type: "approle"
@@ -494,10 +494,18 @@
                 path "pki-mtls/issue/bao-client-certmate" {
                   capabilities = ["create", "update"]
                 }
+            - name: cluster-minter
+              policy: |
+                path "auth/approle/role/pki-mtls-enroll/role-id" {
+                  capabilities = ["read"]
+                }
+                path "auth/approle/role/pki-mtls-enroll/secret-id" {
+                  capabilities = ["create", "update"]
+                }
 
-        - name: Register cert auth role for certmate-cert-writer
+        - name: Register cert auth roles for certmate-cert-writer and certmate-mtls-renewer
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/cert/certs/certmate-cert-writer"
+            url: "{{ openbao_local_url }}/v1/auth/cert/certs/{{ item.name }}"
             method: POST
             headers: "{{ bao_headers }}"
             body_format: json
@@ -505,45 +513,52 @@
               certificate: "{{ mtls_ca_cert_pem }}"
               allowed_common_names:
                 - "node-00.certmate.internal.jackie.gg"
-              token_policies:
-                - "certmate-storage"
-                - "pki-mtls-renew-certmate"
-              token_ttl: 43200
-              token_max_ttl: 4147200
+              token_policies: "{{ item.policies }}"
+              token_ttl: 3600
+              token_max_ttl: 14400
             status_code: [200, 204]
+          loop:
+            - { name: "certmate-cert-writer", policies: ["certmate-storage"] }
+            - { name: "certmate-mtls-renewer", policies: ["pki-mtls-renew-certmate"] }
 
-        - name: Create pki-mtls-enroll AppRole for initial client certificate enrollment
+        - name: Create pki-mtls-enroll and cluster-minter AppRoles
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/pki-mtls-enroll"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/{{ item.role }}"
             method: POST
             headers: "{{ bao_headers }}"
             body_format: json
-            body:
-              token_policies:
-                - "pki-mtls-enroll"
-              token_ttl: 300
-              token_max_ttl: 600
+            body: >-
+              {{
+                {
+                  'token_policies': [item.policy],
+                  'token_ttl': 300,
+                  'token_max_ttl': 600,
+                } | combine(item.extra | default({}))
+              }}
             status_code: [200, 204]
+          loop:
+            - { role: "pki-mtls-enroll", policy: "pki-mtls-enroll", extra: { "secret_id_ttl": 60, "secret_id_num_uses": 1 } }
+            - { role: "cluster-minter", policy: "cluster-minter" }
 
-        - name: Read pki-mtls-enroll AppRole role_id
+        - name: Read cluster-minter AppRole role_id
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/pki-mtls-enroll/role-id"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-minter/role-id"
             method: GET
             headers: "{{ bao_headers }}"
             status_code: 200
           register: approle_role_id_resp
 
-        - name: Generate pki-mtls-enroll AppRole secret_id
+        - name: Generate cluster-minter AppRole secret_id
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/auth/approle/role/pki-mtls-enroll/secret-id"
+            url: "{{ openbao_local_url }}/v1/auth/approle/role/cluster-minter/secret-id"
             method: POST
             headers: "{{ bao_headers }}"
             status_code: 200
           register: approle_secret_id_resp
 
-        - name: Encrypt Molecule pki-mtls-enroll AppRole credentials via SOPS
+        - name: Encrypt Molecule cluster-minter AppRole credentials via SOPS
           community.sops.sops_encrypt:
-            path: "{{ test_root }}/pki_mtls_enroll_approle.sops.yaml"
+            path: "{{ test_root }}/cluster_approle.sops.yaml"
             config_path: "{{ test_root }}/.sops.yaml"
             content_yaml:
               role_id: "{{ approle_role_id_resp.json.data.role_id }}"

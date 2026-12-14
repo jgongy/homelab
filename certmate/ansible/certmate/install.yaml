@@ -123,7 +123,7 @@
         caddy_pqc_proxy_bootstrap_sans:
           - "DNS:{{ certmate_domain }}"
           - "DNS:{{ certmate_node_fqdn }}"
-        caddy_pqc_proxy_reload_watch: false
+        caddy_pqc_proxy_reload_watch: true
 
     - name: Template OpenBao Proxy and Agent configurations for CertMate
       become: true
@@ -234,6 +234,15 @@
             state: restarted
           when: certmate_needs_restart | bool
 
+        - name: Restart standalone CertMate OpenBao Agent service when configs or Quadlets changed
+          ansible.builtin.systemd_service:
+            scope: user
+            name: certmate-bao-agent.service
+            state: restarted
+          when:
+            - certmate_openbao_enabled | bool
+            - certmate_needs_restart | bool
+
         - name: Start CertMate pod service when any unit is not running
           ansible.builtin.systemd_service:
             scope: user
@@ -327,7 +336,7 @@
         caddy_pqc_proxy_user: "{{ certmate_user }}"
         caddy_pqc_proxy_name: "certmate-caddy"
         caddy_pqc_proxy_health_port: 443
-        caddy_pqc_proxy_reload_watch: false
+        caddy_pqc_proxy_reload_watch: true
         caddy_pqc_proxy_pod_restarted: "{{ certmate_needs_restart | bool }}"
         caddy_pqc_proxy_was_active: "{{ certmate_services_active.rc == 0 }}"
 

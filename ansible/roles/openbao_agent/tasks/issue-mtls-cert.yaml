@@ -1,0 +1,145 @@
+---
+- name: Reset OpenBao mTLS enrollment state before minting
+  ansible.builtin.set_fact:
+    openbao_agent_minter_approle_creds: {}
+    openbao_agent_minter_login: {}
+    openbao_agent_enroll_role_id: {}
+    openbao_agent_enroll_secret_id: {}
+    openbao_agent_minter_revoked: {}
+    openbao_agent_approle_login: {}
+    openbao_agent_issued_cert: {}
+  no_log: true
+
+- name: Mint single-use pki-mtls-enroll SecretID and issue mTLS client certificate
+  block:
+    - name: Load minter AppRole credentials for OpenBao mTLS enrollment
+      ansible.builtin.set_fact:
+        openbao_agent_minter_approle_creds: "{{ lookup('community.sops.sops', openbao_agent_approle_secrets_file) | from_yaml }}"
+      no_log: true
+
+    - name: Authenticate to OpenBao cluster via minter AppRole
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/approle/login"
+        method: POST
+        body_format: json
+        body:
+          role_id: "{{ openbao_agent_minter_approle_creds.role_id }}"
+          secret_id: "{{ openbao_agent_minter_approle_creds.secret_id }}"
+        status_code: 200
+      register: openbao_agent_minter_login
+      no_log: true
+
+    - name: Read OpenBao mTLS enrollment AppRole role_id
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/approle/role/{{ openbao_agent_enroll_role_name }}/role-id"
+        method: GET
+        headers:
+          X-Vault-Token: "{{ openbao_agent_minter_login.json.auth.client_token }}"
+        status_code: 200
+      register: openbao_agent_enroll_role_id
+      no_log: true
+
+    - name: Mint short-lived single-use secret_id for OpenBao mTLS enrollment
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/approle/role/{{ openbao_agent_enroll_role_name }}/secret-id"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ openbao_agent_minter_login.json.auth.client_token }}"
+        body_format: json
+        body:
+          ttl: "60s"
+          num_uses: 1
+        status_code: 200
+      register: openbao_agent_enroll_secret_id
+      no_log: true
+
+    - name: Revoke temporary minter AppRole token immediately after minting secret_id
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/token/revoke-self"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ openbao_agent_minter_login.json.auth.client_token }}"
+        status_code:
+          - 200
+          - 204
+      register: openbao_agent_minter_revoked
+      failed_when: false
+      no_log: true
+
+    - name: Authenticate to OpenBao cluster via single-use mTLS enrollment AppRole
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/approle/login"
+        method: POST
+        body_format: json
+        body:
+          role_id: "{{ openbao_agent_enroll_role_id.json.data.role_id }}"
+          secret_id: "{{ openbao_agent_enroll_secret_id.json.data.secret_id }}"
+        status_code: 200
+      register: openbao_agent_approle_login
+      no_log: true
+
+    - name: Issue initial mTLS client certificate from OpenBao
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/pki-mtls/issue/{{ openbao_agent_pki_role }}"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ openbao_agent_approle_login.json.auth.client_token }}"
+        body_format: json
+        body:
+          common_name: "{{ openbao_agent_common_name }}"
+          ttl: "{{ openbao_agent_cert_ttl }}"
+        status_code: 200
+      register: openbao_agent_issued_cert_resp
+      no_log: true
+
+    - name: Expose issued mTLS client certificate response fact
+      ansible.builtin.set_fact:
+        openbao_agent_issued_cert: "{{ openbao_agent_issued_cert_resp }}"
+      no_log: true
+  always:
+    - name: Revoke temporary AppRole token used for OpenBao mTLS enrollment
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/token/revoke-self"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ openbao_agent_approle_login.json.auth.client_token }}"
+        status_code:
+          - 200
+          - 204
+      when:
+        - openbao_agent_approle_login is defined
+        - (openbao_agent_approle_login.status | default(0)) == 200
+      failed_when: false
+      no_log: true
+
+    - name: Ensure temporary minter AppRole token is revoked on error
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ openbao_agent_cluster_url }}/v1/auth/token/revoke-self"
+        method: POST
+        headers:
+          X-Vault-Token: "{{ openbao_agent_minter_login.json.auth.client_token }}"
+        status_code:
+          - 200
+          - 204
+      when:
+        - openbao_agent_minter_login is defined
+        - (openbao_agent_minter_login.status | default(0)) == 200
+        - (openbao_agent_minter_revoked.status | default(0)) not in [200, 204]
+      failed_when: false
+      no_log: true

@@ -7,6 +7,7 @@
       - (caddy_pqc_proxy_config_path | string | length) > 0
       - (caddy_pqc_proxy_tls_dir | string | length) > 0
       - (caddy_pqc_proxy_upstream | string | length) > 0
+      - (caddy_pqc_proxy_admin_socket | string | length) > 0
     quiet: true
 
 - name: Record Caddy PQC proxy handler user and environment facts
@@ -148,6 +149,7 @@
           '-v', caddy_pqc_proxy_tls_dir ~ ':' ~ caddy_pqc_proxy_tls_container_dir ~ ':ro',
           '--mount', 'type=tmpfs,dst=/config,tmpfs-size=4194304,tmpfs-mode=0750' ~ caddy_pqc_proxy_tmpfs_suffix,
           '--mount', 'type=tmpfs,dst=/data,tmpfs-size=4194304,tmpfs-mode=0750' ~ caddy_pqc_proxy_tmpfs_suffix,
+          '--mount', 'type=tmpfs,dst=' ~ (caddy_pqc_proxy_admin_socket | dirname) ~ ',tmpfs-size=1048576,tmpfs-mode=0700' ~ caddy_pqc_proxy_tmpfs_suffix,
           caddy_pqc_proxy_image,
           'caddy', 'validate', '--config', '/etc/caddy/Caddyfile'
         ]

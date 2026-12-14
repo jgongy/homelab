@@ -1,10 +1,12 @@
 [Unit]
 Description=OpenBao Agent mTLS Cert Rotator for CertMate (rootless Podman)
-After=certmate-pod.service
+After=network-online.target
+Wants=network-online.target
 
 [Container]
 ContainerName=certmate-bao-agent
-Pod=certmate.pod
+Network=pasta
+UserNS=keep-id:uid=1000,gid=1000
 Image={{ certmate_openbao_image }}
 User=1000:1000
 ReadOnly=true

@@ -31,6 +31,6 @@ caddy_pqc_proxy_bootstrap_cn: ""
 caddy_pqc_proxy_bootstrap_sans: []
 caddy_pqc_proxy_reload_watch: false
 caddy_pqc_proxy_reload_container: "{{ caddy_pqc_proxy_name }}"
-caddy_pqc_proxy_admin_port: 2019
+caddy_pqc_proxy_admin_socket: "/run/caddy/admin.sock"
 caddy_pqc_proxy_pod_restarted: false
 caddy_pqc_proxy_was_active: false

@@ -8,6 +8,7 @@ openbao_agent_description: "OpenBao Agent TLS sync rootless container"
 openbao_agent_state_dir: "/etc/openbao/agent"
 openbao_agent_cluster_url: "https://openbao.internal.jackie.gg"
 openbao_agent_mtls_url: "https://mtls.openbao.internal.jackie.gg"
+openbao_agent_enroll_role_name: "pki-mtls-enroll"
 openbao_agent_cert_ttl: "720h"
 openbao_agent_min_remaining_seconds: 3600
 openbao_agent_force_enroll: false

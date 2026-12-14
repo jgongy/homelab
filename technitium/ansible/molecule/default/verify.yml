@@ -108,6 +108,38 @@
           - "technitium_ss_out.stdout is search('127\\.0\\.0\\.1:5380\\s')"
           - "technitium_ss_out.stdout is not search('(0\\.0\\.0\\.0|\\*|\\[::\\]):5380\\s')"
 
+    - name: Assert Caddy TCP admin port 2019 is unreachable inside Technitium pod
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - technitium-caddy
+          - curl
+          - -fsS
+          - http://127.0.0.1:2019/config/
+      register: verify_technitium_caddy_tcp_admin
+      failed_when: verify_technitium_caddy_tcp_admin.rc == 0
+      changed_when: false
+
+    - name: Assert Caddy Unix admin socket is serving inside technitium-caddy
+      become: true
+      become_user: "{{ technitium_user }}"
+      environment: "{{ podman_user_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - technitium-caddy
+          - curl
+          - -fsS
+          - --unix-socket
+          - /run/caddy/admin.sock
+          - http://localhost/config/
+      changed_when: false
+
     - name: Confirm factory default admin password is rejected after rotation
       ansible.builtin.uri:
         url: "{{ api_base }}/api/user/login"

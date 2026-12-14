@@ -427,7 +427,7 @@ resource "vault_auth_backend" "cert" {
   description = "Internal mTLS client certificate authentication."
 
   tune {
-    max_lease_ttl = "1152h"
+    max_lease_ttl = "4h"
   }
 }
 
@@ -658,9 +658,23 @@ resource "vault_cert_auth_backend_role" "certmate_cert_writer" {
   certificate           = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
   allowed_common_names  = ["node-00.certmate.internal.jackie.gg"]
   token_bound_cidrs     = ["fd0d:5283:9200:a000::24/128"]
-  token_policies        = [vault_policy.certmate_storage.name, vault_policy.pki_mtls_renew_certmate.name]
-  token_ttl             = 43200
-  token_max_ttl         = 4147200
+  token_policies        = [vault_policy.certmate_storage.name]
+  token_ttl             = 3600
+  token_max_ttl         = 14400
+  ocsp_enabled          = true
+  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
+  ocsp_fail_open        = false
+}
+
+resource "vault_cert_auth_backend_role" "certmate_mtls_renewer" {
+  backend               = vault_auth_backend.cert.path
+  name                  = "certmate-mtls-renewer"
+  certificate           = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
+  allowed_common_names  = ["node-00.certmate.internal.jackie.gg"]
+  token_bound_cidrs     = ["fd0d:5283:9200:a000::24/128"]
+  token_policies        = [vault_policy.pki_mtls_renew_certmate.name]
+  token_ttl             = 3600
+  token_max_ttl         = 14400
   ocsp_enabled          = true
   ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
   ocsp_fail_open        = false
@@ -800,7 +814,8 @@ resource "vault_approle_auth_backend_role" "omni_sa" {
   token_max_ttl         = 900
   token_bound_cidrs     = local.admin_bound_cidrs
   secret_id_bound_cidrs = local.admin_bound_cidrs
-  secret_id_ttl         = 0
+  secret_id_ttl         = 60
+  secret_id_num_uses    = 1
 }
 
 resource "vault_policy" "pki_mtls_enroll" {
@@ -849,7 +864,8 @@ resource "vault_approle_auth_backend_role" "pki_mtls_enroll" {
   token_max_ttl         = 900
   token_bound_cidrs     = local.admin_bound_cidrs
   secret_id_bound_cidrs = local.admin_bound_cidrs
-  secret_id_ttl         = 0
+  secret_id_ttl         = 60
+  secret_id_num_uses    = 1
 }
 
 resource "vault_policy" "tailscale_config_writer" {
@@ -882,7 +898,8 @@ resource "vault_approle_auth_backend_role" "tailscale_config_writer" {
   token_max_ttl         = 900
   token_bound_cidrs     = local.admin_bound_cidrs
   secret_id_bound_cidrs = local.admin_bound_cidrs
-  secret_id_ttl         = 0
+  secret_id_ttl         = 60
+  secret_id_num_uses    = 1
 }
 
 resource "vault_policy" "mikrotik_iac_reader" {
@@ -903,7 +920,8 @@ resource "vault_approle_auth_backend_role" "mikrotik_iac_reader" {
   token_max_ttl         = 900
   token_bound_cidrs     = local.admin_bound_cidrs
   secret_id_bound_cidrs = local.admin_bound_cidrs
-  secret_id_ttl         = 0
+  secret_id_ttl         = 60
+  secret_id_num_uses    = 1
 }
 
 resource "vault_policy" "oci_kube_oci_reader" {
@@ -932,5 +950,6 @@ resource "vault_approle_auth_backend_role" "oci_kube_oci_reader" {
   token_max_ttl         = 900
   token_bound_cidrs     = local.admin_bound_cidrs
   secret_id_bound_cidrs = local.admin_bound_cidrs
-  secret_id_ttl         = 0
+  secret_id_ttl         = 60
+  secret_id_num_uses    = 1
 }

@@ -12,6 +12,8 @@
           - "{{ caddy_pqc_proxy_reload_container }}"
           - curl
           - -fsS
+          - --unix-socket
+          - "{{ caddy_pqc_proxy_admin_socket }}"
           - -X
           - POST
           - -H
@@ -20,7 +22,7 @@
           - "Cache-Control: must-revalidate"
           - --data-binary
           - "@/etc/caddy/Caddyfile"
-          - "http://127.0.0.1:{{ caddy_pqc_proxy_admin_port }}/load"
+          - "http://localhost/load"
       when:
         - not (caddy_pqc_proxy_pod_restarted | default(false) | bool)
         - caddy_pqc_proxy_was_active | default(false) | bool

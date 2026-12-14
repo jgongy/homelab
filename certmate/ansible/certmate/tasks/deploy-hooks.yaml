@@ -46,3 +46,33 @@
   failed_when: not (caddy_deploy_resp.json.ok | default(false) | bool)
   when: "'CN=' ~ certmate_domain in caddy_cert_issuer.stdout"
   no_log: true
+
+- name: Compute expected leaf SHA-256 fingerprint from Caddy fullchain.pem
+  become: true
+  ansible.builtin.command:
+    argv:
+      - "openssl"
+      - "x509"
+      - "-in"
+      - "{{ certmate_tls_dir }}/fullchain.pem"
+      - "-noout"
+      - "-fingerprint"
+      - "-sha256"
+  register: expected_caddy_fp
+  changed_when: false
+  when: caddy_deploy_resp is not skipped
+
+- name: Wait for Caddy reload watcher to serve deployed TLS certificate
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      openssl s_client -connect {{ certmate_local_bind_host }}:443 \
+        -servername {{ certmate_domain }} </dev/null 2>/dev/null \
+        | openssl x509 -noout -fingerprint -sha256
+    executable: /bin/bash
+  register: live_caddy_fp
+  until: live_caddy_fp.rc == 0 and (live_caddy_fp.stdout | trim) == (expected_caddy_fp.stdout | trim)
+  retries: 15
+  delay: 1
+  changed_when: false
+  when: caddy_deploy_resp is not skipped

@@ -41,13 +41,14 @@
           - certmate.service
           - certmate-caddy.service
           - certmate-bao-reload.path
+          - certmate-caddy-reload.path
       register: verify_units_active
       until: verify_units_active.rc == 0
       retries: 10
       delay: 3
       changed_when: false
 
-    - name: Check OpenBao client cert reload path unit is enabled
+    - name: Check OpenBao and Caddy reload path units are enabled
       become: true
       become_user: "{{ certmate_user }}"
       environment: "{{ verify_podman_env }}"
@@ -57,6 +58,7 @@
           - --user
           - is-enabled
           - certmate-bao-reload.path
+          - certmate-caddy-reload.path
       changed_when: false
 
     - name: Verify Podman healthchecks pass for CertMate pod containers
@@ -112,9 +114,73 @@
             'no-new-privileges' in (
               (container_inspect.HostConfig.SecurityOpt | default([])) | join(' ')
             )
+          - >-
+            (container_inspect.Pod | default('')) == ''
+            if item.item == 'certmate-bao-agent'
+            else (container_inspect.Pod | default('')) != ''
       loop: "{{ verify_inspect_cmds.results }}"
       loop_control:
         label: "{{ item.item }}"
+
+    - name: Assert Caddy TCP admin port 2019 is unreachable from inside CertMate container
+      become: true
+      become_user: "{{ certmate_user }}"
+      environment: "{{ verify_podman_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - certmate
+          - curl
+          - -fsS
+          - http://127.0.0.1:2019/config/
+      register: verify_caddy_tcp_admin
+      failed_when: verify_caddy_tcp_admin.rc == 0
+      changed_when: false
+
+    - name: Assert CertMate container cannot see Caddyfile or Caddy admin socket
+      become: true
+      become_user: "{{ certmate_user }}"
+      environment: "{{ verify_podman_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - certmate
+          - test
+          - "!"
+          - -e
+          - "{{ item }}"
+      loop:
+        - /etc/caddy/Caddyfile
+        - /run/caddy/admin.sock
+      changed_when: false
+
+    - name: Assert CertMate OpenBao proxy token is denied pki-mtls issuance
+      become: true
+      become_user: "{{ certmate_user }}"
+      environment: "{{ verify_podman_env }}"
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - certmate
+          - sh
+          - -c
+          - >-
+            curl -sS -o /dev/null -w "%{http_code}" -X POST
+            -H "X-Vault-Token: $(cat /run/bao-proxy-certmate/token)"
+            -H "Content-Type: application/json"
+            -d '{"common_name":"node-00.certmate.internal.jackie.gg","ttl":"1h"}'
+            http://127.0.0.1:8100/v1/pki-mtls/issue/bao-client-certmate
+      register: verify_proxy_pki_deny
+      changed_when: false
+      no_log: true
+
+    - name: Confirm HTTP 403 when CertMate attempts to mint mTLS certificate via proxy
+      ansible.builtin.assert:
+        that:
+          - (verify_proxy_pki_deny.stdout | trim) == "403"
 
     - name: Stat sensitive CertMate, OpenBao, and Caddy TLS files
       become: true

@@ -541,6 +541,12 @@
                 path "infra/data/omni/etcd" {
                   capabilities = ["read", "create", "update"]
                 }
+                path "auth/approle/role/pki-mtls-enroll/role-id" {
+                  capabilities = ["read"]
+                }
+                path "auth/approle/role/pki-mtls-enroll/secret-id" {
+                  capabilities = ["create", "update"]
+                }
             - name: cert-reader-omni
               policy: |
                 path "certmate/data/certmate/certificates/omni.test" {
@@ -600,14 +606,17 @@
             method: POST
             headers: "{{ bao_headers }}"
             body_format: json
-            body:
-              token_policies:
-                - "{{ item.policy }}"
-              token_ttl: 300
-              token_max_ttl: 900
+            body: >-
+              {{
+                {
+                  'token_policies': [item.policy],
+                  'token_ttl': 300,
+                  'token_max_ttl': 900,
+                } | combine(item.extra | default({}))
+              }}
             status_code: [200, 204]
           loop:
-            - { role: "pki-mtls-enroll", policy: "pki-mtls-enroll" }
+            - { role: "pki-mtls-enroll", policy: "pki-mtls-enroll", extra: { "secret_id_ttl": 60, "secret_id_num_uses": 1 } }
             - { role: "omni-deploy", policy: "omni-deploy" }
 
         - name: Read scoped AppRole role_ids
@@ -617,7 +626,6 @@
             headers: "{{ bao_headers }}"
             status_code: 200
           loop:
-            - { role: "pki-mtls-enroll", dest: "pki_mtls_enroll_approle.sops.yaml" }
             - { role: "omni-deploy", dest: "cluster_approle.sops.yaml" }
           register: approle_role_id_resps
 
@@ -628,7 +636,6 @@
             headers: "{{ bao_headers }}"
             status_code: 200
           loop:
-            - { role: "pki-mtls-enroll", dest: "pki_mtls_enroll_approle.sops.yaml" }
             - { role: "omni-deploy", dest: "cluster_approle.sops.yaml" }
           register: approle_secret_id_resps
 
