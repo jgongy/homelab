@@ -28,6 +28,7 @@ resources:
   - platform-metrics-server.yaml
   - platform-descheduler.yaml
   - platform-admission-policies.yaml
+  - platform-tetragon.yaml
   - platform-cluster-api-operator.yaml
   - platform-cluster-api-providers.yaml
   - tenants.yaml

@@ -1,0 +1,86 @@
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-sensitive-file-reads
+spec:
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /etc/shadow
+                - /etc/gshadow
+                - /etc/sudoers
+                - /root/.ssh/
+          matchActions:
+            - action: Post
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-privilege-escalation
+spec:
+  kprobes:
+    - call: commit_creds
+      syscall: false
+      args:
+        - index: 0
+          type: cred
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_ADMIN
+                - CAP_SYS_PTRACE
+                - CAP_SYS_MODULE
+                - CAP_DAC_OVERRIDE
+                - CAP_SETUID
+          matchActions:
+            - action: Post
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-unexpected-shells
+spec:
+  kprobes:
+    - call: sys_execve
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: Post

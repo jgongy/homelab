@@ -1,0 +1,66 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-tetragon-prereqs
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-cilium-config
+    - name: dmz-network-policies
+    - name: dmz-admission-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/platform/tetragon/prereqs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-tetragon-release
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-tetragon-prereqs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-dmz/tetragon/release
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-tetragon-policies
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-tetragon-release
+    - name: dmz-monitoring-release
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/platform/tetragon/policies
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

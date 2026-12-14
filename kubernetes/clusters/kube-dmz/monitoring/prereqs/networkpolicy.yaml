@@ -23,6 +23,10 @@ spec:
             app.kubernetes.io/name: vmagent
       toPorts:
         - ports:
+            - port: "2112"
+              protocol: TCP
+            - port: "2113"
+              protocol: TCP
             - port: "3000"
               protocol: TCP
             - port: "7979"
@@ -154,6 +158,10 @@ spec:
         - cluster
       toPorts:
         - ports:
+            - port: "2112"
+              protocol: TCP
+            - port: "2113"
+              protocol: TCP
             - port: "3000"
               protocol: TCP
             - port: "7979"
@@ -189,6 +197,8 @@ spec:
         - remote-node
       toPorts:
         - ports:
+            - port: "2112"
+              protocol: TCP
             - port: "9100"
               protocol: TCP
             - port: "9962"

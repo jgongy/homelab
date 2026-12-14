@@ -18,6 +18,7 @@ resources:
   - platform-metrics-server.yaml
   - platform-descheduler.yaml
   - platform-admission-policies.yaml
+  - platform-tetragon.yaml
   - platform-storage.yaml
   - platform-monitoring.yaml
   - platform-dmz.yaml

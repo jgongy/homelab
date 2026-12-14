@@ -11,10 +11,13 @@ proxy-ghcr/sergelogvinov/proxmox-csi-node
 proxy-ghcr/siderolabs/kubelet
 proxy-quay/cilium/cilium
 proxy-quay/cilium/cilium-envoy
+proxy-quay/cilium/hubble-export-stdout
 proxy-quay/cilium/hubble-relay
 proxy-quay/cilium/hubble-ui
 proxy-quay/cilium/hubble-ui-backend
 proxy-quay/cilium/operator-generic
+proxy-quay/cilium/tetragon
+proxy-quay/cilium/tetragon-operator
 proxy-quay/jetstack/cert-manager-cainjector
 proxy-quay/jetstack/cert-manager-controller
 proxy-quay/jetstack/cert-manager-startupapicheck

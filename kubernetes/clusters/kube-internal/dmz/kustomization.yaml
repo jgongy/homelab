@@ -18,4 +18,5 @@ resources:
   - metrics-server.yaml
   - descheduler.yaml
   - admission-policies.yaml
+  - tetragon.yaml
   - monitoring.yaml

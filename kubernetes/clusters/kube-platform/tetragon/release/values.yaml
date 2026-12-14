@@ -1,0 +1,3 @@
+tetragonOperator:
+  nodeSelector:
+    role.homelab/pool: platform
