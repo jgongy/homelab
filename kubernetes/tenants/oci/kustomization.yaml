@@ -9,6 +9,7 @@ resources:
   - oci-metrics-proxy.yaml
   - openbao-kubeconfig-sync.yaml
   - openbao-talos-bootstrap-push.yaml
+  - apps-tls-sync.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

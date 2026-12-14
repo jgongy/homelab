@@ -61,6 +61,11 @@ TARGETS = (
         namespace="external-secrets",
         secret_name="openbao-approle-kube-oci-bootstrap",
     ),
+    AppRoleTarget(
+        role_suffix="oci-apps-tls",
+        namespace="external-secrets",
+        secret_name="openbao-approle-oci-apps-tls",
+    ),
 )
 
 

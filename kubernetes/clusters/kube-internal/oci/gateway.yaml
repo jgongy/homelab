@@ -1,0 +1,23 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-gateway
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-gateway-api-crds
+    - name: oci-cilium
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/clusters/kube-oci/gateway
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

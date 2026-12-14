@@ -1,0 +1,90 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kube-oci-external-secrets-ingress
+  namespace: tenant-oci
+spec:
+  description: Allow kube-platform external-secrets to push gateway TLS secrets to kube-oci API.
+  endpointSelector:
+    matchLabels:
+      kamaji.clastix.io/component: deployment
+      kamaji.clastix.io/name: kube-oci
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: external-secrets
+            app.kubernetes.io/name: external-secrets
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: apps-wildcard-tls
+  namespace: tenant-oci
+spec:
+  refreshInterval: 6h
+  secretStoreRef:
+    name: openbao-oci-apps-tls
+    kind: ClusterSecretStore
+  target:
+    name: apps-wildcard-tls
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/tls
+      engineVersion: v2
+      data:
+        tls.crt: '{{ index (.files | fromJson) "fullchain.pem" }}'
+        tls.key: '{{ index (.files | fromJson) "privkey.pem" }}'
+  data:
+    - secretKey: files
+      remoteRef:
+        # Prefix twice because ESO strips one leading mount name ("certmate/") from keys.
+        key: certmate/certmate/certificates/apps.jackie.gg
+        property: files
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: kube-oci-gateway-system
+spec:
+  conditions:
+    - namespaces:
+        - tenant-oci
+  provider:
+    kubernetes:
+      remoteNamespace: gateway-system
+      authRef:
+        name: kube-oci-admin-kubeconfig
+        namespace: tenant-oci
+        key: admin.svc
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-apps-wildcard-tls
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: kube-oci-gateway-system
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: apps-wildcard-tls
+  template:
+    type: kubernetes.io/tls
+    engineVersion: v2
+    mergePolicy: Replace
+    data:
+      tls.crt: '{{ index . "tls.crt" }}'
+      tls.key: '{{ index . "tls.key" }}'
+  data:
+    - match:
+        remoteRef:
+          remoteKey: apps-wildcard-tls

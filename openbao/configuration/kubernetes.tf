@@ -79,6 +79,10 @@ resource "vault_policy" "kube_platform_eso_rotator" {
     path "auth/approle/role/kube-platform-kube-oci-bootstrap/secret-id" {
       capabilities = ["create", "update"]
     }
+
+    path "auth/approle/role/kube-platform-oci-apps-tls/secret-id" {
+      capabilities = ["create", "update"]
+    }
   EOT
 }
 
@@ -216,6 +220,27 @@ resource "vault_approle_auth_backend_role" "kube_platform_gateway_tls" {
   backend               = "approle"
   role_name             = "kube-platform-gateway-tls"
   token_policies        = [vault_policy.kube_platform_gateway_tls.name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = local.haproxy_bound_cidrs
+  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_platform_oci_apps_tls" {
+  name = "kube-platform-oci-apps-tls"
+
+  policy = <<-EOT
+    path "${vault_mount.certmate.path}/data/certmate/certificates/apps.jackie.gg" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_oci_apps_tls" {
+  backend               = "approle"
+  role_name             = "kube-platform-oci-apps-tls"
+  token_policies        = [vault_policy.kube_platform_oci_apps_tls.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.haproxy_bound_cidrs
