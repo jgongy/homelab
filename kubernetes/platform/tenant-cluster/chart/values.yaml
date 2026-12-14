@@ -64,6 +64,7 @@ harbor:
 
 controlPlane:
   replicas: 2
+  runtimeClassName: gvisor
   dataStoreName: default
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
   apiIPv6: "fd0d:5283:9200:ca01::10"

@@ -43,6 +43,9 @@ spec:
     parameters:
       max_connections: "200"
       shared_buffers: "128MB"
+      random_page_cost: "1.1"
+      effective_cache_size: "256MB"
+      work_mem: "8MB"
     pg_hba:
       - hostssl all all all scram-sha-256
   storage:

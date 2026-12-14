@@ -164,7 +164,6 @@ spec:
         app.kubernetes.io/name: oci-metrics-tailscale-proxy
         app.kubernetes.io/component: oci-tailscale-proxy
     spec:
-      runtimeClassName: gvisor
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -280,8 +279,7 @@ spec:
             capabilities:
               drop:
                 - ALL
-          # Envoy under gVisor consumes ~115-135Mi RSS at baseline and under load;
-          # 128Mi leaves no headroom for active metrics forwarding.
+          # Keep headroom above Envoy baseline (~65-120Mi RSS) for active metrics forwarding bursts.
           resources:
             requests:
               cpu: 10m

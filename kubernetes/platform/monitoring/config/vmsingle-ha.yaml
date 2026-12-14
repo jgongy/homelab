@@ -9,7 +9,7 @@ spec:
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:
-    dedup.minScrapeInterval: "30s"
+    dedup.minScrapeInterval: "60s"
     memory.allowedPercent: "50"
   podMetadata:
     labels:
@@ -51,7 +51,7 @@ spec:
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:
-    dedup.minScrapeInterval: "30s"
+    dedup.minScrapeInterval: "60s"
     memory.allowedPercent: "50"
   podMetadata:
     labels:

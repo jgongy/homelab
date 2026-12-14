@@ -182,7 +182,6 @@ spec:
         app.kubernetes.io/name: kamaji-tailscale-proxy
         app.kubernetes.io/component: oci-tailscale-proxy
     spec:
-      runtimeClassName: gvisor
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -298,8 +297,7 @@ spec:
             capabilities:
               drop:
                 - ALL
-          # Envoy under gVisor consumes ~115-135Mi RSS at baseline and under load;
-          # 128Mi starves the sandbox netstack and stalls Tailscale forwarding.
+          # Keep headroom above Envoy baseline (~65-120Mi RSS) for active forwarding bursts.
           resources:
             requests:
               cpu: 10m

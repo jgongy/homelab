@@ -100,7 +100,7 @@ vmagent:
     - url: http://vmsingle-vm-b.monitoring.svc.cluster.local:8428/api/v1/write
   spec:
     replicaCount: 2
-    scrapeInterval: 30s
+    scrapeInterval: 60s
     selectAllByDefault: true
     useStrictSecurity: true
     useDefaultResources: false
@@ -141,7 +141,7 @@ vmalert:
   remoteWriteVMAgent: true
   spec:
     replicaCount: 2
-    evaluationInterval: 30s
+    evaluationInterval: 60s
     selectAllByDefault: true
     useStrictSecurity: true
     useDefaultResources: false
@@ -349,7 +349,7 @@ grafana:
           url: http://vmauth-vm-query.monitoring.svc.cluster.local:8427
           isDefault: true
           jsonData:
-            timeInterval: 30s
+            timeInterval: 60s
         - name: Alertmanager
           uid: Alertmanager
           type: alertmanager

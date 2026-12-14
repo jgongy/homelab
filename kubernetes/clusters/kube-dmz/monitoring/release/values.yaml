@@ -136,7 +136,7 @@ vmagent:
         serverName: dmz-metrics.internal.tenants.platform.kube.internal.jackie.gg
   spec:
     replicaCount: 2
-    scrapeInterval: 30s
+    scrapeInterval: 60s
     selectAllByDefault: true
     useStrictSecurity: true
     useDefaultResources: false

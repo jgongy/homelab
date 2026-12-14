@@ -120,7 +120,9 @@ spec:
         targetPort: 50001
         protocol: TCP
   deployment:
-    runtimeClassName: gvisor
+    {{- with .Values.controlPlane.runtimeClassName }}
+    runtimeClassName: {{ . }}
+    {{- end }}
     strategy:
       type: RollingUpdate
       rollingUpdate:
@@ -133,18 +135,20 @@ spec:
         timeoutSeconds: 5
         failureThreshold: 48
       liveness:
-        periodSeconds: 10
+        periodSeconds: 20
         timeoutSeconds: 10
         failureThreshold: 5
       readiness:
-        periodSeconds: 5
+        periodSeconds: 15
         timeoutSeconds: 10
         failureThreshold: 6
+    {{- if eq .Values.controlPlane.runtimeClassName "gvisor" }}
     podAdditionalMetadata:
       annotations:
         dev.gvisor.spec.mount.konnectivity-uds.share: "pod"
         dev.gvisor.spec.mount.konnectivity-uds.type: "tmpfs"
         dev.gvisor.spec.mount.konnectivity-uds.options: "rw,rprivate"
+    {{- end }}
     nodeSelector:
 {{- toYaml .Values.controlPlane.nodeSelector | nindent 6 }}
     tolerations:
@@ -247,7 +251,9 @@ spec:
           protocol: TCP
     deployment:
       replicas: {{ .Values.controlPlane.replicas }}
-      runtimeClassName: gvisor
+      {{- with .Values.controlPlane.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
       strategy:
         type: RollingUpdate
         rollingUpdate:
@@ -260,11 +266,11 @@ spec:
           timeoutSeconds: 5
           failureThreshold: 48
         liveness:
-          periodSeconds: 10
+          periodSeconds: 20
           timeoutSeconds: 10
           failureThreshold: 5
         readiness:
-          periodSeconds: 5
+          periodSeconds: 15
           timeoutSeconds: 10
           failureThreshold: 6
       nodeSelector:
@@ -280,6 +286,7 @@ spec:
           labelSelector:
             matchLabels:
               kamaji.clastix.io/name: {{ .Values.clusterName }}
+      {{- if eq .Values.controlPlane.runtimeClassName "gvisor" }}
       podAdditionalMetadata:
         annotations:
           dev.gvisor.spec.mount.kine-uds.share: "pod"
@@ -288,6 +295,7 @@ spec:
           dev.gvisor.spec.mount.konnectivity-uds.share: "pod"
           dev.gvisor.spec.mount.konnectivity-uds.type: "tmpfs"
           dev.gvisor.spec.mount.konnectivity-uds.options: "rw,rprivate"
+      {{- end }}
       podSecurityContext:
 {{ include "tenant-cluster.podSecurityContext" . | indent 8 }}
       containerSecurityContexts:

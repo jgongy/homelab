@@ -38,7 +38,7 @@ grafana:
           url: http://vmauth-vm-query.monitoring.svc.cluster.local:8427
           isDefault: true
           jsonData:
-            timeInterval: 30s
+            timeInterval: 60s
         - name: VictoriaMetrics-DMZ
           uid: VictoriaMetrics-DMZ
           type: prometheus
@@ -46,7 +46,7 @@ grafana:
           url: http://vmauth-dmz-query.monitoring.svc.cluster.local:8427
           isDefault: false
           jsonData:
-            timeInterval: 30s
+            timeInterval: 60s
         - name: VictoriaMetrics-OCI
           uid: VictoriaMetrics-OCI
           type: prometheus
@@ -54,7 +54,7 @@ grafana:
           url: http://vmauth-oci-query.monitoring.svc.cluster.local:8427
           isDefault: false
           jsonData:
-            timeInterval: 30s
+            timeInterval: 60s
         - name: Alertmanager
           uid: Alertmanager
           type: alertmanager
