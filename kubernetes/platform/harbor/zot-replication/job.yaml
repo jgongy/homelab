@@ -1,0 +1,150 @@
+---
+# Reconcile zot-dmz replication from this leaf Kustomization rather than harbor-bootstrap
+# to avoid a cyclic bootstrap dependency with DMZ workers and ensure DMZ ingress is open.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: harbor-zot-replication
+  namespace: harbor
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: harbor-zot-replication
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reconcile
+          image: python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/configure-zot-replication.py
+          envFrom:
+            - configMapRef:
+                name: harbor-zot-replication-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: script
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: admin-password
+              mountPath: /run/secrets/harbor-admin
+              readOnly: true
+            - name: zot-promoter
+              mountPath: /run/secrets/zot-promoter
+              readOnly: true
+            - name: openbao-ca
+              mountPath: /run/secrets/openbao-ca
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: harbor-zot-replication-script
+            defaultMode: 0555
+        - name: admin-password
+          secret:
+            secretName: harbor-admin-password
+        - name: zot-promoter
+          secret:
+            secretName: harbor-zot-promoter
+        - name: openbao-ca
+          secret:
+            secretName: openbao-tls-ca
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: harbor-zot-replication
+  namespace: harbor
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 4
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: harbor-zot-replication
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: reconcile
+              image: python:3.13-alpine
+              imagePullPolicy: IfNotPresent
+              command:
+                - python3
+                - -B
+                - /opt/scripts/configure-zot-replication.py
+              envFrom:
+                - configMapRef:
+                    name: harbor-zot-replication-config
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /opt/scripts
+                  readOnly: true
+                - name: admin-password
+                  mountPath: /run/secrets/harbor-admin
+                  readOnly: true
+                - name: zot-promoter
+                  mountPath: /run/secrets/zot-promoter
+                  readOnly: true
+                - name: openbao-ca
+                  mountPath: /run/secrets/openbao-ca
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: harbor-zot-replication-script
+                defaultMode: 0555
+            - name: admin-password
+              secret:
+                secretName: harbor-admin-password
+            - name: zot-promoter
+              secret:
+                secretName: harbor-zot-promoter
+            - name: openbao-ca
+              secret:
+                secretName: openbao-tls-ca

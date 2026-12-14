@@ -492,6 +492,48 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
+  name: external-secrets-harbor-zot-promoter
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/zot/promoter" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/zot/promoter" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-harbor-zot-promoter
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-harbor-zot-promoter
+  targetNamespaces:
+    targetNamespaces:
+      - harbor
+  policies:
+    - external-secrets-harbor-zot-promoter
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
   name: external-secrets-forgejo
   namespace: openbao
 spec:

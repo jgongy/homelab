@@ -165,6 +165,17 @@ resource "opnsense_firewall_alias" "kube_platform_hcp" {
   description = "Platform Kubernetes Hosted Control Plane Nodes."
 }
 
+resource "opnsense_firewall_alias" "kube_platform_workers" {
+  name = "Kube_Platform_Workers"
+  type = "host"
+  content = [
+    "fd0d:5283:9200:c101::11",
+    "fd0d:5283:9200:c101::12",
+    "fd0d:5283:9200:c101::13",
+  ]
+  description = "Platform Kubernetes Worker Nodes."
+}
+
 resource "opnsense_firewall_alias" "kube_platform_bgp_speakers" {
   name = "Kube_Platform_BGP_Speakers"
   type = "host"
@@ -195,6 +206,13 @@ resource "opnsense_firewall_alias" "kube_internal_oci_metrics" {
   type        = "host"
   content     = ["fd0d:5283:9200:4101:ca00::22", "fd0d:5283:9200:4101:ca00::24"]
   description = "Internal Kubernetes Isolated OCI Metrics and Logs Receiver VIPs."
+}
+
+resource "opnsense_firewall_alias" "kube_dmz_zot" {
+  name        = "Kube_DMZ_Zot"
+  type        = "host"
+  content     = ["fd0d:5283:9200:4102:ca00::11"]
+  description = "DMZ Kubernetes Private OCI Artifact Registry (zot) VIP."
 }
 
 resource "opnsense_firewall_alias" "ports_http_https" {

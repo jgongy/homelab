@@ -25,6 +25,8 @@ spec:
             app.kubernetes.io/name: harbor-chart-mirror
         - matchLabels:
             app.kubernetes.io/name: harbor-grafana-plugin-mirror
+        - matchLabels:
+            app.kubernetes.io/name: harbor-zot-replication
       toPorts:
         - ports:
             - port: "8080"
@@ -109,6 +111,12 @@ spec:
         - ports:
             - port: "6379"
               protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4102:ca00::11/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             app: harbor
@@ -141,6 +149,7 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::10/128
+        - fd0d:5283:9200:4102:ca00::11/128
       toPorts:
         - ports:
             - port: "443"
@@ -228,6 +237,12 @@ spec:
         - ports:
             - port: "6379"
               protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4102:ca00::11/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - toCIDRSet:
         - cidr: 2000::/3
         - cidr: 64:ff9b::/96
@@ -293,6 +308,12 @@ spec:
         - ports:
             - port: "6379"
               protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4102:ca00::11/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - toCIDRSet:
         - cidr: 2000::/3
         - cidr: 64:ff9b::/96
@@ -341,6 +362,12 @@ spec:
       toPorts:
         - ports:
             - port: "6379"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4102:ca00::11/128
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
     - toEndpoints:
         - matchLabels:

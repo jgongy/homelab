@@ -3,6 +3,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - secrets.yaml
+  - openbao-ca.yaml
   - helmrelease.yaml
   - httproute.yaml
   - dmz-mirror.yaml
@@ -20,7 +21,7 @@ configMapGenerator:
   - name: harbor-bootstrap-script
     namespace: harbor
     options:
-      disableNameSuffixHash: true
+      # Hash the script ConfigMap so script edits recreate Job/harbor-bootstrap via Flux.
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:

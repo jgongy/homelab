@@ -1,0 +1,20 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: harbor-zot-replication
+  namespace: harbor
+spec:
+  description: Allow harbor-zot-replication jobs to call the internal Harbor API via harbor-nginx.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: harbor-zot-replication
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app: harbor
+            component: nginx
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

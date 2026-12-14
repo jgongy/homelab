@@ -48,6 +48,9 @@ UPSTREAMS = (
 LOCAL_PROJECTS = (
     ProjectSpec(name="gitops", public="true", auto_scan="false"),
     ProjectSpec(name="charts", public="true", auto_scan="false"),
+    # Keep artifacts private so internal pulls require auth. Push replication to kube-dmz
+    # zot is configured in ./zot-replication/ to avoid a cyclic bootstrap dependency with DMZ workers.
+    ProjectSpec(name="artifacts", public="false", auto_scan="true"),
 )
 
 DMZ_PULL_ROBOT_NAME = "kube-dmz-pull"

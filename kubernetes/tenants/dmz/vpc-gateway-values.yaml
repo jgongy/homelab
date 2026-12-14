@@ -28,6 +28,19 @@ vpc:
       dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
       protocol: tcp
       port: 443
+    # Allow kube-platform workers (Harbor) to push replicated artifacts to kube-dmz zot.
+    - srcCidr: "fd0d:5283:9200:c101::11/128"
+      dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
+      protocol: tcp
+      port: 443
+    - srcCidr: "fd0d:5283:9200:c101::12/128"
+      dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
+      protocol: tcp
+      port: 443
+    - srcCidr: "fd0d:5283:9200:c101::13/128"
+      dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
+      protocol: tcp
+      port: 443
   dns:
     ipv6: "fd0d:5283:9200:ca00::53"
   hcpApi:

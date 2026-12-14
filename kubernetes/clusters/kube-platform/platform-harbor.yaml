@@ -22,3 +22,29 @@ spec:
     substitute:
       cluster_name: kube-platform
       cluster_domain: platform.kube.internal.jackie.gg
+---
+# Separate leaf Kustomization to avoid a cyclic dependency: DMZ workers depend on
+# Harbor to bootstrap, while Harbor validates destination reachability when
+# configuring push replication (which requires the DMZ gateway and zot to be ready).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-harbor-zot-replication
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-harbor
+    - name: tenant-dmz
+    - name: tenant-dmz-workers
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/platform/harbor/zot-replication
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_domain: platform.kube.internal.jackie.gg
