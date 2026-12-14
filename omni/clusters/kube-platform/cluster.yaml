@@ -107,6 +107,20 @@ patches:
       labels:
         network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
+  - name: worker-00-sysctls
+    inline:
+      machine:
+        sysctls:
+          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
+          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
+          # gateway and on-link GUA prefix route, while Cilium BPF masquerading (which
+          # picks a single IPv6 address per interface and prefers SLAAC GUA over static
+          # ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::11 for HAProxy
+          # and OpenBao CIDR rules; internet egress uses OPNsense NAT66.
+          net.ipv6.conf.all.autoconf: "0"
+          net.ipv6.conf.default.autoconf: "0"
+          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-00-network
     inline:
       machine:
@@ -140,6 +154,20 @@ patches:
       labels:
         network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
+  - name: worker-01-sysctls
+    inline:
+      machine:
+        sysctls:
+          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
+          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
+          # gateway and on-link GUA prefix route, while Cilium BPF masquerading (which
+          # picks a single IPv6 address per interface and prefers SLAAC GUA over static
+          # ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::12 for HAProxy
+          # and OpenBao CIDR rules; internet egress uses OPNsense NAT66.
+          net.ipv6.conf.all.autoconf: "0"
+          net.ipv6.conf.default.autoconf: "0"
+          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-01-network
     inline:
       machine:
@@ -173,6 +201,20 @@ patches:
       labels:
         network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
+  - name: worker-02-sysctls
+    inline:
+      machine:
+        sysctls:
+          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
+          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
+          # gateway and on-link GUA prefix route, while Cilium BPF masquerading (which
+          # picks a single IPv6 address per interface and prefers SLAAC GUA over static
+          # ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::13 for HAProxy
+          # and OpenBao CIDR rules; internet egress uses OPNsense NAT66.
+          net.ipv6.conf.all.autoconf: "0"
+          net.ipv6.conf.default.autoconf: "0"
+          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-02-network
     inline:
       machine:

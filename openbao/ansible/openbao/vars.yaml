@@ -21,3 +21,6 @@ sops_config: "{{ (inventory_dir ~ '/../../.sops.yaml') | realpath }}"
 ca_cert_dir: "{{ (inventory_dir ~ '/../../ca-cert') | realpath }}"
 configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
 node_fqdn: "{{ ansible_host }}"
+openbao_proxy_protocol_authorized_addrs:
+  - "fd0d:5283:9200:8000::2/128"
+  - "fd0d:5283:9200:8000::3/128"

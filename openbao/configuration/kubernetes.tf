@@ -127,8 +127,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_openbao_tls" {
   token_policies        = [vault_policy.kube_platform_openbao_tls.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -138,8 +138,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_openbao_autounseal" {
   token_policies        = [vault_policy.kube_platform_autounseal.name]
   token_ttl             = 3600
   token_max_ttl         = 86400
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -178,8 +178,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_openbao_ca_signer" {
   token_policies        = [vault_policy.kube_platform_openbao_ca_signer.name]
   token_ttl             = 60
   token_max_ttl         = 120
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -189,8 +189,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_proxmox_ccm" {
   token_policies        = [vault_policy.kube_platform_proxmox_ccm.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -200,8 +200,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_proxmox_csi" {
   token_policies        = [vault_policy.kube_platform_proxmox_csi.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -211,8 +211,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_eso_rotator" {
   token_policies        = [vault_policy.kube_platform_eso_rotator.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 604800
 }
 
@@ -222,8 +222,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_gateway_tls" {
   token_policies        = [vault_policy.kube_platform_gateway_tls.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -243,8 +243,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_oci_apps_tls" {
   token_policies        = [vault_policy.kube_platform_oci_apps_tls.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -281,8 +281,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_kv_approles" {
   token_policies        = [vault_policy.kube_platform_kv_approles[each.key].name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -306,8 +306,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_tenant_proxmox" {
   token_policies        = [vault_policy.kube_platform_tenant_proxmox.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -346,8 +346,8 @@ resource "vault_approle_auth_backend_role" "kube_platform_openbao_tenants_ca_sig
   token_policies        = [vault_policy.kube_platform_openbao_tenants_ca_signer.name]
   token_ttl             = 60
   token_max_ttl         = 120
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }
 
@@ -371,7 +371,7 @@ resource "vault_approle_auth_backend_role" "kube_platform_kube_oci_bootstrap" {
   token_policies        = [vault_policy.kube_platform_kube_oci_bootstrap.name]
   token_ttl             = 30
   token_max_ttl         = 60
-  token_bound_cidrs     = local.haproxy_bound_cidrs
-  secret_id_bound_cidrs = local.haproxy_bound_cidrs
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
   secret_id_ttl         = 172800
 }

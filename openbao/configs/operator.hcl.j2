@@ -20,6 +20,8 @@ listener "tcp" {
   tls_min_version              = "tls13"
   tls_key_exchange_preferences = ["X25519MLKEM768", "SecP384r1MLKEM1024"]
   # tls_cipher_suites = "TLS_CHACHA20_POLY1305_SHA256".
+  proxy_protocol_behavior         = "allow_authorized"
+  proxy_protocol_authorized_addrs = {{ openbao_proxy_protocol_authorized_addrs | to_json }}
 }
 
 storage "raft" {

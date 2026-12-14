@@ -197,7 +197,16 @@
               and '/etc/openbao/internal-ca-chain.pem' in hcl_text
               and (hcl_text | regex_findall('tls_min_version') | length) == 2
               and (hcl_text | regex_findall('tls_key_exchange_preferences') | length) == 2
+              and (hcl_text | regex_findall('proxy_protocol_behavior\s*=\s*"allow_authorized"') | length) == 2
+              and (hcl_text | regex_findall('proxy_protocol_authorized_addrs') | length) == 2
             )
+          - >-
+            ('operators' not in group_names) or (
+              (hcl_text | regex_findall('proxy_protocol_behavior\s*=\s*"allow_authorized"') | length) == 1
+              and (hcl_text | regex_findall('proxy_protocol_authorized_addrs') | length) == 1
+            )
+          - "'fd0d:5283:9200:8000::2/128' in hcl_text"
+          - "'fd0d:5283:9200:8000::3/128' in hcl_text"
 
     - name: Verify strict :8202 mTLS listener rejects handshake without client certificate
       when: "'nodes' in group_names"
