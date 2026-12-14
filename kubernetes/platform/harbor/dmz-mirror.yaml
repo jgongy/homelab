@@ -1,163 +1,5 @@
 ---
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: harbor-dmz-mirror-config
-  namespace: harbor
-  annotations:
-    kustomize.toolkit.fluxcd.io/substitute: disabled
-data:
-  envoy.yaml: |
-    layered_runtime:
-      layers:
-        - name: static_layer_0
-          static_layer:
-            "re2.max_program_size.error_level": 2048
-            "re2.max_program_size.warn_level": 2048
-    static_resources:
-      listeners:
-        - name: listener_http
-          address:
-            socket_address:
-              address: "::"
-              port_value: 8080
-          filter_chains:
-            - filters:
-                - name: envoy.filters.network.http_connection_manager
-                  typed_config:
-                    "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
-                    stat_prefix: harbor_dmz_mirror
-                    normalize_path: true
-                    merge_slashes: true
-                    path_with_escaped_slashes_action: REJECT_REQUEST
-                    use_remote_address: false
-                    http_filters:
-                      - name: envoy.filters.http.basic_auth
-                        typed_config:
-                          "@type": type.googleapis.com/envoy.extensions.filters.http.basic_auth.v3.BasicAuth
-                          users:
-                            filename: /etc/envoy/auth/htpasswd
-                      - name: envoy.filters.http.router
-                        typed_config:
-                          "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
-                    route_config:
-                      name: harbor_dmz_mirror_routes
-                      virtual_hosts:
-                        - name: harbor_dmz_mirror
-                          domains:
-                            - "harbor.platform.kube.internal.jackie.gg"
-                            - "harbor.platform.kube.internal.jackie.gg:443"
-                          routes:
-                            - match:
-                                path: "/healthz"
-                                headers:
-                                  - name: ":method"
-                                    string_match:
-                                      exact: GET
-                              direct_response:
-                                status: 200
-                                body:
-                                  inline_string: "ok\n"
-                              typed_per_filter_config:
-                                envoy.filters.http.basic_auth:
-                                  "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                  disabled: true
-                            - match:
-                                path: "/v2/"
-                                headers:
-                                  - name: ":method"
-                                    string_match:
-                                      safe_regex:
-                                        regex: "^(GET|HEAD)$"
-                              route:
-                                cluster: harbor_nginx
-                                timeout: 15s
-                              typed_per_filter_config:
-                                envoy.filters.http.basic_auth:
-                                  "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                  disabled: true
-                            - match:
-                                path: "/service/token"
-                                headers:
-                                  - name: ":method"
-                                    string_match:
-                                      exact: GET
-                                query_parameters:
-                                  - name: service
-                                    string_match:
-                                      exact: harbor-registry
-                                  - name: scope
-                                    string_match:
-                                      safe_regex:
-                                        regex: "^repository(:|%3[Aa])(proxy-ghcr(/|%2[Ff])(siderolabs(/|%2[Ff])kubelet|external-secrets(/|%2[Ff])external-secrets|klutchell(/|%2[Ff])unbound|postfinance(/|%2[Ff])kubelet-csr-approver|sergelogvinov(/|%2[Ff])proxmox-csi-node|project-zot(/|%2[Ff])zot-minimal)|proxy-quay(/|%2[Ff])(cilium(/|%2[Ff])(cilium|cilium-envoy|operator-generic|hubble-relay|hubble-ui|hubble-ui-backend)|jetstack(/|%2[Ff])cert-manager-(controller|cainjector|webhook|startupapicheck)|prometheus(/|%2[Ff])node-exporter)|proxy-registry-k8s(/|%2[Ff])(pause|coredns(/|%2[Ff])coredns|descheduler(/|%2[Ff])descheduler|external-dns(/|%2[Ff])external-dns|kas-network-proxy(/|%2[Ff])proxy-agent|kube-state-metrics(/|%2[Ff])kube-state-metrics|metrics-server(/|%2[Ff])metrics-server|sig-storage(/|%2[Ff])(csi-node-driver-registrar|livenessprobe))|proxy-dockerhub(/|%2[Ff])victoriametrics(/|%2[Ff])(operator|vmagent))(:|%3[Aa])pull$"
-                              route:
-                                cluster: harbor_nginx
-                                timeout: 30s
-                            - match:
-                                safe_regex:
-                                  regex: "^/v2/(proxy-ghcr/(siderolabs/kubelet|external-secrets/external-secrets|klutchell/unbound|postfinance/kubelet-csr-approver|sergelogvinov/proxmox-csi-node|project-zot/zot-minimal)|proxy-quay/(cilium/(cilium|cilium-envoy|operator-generic|hubble-relay|hubble-ui|hubble-ui-backend)|jetstack/cert-manager-(controller|cainjector|webhook|startupapicheck)|prometheus/node-exporter)|proxy-registry-k8s/(pause|coredns/coredns|descheduler/descheduler|external-dns/external-dns|kas-network-proxy/proxy-agent|kube-state-metrics/kube-state-metrics|metrics-server/metrics-server|sig-storage/(csi-node-driver-registrar|livenessprobe))|proxy-dockerhub/victoriametrics/(operator|vmagent))/(manifests|blobs)/[A-Za-z0-9._:@+-]+$"
-                                headers:
-                                  - name: ":method"
-                                    string_match:
-                                      safe_regex:
-                                        regex: "^(GET|HEAD)$"
-                              route:
-                                cluster: harbor_nginx
-                                timeout: 0s
-                              typed_per_filter_config:
-                                envoy.filters.http.basic_auth:
-                                  "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                  disabled: true
-                            - match:
-                                prefix: "/"
-                              direct_response:
-                                status: 403
-                              typed_per_filter_config:
-                                envoy.filters.http.basic_auth:
-                                  "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                  disabled: true
-                        - name: health_only
-                          domains:
-                            - "*"
-                          routes:
-                            - match:
-                                path: "/healthz"
-                                headers:
-                                  - name: ":method"
-                                    string_match:
-                                      exact: GET
-                              direct_response:
-                                status: 200
-                                body:
-                                  inline_string: "ok\n"
-                              typed_per_filter_config:
-                                envoy.filters.http.basic_auth:
-                                  "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                  disabled: true
-                            - match:
-                                prefix: "/"
-                              direct_response:
-                                status: 403
-                              typed_per_filter_config:
-                                envoy.filters.http.basic_auth:
-                                  "@type": type.googleapis.com/envoy.config.route.v3.FilterConfig
-                                  disabled: true
-      clusters:
-        - name: harbor_nginx
-          type: LOGICAL_DNS
-          dns_lookup_family: V6_ONLY
-          connect_timeout: 5s
-          load_assignment:
-            cluster_name: harbor_nginx
-            endpoints:
-              - lb_endpoints:
-                  - endpoint:
-                      address:
-                        socket_address:
-                          address: harbor.harbor.svc.cluster.local
-                          port_value: 80
----
-apiVersion: v1
 kind: Service
 metadata:
   name: harbor-dmz-mirror
@@ -214,19 +56,13 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        - name: render-htpasswd
+        - name: render-config
           image: python:3.13-alpine
           imagePullPolicy: IfNotPresent
           command:
             - python3
             - -B
-            - -c
-            - |
-              import base64, hashlib, pathlib
-              pw = pathlib.Path("/run/secrets/dmz-pull/password").read_text(encoding="utf-8").strip()
-              digest = base64.b64encode(hashlib.sha1(pw.encode("utf-8")).digest()).decode("ascii")
-              line = "robot$kube-dmz-pull:{SHA}" + digest + "\n"
-              pathlib.Path("/auth/htpasswd").write_text(line, encoding="utf-8")
+            - /etc/harbor-dmz-mirror/render-dmz-mirror.py
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -240,18 +76,21 @@ spec:
             limits:
               memory: 64Mi
           volumeMounts:
+            - name: config
+              mountPath: /etc/harbor-dmz-mirror
+              readOnly: true
             - name: dmz-pull-secret
               mountPath: /run/secrets/dmz-pull
               readOnly: true
-            - name: auth
-              mountPath: /auth
+            - name: rendered
+              mountPath: /rendered
       containers:
         - name: envoy
           image: docker.io/envoyproxy/envoy:distroless-v1.40.2
           imagePullPolicy: IfNotPresent
           args:
             - -c
-            - /etc/envoy/envoy.yaml
+            - /etc/envoy/rendered/envoy.json
             - --concurrency
             - "1"
             - --log-level
@@ -287,11 +126,8 @@ spec:
             limits:
               memory: 128Mi
           volumeMounts:
-            - name: config
-              mountPath: /etc/envoy
-              readOnly: true
-            - name: auth
-              mountPath: /etc/envoy/auth
+            - name: rendered
+              mountPath: /etc/envoy/rendered
               readOnly: true
       volumes:
         - name: config
@@ -300,5 +136,5 @@ spec:
         - name: dmz-pull-secret
           secret:
             secretName: harbor-dmz-pull
-        - name: auth
+        - name: rendered
           emptyDir: {}

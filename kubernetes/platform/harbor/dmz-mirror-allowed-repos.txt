@@ -1,0 +1,31 @@
+# Sorted list of Harbor proxy-cache repositories kube-dmz is allowed to pull.
+# Both /service/token scope matching and /v2/ manifest/blob routes are generated from this file.
+proxy-dockerhub/victoriametrics/operator
+proxy-dockerhub/victoriametrics/vlagent
+proxy-dockerhub/victoriametrics/vmagent
+proxy-ghcr/external-secrets/external-secrets
+proxy-ghcr/klutchell/unbound
+proxy-ghcr/postfinance/kubelet-csr-approver
+proxy-ghcr/project-zot/zot-minimal
+proxy-ghcr/sergelogvinov/proxmox-csi-node
+proxy-ghcr/siderolabs/kubelet
+proxy-quay/cilium/cilium
+proxy-quay/cilium/cilium-envoy
+proxy-quay/cilium/hubble-relay
+proxy-quay/cilium/hubble-ui
+proxy-quay/cilium/hubble-ui-backend
+proxy-quay/cilium/operator-generic
+proxy-quay/jetstack/cert-manager-cainjector
+proxy-quay/jetstack/cert-manager-controller
+proxy-quay/jetstack/cert-manager-startupapicheck
+proxy-quay/jetstack/cert-manager-webhook
+proxy-quay/prometheus/node-exporter
+proxy-registry-k8s/coredns/coredns
+proxy-registry-k8s/descheduler/descheduler
+proxy-registry-k8s/external-dns/external-dns
+proxy-registry-k8s/kas-network-proxy/proxy-agent
+proxy-registry-k8s/kube-state-metrics/kube-state-metrics
+proxy-registry-k8s/metrics-server/metrics-server
+proxy-registry-k8s/pause
+proxy-registry-k8s/sig-storage/csi-node-driver-registrar
+proxy-registry-k8s/sig-storage/livenessprobe
