@@ -52,6 +52,10 @@ spec:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: vmauth
             app.kubernetes.io/instance: oci-metrics
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: oci-logs
       toPorts:
         - ports:
             - port: "8426"

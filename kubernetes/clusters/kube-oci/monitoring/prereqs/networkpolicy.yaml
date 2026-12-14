@@ -23,6 +23,10 @@ spec:
             app.kubernetes.io/name: vmagent
       toPorts:
         - ports:
+            - port: "2112"
+              protocol: TCP
+            - port: "2113"
+              protocol: TCP
             - port: "3000"
               protocol: TCP
             - port: "7979"
@@ -38,6 +42,8 @@ spec:
             - port: "9153"
               protocol: TCP
             - port: "9402"
+              protocol: TCP
+            - port: "9429"
               protocol: TCP
             - port: "9962"
               protocol: TCP
@@ -145,6 +151,10 @@ spec:
         - cluster
       toPorts:
         - ports:
+            - port: "2112"
+              protocol: TCP
+            - port: "2113"
+              protocol: TCP
             - port: "3000"
               protocol: TCP
             - port: "7979"
@@ -165,6 +175,8 @@ spec:
               protocol: TCP
             - port: "9402"
               protocol: TCP
+            - port: "9429"
+              protocol: TCP
             - port: "9962"
               protocol: TCP
             - port: "9963"
@@ -178,6 +190,8 @@ spec:
         - remote-node
       toPorts:
         - ports:
+            - port: "2112"
+              protocol: TCP
             - port: "9100"
               protocol: TCP
             - port: "9962"
@@ -189,4 +203,36 @@ spec:
             - port: "9965"
               protocol: TCP
             - port: "10250"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vlagent-collector
+  namespace: monitoring-logs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vlagent-collector
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9429"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toCIDR:
+        - ${oci_metrics_tailscale_ipv6}/128
+      toPorts:
+        - ports:
+            - port: "9428"
               protocol: TCP

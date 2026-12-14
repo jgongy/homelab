@@ -86,3 +86,21 @@ spec:
           annotations:
             summary: "{{ $externalLabels.cluster }} certificate {{ $labels.namespace }}/{{ $labels.name }} not ready"
             description: "{{ $externalLabels.cluster }} cert-manager reports Certificate Ready condition is False."
+    - name: remote.logs
+      rules:
+        - alert: RemoteVLAgentErrors
+          expr: rate(vl_remotewrite_errors_total[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $externalLabels.cluster }} vlagent remote-write errors on {{ $labels.pod }}"
+            description: "VictoriaLogs collector {{ $labels.pod }} in {{ $externalLabels.cluster }} is experiencing remote-write errors."
+        - alert: RemoteVLAgentDroppedRows
+          expr: rate(vl_remotewrite_dropped_rows_total[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $externalLabels.cluster }} vlagent dropping log rows on {{ $labels.pod }}"
+            description: "VictoriaLogs collector {{ $labels.pod }} in {{ $externalLabels.cluster }} is dropping log rows before ingestion."

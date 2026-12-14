@@ -1,0 +1,30 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: receiver-logs-params
+  namespace: receiver-oci-logs
+  annotations:
+    config.kubernetes.io/local-config: "true"
+data:
+  ingestName: oci-logs
+  tlsName: oci-logs-tls
+  fqdn: oci-logs.internal.tenants.platform.kube.internal.jackie.gg
+  ingestSvcFqdn: vmauth-oci-logs.monitoring.svc.cluster.local
+  vipName: oci-logs-vip
+  vipIp: "fd0d:5283:9200:4101:ca00::24"
+  externalTrafficPolicy: Cluster
+  singleA: vl-oci-a
+  singleB: vl-oci-b
+  singleAUrl: http://vlsingle-vl-oci-a.monitoring.svc.cluster.local:9428
+  singleBUrl: http://vlsingle-vl-oci-b.monitoring.svc.cluster.local:9428
+  pathA: /vl-oci-a/insert/native
+  pathB: /vl-oci-b/insert/native
+  extraFieldsHeader: "VL-Extra-Fields: cluster=kube-oci"
+  partOf: vlsingle-oci-ha
+  writerName: oci-logs-writer
+  tokenSecret: oci-logs-write-token
+  queryName: oci-logs-query
+  cnpIngestName: vmauth-oci-logs
+  cnpSingleName: vlsingle-oci
+  cnpQueryName: vmauth-oci-logs-query

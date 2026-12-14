@@ -1,0 +1,36 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: victoria-logs-collector
+  namespace: flux-oci
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  interval: 5m
+  timeout: 10m
+  releaseName: vl-collector
+  targetNamespace: monitoring-logs
+  storageNamespace: monitoring-logs
+  chart:
+    spec:
+      chart: victoria-logs-collector
+      version: 0.3.11
+      sourceRef:
+        kind: HelmRepository
+        name: victoriametrics
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: logs-collector-oci-values
+    - kind: Secret
+      name: kube-oci-logs-values
+      valuesKey: values.yaml

@@ -74,6 +74,12 @@ grafana:
           access: proxy
           url: http://vmauth-dmz-logs-query.monitoring.svc.cluster.local:8427
           isDefault: false
+        - name: VictoriaLogs-OCI
+          uid: VictoriaLogs-OCI
+          type: victoriametrics-logs-datasource
+          access: proxy
+          url: http://vmauth-oci-logs-query.monitoring.svc.cluster.local:8427
+          isDefault: false
   grafana.ini:
     server:
       domain: grafana.internal.tenants.platform.kube.internal.jackie.gg

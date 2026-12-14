@@ -1,0 +1,84 @@
+---
+useLegacyNaming: false
+
+collector:
+  excludeFilter: "kubernetes.container_name:=kube-apiserver"
+  includePodLabels: false
+
+# Placeholder remoteWrite entry for offline Helm templating; overridden at runtime
+# by Secret/kube-oci-logs-values (which injects the dynamic Tailscale IPv6).
+remoteWrite:
+  - url: https://[fd7a:115c:a1e0::1]:9428/vl-oci-a/insert/native
+    tlsCAFile: /etc/vl-tls/ca.crt
+    tlsServerName: oci-logs.internal.tenants.platform.kube.internal.jackie.gg
+    bearerTokenFile: /etc/vl-auth/token
+
+env:
+  - name: GOMEMLIMIT
+    value: 160MiB
+
+extraArgs:
+  envflag.enable: true
+  envflag.prefix: VL_
+  loggerFormat: json
+  enableTCP6: true
+  tmpDataPath: /var/lib/vl-collector
+  memory.allowedPercent: "30"
+
+persistence:
+  volume:
+    emptyDir:
+      sizeLimit: 128Mi
+
+defaultVolumes:
+  - name: varlog
+    hostPath:
+      path: /var/log
+
+defaultVolumeMounts:
+  - name: varlog
+    mountPath: /var/log
+    readOnly: true
+
+extraVolumes:
+  - name: vl-tls
+    secret:
+      secretName: oci-logs-ca
+  - name: vl-auth
+    secret:
+      secretName: oci-logs-write-token
+
+extraVolumeMounts:
+  - name: vl-tls
+    mountPath: /etc/vl-tls
+    readOnly: true
+  - name: vl-auth
+    mountPath: /etc/vl-auth
+    readOnly: true
+
+podSecurityContext:
+  enabled: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  enabled: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi
+
+tolerations:
+  - operator: Exists
+
+podMonitor:
+  enabled: true
+  vm: true
