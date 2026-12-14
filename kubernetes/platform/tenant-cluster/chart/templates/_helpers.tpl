@@ -258,6 +258,9 @@ template:
             net.ipv6.conf.default.accept_ra: "2"
             net.ipv6.conf.all.forwarding: "1"
             net.ipv6.conf.default.forwarding: "1"
+{{- range $k, $v := .Values.workers.extraSysctls }}
+            {{ $k }}: {{ $v | quote }}
+{{- end }}
 {{- end -}}
 
 {{- define "tenant-cluster.proxmoxMachineTemplateSpec" -}}

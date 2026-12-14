@@ -29,6 +29,13 @@ metadata:
 spec:
   clusterName: {{ $.Values.clusterName }}
   replicas: 1
+  # Delete-before-create avoids surging a second worker VM onto the same zero-swap Proxmox host.
+  rollout:
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
   selector:
     matchLabels:
       cluster.x-k8s.io/cluster-name: {{ $.Values.clusterName }}

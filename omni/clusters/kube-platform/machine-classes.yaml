@@ -41,7 +41,7 @@ spec:
       node: hp-prodesk-600-1
       cores: 2
       sockets: 1
-      memory: 5120
+      memory: 6144
       disk_size: 48
       storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
@@ -74,7 +74,7 @@ spec:
       node: hp-prodesk-600-2
       cores: 2
       sockets: 1
-      memory: 5120
+      memory: 6144
       disk_size: 48
       storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0
@@ -107,7 +107,7 @@ spec:
       node: hp-prodesk-600-3
       cores: 2
       sockets: 1
-      memory: 5120
+      memory: 6144
       disk_size: 48
       storage_selector: 'name == "zfs-kube-platform"'
       network_bridge: vmbr0

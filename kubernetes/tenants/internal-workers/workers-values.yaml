@@ -4,7 +4,10 @@ kubernetesVersion: v1.37.3
 proxmoxPool: kube-internal
 storage: zfs-kube-internal
 workers:
-  memoryMiB: 5120
+  memoryMiB: 6144
+  # Rootless BuildKit requires unprivileged user namespaces on build workers.
+  extraSysctls:
+    user.max_user_namespaces: "11255"
   vmIDRange:
     start: 81000
     end: 81999
