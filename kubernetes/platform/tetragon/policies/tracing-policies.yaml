@@ -51,7 +51,7 @@ spec:
                 - CAP_SYS_ADMIN
                 - CAP_SYS_PTRACE
                 - CAP_SYS_MODULE
-                - CAP_DAC_OVERRIDE
+                - DAC_OVERRIDE
                 - CAP_SETUID
           matchActions:
             - action: Post
