@@ -1,5 +1,23 @@
+# Apply the shared default-critical Tetragon rules to remote clusters; any per-cluster
+# severity downgrades live alongside each cluster's receiver config.
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - rules.yaml
+components:
+  - ../tetragon-rules
+patches:
+  - target:
+      group: operator.victoriametrics.com
+      version: v1beta1
+      kind: VMRule
+      name: homelab-tetragon-baseline
+      namespace: monitoring
+    patch: |
+      - op: replace
+        path: /metadata/name
+        value: homelab-remote-tetragon-baseline
+      - op: add
+        path: /metadata/labels/monitoring.homelab~1rules
+        value: remote

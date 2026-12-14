@@ -10,3 +10,5 @@ resources:
   - httproute.yaml
   - rules.yaml
   - dashboards
+components:
+  - ../tetragon-rules

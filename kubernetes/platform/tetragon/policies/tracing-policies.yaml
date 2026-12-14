@@ -4,6 +4,8 @@ kind: TracingPolicy
 metadata:
   name: observe-sensitive-file-reads
 spec:
+  podSelector:
+    matchLabels: {}
   kprobes:
     - call: security_file_open
       syscall: false
@@ -16,6 +18,10 @@ spec:
               operator: NotIn
               values:
                 - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
           matchArgs:
             - index: 0
               operator: Prefix
@@ -24,6 +30,11 @@ spec:
                 - /etc/gshadow
                 - /etc/sudoers
                 - /root/.ssh/
+                - /run/containerd/containerd.sock
+                - /etc/kubernetes/
+                # Narrow to kubelet PKI/kubeconfig so CSI pods under /var/lib/kubelet/pods/ do not trigger false positives.
+                - /var/lib/kubelet/pki/
+                - /var/lib/kubelet/kubeconfig
           matchActions:
             - action: Post
 ---
@@ -32,6 +43,8 @@ kind: TracingPolicy
 metadata:
   name: observe-privilege-escalation
 spec:
+  podSelector:
+    matchLabels: {}
   kprobes:
     - call: commit_creds
       syscall: false
@@ -44,6 +57,12 @@ spec:
               operator: NotIn
               values:
                 - host_ns
+          # Tetragon v1.8.0 supports one matchBinaries entry per selector; NotPrefix covers both runc and FRR daemons.
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
           matchCapabilityChanges:
             - type: Effective
               operator: In
@@ -61,6 +80,8 @@ kind: TracingPolicy
 metadata:
   name: observe-unexpected-shells
 spec:
+  podSelector:
+    matchLabels: {}
   kprobes:
     - call: sys_execve
       syscall: true
@@ -73,6 +94,11 @@ spec:
               operator: NotIn
               values:
                 - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/share/grafana/data/plugins-bundled/
           matchArgs:
             - index: 0
               operator: Postfix
@@ -82,5 +108,285 @@ spec:
                 - /dash
                 - /ash
                 - /zsh
+          matchActions:
+            - action: Post
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-container-escape
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/part-of
+        operator: NotIn
+        values:
+          - cilium
+          - tetragon
+          - csi-seaweedfs
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - proxmox-csi-plugin
+  kprobes:
+    - call: sys_setns
+      syscall: true
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: int
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+    - call: sys_unshare
+      syscall: true
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+    - call: sys_mount
+      syscall: true
+      args:
+        - index: 0
+          type: string
+        - index: 1
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+    - call: sys_pivot_root
+      syscall: true
+      args:
+        - index: 0
+          type: string
+        - index: 1
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-kernel-tampering
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/part-of
+        operator: NotIn
+        values:
+          - cilium
+          - tetragon
+  kprobes:
+    - call: sys_init_module
+      syscall: true
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+    - call: sys_finit_module
+      syscall: true
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+    - call: sys_bpf
+      syscall: true
+      args:
+        - index: 0
+          type: int
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+    - call: sys_ptrace
+      syscall: true
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: int
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-binary-tampering
+spec:
+  podSelector:
+    matchLabels: {}
+  kprobes:
+    - call: sys_memfd_create
+      syscall: true
+      args:
+        - index: 0
+          type: string
+        - index: 1
+          type: uint32
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
+            - action: Post
+    # Hook sys_openat write/create/trunc flags rather than security_file_permission to avoid hot read/write overhead.
+    - call: sys_openat
+      syscall: true
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
+        - index: 2
+          type: int
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchArgs:
+            - index: 1
+              operator: Prefix
+              values:
+                - /bin/
+                - /sbin/
+                - /usr/bin/
+                - /usr/sbin/
+                - /etc/ld.so.preload
+                - /etc/cron
+            - index: 2
+              operator: Mask
+              values:
+                - "1"
+                - "2"
+                - "64"
+                - "512"
+          matchActions:
+            - action: Post
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-k8s-token-read
+spec:
+  podSelector:
+    matchLabels: {}
+  kprobes:
+    - call: security_file_open
+      syscall: false
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          # Scope to interactive shells and transfer tools; exclude python so in-cluster Python controllers remain quiet.
+          matchBinaries:
+            - operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+                - /curl
+                - /wget
+                - /nc
+                - /ncat
+                - /socat
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /var/run/secrets/kubernetes.io/serviceaccount/token
+                - /run/secrets/kubernetes.io/serviceaccount/token
           matchActions:
             - action: Post

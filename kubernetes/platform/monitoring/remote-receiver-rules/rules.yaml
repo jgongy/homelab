@@ -89,7 +89,7 @@ spec:
     - name: remote.logs
       rules:
         - alert: RemoteVLAgentErrors
-          expr: rate(vl_remotewrite_errors_total[5m]) > 0
+          expr: rate(vlagent_remotewrite_errors_total[5m]) > 0
           for: 5m
           labels:
             severity: warning
@@ -97,7 +97,7 @@ spec:
             summary: "{{ $externalLabels.cluster }} vlagent remote-write errors on {{ $labels.pod }}"
             description: "VictoriaLogs collector {{ $labels.pod }} in {{ $externalLabels.cluster }} is experiencing remote-write errors."
         - alert: RemoteVLAgentDroppedRows
-          expr: rate(vl_remotewrite_dropped_rows_total[5m]) > 0
+          expr: rate(vlagent_remotewrite_packets_dropped_total[5m]) > 0 or rate(vl_rows_dropped_total{namespace="monitoring-logs"}[5m]) > 0
           for: 5m
           labels:
             severity: warning

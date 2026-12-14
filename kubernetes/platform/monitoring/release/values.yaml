@@ -211,6 +211,19 @@ alertmanager:
       repeat_interval: 12h
     receivers:
       - name: blackhole
+    inhibit_rules:
+      - source_matchers:
+          - alert_source="tetragon-policy"
+          - policy_layer="override"
+        target_matchers:
+          - alert_source="tetragon-policy"
+          - policy_layer="baseline"
+        equal:
+          - cluster
+          - policy
+          - namespace
+          - workload
+          - binary
 
 kube-state-metrics:
   enabled: true
