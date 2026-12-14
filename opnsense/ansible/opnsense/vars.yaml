@@ -152,7 +152,9 @@ opnsense_frr_general:
   enablesyslog: "1"
   enablesnmp: "0"
   sysloglevel: "notifications"
-  fwrules: "1"
+  # Disabled so os-frr does not auto-pass TCP/179 and UDP/3784/4784 across all interfaces;
+  # explicit speaker-scoped rules are managed in opnsense/opentofu/firewall/.
+  fwrules: "0"
 opnsense_frr_bgp:
   enabled: "1"
   asnumber: "64864"

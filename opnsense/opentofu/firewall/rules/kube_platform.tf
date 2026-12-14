@@ -101,7 +101,7 @@ resource "opnsense_firewall_filter" "kube_platform_worker_to_gateway_bgp" {
     log         = false
 
     source = {
-      net = var.interfaces.kube_platform_worker
+      net = var.aliases.kube_platform_bgp_speakers
     }
 
     destination = {

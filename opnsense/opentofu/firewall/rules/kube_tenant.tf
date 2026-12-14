@@ -16,7 +16,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bgp" {
     log         = false
 
     source = {
-      net = var.interfaces.kube_tenant
+      net = var.aliases.kube_tenant_vpc_gateways
     }
 
     destination = {
@@ -71,7 +71,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bfd" {
     log         = false
 
     source = {
-      net = var.interfaces.kube_tenant
+      net = var.aliases.kube_tenant_vpc_gateways
     }
 
     destination = {

@@ -32,22 +32,26 @@ router bgp {{ technitium_anycast_local_asn }}
  neighbor {{ technitium_anycast_bgp_peer_v4 }} description OPNsense Anycast DNS IPv4
  neighbor {{ technitium_anycast_bgp_peer_v4 }} timers 10 30
  neighbor {{ technitium_anycast_bgp_peer_v4 }} bfd
+ neighbor {{ technitium_anycast_bgp_peer_v4 }} bfd strict
  neighbor {{ technitium_anycast_bgp_peer_v4 }} bfd profile dns-anycast
  neighbor {{ technitium_anycast_bgp_peer_v6 }} remote-as {{ technitium_anycast_peer_asn }}
  neighbor {{ technitium_anycast_bgp_peer_v6 }} description OPNsense Anycast DNS IPv6
  neighbor {{ technitium_anycast_bgp_peer_v6 }} timers 10 30
  neighbor {{ technitium_anycast_bgp_peer_v6 }} bfd
+ neighbor {{ technitium_anycast_bgp_peer_v6 }} bfd strict
  neighbor {{ technitium_anycast_bgp_peer_v6 }} bfd profile dns-anycast
  !
  address-family ipv4 unicast
   no neighbor {{ technitium_anycast_bgp_peer_v6 }} activate
   neighbor {{ technitium_anycast_bgp_peer_v4 }} activate
+  neighbor {{ technitium_anycast_bgp_peer_v4 }} maximum-prefix 5
   neighbor {{ technitium_anycast_bgp_peer_v4 }} route-map RM_DENY_ALL in
   neighbor {{ technitium_anycast_bgp_peer_v4 }} route-map RM_ANYCAST_V4_OUT out
  exit-address-family
  !
  address-family ipv6 unicast
   neighbor {{ technitium_anycast_bgp_peer_v6 }} activate
+  neighbor {{ technitium_anycast_bgp_peer_v6 }} maximum-prefix 5
   neighbor {{ technitium_anycast_bgp_peer_v6 }} route-map RM_DENY_ALL in
   neighbor {{ technitium_anycast_bgp_peer_v6 }} route-map RM_ANYCAST_V6_OUT out
  exit-address-family

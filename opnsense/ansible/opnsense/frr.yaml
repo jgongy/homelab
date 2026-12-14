@@ -110,6 +110,17 @@
               {%- endif -%}
               {%- endfor -%}
               {{ ns.uuids }}
+            opnsense_frr_bfd_neighbors_needing_strict: >-
+              {%- set raw = opnsense_frr_bgp_current.json.bgp.neighbors.neighbor | default({}) -%}
+              {%- set entries = raw | dict2items if raw is mapping else [] -%}
+              {%- set ns = namespace(uuids=[]) -%}
+              {%- for item in entries -%}
+              {%- if (item.value.bfd | default('0') | string) == '1'
+                  and (item.value.bfd_strict | default('0') | string) != '1' -%}
+              {%- set ns.uuids = ns.uuids + [item.key] -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ ns.uuids }}
 
         - name: Index existing OPNsense FRR BFD neighbors by address
           ansible.builtin.set_fact:
@@ -259,6 +270,24 @@
           no_log: true
           failed_when: (opnsense_frr_neighbor_set.json.result | default('')) != 'saved'
 
+        - name: Enable BFD strict mode on OPNsense FRR BFD-enabled BGP neighbors
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/quagga/bgp/setNeighbor/{{ item }}"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body:
+              neighbor:
+                bfd_strict: "1"
+            return_content: true
+          loop: "{{ opnsense_frr_bfd_neighbors_needing_strict }}"
+          register: opnsense_frr_neighbor_bfd_strict_set
+          changed_when: true
+          no_log: true
+          failed_when: (opnsense_frr_neighbor_bfd_strict_set.json.result | default('')) != 'saved'
+
         - name: Update OPNsense FRR BFD general settings
           ansible.builtin.uri:
             url: "{{ opnsense_url }}/api/quagga/bfd/set"
@@ -364,6 +393,7 @@
             (opnsense_frr_general_needs_update | bool)
             or (opnsense_frr_bgp_needs_update | bool)
             or (opnsense_frr_ipv6_neighbors_needing_family | length) > 0
+            or (opnsense_frr_bfd_neighbors_needing_strict | length) > 0
             or (opnsense_frr_bfd_needs_update | bool)
             or (opnsense_frr_bfd_add_list | length) > 0
             or (opnsense_frr_bfd_update_list | length) > 0
@@ -428,6 +458,22 @@
           changed_when: true
           no_log: true
           failed_when: ((opnsense_frr_reconfigure_retry.json.status | default('')) | trim | lower) != 'ok'
+
+        - name: Reload OPNsense packet filter after FRR general firewall rule update
+          ansible.builtin.uri:
+            url: "{{ opnsense_url }}/api/firewall/filter/apply"
+            method: POST
+            url_username: "{{ opnsense_iac_secret.json.data.data.api_key }}"
+            url_password: "{{ opnsense_iac_secret.json.data.data.api_secret }}"
+            force_basic_auth: true
+            body_format: json
+            body: {}
+            return_content: true
+          when: opnsense_frr_general_set is not skipped
+          register: opnsense_frr_filter_apply
+          changed_when: true
+          no_log: true
+          failed_when: ((opnsense_frr_filter_apply.json.status | default('')) | trim | lower) != 'ok'
       always:
         - name: Revoke temporary OpenBao token
           ansible.builtin.import_tasks: tasks/openbao_revoke.yaml

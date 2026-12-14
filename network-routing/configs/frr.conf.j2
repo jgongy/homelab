@@ -45,22 +45,26 @@ router bgp {{ haproxy_anycast_local_asn }}
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} description OPNsense Network Routing IPv4
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} timers 10 30
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} bfd
+ neighbor {{ haproxy_anycast_bgp_peer_v4 }} bfd strict
  neighbor {{ haproxy_anycast_bgp_peer_v4 }} bfd profile haproxy-anycast
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} remote-as {{ haproxy_anycast_peer_asn }}
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} description OPNsense Network Routing IPv6
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} timers 10 30
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} bfd
+ neighbor {{ haproxy_anycast_bgp_peer_v6 }} bfd strict
  neighbor {{ haproxy_anycast_bgp_peer_v6 }} bfd profile haproxy-anycast
  !
  address-family ipv4 unicast
   no neighbor {{ haproxy_anycast_bgp_peer_v6 }} activate
   neighbor {{ haproxy_anycast_bgp_peer_v4 }} activate
+  neighbor {{ haproxy_anycast_bgp_peer_v4 }} maximum-prefix 5
   neighbor {{ haproxy_anycast_bgp_peer_v4 }} route-map RM_DENY_ALL in
   neighbor {{ haproxy_anycast_bgp_peer_v4 }} route-map RM_ANYCAST_V4_OUT out
  exit-address-family
  !
  address-family ipv6 unicast
   neighbor {{ haproxy_anycast_bgp_peer_v6 }} activate
+  neighbor {{ haproxy_anycast_bgp_peer_v6 }} maximum-prefix 5
   neighbor {{ haproxy_anycast_bgp_peer_v6 }} route-map RM_DENY_ALL in
   neighbor {{ haproxy_anycast_bgp_peer_v6 }} route-map RM_ANYCAST_V6_OUT out
  exit-address-family

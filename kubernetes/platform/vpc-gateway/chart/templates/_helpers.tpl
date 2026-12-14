@@ -85,6 +85,7 @@ router bgp {{ $vpc.asn }}
  neighbor {{ $root.Values.transit.ipv6Gateway }} remote-as {{ $root.Values.transit.upstreamAsn }}
  neighbor {{ $root.Values.transit.ipv6Gateway }} timers 10 30
  neighbor {{ $root.Values.transit.ipv6Gateway }} bfd
+ neighbor {{ $root.Values.transit.ipv6Gateway }} bfd strict
  neighbor WORKERS_V6 peer-group
  neighbor WORKERS_V6 remote-as {{ $workerAsn }}
  neighbor WORKERS_V6 timers 3 9
@@ -94,10 +95,11 @@ router bgp {{ $vpc.asn }}
   neighbor {{ $root.Values.transit.ipv6Gateway }} activate
   neighbor {{ $root.Values.transit.ipv6Gateway }} route-map RM_DENY_ALL in
   neighbor {{ $root.Values.transit.ipv6Gateway }} route-map RM_OUT_V6 out
+  neighbor {{ $root.Values.transit.ipv6Gateway }} maximum-prefix 5
   neighbor WORKERS_V6 activate
   neighbor WORKERS_V6 route-map RM_IN_V6 in
   neighbor WORKERS_V6 route-map RM_DENY_ALL out
-  neighbor WORKERS_V6 maximum-prefix 256
+  neighbor WORKERS_V6 maximum-prefix {{ $vpc.bgpMaxPrefix | default 64 }}
  exit-address-family
 {{- end -}}
 

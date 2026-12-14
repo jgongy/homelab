@@ -32,6 +32,7 @@ vpc:
   vlanId: 0
   asn: 0
   workerAsn: 0
+  bgpMaxPrefix: 64
   transitBaseOctet: 0
   ipv6Base: ""
   ipv6VipPrefix: ""
