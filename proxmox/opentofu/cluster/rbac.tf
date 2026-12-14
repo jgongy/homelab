@@ -108,18 +108,18 @@ resource "proxmox_virtual_environment_user" "omni" {
   comment = "Sidero Omni Proxmox infra provider"
 }
 
-resource "proxmox_acl" "omni_user" {
+resource "proxmox_acl" "omni_user_root_audit" {
   path      = "/"
   user_id   = proxmox_virtual_environment_user.omni.user_id
-  role_id   = proxmox_virtual_environment_role.omni.role_id
-  propagate = true
+  role_id   = proxmox_virtual_environment_role.omni_cluster_audit.role_id
+  propagate = false
 }
 
-resource "proxmox_acl" "omni_token" {
+resource "proxmox_acl" "omni_proxmox_root_audit" {
   path      = "/"
   token_id  = "${proxmox_virtual_environment_user.omni.user_id}!proxmox"
-  role_id   = proxmox_virtual_environment_role.omni.role_id
-  propagate = true
+  role_id   = proxmox_virtual_environment_role.omni_cluster_audit.role_id
+  propagate = false
 }
 
 resource "proxmox_virtual_environment_role" "omni_cluster_audit" {
@@ -135,17 +135,55 @@ resource "proxmox_acl" "omni_kube_platform_control_plane_root_audit" {
 }
 
 locals {
+  omni_user_acl_paths = toset([
+    "/nodes/beelink-eq14-1",
+    "/nodes/beelink-eq14-2",
+    "/nodes/hp-prodesk-600-1",
+    "/nodes/hp-prodesk-600-2",
+    "/nodes/hp-prodesk-600-3",
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/storage/local",
+    "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",
+    "/sdn",
+  ])
+
+  omni_proxmox_token_acl_paths = toset([
+    "/nodes/hp-prodesk-600-1",
+    "/nodes/hp-prodesk-600-2",
+    "/nodes/hp-prodesk-600-3",
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/storage/local",
+    "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",
+    "/sdn",
+  ])
+
   omni_kube_platform_control_plane_acl_paths = toset([
     "/nodes/beelink-eq14-1",
     "/nodes/beelink-eq14-2",
     "/nodes/hp-prodesk-600-3",
     "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
     "/storage/local",
-    "/storage/local-zfs",
     "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",
-    "/vms",
     "/sdn",
   ])
+}
+
+resource "proxmox_acl" "omni_user" {
+  for_each = local.omni_user_acl_paths
+
+  path      = each.value
+  user_id   = proxmox_virtual_environment_user.omni.user_id
+  role_id   = proxmox_virtual_environment_role.omni.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "omni_token" {
+  for_each = local.omni_proxmox_token_acl_paths
+
+  path      = each.value
+  token_id  = "${proxmox_virtual_environment_user.omni.user_id}!proxmox"
+  role_id   = proxmox_virtual_environment_role.omni.role_id
+  propagate = true
 }
 
 resource "proxmox_acl" "omni_kube_platform_control_plane_token" {
@@ -201,29 +239,68 @@ resource "proxmox_virtual_environment_user" "kubernetes_csi" {
   comment = "Kubernetes Proxmox CSI Plugin"
 }
 
+locals {
+  kubernetes_ccm_user_acl_paths = toset([
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}",
+    "/pool/${proxmox_virtual_environment_pool.kube_dmz.pool_id}",
+    "/nodes",
+  ])
+
+  kubernetes_ccm_kube_platform_acl_paths = toset([
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/nodes",
+  ])
+
+  kubernetes_csi_user_acl_paths = toset([
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}",
+    "/pool/${proxmox_virtual_environment_pool.kube_dmz.pool_id}",
+    "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",
+    "/storage/${proxmox_storage_zfspool.zfs_kube_internal.id}",
+    "/storage/${proxmox_storage_zfspool.zfs_kube_dmz.id}",
+    "/storage/media-lvm",
+    "/nodes",
+  ])
+
+  kubernetes_csi_kube_platform_acl_paths = toset([
+    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
+    "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",
+    "/nodes",
+  ])
+}
+
 resource "proxmox_acl" "kubernetes_ccm_user" {
-  path      = "/"
+  for_each = local.kubernetes_ccm_user_acl_paths
+
+  path      = each.value
   user_id   = proxmox_virtual_environment_user.kubernetes_ccm.user_id
   role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
   propagate = true
 }
 
 resource "proxmox_acl" "kubernetes_ccm_token" {
-  path      = "/"
+  for_each = local.kubernetes_ccm_kube_platform_acl_paths
+
+  path      = each.value
   token_id  = "${proxmox_virtual_environment_user.kubernetes_ccm.user_id}!kube-platform"
   role_id   = proxmox_virtual_environment_role.proxmox_ccm.role_id
   propagate = true
 }
 
 resource "proxmox_acl" "kubernetes_csi_user" {
-  path      = "/"
+  for_each = local.kubernetes_csi_user_acl_paths
+
+  path      = each.value
   user_id   = proxmox_virtual_environment_user.kubernetes_csi.user_id
   role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
   propagate = true
 }
 
 resource "proxmox_acl" "kubernetes_csi_token" {
-  path      = "/"
+  for_each = local.kubernetes_csi_kube_platform_acl_paths
+
+  path      = each.value
   token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-platform"
   role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
   propagate = true
@@ -245,13 +322,6 @@ resource "proxmox_acl" "kubernetes_ccm_kube_internal_nodes_token" {
 
 resource "proxmox_acl" "kubernetes_csi_kube_internal_pool_token" {
   path      = "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}"
-  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
-  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
-  propagate = true
-}
-
-resource "proxmox_acl" "kubernetes_csi_kube_internal_storage_token" {
-  path      = "/storage/local-zfs"
   token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-internal"
   role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
   propagate = true
@@ -294,13 +364,6 @@ resource "proxmox_acl" "kubernetes_ccm_kube_dmz_nodes_token" {
 
 resource "proxmox_acl" "kubernetes_csi_kube_dmz_pool_token" {
   path      = "/pool/${proxmox_virtual_environment_pool.kube_dmz.pool_id}"
-  token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-dmz"
-  role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
-  propagate = true
-}
-
-resource "proxmox_acl" "kubernetes_csi_kube_dmz_storage_token" {
-  path      = "/storage/local-zfs"
   token_id  = "${proxmox_virtual_environment_user.kubernetes_csi.user_id}!kube-dmz"
   role_id   = proxmox_virtual_environment_role.proxmox_csi.role_id
   propagate = true
@@ -367,8 +430,6 @@ locals {
   proxmox_capi_acl_paths = toset([
     "/pool/${proxmox_virtual_environment_pool.kube_internal.pool_id}",
     "/pool/${proxmox_virtual_environment_pool.kube_dmz.pool_id}",
-    "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
-    "/storage/local-zfs",
     "/storage/${proxmox_storage_zfspool.zfs_kube_internal.id}",
     "/storage/${proxmox_storage_zfspool.zfs_kube_dmz.id}",
     "/storage/local",
