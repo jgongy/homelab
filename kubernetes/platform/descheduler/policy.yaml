@@ -1,0 +1,39 @@
+apiVersion: "descheduler/v1alpha2"
+kind: "DeschedulerPolicy"
+maxNoOfPodsToEvictPerNode: 5
+maxNoOfPodsToEvictPerNamespace: 5
+profiles:
+  - name: default
+    pluginConfig:
+      - name: "DefaultEvictor"
+        args:
+          nodeFit: true
+          minPodAge: 5m
+          podProtections:
+            defaultDisabled:
+              - "PodsWithLocalStorage"
+            extraEnabled:
+              - "PodsWithPVC"
+      - name: "RemoveDuplicates"
+      - name: "RemovePodsViolatingInterPodAntiAffinity"
+      - name: "RemovePodsViolatingNodeAffinity"
+        args:
+          nodeAffinityType:
+            - "requiredDuringSchedulingIgnoredDuringExecution"
+      - name: "RemovePodsViolatingNodeTaints"
+      - name: "RemovePodsViolatingTopologySpreadConstraint"
+        args:
+          constraints:
+            - "DoNotSchedule"
+            - "ScheduleAnyway"
+          topologyBalanceNodeFit: true
+    plugins:
+      balance:
+        enabled:
+          - "RemoveDuplicates"
+          - "RemovePodsViolatingTopologySpreadConstraint"
+      deschedule:
+        enabled:
+          - "RemovePodsViolatingInterPodAntiAffinity"
+          - "RemovePodsViolatingNodeAffinity"
+          - "RemovePodsViolatingNodeTaints"

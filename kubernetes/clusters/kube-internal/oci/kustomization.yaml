@@ -13,4 +13,5 @@ resources:
   - local-path-provisioner.yaml
   - network-policies.yaml
   - metrics-server.yaml
+  - descheduler.yaml
   - monitoring.yaml

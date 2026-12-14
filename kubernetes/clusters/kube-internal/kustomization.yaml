@@ -16,6 +16,7 @@ resources:
   - platform-external-dns.yaml
   - platform-network-policies.yaml
   - platform-metrics-server.yaml
+  - platform-descheduler.yaml
   - platform-admission-policies.yaml
   - platform-storage.yaml
   - platform-monitoring.yaml

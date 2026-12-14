@@ -16,5 +16,6 @@ resources:
   - external-dns.yaml
   - network-policies.yaml
   - metrics-server.yaml
+  - descheduler.yaml
   - admission-policies.yaml
   - monitoring.yaml

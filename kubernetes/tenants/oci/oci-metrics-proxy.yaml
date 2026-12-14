@@ -165,15 +165,15 @@ spec:
         app.kubernetes.io/component: oci-tailscale-proxy
     spec:
       runtimeClassName: gvisor
-      affinity:
-        podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    app.kubernetes.io/component: oci-tailscale-proxy
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeAffinityPolicy: Honor
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: oci-tailscale-proxy
       nodeSelector:
         role.homelab/pool: hcp-controller
       tolerations:
