@@ -193,8 +193,8 @@ resource "opnsense_firewall_alias" "kube_tenant_vpc_gateways" {
 resource "opnsense_firewall_alias" "kube_internal_oci_metrics" {
   name        = "Kube_Internal_OCI_Metrics"
   type        = "host"
-  content     = ["fd0d:5283:9200:4101:ca00::22"]
-  description = "Internal Kubernetes Isolated OCI Metrics Receiver VIP."
+  content     = ["fd0d:5283:9200:4101:ca00::22", "fd0d:5283:9200:4101:ca00::24"]
+  description = "Internal Kubernetes Isolated OCI Metrics and Logs Receiver VIPs."
 }
 
 resource "opnsense_firewall_alias" "ports_http_https" {
