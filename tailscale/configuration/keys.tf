@@ -36,6 +36,20 @@ resource "tailscale_tailnet_key" "kube_oci_workers" {
   depends_on = [tailscale_acl.this]
 }
 
+resource "tailscale_tailnet_key" "homelab_routers" {
+  for_each = toset(["00", "01"])
+
+  reusable            = false
+  ephemeral           = false
+  preauthorized       = true
+  tags                = ["tag:homelab-router"]
+  expiry              = 3600
+  recreate_if_invalid = "never"
+  description         = "1h key for tailscale-${each.key}"
+
+  depends_on = [tailscale_acl.this]
+}
+
 data "tailscale_devices" "kamaji_oci" {
   filter {
     name   = "hostname"
@@ -88,4 +102,12 @@ resource "vault_kv_secret_v2" "kube_oci_tailscale" {
     worker_01_auth_key = tailscale_tailnet_key.kube_oci_workers["01"].key
     tailnet_dns_name   = data.sops_file.tailscale.data["tailnet_dns_name"]
   })
+}
+
+output "homelab_router_auth_keys" {
+  sensitive = true
+  value = {
+    for k, key in tailscale_tailnet_key.homelab_routers :
+    "tailscale-${k}" => key.key
+  }
 }

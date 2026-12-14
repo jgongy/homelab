@@ -255,8 +255,7 @@
             format: text
 
           policy:
-            mode: file
-            path: ""
+            mode: database
 
           dns:
             magic_dns: false
@@ -337,6 +336,67 @@
       register: headscale_user_cmd
       changed_when: true
 
+    - name: Write Headscale ACL policy for Molecule router tags and auto-approvers
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/headscale/policy.hujson
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          {
+            "hosts": {
+              "homelab-management-v4": "10.0.0.0/23",
+              "homelab-primary-v4": "10.0.2.0/23",
+              "homelab-iot-v4": "10.0.4.0/23",
+              "homelab-wireguard-v4": "10.0.30.0/24",
+              "homelab-tailscale-v4": "10.0.34.0/24",
+              "homelab-dns-v4": "10.0.53.0/24",
+              "homelab-network-routing-v4": "10.0.80.0/24",
+              "homelab-dns-anycast-v4": "10.16.0.53/32",
+              "homelab-haproxy-anycast-v4": "10.16.0.80/32",
+              "homelab-ula-v6": "fd0d:5283:9200::/48"
+            },
+            "tagOwners": {
+              "tag:homelab-router": ["molecule@"]
+            },
+            "autoApprovers": {
+              "routes": {
+                "10.0.0.0/23": ["tag:homelab-router"],
+                "10.0.2.0/23": ["tag:homelab-router"],
+                "10.0.4.0/23": ["tag:homelab-router"],
+                "10.0.30.0/24": ["tag:homelab-router"],
+                "10.0.34.0/24": ["tag:homelab-router"],
+                "10.0.53.0/24": ["tag:homelab-router"],
+                "10.0.80.0/24": ["tag:homelab-router"],
+                "10.16.0.53/32": ["tag:homelab-router"],
+                "10.16.0.80/32": ["tag:homelab-router"],
+                "fd0d:5283:9200::/48": ["tag:homelab-router"]
+              },
+              "exitNode": ["tag:homelab-router"]
+            },
+            "acls": [
+              {
+                "action": "accept",
+                "src": ["*"],
+                "dst": ["*:*"]
+              }
+            ]
+          }
+
+    - name: Load Headscale ACL policy into database after Molecule user exists
+      become: true
+      ansible.builtin.command:
+        argv:
+          - headscale
+          - -c
+          - /etc/headscale/config.yaml
+          - policy
+          - set
+          - -f
+          - /etc/headscale/policy.hujson
+      changed_when: true
+
     - name: Mint reusable Headscale preauth key for Molecule nodes
       become: true
       vars:
@@ -351,6 +411,8 @@
           - --user
           - "{{ headscale_user_id }}"
           - --reusable
+          - --tags
+          - tag:homelab-router
           - --expiration
           - "1h"
           - -o

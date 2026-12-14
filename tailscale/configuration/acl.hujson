@@ -1,9 +1,50 @@
 {
+	"hosts": {
+		"homelab-management-v4":      "10.0.0.0/23",
+		"homelab-primary-v4":         "10.0.2.0/23",
+		"homelab-iot-v4":             "10.0.4.0/23",
+		"homelab-wireguard-v4":       "10.0.30.0/24",
+		"homelab-tailscale-v4":       "10.0.34.0/24",
+		"homelab-dns-v4":             "10.0.53.0/24",
+		"homelab-network-routing-v4": "10.0.80.0/24",
+		"homelab-dns-anycast-v4":     "10.16.0.53/32",
+		"homelab-haproxy-anycast-v4": "10.16.0.80/32",
+		"homelab-ula-v6":             "fd0d:5283:9200::/48",
+	},
+
 	"grants": [
 		{
 			"src": ["autogroup:member"],
-			"dst": ["*"],
+			"dst": ["autogroup:self"],
 			"ip":  ["*"],
+		},
+		{
+			"src": ["autogroup:member"],
+			"dst": [
+				"homelab-management-v4",
+				"homelab-primary-v4",
+				"homelab-iot-v4",
+				"homelab-wireguard-v4",
+				"homelab-tailscale-v4",
+				"homelab-dns-v4",
+				"homelab-network-routing-v4",
+				"homelab-dns-anycast-v4",
+				"homelab-haproxy-anycast-v4",
+				"homelab-ula-v6",
+			],
+			"via": ["tag:homelab-router"],
+			"ip":  ["*"],
+		},
+		{
+			"src": ["autogroup:member"],
+			"dst": ["autogroup:internet"],
+			"via": ["tag:homelab-router"],
+			"ip":  ["*"],
+		},
+		{
+			"src": ["autogroup:member"],
+			"dst": ["tag:kube-oci"],
+			"ip":  ["tcp:50000"],
 		},
 		{
 			"src": ["tag:kube-oci"],
@@ -22,27 +63,48 @@
 			"action": "check",
 			"src":    ["autogroup:member"],
 			"dst":    ["autogroup:self"],
-			"users":  ["autogroup:nonroot", "root"],
+			"users":  ["autogroup:nonroot"],
 		},
 	],
 
 	"tagOwners": {
-		"tag:opentofu":    ["autogroup:admin"],
-		"tag:kube-oci":    ["autogroup:admin", "tag:opentofu"],
-		"tag:kamaji-oci":  ["autogroup:admin", "tag:opentofu"],
-		"tag:oci-metrics": ["autogroup:admin", "tag:opentofu"],
+		"tag:opentofu":       ["autogroup:admin"],
+		"tag:homelab-router": ["autogroup:admin", "tag:opentofu"],
+		"tag:kube-oci":       ["autogroup:admin", "tag:opentofu"],
+		"tag:kamaji-oci":     ["autogroup:admin", "tag:opentofu"],
+		"tag:oci-metrics":    ["autogroup:admin", "tag:opentofu"],
+	},
+
+	"autoApprovers": {
+		"routes": {
+			"10.0.0.0/23":       ["tag:homelab-router"], // homelab-management-v4 (Management VLAN)
+			"10.0.2.0/23":       ["tag:homelab-router"], // homelab-primary-v4 (Primary VLAN)
+			"10.0.4.0/23":       ["tag:homelab-router"], // homelab-iot-v4 (IoT VLAN)
+			"10.0.30.0/24":      ["tag:homelab-router"], // homelab-wireguard-v4 (WireGuard VLAN)
+			"10.0.34.0/24":      ["tag:homelab-router"], // homelab-tailscale-v4 (Tailscale VLAN)
+			"10.0.53.0/24":      ["tag:homelab-router"], // homelab-dns-v4 (DNS VLAN)
+			"10.0.80.0/24":      ["tag:homelab-router"], // homelab-network-routing-v4 (Network Routing VLAN)
+			"10.16.0.53/32":     ["tag:homelab-router"], // homelab-dns-anycast-v4 (DNS Anycast VIP)
+			"10.16.0.80/32":     ["tag:homelab-router"], // homelab-haproxy-anycast-v4 (HAProxy Anycast VIP)
+			"fd0d:5283:9200::/48": ["tag:homelab-router"], // homelab-ula-v6 (Homelab ULA IPv6)
+		},
+		"exitNode": ["tag:homelab-router"],
 	},
 
 	"tests": [
 		{
 			"src":    "tag:kube-oci",
 			"accept": ["tag:kamaji-oci:6443", "tag:kamaji-oci:8132", "tag:kamaji-oci:50001"],
-			"deny":   ["tag:kamaji-oci:22", "tag:kamaji-oci:443"],
+			"deny":   ["tag:kamaji-oci:22", "tag:kamaji-oci:443", "10.0.0.1:443", "[fd0d:5283:9200:1000::1]:443", "tag:homelab-router:22"],
 		},
 		{
 			"src":    "tag:kube-oci",
 			"accept": ["tag:oci-metrics:8427"],
 			"deny":   ["tag:oci-metrics:22", "tag:oci-metrics:443", "tag:oci-metrics:6443"],
+		},
+		{
+			"src":  "tag:homelab-router",
+			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:kube-oci:50000"],
 		},
 	],
 }

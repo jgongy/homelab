@@ -174,11 +174,12 @@
       delay: 2
       changed_when: false
 
-    - name: Assert self identity, dual-stack tailnet IPs, and online peer visibility
+    - name: Assert self identity, router tag, dual-stack tailnet IPs, and online peer visibility
       vars:
         status_json: "{{ tailscale_status_cmd.stdout | from_json }}"
         peer_host: "{{ 'tailscale-01' if inventory_hostname == 'tailscale-00' else 'tailscale-00' }}"
         tailscale_ips: "{{ status_json.Self.TailscaleIPs | default([], true) }}"
+        self_tags: "{{ status_json.Self.Tags | default([], true) }}"
         online_peers: >-
           {{
             (status_json.Peer | default({}, true)).values()
@@ -192,6 +193,7 @@
           - status_json.BackendState == 'Running'
           - status_json.Self.Online | bool
           - status_json.Self.HostName == inventory_hostname
+          - "'tag:homelab-router' in self_tags"
           - (tailscale_ips | select('match', '^100[.]') | list | length) > 0
           - (tailscale_ips | select('match', '^fd7a:115c:a1e0:') | list | length) > 0
           - peer_host in online_peers
@@ -225,12 +227,25 @@
       vars:
         prefs_json: "{{ tailscale_prefs_cmd.stdout | from_json }}"
         sorted_routes: "{{ (prefs_json.AdvertiseRoutes | default([], true)) | unique | sort }}"
+        expected_routes:
+          - 0.0.0.0/0
+          - 10.0.0.0/23
+          - 10.0.2.0/23
+          - 10.0.4.0/23
+          - 10.0.30.0/24
+          - 10.0.34.0/24
+          - 10.0.53.0/24
+          - 10.0.80.0/24
+          - 10.16.0.53/32
+          - 10.16.0.80/32
+          - ::/0
+          - fd0d:5283:9200::/48
       ansible.builtin.assert:
         that:
           - prefs_json.ControlURL == 'https://headscale.tailscale.test:443'
           - not (prefs_json.CorpDNS | bool)
           - prefs_json.WantRunning | bool
-          - sorted_routes == ['0.0.0.0/0', '10.0.0.0/8', '::/0', 'fd0d:5283:9200::/48']
+          - sorted_routes == (expected_routes | unique | sort)
 
 - name: Verify Headscale control-plane registration and approve HA routes
   hosts: tailscale_mocks
@@ -267,62 +282,26 @@
             nodes_json | rejectattr('available_routes', 'undefined')
             | list | length == 2
 
-    - name: Assert both nodes advertise subnet and exit routes in available_routes
+    - name: Assert both nodes advertise and auto-approve narrowed subnet and exit routes
       vars:
         nodes_json: "{{ headscale_nodes_list_cmd.stdout | from_json }}"
+        expected_routes:
+          - 0.0.0.0/0
+          - 10.0.0.0/23
+          - 10.0.2.0/23
+          - 10.0.4.0/23
+          - 10.0.30.0/24
+          - 10.0.34.0/24
+          - 10.0.53.0/24
+          - 10.0.80.0/24
+          - 10.16.0.53/32
+          - 10.16.0.80/32
+          - ::/0
+          - fd0d:5283:9200::/48
       ansible.builtin.assert:
         that:
-          - "'10.0.0.0/8' in (item.available_routes | default([], true))"
-          - "'fd0d:5283:9200::/48' in (item.available_routes | default([], true))"
-          - "'0.0.0.0/0' in (item.available_routes | default([], true))"
-          - "'::/0' in (item.available_routes | default([], true))"
-      loop: "{{ nodes_json }}"
-      loop_control:
-        label: "{{ item.given_name }}"
-
-    - name: Approve advertised subnet and exit routes on both Tailscale nodes
-      become: true
-      vars:
-        nodes_json: "{{ headscale_nodes_list_cmd.stdout | from_json }}"
-      ansible.builtin.command:
-        argv:
-          - headscale
-          - -c
-          - /etc/headscale/config.yaml
-          - nodes
-          - approve-routes
-          - --identifier
-          - "{{ item.id }}"
-          - --routes
-          - "10.0.0.0/8,fd0d:5283:9200::/48,0.0.0.0/0,::/0"
-      loop: "{{ nodes_json }}"
-      loop_control:
-        label: "{{ item.given_name }}"
-      changed_when: false
-
-    - name: Re-read registered nodes on Headscale after route approval
-      become: true
-      ansible.builtin.command:
-        argv:
-          - headscale
-          - -c
-          - /etc/headscale/config.yaml
-          - nodes
-          - list
-          - -o
-          - json
-      register: headscale_nodes_approved_cmd
-      changed_when: false
-
-    - name: Assert approved_routes contains subnet and exit routes on both nodes
-      vars:
-        nodes_json: "{{ headscale_nodes_approved_cmd.stdout | from_json }}"
-      ansible.builtin.assert:
-        that:
-          - "'10.0.0.0/8' in (item.approved_routes | default([], true))"
-          - "'fd0d:5283:9200::/48' in (item.approved_routes | default([], true))"
-          - "'0.0.0.0/0' in (item.approved_routes | default([], true))"
-          - "'::/0' in (item.approved_routes | default([], true))"
+          - (expected_routes | difference(item.available_routes | default([], true)) | length) == 0
+          - (expected_routes | difference(item.approved_routes | default([], true)) | length) == 0
       loop: "{{ nodes_json }}"
       loop_control:
         label: "{{ item.given_name }}"
@@ -362,10 +341,20 @@
             | reject('none')
             | flatten
           }}
+        expected_subnet_routes:
+          - 10.0.0.0/23
+          - 10.0.2.0/23
+          - 10.0.4.0/23
+          - 10.0.30.0/24
+          - 10.0.34.0/24
+          - 10.0.53.0/24
+          - 10.0.80.0/24
+          - 10.16.0.53/32
+          - 10.16.0.80/32
+          - fd0d:5283:9200::/48
       until: >-
         ((status_json.Self | default({})).ExitNodeOption | default(false) | bool)
-        and ('10.0.0.0/8' in (self_primary + peer_primary))
-        and ('fd0d:5283:9200::/48' in (self_primary + peer_primary))
+        and ((expected_subnet_routes | difference(self_primary + peer_primary)) | length == 0)
       retries: 15
       delay: 2
       changed_when: false

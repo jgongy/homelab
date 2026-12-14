@@ -131,12 +131,24 @@
     - name: Determine whether Tailscale node requires authentication
       vars:
         pre_stdout: "{{ (tailscale_pre_status_raw.stdout | default('')) | trim }}"
-      ansible.builtin.set_fact:
-        tailscale_pre_backend_state: >-
+        pre_json: >-
           {{
-            ((pre_stdout | from_json).BackendState | default('Unknown'))
+            (pre_stdout | from_json)
             if (tailscale_service_active.rc == 0 and pre_stdout.startswith('{'))
-            else 'Unknown'
+            else {}
+          }}
+      ansible.builtin.set_fact:
+        tailscale_pre_backend_state: "{{ pre_json.BackendState | default('Unknown') }}"
+        tailscale_pre_tags: "{{ ((pre_json.Self | default({})).Tags | default([], true)) | unique | sort }}"
+        tailscale_desired_tags: "{{ (tailscale_tags | default([])) | unique | sort }}"
+
+    - name: Set tag re-enrollment flag for Tailscale node
+      ansible.builtin.set_fact:
+        tailscale_needs_tag_reenroll: >-
+          {{
+            (tailscale_service_active.rc == 0)
+            and (tailscale_pre_backend_state not in ['NeedsLogin', 'NoState', 'Unknown'])
+            and (tailscale_pre_tags != tailscale_desired_tags)
           }}
 
     - name: Set authentication requirement flag for Tailscale node
@@ -145,6 +157,7 @@
           {{
             (not tailscale_state_stat.stat.exists)
             or (tailscale_pre_backend_state in ['NeedsLogin', 'NoState', 'Unknown'])
+            or (tailscale_needs_tag_reenroll | bool)
           }}
 
     - name: Initialize effective Tailscale auth key
@@ -185,102 +198,137 @@
           Populate {{ tailscale_auth_key_file }} or pass `-e auth_key=tskey-auth-...`.
       when: tailscale_needs_auth | bool
 
-    - name: Write temporary Tailscale enrollment auth key environment file
-      become: true
-      ansible.builtin.copy:
-        dest: "{{ tailscale_config_dir }}/auth.env"
-        owner: root
-        group: root
-        mode: "0600"
-        content: |
-          TS_AUTHKEY={{ tailscale_effective_auth_key }}
-      register: tailscale_auth_env_file
-      when: tailscale_needs_auth | bool
-      no_log: true
+    - name: Log out and clear Tailscale state when advertised tags changed
+      when: tailscale_needs_tag_reenroll | bool
+      block:
+        - name: Log out Tailscale node before tag re-enrollment
+          become: true
+          ansible.builtin.command:
+            argv:
+              - podman
+              - exec
+              - tailscale
+              - tailscale
+              - "--socket={{ tailscale_socket }}"
+              - logout
+          changed_when: true
+          failed_when: false
 
-    - name: Install Tailscale rootful Podman Quadlet unit
-      become: true
-      ansible.builtin.template:
-        src: "{{ tailscale_configs_dir }}/tailscale.container.j2"
-        dest: /etc/containers/systemd/tailscale.container
-        owner: root
-        group: root
-        mode: "0644"
-      register: tailscale_quadlet_file
-      notify: Reload systemd daemon
+        - name: Stop Tailscale container service before clearing state
+          become: true
+          ansible.builtin.systemd_service:
+            name: tailscale.service
+            state: stopped
 
-    - name: Apply systemd daemon reload before starting Tailscale container
-      ansible.builtin.meta: flush_handlers
+        - name: Remove persisted Tailscale state before tag re-enrollment
+          become: true
+          ansible.builtin.file:
+            path: "{{ tailscale_state_dir }}/tailscaled.state"
+            state: absent
 
-    - name: Start or restart Tailscale container service
-      become: true
-      ansible.builtin.systemd_service:
-        name: tailscale.service
-        state: "{{ 'restarted' if ((tailscale_quadlet_file is changed) or (tailscale_auth_env_file is changed)) else 'started' }}"
+    - name: Deploy Tailscale Quadlet and ensure node reaches Running state
+      block:
+        - name: Write temporary Tailscale enrollment auth key environment file
+          become: true
+          ansible.builtin.copy:
+            dest: "{{ tailscale_config_dir }}/auth.env"
+            owner: root
+            group: root
+            mode: "0600"
+            content: |
+              TS_AUTHKEY={{ tailscale_effective_auth_key }}
+          register: tailscale_auth_env_file
+          when: tailscale_needs_auth | bool
+          no_log: true
 
-    - name: Wait for Tailscale backend to leave startup state
-      become: true
-      ansible.builtin.command:
-        argv:
-          - podman
-          - exec
-          - tailscale
-          - tailscale
-          - "--socket={{ tailscale_socket }}"
-          - status
-          - --json
-      register: tailscale_post_status_raw
-      vars:
-        post_stdout: "{{ (tailscale_post_status_raw.stdout | default('')) | trim }}"
-        post_state: >-
-          {{
-            ((post_stdout | from_json).BackendState | default(''))
-            if post_stdout.startswith('{')
-            else ''
-          }}
-      until: >-
-        post_stdout.startswith('{')
-        and (
-          post_state in ['Running', 'NeedsMachineAuth']
-          if (tailscale_needs_auth | bool)
-          else (post_state not in ['', 'NoState', 'Starting'])
-        )
-      retries: 30
-      delay: 2
-      changed_when: false
-      failed_when: false
+        - name: Install Tailscale rootful Podman Quadlet unit
+          become: true
+          ansible.builtin.template:
+            src: "{{ tailscale_configs_dir }}/tailscale.container.j2"
+            dest: /etc/containers/systemd/tailscale.container
+            owner: root
+            group: root
+            mode: "0644"
+          register: tailscale_quadlet_file
+          notify: Reload systemd daemon
 
-    - name: Parse post-start Tailscale backend state
-      vars:
-        post_stdout: "{{ (tailscale_post_status_raw.stdout | default('')) | trim }}"
-      ansible.builtin.set_fact:
-        tailscale_backend_state: >-
-          {{
-            ((post_stdout | from_json).BackendState | default('Unknown'))
-            if post_stdout.startswith('{')
-            else 'Unknown'
-          }}
+        - name: Apply systemd daemon reload before starting Tailscale container
+          ansible.builtin.meta: flush_handlers
 
-    - name: Fail if Tailscale node is awaiting machine approval
-      ansible.builtin.fail:
-        msg: >-
-          Tailscale node {{ inventory_hostname }} is in state 'NeedsMachineAuth'.
-          Approve the machine in the Tailscale Admin Console and re-run.
-      when: tailscale_backend_state == 'NeedsMachineAuth'
+        - name: Start or restart Tailscale container service
+          become: true
+          ansible.builtin.systemd_service:
+            name: tailscale.service
+            state: "{{ 'restarted' if ((tailscale_quadlet_file is changed) or (tailscale_auth_env_file is changed)) else 'started' }}"
 
-    - name: Assert Tailscale container reached Running state
-      ansible.builtin.assert:
-        that:
-          - tailscale_backend_state == 'Running'
-        fail_msg: >-
-          Tailscale node {{ inventory_hostname }} entered unexpected state '{{ tailscale_backend_state }}'.
+        - name: Wait for Tailscale backend to leave startup state
+          become: true
+          ansible.builtin.command:
+            argv:
+              - podman
+              - exec
+              - tailscale
+              - tailscale
+              - "--socket={{ tailscale_socket }}"
+              - status
+              - --json
+          register: tailscale_post_status_raw
+          vars:
+            post_stdout: "{{ (tailscale_post_status_raw.stdout | default('')) | trim }}"
+            post_state: >-
+              {{
+                ((post_stdout | from_json).BackendState | default(''))
+                if post_stdout.startswith('{')
+                else ''
+              }}
+          until: >-
+            post_stdout.startswith('{')
+            and (
+              post_state in ['Running', 'NeedsMachineAuth']
+              if (tailscale_needs_auth | bool)
+              else (post_state not in ['', 'NoState', 'Starting'])
+            )
+          retries: 30
+          delay: 2
+          changed_when: false
+          failed_when: false
 
-    - name: Remove temporary Tailscale enrollment auth key environment file
-      become: true
-      ansible.builtin.file:
-        path: "{{ tailscale_config_dir }}/auth.env"
-        state: absent
-      no_log: true
+        - name: Parse post-start Tailscale backend state and tags
+          vars:
+            post_stdout: "{{ (tailscale_post_status_raw.stdout | default('')) | trim }}"
+            post_json: >-
+              {{
+                (post_stdout | from_json)
+                if post_stdout.startswith('{')
+                else {}
+              }}
+          ansible.builtin.set_fact:
+            tailscale_backend_state: "{{ post_json.BackendState | default('Unknown') }}"
+            tailscale_post_tags: "{{ ((post_json.Self | default({})).Tags | default([], true)) | unique | sort }}"
+
+        - name: Fail if Tailscale node is awaiting machine approval
+          ansible.builtin.fail:
+            msg: >-
+              Tailscale node {{ inventory_hostname }} is in state 'NeedsMachineAuth'.
+              Approve the machine in the Tailscale Admin Console and re-run.
+          when: tailscale_backend_state == 'NeedsMachineAuth'
+
+        - name: Assert Tailscale container reached Running state with expected tags
+          ansible.builtin.assert:
+            that:
+              - tailscale_backend_state == 'Running'
+              - tailscale_post_tags == tailscale_desired_tags
+            fail_msg: >-
+              Tailscale node {{ inventory_hostname }} entered state '{{ tailscale_backend_state }}'
+              with tags {{ tailscale_post_tags }} (expected {{ tailscale_desired_tags }}).
+
+      always:
+        - name: Remove temporary Tailscale enrollment auth key environment file
+          become: true
+          ansible.builtin.file:
+            path: "{{ tailscale_config_dir }}/auth.env"
+            state: absent
+          no_log: true
 
     - name: Wait for Tailscale container healthcheck to pass
       become: true

@@ -59,14 +59,34 @@ provisioner:
         ansible_user: admin
     host_vars:
       tailscale-00:
+        tailscale_tags:
+          - tag:homelab-router
         tailscale_advertise_routes:
-          - 10.0.0.0/8
-          - fd0d:5283:9200::/48
+          - 10.0.0.0/23  # homelab-management-v4 (Management VLAN)
+          - 10.0.2.0/23  # homelab-primary-v4 (Primary VLAN)
+          - 10.0.4.0/23  # homelab-iot-v4 (IoT VLAN)
+          - 10.0.30.0/24  # homelab-wireguard-v4 (WireGuard VLAN)
+          - 10.0.34.0/24  # homelab-tailscale-v4 (Tailscale VLAN)
+          - 10.0.53.0/24  # homelab-dns-v4 (DNS VLAN)
+          - 10.0.80.0/24  # homelab-network-routing-v4 (Network Routing VLAN)
+          - 10.16.0.53/32  # homelab-dns-anycast-v4 (DNS Anycast VIP)
+          - 10.16.0.80/32  # homelab-haproxy-anycast-v4 (HAProxy Anycast VIP)
+          - fd0d:5283:9200::/48  # homelab-ula-v6 (Homelab ULA IPv6)
         tailscale_advertise_exit_node: true
       tailscale-01:
+        tailscale_tags:
+          - tag:homelab-router
         tailscale_advertise_routes:
-          - 10.0.0.0/8
-          - fd0d:5283:9200::/48
+          - 10.0.0.0/23  # homelab-management-v4 (Management VLAN)
+          - 10.0.2.0/23  # homelab-primary-v4 (Primary VLAN)
+          - 10.0.4.0/23  # homelab-iot-v4 (IoT VLAN)
+          - 10.0.30.0/24  # homelab-wireguard-v4 (WireGuard VLAN)
+          - 10.0.34.0/24  # homelab-tailscale-v4 (Tailscale VLAN)
+          - 10.0.53.0/24  # homelab-dns-v4 (DNS VLAN)
+          - 10.0.80.0/24  # homelab-network-routing-v4 (Network Routing VLAN)
+          - 10.16.0.53/32  # homelab-dns-anycast-v4 (DNS Anycast VIP)
+          - 10.16.0.80/32  # homelab-haproxy-anycast-v4 (HAProxy Anycast VIP)
+          - fd0d:5283:9200::/48  # homelab-ula-v6 (Homelab ULA IPv6)
         tailscale_advertise_exit_node: true
 
 verifier:
