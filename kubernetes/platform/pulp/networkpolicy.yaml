@@ -50,6 +50,8 @@ spec:
             dns:
               - matchPattern: "*"
     - toFQDNs:
+        # Canonical redirects missing ports.ubuntu.com uncompressed index paths to archive.ubuntu.com.
+        - matchName: archive.ubuntu.com
         - matchName: ports.ubuntu.com
         - matchName: ppa.launchpadcontent.net
       toPorts:
