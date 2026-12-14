@@ -41,8 +41,9 @@ patches:
           name: homelab-ca
           mountPath: /etc/gatus/homelab-ca
           readOnly: true
+      # Use SSL_CERT_DIR instead of SSL_CERT_FILE so Go loads both system roots (Let's Encrypt ntfy-relay) and Homelab CA.
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value:
-          name: SSL_CERT_FILE
-          value: /etc/gatus/homelab-ca/ca.crt
+          name: SSL_CERT_DIR
+          value: /etc/gatus/homelab-ca

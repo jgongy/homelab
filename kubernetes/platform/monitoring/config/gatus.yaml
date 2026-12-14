@@ -47,6 +47,11 @@ spec:
                 secretKeyRef:
                   name: monitoring-db-gatus
                   key: password
+            - name: GATUS_NTFY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ntfy-publisher
+                  key: token
           ports:
             - name: http
               containerPort: 8080

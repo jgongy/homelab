@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../../../platform/monitoring/release
   - grafana-internal-networkpolicy.yaml
+  - vmalertmanager-internal-networkpolicy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

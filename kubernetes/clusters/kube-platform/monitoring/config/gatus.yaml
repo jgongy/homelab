@@ -2,6 +2,17 @@ metrics: true
 storage:
   type: postgres
   path: "postgres://gatus:${GATUS_DB_PASSWORD}@monitoring-db-rw.monitoring.svc.cluster.local:5432/gatus?sslmode=verify-full&sslrootcert=/etc/gatus/pg-ca/ca.crt"
+alerting:
+  ntfy:
+    url: "http://ntfy-relay.monitoring.svc.cluster.local:8080"
+    topic: "homelab-warning"
+    priority: 3
+    token: "${GATUS_NTFY_TOKEN}"
+    default-alert:
+      enabled: true
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
 security:
   oidc:
     issuer-url: "https://openbao.platform.kube.internal.jackie.gg/v1/identity/oidc/provider/kube-platform"
@@ -18,6 +29,11 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: OpenBao Tenants
     group: Platform
     url: "https://openbao.tenants.platform.kube.internal.jackie.gg/v1/sys/health?standbyok=true"
@@ -25,48 +41,70 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: Harbor
     group: Platform
     url: "https://harbor.platform.kube.internal.jackie.gg/api/v2.0/health"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
   - name: Forgejo
     group: Platform
     url: "https://forgejo.platform.kube.internal.jackie.gg/api/healthz"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
   - name: Flux Web
     group: Platform
     url: "https://flux.platform.kube.internal.jackie.gg/"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
   - name: Hubble UI
     group: Platform
     url: "https://hubble.platform.kube.internal.jackie.gg/"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
   - name: Technitium DNS
     group: Platform
     url: "https://dns.platform.kube.internal.jackie.gg/"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: Kamaji Console
     group: Platform
     url: "https://kamaji.platform.kube.internal.jackie.gg/ui/auth/signin"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
   - name: Grafana
     group: Monitoring
     url: "https://grafana.platform.kube.internal.jackie.gg/api/health"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
+    alerts:
+      - type: ntfy
   - name: Kubernetes Platform API
     group: Platform
     url: "https://kubernetes.default.svc/livez"
@@ -76,3 +114,8 @@ endpoints:
     conditions:
       - "[CONNECTED] == true"
       - "[STATUS] == any(200, 401, 403)"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4

@@ -2,6 +2,17 @@ metrics: true
 storage:
   type: postgres
   path: "postgres://gatus:${GATUS_DB_PASSWORD}@monitoring-db-rw.monitoring.svc.cluster.local:5432/gatus?sslmode=verify-full&sslrootcert=/etc/gatus/pg-ca/ca.crt"
+alerting:
+  ntfy:
+    url: "https://ntfy-relay.platform.kube.internal.jackie.gg"
+    topic: "homelab-warning"
+    priority: 3
+    token: "${GATUS_NTFY_TOKEN}"
+    default-alert:
+      enabled: true
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
 endpoints:
   - name: Flux Web
     group: Internal Cluster
@@ -10,6 +21,8 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
   - name: Hubble UI
     group: Internal Cluster
     url: "https://hubble.internal.tenants.platform.kube.internal.jackie.gg/"
@@ -17,6 +30,8 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
   - name: Grafana
     group: Monitoring
     url: "https://grafana.internal.tenants.platform.kube.internal.jackie.gg/api/health"
@@ -24,6 +39,8 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
   - name: DMZ Metrics (VMAuth)
     group: Monitoring
     url: "https://vmauth-dmz-metrics.monitoring.svc.cluster.local:8426/health"
@@ -31,6 +48,11 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: DMZ Logs (VMAuth)
     group: Monitoring
     url: "https://vmauth-dmz-logs.monitoring.svc.cluster.local:8426/health"
@@ -38,6 +60,11 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: OCI Metrics (VMAuth)
     group: Monitoring
     url: "https://vmauth-oci-metrics.monitoring.svc.cluster.local:8426/health"
@@ -45,6 +72,11 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: OCI Logs (VMAuth)
     group: Monitoring
     url: "https://vmauth-oci-logs.monitoring.svc.cluster.local:8426/health"
@@ -52,6 +84,11 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: Kubernetes Internal API
     group: Internal Cluster
     url: "https://kubernetes.default.svc/livez"
@@ -61,6 +98,11 @@ endpoints:
     conditions:
       - "[CONNECTED] == true"
       - "[STATUS] == any(200, 401, 403)"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: Hubble UI (DMZ)
     group: DMZ Cluster
     url: "https://hubble.dmz.tenants.platform.kube.internal.jackie.gg/"
@@ -68,6 +110,8 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
   - name: Kubernetes DMZ API
     group: DMZ Cluster
     url: "https://[fd0d:5283:9200:ca01::11]:6443/livez"
@@ -77,6 +121,11 @@ endpoints:
     conditions:
       - "[CONNECTED] == true"
       - "[STATUS] == any(200, 401, 403)"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: Kubernetes OCI API
     group: OCI Cluster
     url: "https://[fd0d:5283:9200:ca01::12]:6443/livez"
@@ -86,3 +135,8 @@ endpoints:
     conditions:
       - "[CONNECTED] == true"
       - "[STATUS] == any(200, 401, 403)"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4

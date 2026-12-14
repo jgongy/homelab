@@ -92,3 +92,11 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: ntfy-relay
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

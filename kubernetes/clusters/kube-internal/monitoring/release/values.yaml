@@ -17,6 +17,26 @@ vmalert:
     externalLabels:
       cluster: kube-internal
 
+alertmanager:
+  config:
+    receivers:
+      - name: ntfy-critical
+        webhook_configs:
+          - url: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-critical?template=alertmanager
+            send_resolved: true
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/ntfy-publisher/token
+      - name: ntfy-warning
+        webhook_configs:
+          - url: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-warning?template=alertmanager
+            send_resolved: true
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/ntfy-publisher/token
+
 kubeControllerManager:
   enabled: false
 

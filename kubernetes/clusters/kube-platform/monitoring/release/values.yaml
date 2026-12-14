@@ -21,6 +21,24 @@ alertmanager:
   spec:
     nodeSelector:
       role.homelab/pool: platform
+  config:
+    receivers:
+      - name: ntfy-critical
+        webhook_configs:
+          - url: http://ntfy-relay.monitoring.svc.cluster.local:8080/homelab-critical?template=alertmanager
+            send_resolved: true
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/ntfy-publisher/token
+      - name: ntfy-warning
+        webhook_configs:
+          - url: http://ntfy-relay.monitoring.svc.cluster.local:8080/homelab-warning?template=alertmanager
+            send_resolved: true
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/ntfy-publisher/token
 
 kube-state-metrics:
   nodeSelector:
