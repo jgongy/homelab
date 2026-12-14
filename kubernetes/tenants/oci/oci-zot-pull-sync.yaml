@@ -1,0 +1,82 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-oci-zot-pull
+  namespace: tenant-oci
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-oci-zot-pull
+spec:
+  conditions:
+    - namespaces:
+        - tenant-oci
+  provider:
+    vault:
+      server: https://openbao.openbao.svc.cluster.local:8200
+      path: apps
+      version: v2
+      caProvider:
+        type: Secret
+        name: openbao-server-tls
+        namespace: external-secrets
+        key: ca.crt
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: external-secrets-oci-zot-pull
+          serviceAccountRef:
+            name: external-secrets-oci-zot-pull
+            namespace: tenant-oci
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-zot-pull
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-oci-zot-pull
+    kind: ClusterSecretStore
+  target:
+    name: oci-zot-pull
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        username: "cloud-pull"
+        password: "{{ .password }}"
+  data:
+    - secretKey: password
+      remoteRef:
+        key: zot/cloud-pull
+        property: password
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-zot-pull
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-kube-oci-bootstrap
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-zot-pull
+  template:
+    engineVersion: v2
+    mergePolicy: Replace
+    data:
+      username: '{{ index . "username" }}'
+      password: '{{ index . "password" }}'
+  data:
+    - match:
+        remoteRef:
+          remoteKey: kubernetes/kube-oci/talos-bootstrap/zot-pull

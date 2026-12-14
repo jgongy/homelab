@@ -23,6 +23,11 @@ data "vault_kv_secret_v2" "talos_ca" {
   name  = "kubernetes/kube-oci/talos-bootstrap/talos-ca"
 }
 
+data "vault_kv_secret_v2" "zot_pull" {
+  mount = "infra"
+  name  = "kubernetes/kube-oci/talos-bootstrap/zot-pull"
+}
+
 locals {
   worker_bootstrap = {
     "00" = {
@@ -37,10 +42,13 @@ locals {
     }
   }
 
-  kamaji_api_endpoint = "https://[${data.vault_kv_secret_v2.kamaji_oci_tailscale.data["tailscale_ipv6"]}]:6443"
-  bootstrap_token     = "${data.vault_kv_secret_v2.talos_secrets.data["bootstrap_token_id"]}.${data.vault_kv_secret_v2.talos_secrets.data["bootstrap_token_secret"]}"
-  talos_ca_crt_b64    = base64encode("${trimspace(data.vault_kv_secret_v2.talos_ca.data["tls.crt"])}\n")
-  k8s_ca_crt_pem      = "${trimspace(data.vault_kv_secret_v2.k8s_ca.data["tls.crt"])}\n"
+  kamaji_api_endpoint    = "https://[${data.vault_kv_secret_v2.kamaji_oci_tailscale.data["tailscale_ipv6"]}]:6443"
+  bootstrap_token        = "${data.vault_kv_secret_v2.talos_secrets.data["bootstrap_token_id"]}.${data.vault_kv_secret_v2.talos_secrets.data["bootstrap_token_secret"]}"
+  talos_ca_crt_b64       = base64encode("${trimspace(data.vault_kv_secret_v2.talos_ca.data["tls.crt"])}\n")
+  k8s_ca_crt_pem         = "${trimspace(data.vault_kv_secret_v2.k8s_ca.data["tls.crt"])}\n"
+  zot_registry_host      = "zot.dmz.tenants.platform.kube.internal.jackie.gg"
+  oci_zot_tailscale_ipv6 = try(trimspace(data.vault_kv_secret_v2.kamaji_oci_tailscale.data["oci_zot_tailscale_ipv6"]), "")
+  homelab_root_ca_pem    = "${trimspace(file("${path.module}/../../../ca-cert/root/ca.crt"))}\n"
 
   talos_worker_docs = {
     for key, w in local.worker_bootstrap : key => concat(
@@ -169,6 +177,29 @@ locals {
             "TS_ACCEPT_DNS=false",
             "TS_EXTRA_ARGS=--advertise-tags=tag:kube-oci --snat-subnet-routes=false",
           ]
+        },
+      ],
+      local.oci_zot_tailscale_ipv6 != "" ? [
+        {
+          apiVersion = "v1alpha1"
+          kind       = "StaticHostConfig"
+          name       = local.oci_zot_tailscale_ipv6
+          hostnames  = [local.zot_registry_host]
+        },
+      ] : [],
+      [
+        {
+          apiVersion = "v1alpha1"
+          kind       = "RegistryTLSConfig"
+          name       = local.zot_registry_host
+          ca         = local.homelab_root_ca_pem
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "RegistryAuthConfig"
+          name       = local.zot_registry_host
+          username   = data.vault_kv_secret_v2.zot_pull.data["username"]
+          password   = data.vault_kv_secret_v2.zot_pull.data["password"]
         },
       ],
       w.has_data_disk ? [

@@ -7,6 +7,8 @@ resources:
   - control-plane.yaml
   - tailscale-proxy.yaml
   - oci-metrics-proxy.yaml
+  - oci-zot-proxy.yaml
+  - oci-zot-pull-sync.yaml
   - openbao-kubeconfig-sync.yaml
   - openbao-talos-bootstrap-push.yaml
   - apps-tls-sync.yaml

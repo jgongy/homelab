@@ -22,6 +22,18 @@ resource "tailscale_tailnet_key" "oci_metrics_proxy" {
   depends_on = [tailscale_acl.this]
 }
 
+resource "tailscale_tailnet_key" "oci_zot_proxy" {
+  reusable            = false
+  ephemeral           = false
+  preauthorized       = true
+  tags                = ["tag:oci-zot"]
+  expiry              = 3600
+  recreate_if_invalid = "never"
+  description         = "1h key for oci-zot proxy"
+
+  depends_on = [tailscale_acl.this]
+}
+
 resource "tailscale_tailnet_key" "kube_oci_workers" {
   for_each = toset(["00", "01"])
 
@@ -64,6 +76,13 @@ data "tailscale_devices" "oci_metrics" {
   }
 }
 
+data "tailscale_devices" "oci_zot" {
+  filter {
+    name   = "hostname"
+    values = ["oci-zot"]
+  }
+}
+
 locals {
   kamaji_oci_tailscale_ipv6 = try(
     [
@@ -80,6 +99,14 @@ locals {
     ][0],
     ""
   )
+
+  oci_zot_tailscale_ipv6 = try(
+    [
+      for addr in data.tailscale_devices.oci_zot.devices[0].addresses :
+      addr if strcontains(addr, ":")
+    ][0],
+    ""
+  )
 }
 
 resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
@@ -88,9 +115,11 @@ resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
   data_json = jsonencode({
     auth_key                   = tailscale_tailnet_key.kamaji_oci_proxy.key
     oci_metrics_auth_key       = tailscale_tailnet_key.oci_metrics_proxy.key
+    oci_zot_auth_key           = tailscale_tailnet_key.oci_zot_proxy.key
     tailnet_dns_name           = data.sops_file.tailscale.data["tailnet_dns_name"]
     tailscale_ipv6             = local.kamaji_oci_tailscale_ipv6
     oci_metrics_tailscale_ipv6 = local.oci_metrics_tailscale_ipv6
+    oci_zot_tailscale_ipv6     = local.oci_zot_tailscale_ipv6
   })
 }
 
