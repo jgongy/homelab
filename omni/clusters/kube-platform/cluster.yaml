@@ -383,6 +383,16 @@ patches:
             - interface: eth2
               dhcp: false
               mtu: 1426
+  # Wait for Multus on boot instead of starting gateway pods with Cilium alone.
+  # Paired with cniConfigDir in kubernetes/platform/multus/patch-configmap.yaml.
+  - name: gateway-00-multus-cni-dir
+    inline:
+      apiVersion: v1alpha1
+      kind: CRICustomizationConfig
+      name: 99-multus-cni-dir
+      content: |
+        [plugins."io.containerd.cri.v1.runtime".cni]
+          conf_dir = "/var/lib/cni/multus-cri-net.d"
 ---
 kind: Workers
 name: gateway-01
@@ -437,3 +447,13 @@ patches:
             - interface: eth2
               dhcp: false
               mtu: 1426
+  # Wait for Multus on boot instead of starting gateway pods with Cilium alone.
+  # Paired with cniConfigDir in kubernetes/platform/multus/patch-configmap.yaml.
+  - name: gateway-01-multus-cni-dir
+    inline:
+      apiVersion: v1alpha1
+      kind: CRICustomizationConfig
+      name: 99-multus-cni-dir
+      content: |
+        [plugins."io.containerd.cri.v1.runtime".cni]
+          conf_dir = "/var/lib/cni/multus-cri-net.d"
