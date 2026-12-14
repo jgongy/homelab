@@ -21,6 +21,8 @@ network:
   serviceDomain: cluster.local
   podCidrs:
     - "fd00:10:128::/48"
+  # TODO(ipv4-dual-stack): Required only while IPv4-only workloads run on a dual-stack tenant; remove once all workloads support IPv6-only.
+  podNodeV4Mask: 24
   podNodeV6Mask: 64
   serviceCidrs:
     - "fd00:10:160::/112"

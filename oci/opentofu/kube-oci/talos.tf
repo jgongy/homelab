@@ -62,6 +62,7 @@ locals {
               "net.ipv6.conf.all.forwarding"     = "1"
               "net.ipv6.conf.default.accept_ra"  = "2"
               "net.ipv6.conf.default.forwarding" = "1"
+              "user.max_user_namespaces"         = "11255"
             }
             features = {
               diskQuotaSupport = true
@@ -120,7 +121,11 @@ locals {
             apiVersion = "v1alpha1"
             kind       = "KubeNodeConfig"
             nodeIP = {
-              validSubnets = [oci_core_subnet.workers.ipv6cidr_block]
+              # TODO(ipv4-dual-stack): Secondary IPv4 node subnet gated on enable_dual_stack_ipv4; remove once IPv4 is not needed.
+              validSubnets = concat(
+                [oci_core_subnet.workers.ipv6cidr_block],
+                var.enable_dual_stack_ipv4 ? [oci_core_subnet.workers.cidr_block] : []
+              )
             }
           },
           length(w.node_labels) > 0 ? { labels = w.node_labels } : {}
@@ -136,11 +141,12 @@ locals {
           defaultRuntimeSeccompProfileEnabled = true
         },
         {
-          apiVersion     = "v1alpha1"
-          kind           = "KubeNetworkConfig"
-          dnsDomain      = "cluster.local"
-          podSubnets     = [var.pod_cidr]
-          serviceSubnets = [var.service_cidr]
+          apiVersion = "v1alpha1"
+          kind       = "KubeNetworkConfig"
+          dnsDomain  = "cluster.local"
+          # TODO(ipv4-dual-stack): Secondary IPv4 pod and service CIDRs gated on enable_dual_stack_ipv4; remove once IPv4 is not needed.
+          podSubnets     = concat([var.pod_cidr], var.enable_dual_stack_ipv4 ? [var.pod_cidr_v4] : [])
+          serviceSubnets = concat([var.service_cidr], var.enable_dual_stack_ipv4 ? [var.service_cidr_v4] : [])
         },
         {
           apiVersion  = "v1alpha1"

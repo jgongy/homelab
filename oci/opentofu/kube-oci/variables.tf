@@ -52,16 +52,37 @@ variable "cluster_name" {
   default     = "kube-oci"
 }
 
+# TODO(ipv4-dual-stack): Set false and remove IPv4 variables once all kube-oci workloads support IPv6-only.
+variable "enable_dual_stack_ipv4" {
+  description = "Enable secondary IPv4 pod, service, and node subnets on kube-oci for IPv4-only workloads."
+  type        = bool
+  default     = true
+}
+
 variable "pod_cidr" {
-  description = "Single-stack IPv6 pod CIDR configured on kube-oci."
+  description = "Primary IPv6 pod CIDR for IPv6-primary dual-stack kube-oci."
   type        = string
   default     = "fd00:10:128::/48"
 }
 
+# TODO(ipv4-dual-stack): Secondary IPv4 pod CIDR; remove once all kube-oci workloads support IPv6-only.
+variable "pod_cidr_v4" {
+  description = "Secondary IPv4 pod CIDR for IPv6-primary dual-stack kube-oci."
+  type        = string
+  default     = "10.244.0.0/16"
+}
+
 variable "service_cidr" {
-  description = "Single-stack IPv6 service CIDR configured on kube-oci."
+  description = "Primary IPv6 service CIDR for IPv6-primary dual-stack kube-oci."
   type        = string
   default     = "fd00:10:160::/112"
+}
+
+# TODO(ipv4-dual-stack): Secondary IPv4 service CIDR; remove once all kube-oci workloads support IPv6-only.
+variable "service_cidr_v4" {
+  description = "Secondary IPv4 service CIDR for IPv6-primary dual-stack kube-oci."
+  type        = string
+  default     = "10.96.0.0/16"
 }
 
 variable "worker_00_data_volume_gb" {

@@ -82,7 +82,13 @@ spec:
     {{- end }}
   controllerManager:
     extraArgs:
+      {{- /* TODO(ipv4-dual-stack): Dual-stack mask flags; remove once kube-oci returns to IPv6-only. */}}
+      {{- if gt (len .Values.network.podCidrs) 1 }}
+      - --node-cidr-mask-size-ipv4={{ .Values.network.podNodeV4Mask }}
+      - --node-cidr-mask-size-ipv6={{ .Values.network.podNodeV6Mask }}
+      {{- else }}
       - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
+      {{- end }}
       - --leader-elect-lease-duration=30s
       - --leader-elect-renew-deadline=20s
       - --leader-elect-retry-period=5s
@@ -314,7 +320,13 @@ spec:
           - --audit-log-truncate-enabled=true
           - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
         controllerManager:
+          {{- /* TODO(ipv4-dual-stack): Dual-stack mask flags; remove once kube-oci returns to IPv6-only. */}}
+          {{- if gt (len .Values.network.podCidrs) 1 }}
+          - --node-cidr-mask-size-ipv4={{ .Values.network.podNodeV4Mask }}
+          - --node-cidr-mask-size-ipv6={{ .Values.network.podNodeV6Mask }}
+          {{- else }}
           - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
+          {{- end }}
           - --leader-elect-lease-duration=30s
           - --leader-elect-renew-deadline=20s
           - --leader-elect-retry-period=5s
