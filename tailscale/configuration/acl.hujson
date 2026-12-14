@@ -54,7 +54,7 @@
 		{
 			"src": ["tag:kube-oci"],
 			"dst": ["tag:oci-metrics"],
-			"ip":  ["tcp:8427"],
+			"ip":  ["tcp:8427", "tcp:9428"],
 		},
 	],
 
@@ -99,12 +99,12 @@
 		},
 		{
 			"src":    "tag:kube-oci",
-			"accept": ["tag:oci-metrics:8427"],
+			"accept": ["tag:oci-metrics:8427", "tag:oci-metrics:9428"],
 			"deny":   ["tag:oci-metrics:22", "tag:oci-metrics:443", "tag:oci-metrics:6443"],
 		},
 		{
 			"src":  "tag:homelab-router",
-			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:kube-oci:50000"],
+			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:oci-metrics:9428", "tag:kube-oci:50000"],
 		},
 	],
 }
