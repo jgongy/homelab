@@ -62,10 +62,12 @@ data:
       {{- $cluster := "" -}}
       {{- if $first.labels }}{{- $cluster = index $first.labels "cluster" | default "" }}{{- end -}}
       {{- if and (not $cluster) .commonLabels }}{{- $cluster = index .commonLabels "cluster" | default "" }}{{- end -}}
+      {{- $prefix := "" -}}
+      {{- if $cluster }}{{- $prefix = printf "[%s] " $cluster }}{{- end -}}
       {{- if eq .status "firing" -}}
-      🚨 {{ if $cluster }}[{{ $cluster }}] {{ end }}{{ $first.labels.alertname }}
+      {{ printf "🚨 %s%s" $prefix $first.labels.alertname | trunc 200 }}
       {{- else if eq .status "resolved" -}}
-      ✅ {{ if $cluster }}[{{ $cluster }}] Resolved: {{ end }}{{ $first.labels.alertname }}
+      {{ printf "✅ %sResolved: %s" $prefix $first.labels.alertname | trunc 200 }}
       {{- else -}}
       {{ fail "Unsupported Alertmanager status." }}
       {{- end }}
@@ -82,36 +84,36 @@ data:
         low
       {{- end }}
     message: |
-      Status: {{ .status | title }} ({{ len .alerts }})
-      {{- range .alerts }}
+      {{- $commonCluster := "" -}}
+      {{- $commonNs := "" -}}
+      {{- if .commonLabels -}}
+        {{- $commonCluster = index .commonLabels "cluster" | default "" -}}
+        {{- $commonNs = index .commonLabels "namespace" | default "" -}}
+      {{- end -}}
+      {{- $shown := 5 -}}
+      {{- $total := add (len .alerts) (int (.truncatedAlerts | default 0)) -}}
+      Status: {{ .status | title }} ({{ $total }}){{ if $commonCluster }} | {{ $commonCluster }}{{ end }}{{ if $commonNs }}/{{ $commonNs }}{{ end }}
+      {{- range $idx, $a := .alerts }}
+      {{- if lt $idx $shown }}
 
-      Alert: {{ .labels.alertname }} ({{ .labels.severity | default "unknown" }})
-      {{- if .labels.cluster }}
-      Cluster: {{ .labels.cluster }}
+      • {{ $a.labels.alertname }} ({{ $a.labels.severity | default "unknown" }})
+      {{- $target := $a.labels.workload | default ($a.labels.pod | default ($a.labels.instance | default "")) -}}
+      {{- $ns := "" -}}
+      {{- if and $a.labels.namespace (ne $a.labels.namespace $commonNs) }}{{- $ns = printf "%s/" $a.labels.namespace }}{{- end -}}
+      {{- if or $ns $target }}: {{ $ns }}{{ $target }}{{ end }}
+      {{- if $a.labels.policy }}
+        Policy: {{ $a.labels.policy }}{{ if $a.labels.binary }} ({{ $a.labels.binary | trunc 100 }}){{ end }}
       {{- end }}
-      {{- if .labels.namespace }}
-      Namespace: {{ .labels.namespace }}
+      {{- if $a.annotations.severity_override_reason }}
+        Override: {{ $a.annotations.severity_override_reason | trunc 120 }}
       {{- end }}
-      {{- if .labels.workload }}
-      Workload: {{ .labels.workload }}
-      {{- else if .labels.pod }}
-      Pod: {{ .labels.pod }}
-      {{- else if .labels.instance }}
-      Instance: {{ .labels.instance }}
+      {{- $detail := $a.annotations.description | default ($a.annotations.summary | default "") -}}
+      {{- if $detail }}
+        {{ $detail | trunc 240 }}
       {{- end }}
-      {{- if .labels.policy }}
-      Policy: {{ .labels.policy }}{{ if .labels.binary }} ({{ .labels.binary }}){{ end }}
       {{- end }}
-      {{- if .annotations.severity_override_reason }}
-      Override: {{ .annotations.severity_override_reason }}
       {{- end }}
-      {{- if .annotations.summary }}
-      Summary: {{ .annotations.summary }}
-      {{- end }}
-      {{- if .annotations.description }}
-      Description: {{ .annotations.description }}
-      {{- end }}
-      {{- if .generatorURL }}
-      Source: {{ .generatorURL }}
-      {{- end }}
+      {{- if gt $total $shown }}
+
+      … +{{ sub $total $shown }} more alert(s) — check Grafana/Alertmanager.
       {{- end }}

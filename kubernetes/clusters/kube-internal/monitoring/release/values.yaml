@@ -24,6 +24,7 @@ alertmanager:
         webhook_configs:
           - url: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-critical?template=alertmanager
             send_resolved: true
+            max_alerts: 10
             http_config:
               authorization:
                 type: Bearer
@@ -32,6 +33,7 @@ alertmanager:
         webhook_configs:
           - url: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-warning?template=alertmanager
             send_resolved: true
+            max_alerts: 10
             http_config:
               authorization:
                 type: Bearer
