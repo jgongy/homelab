@@ -184,11 +184,21 @@ def ensure_primary_repo(client: ForgejoClient, cfg: Config) -> None:
     """Ensure the primary writable artifacts repository exists, seeded once from upstream."""
     repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}"
     existing = client.request("GET", repo_path, allow_404=True)
+    if isinstance(existing, dict) and existing.get("empty") is True:
+        client.request("DELETE", repo_path)
+        print(
+            f"Deleted empty orphaned repository {cfg.org_name}/{cfg.artifacts_repo_name}",
+            flush=True,
+        )
+        existing = None
+
     if existing is None:
         client.request(
             "POST",
             "/api/v1/repos/migrate",
             {
+                "auth_username": cfg.artifacts_push_mirror_username,
+                "auth_password": cfg.artifacts_push_mirror_token,
                 "clone_addr": cfg.artifacts_seed_clone_addr,
                 "mirror": False,
                 "private": False,
