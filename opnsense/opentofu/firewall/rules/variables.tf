@@ -8,11 +8,6 @@ variable "interface_ips" {
   type        = map(string)
 }
 
-variable "all_internal_interfaces" {
-  description = "List of all internal OPNsense interface identifiers."
-  type        = list(string)
-}
-
 variable "dns_anycast_interfaces" {
   description = "List of internal OPNsense interface identifiers permitted to query VLAN 53 Anycast DNS."
   type        = list(string)

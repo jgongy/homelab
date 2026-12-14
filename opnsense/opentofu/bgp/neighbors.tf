@@ -68,16 +68,6 @@ locals {
   }
 }
 
-moved {
-  from = opnsense_quagga_bgp_neighbor.kube_platform_v6["tenant_00"]
-  to   = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_00"]
-}
-
-moved {
-  from = opnsense_quagga_bgp_neighbor.kube_platform_v6["tenant_01"]
-  to   = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_01"]
-}
-
 resource "opnsense_quagga_bgp_neighbor" "kube_platform_v6" {
   for_each = local.kube_platform_ipv6_peers
 
@@ -89,16 +79,6 @@ resource "opnsense_quagga_bgp_neighbor" "kube_platform_v6" {
   hold_down       = 9
   prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v6_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
-}
-
-moved {
-  from = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_00"]
-  to   = opnsense_quagga_bgp_neighbor.kube_hcp_v6["hosted_control_plane_00"]
-}
-
-moved {
-  from = opnsense_quagga_bgp_neighbor.kube_tenant_controller_v6["tenant_01"]
-  to   = opnsense_quagga_bgp_neighbor.kube_hcp_v6["hosted_control_plane_01"]
 }
 
 resource "opnsense_quagga_bgp_neighbor" "kube_hcp_v6" {

@@ -19,11 +19,6 @@ locals {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.kube_platform_to_gateway
-  to   = opnsense_firewall_filter.kube_platform_to_gateway_icmp6
-}
-
 resource "opnsense_firewall_filter" "kube_platform_to_gateway_icmp6" {
   for_each = local.kube_platform_interfaces
 
@@ -111,69 +106,6 @@ resource "opnsense_firewall_filter" "kube_platform_worker_to_gateway_bgp" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_platform_block_gateway_self" {
-  for_each = local.kube_platform_interfaces
-
-  enabled     = true
-  sequence    = 305
-  description = "${each.value.label} Block Own Gateway"
-
-  interface = {
-    interface = [each.value.iface]
-  }
-
-  filter = {
-    action      = "block"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
-    log         = true
-
-    source = {
-      net = "any"
-    }
-
-    destination = {
-      net = each.value.gateway_ip
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "kube_platform_block_peer_gateway" {
-  for_each = local.kube_platform_interfaces
-
-  enabled     = true
-  sequence    = 306
-  description = "${each.value.label} Block ${each.value.peer_label} Gateway"
-
-  interface = {
-    interface = [each.value.iface]
-  }
-
-  filter = {
-    action      = "block"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet46"
-    protocol    = "any"
-    log         = true
-
-    source = {
-      net = "any"
-    }
-
-    destination = {
-      net = each.value.peer_gateway_ip
-    }
-  }
-}
-
-moved {
-  from = opnsense_firewall_filter.kube_internal_to_peer_tier
-  to   = opnsense_firewall_filter.kube_platform_node_peering
-}
-
 resource "opnsense_firewall_filter" "kube_platform_node_peering" {
   for_each = local.kube_platform_interfaces
 
@@ -201,11 +133,6 @@ resource "opnsense_firewall_filter" "kube_platform_node_peering" {
       net = each.value.peer_iface
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.kube_internal_to_omni_https
-  to   = opnsense_firewall_filter.kube_platform_to_omni_https
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
@@ -238,11 +165,6 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.kube_internal_to_omni_machine_api
-  to   = opnsense_firewall_filter.kube_platform_to_omni_machine_api
-}
-
 resource "opnsense_firewall_filter" "kube_platform_to_omni_machine_api" {
   for_each = local.kube_platform_interfaces
 
@@ -273,11 +195,6 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_machine_api" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.kube_internal_to_omni_siderolink
-  to   = opnsense_firewall_filter.kube_platform_to_omni_siderolink
-}
-
 resource "opnsense_firewall_filter" "kube_platform_to_omni_siderolink" {
   for_each = local.kube_platform_interfaces
 
@@ -306,11 +223,6 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_siderolink" {
       port = "50180"
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.kube_internal_to_haproxy_https
-  to   = opnsense_firewall_filter.kube_platform_to_haproxy_https
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
@@ -371,17 +283,12 @@ resource "opnsense_firewall_filter" "kube_platform_hcp_to_oci_metrics" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.kube_internal_to_internet_ipv6
-  to   = opnsense_firewall_filter.kube_platform_to_internet_ipv6
-}
-
 resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv6" {
   for_each = local.kube_platform_interfaces
 
   enabled     = true
   sequence    = 346
-  description = "${each.value.label} to Internet (IPv6)"
+  description = "${each.value.label} to Internet (IPv6 TCP/UDP)"
 
   interface = {
     interface = [each.value.iface]
@@ -392,7 +299,38 @@ resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv6" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet6"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = each.value.iface
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.internal_ipv6_local
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_internet_icmp6" {
+  for_each = local.kube_platform_interfaces
+
+  enabled     = true
+  sequence    = 346
+  description = "${each.value.label} to Internet (ICMPv6)"
+
+  interface = {
+    interface = [each.value.iface]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {

@@ -1,10 +1,9 @@
 module "rules" {
   source = "./rules"
 
-  interfaces              = local.interfaces
-  interface_ips           = local.interface_ips
-  all_internal_interfaces = local.all_internal_interfaces
-  dns_anycast_interfaces  = local.dns_anycast_interfaces
+  interfaces             = local.interfaces
+  interface_ips          = local.interface_ips
+  dns_anycast_interfaces = local.dns_anycast_interfaces
 
   categories = {
     casting = opnsense_firewall_category.casting.id
@@ -17,8 +16,6 @@ module "rules" {
     technitium                 = opnsense_firewall_alias.technitium.name
     dns_anycast                = opnsense_firewall_alias.dns_anycast.name
     kube_platform_dns          = opnsense_firewall_alias.kube_platform_dns.name
-    internal_dns               = opnsense_firewall_alias.internal_dns.name
-    internal_dns_resolvers     = opnsense_firewall_alias.internal_dns_resolvers.name
     openbao                    = opnsense_firewall_alias.openbao.name
     openbao_operator           = opnsense_firewall_alias.openbao_operator.name
     proxmox                    = opnsense_firewall_alias.proxmox.name
@@ -44,6 +41,7 @@ module "rules" {
     ports_mikrotik_admin       = opnsense_firewall_alias.ports_mikrotik_admin.name
     ports_ruckus_admin         = opnsense_firewall_alias.ports_ruckus_admin.name
     ports_technitium_admin     = opnsense_firewall_alias.ports_technitium_admin.name
+    ports_non_dns              = opnsense_firewall_alias.ports_non_dns.name
     ipv6_ula                   = opnsense_firewall_alias.ipv6_ula.name
     internal_ipv6_local        = opnsense_firewall_alias.internal_ipv6_local.name
     administrators             = opnsense_firewall_alias.administrators.name

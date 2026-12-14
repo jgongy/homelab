@@ -1,8 +1,3 @@
-moved {
-  from = opnsense_quagga_bgp_prefixlist.kube_internal_lb_v6_in
-  to   = opnsense_quagga_bgp_prefixlist.kube_platform_lb_v6_in
-}
-
 resource "opnsense_quagga_bgp_prefixlist" "kube_platform_lb_v6_in" {
   enabled     = true
   name        = "KUBE_PLATFORM_LB_V6_IN"
@@ -51,11 +46,6 @@ resource "opnsense_quagga_bgp_prefixlist" "dns_anycast_v6_in" {
   action      = "permit"
   network     = "fd0d:5283:9200:53::53/128"
   description = "Permit DNS IPv6 Anycast VIP"
-}
-
-moved {
-  from = opnsense_quagga_bgp_prefixlist.kube_tenant_controller_v6_in
-  to   = opnsense_quagga_bgp_prefixlist.kube_hcp_v6_in
 }
 
 resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v6_in" {

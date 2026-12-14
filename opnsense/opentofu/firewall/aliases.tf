@@ -32,36 +32,11 @@ resource "opnsense_firewall_alias" "dns_anycast" {
   description = "Anycast DNS VIPs"
 }
 
-moved {
-  from = opnsense_firewall_alias.kube_internal_dns
-  to   = opnsense_firewall_alias.kube_platform_dns
-}
-
 resource "opnsense_firewall_alias" "kube_platform_dns" {
   name        = "Kube_Platform_DNS"
   type        = "host"
   content     = ["fd0d:5283:9200:ca00::53"]
   description = "Platform Kubernetes Technitium DNS VIP"
-}
-
-resource "opnsense_firewall_alias" "internal_dns_resolvers" {
-  name = "Internal_DNS_Resolvers"
-  type = "host"
-  content = [
-    opnsense_firewall_alias.technitium.name,
-    opnsense_firewall_alias.dns_anycast.name,
-  ]
-  description = "Internal Recursive DNS Servers Permitted External Queries (VLAN 53)"
-}
-
-resource "opnsense_firewall_alias" "internal_dns" {
-  name = "Internal_DNS"
-  type = "host"
-  content = [
-    opnsense_firewall_alias.technitium.name,
-    opnsense_firewall_alias.dns_anycast.name,
-    opnsense_firewall_alias.kube_platform_dns.name,
-  ]
 }
 
 resource "opnsense_firewall_alias" "openbao" {
@@ -141,11 +116,6 @@ resource "opnsense_firewall_alias" "openbao_operator" {
   description = "OpenBao Operator Auto-Unseal Node"
 }
 
-moved {
-  from = opnsense_firewall_alias.kube_internal_lb_pool
-  to   = opnsense_firewall_alias.kube_platform_lb_pool
-}
-
 resource "opnsense_firewall_alias" "kube_platform_lb_pool" {
   name        = "Kube_Platform_LB_Pool"
   type        = "network"
@@ -158,11 +128,6 @@ resource "opnsense_firewall_alias" "ipv6_ula" {
   type        = "network"
   content     = ["fc00::/7"]
   description = "Private IPv6 Unique Local Address Range"
-}
-
-moved {
-  from = opnsense_firewall_alias.kube_tenant_controller_pool
-  to   = opnsense_firewall_alias.kube_hcp_pool
 }
 
 resource "opnsense_firewall_alias" "kube_hcp_pool" {
@@ -281,6 +246,13 @@ resource "opnsense_firewall_alias" "ports_technitium_admin" {
   description = "Technitium SSH and HTTPS Admin API ports"
 }
 
+resource "opnsense_firewall_alias" "ports_non_dns" {
+  name        = "Ports_Non_DNS"
+  type        = "port"
+  content     = ["1:52", "54:65535"]
+  description = "All TCP/UDP ports except DNS (53)"
+}
+
 resource "opnsense_firewall_alias" "administrators" {
   name = "Administrators"
   type = "networkgroup"
@@ -353,11 +325,6 @@ resource "opnsense_firewall_alias" "nat64_non_global" {
   type        = "network"
   content     = local.nat64_non_global_ipv6_cidrs
   description = "RFC 6052 64:ff9b::/96 embeddings of RFC 1918 and non-global IPv4 ranges"
-}
-
-moved {
-  from = opnsense_firewall_alias.wireguard_ipv6_local
-  to   = opnsense_firewall_alias.internal_ipv6_local
 }
 
 # Combines IPv6 ULA with all internal interface networks (including tracked DHCPv6-PD GUAs)

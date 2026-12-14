@@ -30,22 +30,12 @@ resource "opnsense_interfaces_vlan" "software" {
   description = "vlan0.14, Software Network"
 }
 
-moved {
-  from = opnsense_interfaces_vlan.k8s_internal_control_plane_internal
-  to   = opnsense_interfaces_vlan.k8s_platform_control_plane
-}
-
 resource "opnsense_interfaces_vlan" "k8s_platform_control_plane" {
   parent      = "vtnet0"
   tag         = 22
   priority    = 0
   device      = "vlan0.22"
   description = "vlan0.22, Platform Kubernetes Control Plane"
-}
-
-moved {
-  from = opnsense_interfaces_vlan.k8s_internal_worker_internal
-  to   = opnsense_interfaces_vlan.k8s_platform_worker
 }
 
 resource "opnsense_interfaces_vlan" "k8s_platform_worker" {

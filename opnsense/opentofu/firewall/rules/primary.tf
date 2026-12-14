@@ -1,8 +1,3 @@
-moved {
-  from = opnsense_firewall_filter.primary_to_gateway_and_net
-  to   = opnsense_firewall_filter.primary_to_gateway_ntp
-}
-
 resource "opnsense_firewall_filter" "primary_to_gateway_ntp" {
   enabled     = true
   sequence    = 41
@@ -85,10 +80,40 @@ resource "opnsense_firewall_filter" "primary_to_gateway_icmp6" {
   }
 }
 
+# IPv4 hairpin WireGuard (wanip:51820) passes via primary_to_internet_ipv4;
+# IPv6 WireGuard (opt1ip:51820) needs an explicit pass rule because Internal_IPv6_Local excludes __opt1_network.
+resource "opnsense_firewall_filter" "primary_to_wireguard_ipv6" {
+  enabled     = true
+  sequence    = 44
+  description = "Primary Network to WireGuard VPN (IPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      net  = var.interface_ips.primary
+      port = "51820"
+    }
+  }
+}
+
 resource "opnsense_firewall_filter" "primary_to_internet_ipv4" {
   enabled     = true
   sequence    = 46
-  description = "Primary Network to Internet (IPv4)"
+  description = "Primary Network to Internet (IPv4 TCP/UDP)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -99,7 +124,36 @@ resource "opnsense_firewall_filter" "primary_to_internet_ipv4" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.ipv4_non_global
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_internet_icmp" {
+  enabled     = true
+  sequence    = 46
+  description = "Primary Network to Internet (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
     log         = false
 
     source = {
@@ -116,7 +170,7 @@ resource "opnsense_firewall_filter" "primary_to_internet_ipv4" {
 resource "opnsense_firewall_filter" "primary_to_internet_ipv6" {
   enabled     = true
   sequence    = 47
-  description = "Primary Network to Internet (IPv6)"
+  description = "Primary Network to Internet (IPv6 TCP/UDP)"
 
   interface = {
     interface = [var.interfaces.primary]
@@ -127,7 +181,36 @@ resource "opnsense_firewall_filter" "primary_to_internet_ipv6" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet6"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.primary
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.internal_ipv6_local
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "primary_to_internet_icmp6" {
+  enabled     = true
+  sequence    = 47
+  description = "Primary Network to Internet (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.primary]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -166,11 +249,6 @@ resource "opnsense_firewall_filter" "primary_to_iot" {
       net = var.interfaces.iot
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.primary_to_management
-  to   = opnsense_firewall_filter.primary_to_management_router
 }
 
 resource "opnsense_firewall_filter" "primary_to_management_router" {
@@ -474,11 +552,6 @@ resource "opnsense_firewall_filter" "primary_to_management_ruckus_icmp" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.primary_to_kube_internal_lb_pool
-  to   = opnsense_firewall_filter.primary_to_kube_platform_lb_pool
-}
-
 resource "opnsense_firewall_filter" "primary_to_kube_platform_lb_pool" {
   enabled     = true
   sequence    = 276
@@ -699,11 +772,6 @@ resource "opnsense_firewall_filter" "primary_to_kube_hcp_pool_icmp6" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.primary_to_kube_tenant_controller_pool
-  to   = opnsense_firewall_filter.primary_to_kube_hcp_pool
-}
-
 resource "opnsense_firewall_filter" "primary_to_kube_hcp_pool" {
   enabled     = true
   sequence    = 289
@@ -758,11 +826,6 @@ resource "opnsense_firewall_filter" "primary_to_kube_tenant_vip_pool" {
       port = var.aliases.ports_http_https
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.primary_to_haproxy
-  to   = opnsense_firewall_filter.primary_to_network_routing
 }
 
 resource "opnsense_firewall_filter" "primary_to_network_routing" {

@@ -1,7 +1,7 @@
 resource "opnsense_firewall_filter" "iot_to_internet_ipv4" {
   enabled     = true
   sequence    = 296
-  description = "IoT Network to Internet (IPv4)"
+  description = "IoT Network to Internet (IPv4 TCP/UDP)"
 
   interface = {
     interface = [var.interfaces.iot]
@@ -12,7 +12,36 @@ resource "opnsense_firewall_filter" "iot_to_internet_ipv4" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.iot
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.ipv4_non_global
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "iot_to_internet_icmp" {
+  enabled     = true
+  sequence    = 296
+  description = "IoT Network to Internet (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.iot]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
     log         = false
 
     source = {
@@ -29,7 +58,7 @@ resource "opnsense_firewall_filter" "iot_to_internet_ipv4" {
 resource "opnsense_firewall_filter" "iot_to_internet_ipv6" {
   enabled     = true
   sequence    = 297
-  description = "IoT Network to Internet (IPv6)"
+  description = "IoT Network to Internet (IPv6 TCP/UDP)"
 
   interface = {
     interface = [var.interfaces.iot]
@@ -40,7 +69,36 @@ resource "opnsense_firewall_filter" "iot_to_internet_ipv6" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet6"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.iot
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.internal_ipv6_local
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "iot_to_internet_icmp6" {
+  enabled     = true
+  sequence    = 297
+  description = "IoT Network to Internet (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.iot]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -52,11 +110,6 @@ resource "opnsense_firewall_filter" "iot_to_internet_ipv6" {
       net    = var.aliases.internal_ipv6_local
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.iot_to_gateway
-  to   = opnsense_firewall_filter.iot_to_gateway_ntp
 }
 
 resource "opnsense_firewall_filter" "iot_to_gateway_ntp" {

@@ -1,8 +1,3 @@
-moved {
-  from = opnsense_firewall_filter.dns_to_gateway
-  to   = opnsense_firewall_filter.dns_to_gateway_bgp
-}
-
 resource "opnsense_firewall_filter" "dns_to_gateway_bgp" {
   enabled     = true
   sequence    = 800
@@ -167,11 +162,6 @@ resource "opnsense_firewall_filter" "dns_to_haproxy" {
       port = "443"
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.dns_to_kube_internal_dns
-  to   = opnsense_firewall_filter.dns_to_kube_platform_dns
 }
 
 resource "opnsense_firewall_filter" "dns_to_kube_platform_dns" {

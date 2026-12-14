@@ -52,11 +52,6 @@ resource "opnsense_firewall_filter" "administrators_to_gateways_icmp6" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.administrators_to_gateways
-  to   = opnsense_firewall_filter.administrators_to_gateways_ntp
-}
-
 resource "opnsense_firewall_filter" "administrators_to_gateways_ntp" {
   enabled     = true
   sequence    = 46
@@ -85,16 +80,11 @@ resource "opnsense_firewall_filter" "administrators_to_gateways_ntp" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_internet
-  to   = opnsense_firewall_filter.administrators_to_internet
-}
-
 # IPv4-only: inet prevents !IPv4_Non_Global from matching internal IPv6 ULA VLANs; IPv6 egress is handled separately via !Internal_IPv6_Local and WAN NAT66.
 resource "opnsense_firewall_filter" "administrators_to_internet" {
   enabled     = true
   sequence    = 47
-  description = "Administrators to Internet"
+  description = "Administrators to Internet (IPv4 TCP/UDP)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -105,7 +95,36 @@ resource "opnsense_firewall_filter" "administrators_to_internet" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.ipv4_non_global
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_internet_icmp" {
+  enabled     = true
+  sequence    = 47
+  description = "Administrators to Internet (ICMPv4)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
     log         = false
 
     source = {
@@ -119,15 +138,10 @@ resource "opnsense_firewall_filter" "administrators_to_internet" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_internet_ipv6
-  to   = opnsense_firewall_filter.administrators_to_internet_ipv6
-}
-
 resource "opnsense_firewall_filter" "administrators_to_internet_ipv6" {
   enabled     = true
   sequence    = 48
-  description = "Administrators to Internet (IPv6)"
+  description = "Administrators to Internet (IPv6 TCP/UDP)"
 
   interface = {
     interface = [var.interfaces.wireguard, var.interfaces.tailscale]
@@ -138,7 +152,36 @@ resource "opnsense_firewall_filter" "administrators_to_internet_ipv6" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet6"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.internal_ipv6_local
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_internet_icmp6" {
+  enabled     = true
+  sequence    = 48
+  description = "Administrators to Internet (ICMPv6)"
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
@@ -177,11 +220,6 @@ resource "opnsense_firewall_filter" "administrators_to_administrators" {
       net = var.aliases.administrators
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.wireguard_to_primary
-  to   = opnsense_firewall_filter.administrators_to_primary
 }
 
 resource "opnsense_firewall_filter" "administrators_to_primary" {
@@ -236,11 +274,6 @@ resource "opnsense_firewall_filter" "administrators_to_iot" {
       net = var.interfaces.iot
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.wireguard_to_management
-  to   = opnsense_firewall_filter.administrators_to_management
 }
 
 # Preserve SSH across all of Management VLAN 99 so bare-metal Proxmox onboarding on DHCP / 10.0.1.250 keeps working.
@@ -600,11 +633,6 @@ resource "opnsense_firewall_filter" "administrators_to_software_icmp6" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_software
-  to   = opnsense_firewall_filter.administrators_to_software
-}
-
 resource "opnsense_firewall_filter" "administrators_to_software" {
   enabled     = true
   sequence    = 247
@@ -631,11 +659,6 @@ resource "opnsense_firewall_filter" "administrators_to_software" {
       port = "22"
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.wireguard_to_dns
-  to   = opnsense_firewall_filter.administrators_to_dns
 }
 
 resource "opnsense_firewall_filter" "administrators_to_dns" {
@@ -694,11 +717,6 @@ resource "opnsense_firewall_filter" "administrators_to_dns_query" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_kube_platform_lb_pool
-  to   = opnsense_firewall_filter.administrators_to_kube_platform_lb_pool
-}
-
 resource "opnsense_firewall_filter" "administrators_to_kube_platform_lb_pool" {
   enabled     = true
   sequence    = 250
@@ -755,11 +773,6 @@ resource "opnsense_firewall_filter" "administrators_to_kube_platform_dns" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_kube_hcp_pool
-  to   = opnsense_firewall_filter.administrators_to_kube_hcp_pool
-}
-
 resource "opnsense_firewall_filter" "administrators_to_kube_hcp_pool" {
   enabled     = true
   sequence    = 252
@@ -786,11 +799,6 @@ resource "opnsense_firewall_filter" "administrators_to_kube_hcp_pool" {
       port = "6443"
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.wireguard_to_kube_tenant_vip_pool
-  to   = opnsense_firewall_filter.administrators_to_kube_tenant_vip_pool
 }
 
 resource "opnsense_firewall_filter" "administrators_to_kube_tenant_vip_pool" {
@@ -821,16 +829,6 @@ resource "opnsense_firewall_filter" "administrators_to_kube_tenant_vip_pool" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.wireguard_to_haproxy
-  to   = opnsense_firewall_filter.administrators_to_haproxy
-}
-
-moved {
-  from = opnsense_firewall_filter.administrators_to_haproxy
-  to   = opnsense_firewall_filter.administrators_to_network_routing
-}
-
 resource "opnsense_firewall_filter" "administrators_to_network_routing" {
   enabled     = true
   sequence    = 254
@@ -857,11 +855,6 @@ resource "opnsense_firewall_filter" "administrators_to_network_routing" {
       port = "22"
     }
   }
-}
-
-moved {
-  from = opnsense_firewall_filter.wireguard_to_haproxy_anycast
-  to   = opnsense_firewall_filter.administrators_to_haproxy_anycast
 }
 
 resource "opnsense_firewall_filter" "administrators_to_haproxy_anycast" {

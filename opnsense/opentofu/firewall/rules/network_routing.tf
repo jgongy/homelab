@@ -1,8 +1,3 @@
-moved {
-  from = opnsense_firewall_filter.network_routing_to_gateway
-  to   = opnsense_firewall_filter.network_routing_to_gateway_bgp
-}
-
 resource "opnsense_firewall_filter" "network_routing_to_gateway_bgp" {
   enabled     = true
   sequence    = 850
@@ -365,15 +360,10 @@ resource "opnsense_firewall_filter" "haproxy_to_certmate" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.haproxy_to_internet_ipv4
-  to   = opnsense_firewall_filter.network_routing_to_internet_ipv4
-}
-
 resource "opnsense_firewall_filter" "network_routing_to_internet_ipv4" {
   enabled     = true
   sequence    = 880
-  description = "Network Routing (HAProxy and Jool NAT64) to Internet (IPv4)."
+  description = "Network Routing (HAProxy and Jool NAT64) to Internet (IPv4 TCP/UDP)."
 
   interface = {
     interface = [var.interfaces.haproxy]
@@ -384,7 +374,36 @@ resource "opnsense_firewall_filter" "network_routing_to_internet_ipv4" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.haproxy
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.ipv4_non_global
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_internet_icmp" {
+  enabled     = true
+  sequence    = 880
+  description = "Network Routing (HAProxy and Jool NAT64) to Internet (ICMPv4)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet"
+    protocol    = "ICMP"
     log         = false
 
     source = {
@@ -398,15 +417,10 @@ resource "opnsense_firewall_filter" "network_routing_to_internet_ipv4" {
   }
 }
 
-moved {
-  from = opnsense_firewall_filter.haproxy_to_internet_ipv6
-  to   = opnsense_firewall_filter.network_routing_to_internet_ipv6
-}
-
 resource "opnsense_firewall_filter" "network_routing_to_internet_ipv6" {
   enabled     = true
   sequence    = 881
-  description = "Network Routing (HAProxy and Jool NAT64) to Internet (IPv6)."
+  description = "Network Routing (HAProxy and Jool NAT64) to Internet (IPv6 TCP/UDP)."
 
   interface = {
     interface = [var.interfaces.haproxy]
@@ -417,7 +431,36 @@ resource "opnsense_firewall_filter" "network_routing_to_internet_ipv6" {
     direction   = "in"
     quick       = true
     ip_protocol = "inet6"
-    protocol    = "any"
+    protocol    = "TCP/UDP"
+    log         = false
+
+    source = {
+      net = var.interfaces.haproxy
+    }
+
+    destination = {
+      invert = true
+      net    = var.aliases.internal_ipv6_local
+      port   = var.aliases.ports_non_dns
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "network_routing_to_internet_icmp6" {
+  enabled     = true
+  sequence    = 881
+  description = "Network Routing (HAProxy and Jool NAT64) to Internet (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.haproxy]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
     log         = false
 
     source = {
