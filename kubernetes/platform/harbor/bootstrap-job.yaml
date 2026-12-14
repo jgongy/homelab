@@ -56,6 +56,9 @@ spec:
             - name: dmz-pull-secret
               mountPath: /run/secrets/harbor-dmz-pull
               readOnly: true
+            - name: artifacts-ci-secret
+              mountPath: /run/secrets/harbor-artifacts-ci
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -70,3 +73,6 @@ spec:
         - name: dmz-pull-secret
           secret:
             secretName: harbor-dmz-pull
+        - name: artifacts-ci-secret
+          secret:
+            secretName: harbor-artifacts-ci

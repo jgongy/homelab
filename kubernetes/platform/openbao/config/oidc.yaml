@@ -350,6 +350,25 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: RandomSecret
 metadata:
+  name: harbor-artifacts-ci-secret
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/harbor
+  name: artifacts-ci
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
   name: zot-promoter-password
   namespace: openbao
 spec:
@@ -417,6 +436,25 @@ spec:
       name: vault-config-operator-controller-manager
   path: apps/data/forgejo
   name: db
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: forgejo-artifacts-ci-secret
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/forgejo
+  name: artifacts-ci
   isKVSecretsEngineV2: true
   kvSecretRetainPolicy: Retain
   secretKey: password

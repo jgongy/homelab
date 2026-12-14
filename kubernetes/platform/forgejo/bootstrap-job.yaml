@@ -52,6 +52,12 @@ spec:
             - name: admin
               mountPath: /run/secrets/forgejo-admin
               readOnly: true
+            - name: artifacts-ci
+              mountPath: /run/secrets/forgejo-artifacts-ci
+              readOnly: true
+            - name: github-artifacts-push
+              mountPath: /run/secrets/forgejo-github-artifacts-push
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -60,3 +66,9 @@ spec:
         - name: admin
           secret:
             secretName: forgejo-admin
+        - name: artifacts-ci
+          secret:
+            secretName: forgejo-artifacts-ci
+        - name: github-artifacts-push
+          secret:
+            secretName: forgejo-github-artifacts-push

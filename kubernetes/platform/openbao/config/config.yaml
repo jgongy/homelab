@@ -618,6 +618,56 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
+  name: external-secrets-internal-ci-source
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/harbor/artifacts-ci" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/harbor/artifacts-ci" {
+      capabilities = ["read", "list"]
+    }
+
+    path "apps/data/forgejo/artifacts-ci" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/artifacts-ci" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-internal-ci-source
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-internal-ci-source
+  targetNamespaces:
+    targetNamespaces:
+      - tenant-internal
+  policies:
+    - external-secrets-internal-ci-source
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
   name: external-secrets-pulp
   namespace: openbao
 spec:

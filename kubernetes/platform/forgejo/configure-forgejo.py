@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bootstrap Forgejo public mirror organization and GitHub pull-mirror repository idempotently."""
+"""Bootstrap Forgejo public mirror organization, primary artifacts repo, CI bot, and push mirror."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
@@ -24,6 +25,15 @@ class Config:
     repo_name: str
     clone_addr: str
     mirror_interval: str
+    artifacts_repo_name: str
+    artifacts_seed_clone_addr: str
+    artifacts_push_mirror_url: str
+    artifacts_push_mirror_username: str
+    artifacts_push_mirror_token: str
+    artifacts_push_mirror_interval: str
+    ci_username: str
+    ci_password: str
+    ci_email: str
     ready_attempts: int
     ready_interval_seconds: int
 
@@ -54,6 +64,15 @@ def load_config() -> Config:
         repo_name=require_env("REPO_NAME"),
         clone_addr=require_env("CLONE_ADDR"),
         mirror_interval=require_env("MIRROR_INTERVAL"),
+        artifacts_repo_name=require_env("ARTIFACTS_REPO_NAME"),
+        artifacts_seed_clone_addr=require_env("ARTIFACTS_SEED_CLONE_ADDR"),
+        artifacts_push_mirror_url=require_env("ARTIFACTS_PUSH_MIRROR_URL"),
+        artifacts_push_mirror_username=require_env("ARTIFACTS_PUSH_MIRROR_USERNAME"),
+        artifacts_push_mirror_token=read_secret(require_env("ARTIFACTS_PUSH_MIRROR_TOKEN_PATH")),
+        artifacts_push_mirror_interval=require_env("ARTIFACTS_PUSH_MIRROR_INTERVAL"),
+        ci_username=read_secret(require_env("CI_USERNAME_PATH")),
+        ci_password=read_secret(require_env("CI_PASSWORD_PATH")),
+        ci_email=require_env("CI_EMAIL"),
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
     )
@@ -161,6 +180,165 @@ def ensure_mirror_repo(client: ForgejoClient, cfg: Config) -> None:
     print(f"Triggered mirror sync on {cfg.org_name}/{cfg.repo_name}", flush=True)
 
 
+def ensure_primary_repo(client: ForgejoClient, cfg: Config) -> None:
+    """Ensure the primary writable artifacts repository exists, seeded once from upstream."""
+    repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}"
+    existing = client.request("GET", repo_path, allow_404=True)
+    if existing is None:
+        client.request(
+            "POST",
+            "/api/v1/repos/migrate",
+            {
+                "clone_addr": cfg.artifacts_seed_clone_addr,
+                "mirror": False,
+                "private": False,
+                "repo_owner": cfg.org_name,
+                "repo_name": cfg.artifacts_repo_name,
+                "service": "git",
+            },
+        )
+        print(
+            f"Seeded primary repository {cfg.org_name}/{cfg.artifacts_repo_name} from {cfg.artifacts_seed_clone_addr}",
+            flush=True,
+        )
+        return
+
+    if not isinstance(existing, dict) or existing.get("mirror") is not False:
+        raise RuntimeError(f"Repository {cfg.org_name}/{cfg.artifacts_repo_name} must be a non-mirror primary repo")
+
+    if existing.get("private") is True:
+        client.request("PATCH", repo_path, {"private": False})
+        print(f"Updated visibility to public on {cfg.org_name}/{cfg.artifacts_repo_name}", flush=True)
+    else:
+        print(f"Primary repository {cfg.org_name}/{cfg.artifacts_repo_name} already exists", flush=True)
+
+
+def ensure_ci_user_and_collaborator(client: ForgejoClient, cfg: Config) -> None:
+    """Ensure the scoped non-admin CI bot user exists with write access only to artifacts."""
+    existing = client.request("GET", f"/api/v1/users/{cfg.ci_username}", allow_404=True)
+    if existing is None:
+        client.request(
+            "POST",
+            "/api/v1/admin/users",
+            {
+                "username": cfg.ci_username,
+                "email": cfg.ci_email,
+                "full_name": "Artifacts CI Bot",
+                "password": cfg.ci_password,
+                "must_change_password": False,
+                "restricted": True,
+                "send_notify": False,
+                "visibility": "limited",
+            },
+        )
+        print(f"Created restricted Forgejo user {cfg.ci_username}", flush=True)
+
+    client.request(
+        "PATCH",
+        f"/api/v1/admin/users/{cfg.ci_username}",
+        {
+            "login_name": cfg.ci_username,
+            "source_id": 0,
+            "email": cfg.ci_email,
+            "full_name": "Artifacts CI Bot",
+            "password": cfg.ci_password,
+            "must_change_password": False,
+            "active": True,
+            "admin": False,
+            "prohibit_login": False,
+            "restricted": True,
+            "allow_create_organization": False,
+            "max_repo_creation": 0,
+            "visibility": "limited",
+        },
+    )
+    print(f"Synchronized Forgejo user {cfg.ci_username} settings and credentials", flush=True)
+
+    client.request(
+        "PUT",
+        f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}/collaborators/{cfg.ci_username}",
+        {"permission": "write"},
+    )
+    print(f"Granted write collaborator access for {cfg.ci_username} on {cfg.org_name}/{cfg.artifacts_repo_name}", flush=True)
+
+
+def _find_push_mirror(client: ForgejoClient, repo_path: str, remote_address: str) -> dict | None:
+    mirrors = client.request("GET", f"{repo_path}/push_mirrors") or []
+    return next(
+        (m for m in mirrors if isinstance(m, dict) and m.get("remote_address") == remote_address),
+        None,
+    )
+
+
+def _sync_and_verify_push_mirror(
+    client: ForgejoClient, repo_path: str, remote_address: str, prev_last_update: str
+) -> tuple[dict | None, str]:
+    client.request("POST", f"{repo_path}/push_mirrors-sync")
+    latest: dict | None = None
+    for _ in range(15):
+        time.sleep(2)
+        latest = _find_push_mirror(client, repo_path, remote_address)
+        if latest is None:
+            continue
+        last_update = str(latest.get("last_update") or "")
+        if last_update and last_update != "0001-01-01T00:00:00Z":
+            if not prev_last_update or prev_last_update == "0001-01-01T00:00:00Z" or last_update != prev_last_update:
+                return latest, str(latest.get("last_error") or "")
+    last_error = str((latest or {}).get("last_error") or "sync did not update last_update within timeout")
+    return latest, last_error
+
+
+def ensure_push_mirror(client: ForgejoClient, cfg: Config) -> None:
+    """Reconcile the HTTPS push mirror for homelab/artifacts -> GitHub and verify sync succeeds."""
+    repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}"
+    existing = _find_push_mirror(client, repo_path, cfg.artifacts_push_mirror_url)
+
+    def create_and_sync() -> None:
+        client.request(
+            "POST",
+            f"{repo_path}/push_mirrors",
+            {
+                "remote_address": cfg.artifacts_push_mirror_url,
+                "remote_username": cfg.artifacts_push_mirror_username,
+                "remote_password": cfg.artifacts_push_mirror_token,
+                "interval": cfg.artifacts_push_mirror_interval,
+                "sync_on_commit": True,
+                "use_ssh": False,
+            },
+        )
+        print(
+            f"Created push mirror {cfg.org_name}/{cfg.artifacts_repo_name} -> {cfg.artifacts_push_mirror_url}",
+            flush=True,
+        )
+        entry, last_error = _sync_and_verify_push_mirror(client, repo_path, cfg.artifacts_push_mirror_url, "")
+        if last_error:
+            raise RuntimeError(f"Push mirror sync failed for {cfg.artifacts_push_mirror_url}: {last_error}")
+        last_update = (entry or {}).get("last_update")
+        print(f"Verified push mirror sync (last_update={last_update})", flush=True)
+
+    settings_ok = (
+        existing is not None
+        and bool(existing.get("sync_on_commit")) is True
+        and existing.get("interval") == cfg.artifacts_push_mirror_interval
+        and not (existing.get("last_error") or "")
+    )
+    if settings_ok and existing is not None:
+        prev_update = str(existing.get("last_update") or "")
+        entry, last_error = _sync_and_verify_push_mirror(client, repo_path, cfg.artifacts_push_mirror_url, prev_update)
+        if not last_error:
+            last_update = (entry or {}).get("last_update")
+            print(f"Verified existing push mirror sync (last_update={last_update})", flush=True)
+            return
+        print(f"Existing push mirror sync failed ({last_error}); recreating with latest PAT", flush=True)
+
+    if existing is not None:
+        remote_name = urllib.parse.quote(str(existing["remote_name"]), safe="")
+        client.request("DELETE", f"{repo_path}/push_mirrors/{remote_name}")
+        print(f"Deleted stale push mirror {existing.get('remote_name')}", flush=True)
+
+    create_and_sync()
+
+
 def main() -> int:
     """Run Forgejo bootstrap reconciliation."""
     cfg = load_config()
@@ -168,6 +346,9 @@ def main() -> int:
     wait_for_ready(client, cfg)
     ensure_org(client, cfg.org_name)
     ensure_mirror_repo(client, cfg)
+    ensure_primary_repo(client, cfg)
+    ensure_ci_user_and_collaborator(client, cfg)
+    ensure_push_mirror(client, cfg)
     return 0
 
 
