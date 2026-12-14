@@ -11,6 +11,8 @@ configMapGenerator:
     namespace: flux-oci
     files:
       - values.yaml
+      # TODO(ipv4-dual-stack): Remove values-ipv4.yaml once all kube-oci workloads support IPv6-only.
+      - values-ipv4.yaml
 patches:
   - target:
       kind: HelmRelease
@@ -20,3 +22,10 @@ patches:
         value:
           secretRef:
             name: kube-oci-kubeconfig
+      # TODO(ipv4-dual-stack): Remove this valuesFrom entry once values-ipv4.yaml is deleted.
+      - op: add
+        path: /spec/valuesFrom/-
+        value:
+          kind: ConfigMap
+          name: cilium-cluster-values
+          valuesKey: values-ipv4.yaml

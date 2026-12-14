@@ -1,0 +1,7 @@
+# TODO(ipv4-dual-stack): Required only while IPv4-only workloads (e.g. Palworld/SteamCMD)
+# run on kube-oci; remove this file and its valuesFrom patch in kustomization.yaml once IPv4 is not needed.
+ipv4:
+  enabled: true
+k8s:
+  requireIPv4PodCIDR: true
+enableIPv4Masquerade: true

@@ -5,6 +5,8 @@ metadata:
   name: oci-cilium
   namespace: flux-oci
 spec:
+  dependsOn:
+    - name: oci-gateway-api-crds
   interval: 10m
   retryInterval: 1m
   timeout: 10m

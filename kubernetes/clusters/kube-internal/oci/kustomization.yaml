@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - secrets.yaml
+  - gateway-api-crds.yaml
   - cilium.yaml
   - coredns.yaml
   - kubelet-csr-approver.yaml

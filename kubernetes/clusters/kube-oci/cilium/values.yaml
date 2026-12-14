@@ -1,14 +1,27 @@
 cluster:
   name: kube-oci
   id: 4
-# Keep k8sServiceHost: 127.0.0.1, k8sServicePort: 7445 (Talos KubePrism), and
-# bpf.masquerade: true / enableIPv6Masquerade: true from platform/cilium/values.yaml.
 bgpControlPlane:
   enabled: false
+loadBalancer:
+  # Use SNAT instead of DSR on OCI so cross-node NodePort replies are not dropped
+  # by OCI VCN source/dest checks; externalTrafficPolicy: Local remains zero-hop.
+  mode: snat
+bandwidthManager:
+  enabled: true
 gatewayAPI:
-  enabled: false
+  enabled: true
+  hostNetwork:
+    enabled: true
 envoy:
-  enabled: false
+  enabled: true
+  securityContext:
+    capabilities:
+      keepCapNetBindService: true
+      envoy:
+        - NET_ADMIN
+        - BPF
+        - NET_BIND_SERVICE
 socketLB:
   hostNamespaceOnly: true
 hubble:
