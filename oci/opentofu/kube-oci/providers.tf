@@ -35,6 +35,10 @@ terraform {
       source  = "hashicorp/vault"
       version = "~> 5.0"
     }
+    porkbun = {
+      source  = "jianyuan/porkbun"
+      version = "~> 0.4"
+    }
   }
 }
 
@@ -46,6 +50,15 @@ data "sops_file" "oci" {
 
 data "sops_file" "openbao" {
   source_file = "${path.module}/../../../openbao/secrets/oci_kube_oci_approle.sops.yaml"
+}
+
+data "sops_file" "certmate" {
+  source_file = "${path.module}/../../../certmate/secrets/certmate.sops.yaml"
+}
+
+provider "porkbun" {
+  api_key    = data.sops_file.certmate.data["porkbun_dns_api_key"]
+  secret_key = data.sops_file.certmate.data["porkbun_dns_secret_api_key"]
 }
 
 provider "oci" {

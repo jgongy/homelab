@@ -82,8 +82,8 @@ resource "oci_core_network_security_group" "workers" {
   display_name   = "workers-nsg"
 }
 
-# Zero 0.0.0.0/0 or ::/0 ingress rules: workers are reachable only via outbound Tailscale WireGuard/DERP
-# tunnels and east-west between members of workers-nsg.
+# Only NLB-forwarded app/game ports (TCP 80/443, UDP 30211, and games-nlb-nsg-only TCP 30212)
+# are open from outside; all cluster/node management ports (22, 6443, 10250, 50000, 50001) stay closed.
 resource "oci_core_network_security_group_security_rule" "workers_intra_ingress" {
   network_security_group_id = oci_core_network_security_group.workers.id
   direction                 = "INGRESS"
@@ -112,4 +112,197 @@ resource "oci_core_network_security_group_security_rule" "workers_egress_ipv6" {
   destination               = "::/0"
   stateless                 = false
   description               = "Stateful IPv6 egress for Tailscale control/DERP/WireGuard and container registries."
+}
+
+resource "oci_core_network_security_group" "apps_nlb" {
+  compartment_id = local.compartment_ocid
+  vcn_id         = oci_core_vcn.kube_oci.id
+  display_name   = "apps-nlb-nsg"
+}
+
+resource "oci_core_network_security_group" "games_nlb" {
+  compartment_id = local.compartment_ocid
+  vcn_id         = oci_core_vcn.kube_oci.id
+  display_name   = "games-nlb-nsg"
+}
+
+resource "oci_core_network_security_group_security_rule" "apps_nlb_ingress_ipv4" {
+  for_each = toset(["80", "443"])
+
+  network_security_group_id = oci_core_network_security_group.apps_nlb.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source_type               = "CIDR_BLOCK"
+  source                    = "0.0.0.0/0"
+  stateless                 = false
+  description               = "Allow public IPv4 HTTP/HTTPS traffic to apps-nlb on TCP ${each.value}."
+
+  tcp_options {
+    destination_port_range {
+      min = tonumber(each.value)
+      max = tonumber(each.value)
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "apps_nlb_ingress_ipv6" {
+  for_each = toset(["80", "443"])
+
+  network_security_group_id = oci_core_network_security_group.apps_nlb.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source_type               = "CIDR_BLOCK"
+  source                    = "::/0"
+  stateless                 = false
+  description               = "Allow public IPv6 HTTP/HTTPS traffic to apps-nlb on TCP ${each.value}."
+
+  tcp_options {
+    destination_port_range {
+      min = tonumber(each.value)
+      max = tonumber(each.value)
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "apps_nlb_egress_workers" {
+  for_each = toset(["80", "443"])
+
+  network_security_group_id = oci_core_network_security_group.apps_nlb.id
+  direction                 = "EGRESS"
+  protocol                  = "6"
+  destination_type          = "NETWORK_SECURITY_GROUP"
+  destination               = oci_core_network_security_group.workers.id
+  stateless                 = false
+  description               = "Allow apps-nlb health checks and forwarded TCP ${each.value} traffic to workers."
+
+  tcp_options {
+    destination_port_range {
+      min = tonumber(each.value)
+      max = tonumber(each.value)
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_ipv4" {
+  for_each = toset(["80", "443"])
+
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source_type               = "CIDR_BLOCK"
+  source                    = "0.0.0.0/0"
+  stateless                 = false
+  description               = "Allow IPv4 TCP ${each.value} to Envoy (required for apps-nlb is_preserve_source)."
+
+  tcp_options {
+    destination_port_range {
+      min = tonumber(each.value)
+      max = tonumber(each.value)
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_ipv6" {
+  for_each = toset(["80", "443"])
+
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source_type               = "CIDR_BLOCK"
+  source                    = "::/0"
+  stateless                 = false
+  description               = "Allow IPv6 TCP ${each.value} to Envoy (required for apps-nlb is_preserve_source)."
+
+  tcp_options {
+    destination_port_range {
+      min = tonumber(each.value)
+      max = tonumber(each.value)
+    }
+  }
+}
+
+# TODO(ipv4-dual-stack): Palworld UDP ingress/egress and health probe rules; remove IPv4-only game rules once IPv6 is supported.
+resource "oci_core_network_security_group_security_rule" "games_nlb_ingress_palworld_ipv4" {
+  network_security_group_id = oci_core_network_security_group.games_nlb.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "0.0.0.0/0"
+  stateless                 = false
+  description               = "Allow public IPv4 Palworld UDP traffic on port ${var.palworld_public_port}."
+
+  udp_options {
+    destination_port_range {
+      min = var.palworld_public_port
+      max = var.palworld_public_port
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "games_nlb_egress_palworld_workers" {
+  network_security_group_id = oci_core_network_security_group.games_nlb.id
+  direction                 = "EGRESS"
+  protocol                  = "17"
+  destination_type          = "NETWORK_SECURITY_GROUP"
+  destination               = oci_core_network_security_group.workers.id
+  stateless                 = false
+  description               = "Allow games-nlb forwarded Palworld UDP traffic to worker NodePort ${var.palworld_nodeport_udp}."
+
+  udp_options {
+    destination_port_range {
+      min = var.palworld_nodeport_udp
+      max = var.palworld_nodeport_udp
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "games_nlb_egress_palworld_health" {
+  network_security_group_id = oci_core_network_security_group.games_nlb.id
+  direction                 = "EGRESS"
+  protocol                  = "6"
+  destination_type          = "NETWORK_SECURITY_GROUP"
+  destination               = oci_core_network_security_group.workers.id
+  stateless                 = false
+  description               = "Allow games-nlb TCP health probes to worker NodePort ${var.palworld_health_nodeport_tcp}."
+
+  tcp_options {
+    destination_port_range {
+      min = var.palworld_health_nodeport_tcp
+      max = var.palworld_health_nodeport_tcp
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_palworld_udp_ipv4" {
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "0.0.0.0/0"
+  stateless                 = false
+  description               = "Allow IPv4 UDP ${var.palworld_nodeport_udp} to Palworld NodePort (required for games-nlb is_preserve_source)."
+
+  udp_options {
+    destination_port_range {
+      min = var.palworld_nodeport_udp
+      max = var.palworld_nodeport_udp
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_palworld_health_nlb" {
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source_type               = "NETWORK_SECURITY_GROUP"
+  source                    = oci_core_network_security_group.games_nlb.id
+  stateless                 = false
+  description               = "Allow games-nlb internal TCP health probes ONLY on NodePort ${var.palworld_health_nodeport_tcp}."
+
+  tcp_options {
+    destination_port_range {
+      min = var.palworld_health_nodeport_tcp
+      max = var.palworld_health_nodeport_tcp
+    }
+  }
 }

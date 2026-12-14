@@ -90,3 +90,28 @@ variable "worker_00_data_volume_gb" {
   type        = number
   default     = 100
 }
+
+variable "public_domain" {
+  description = "Root DNS zone managed in Porkbun for public kube-oci ingress."
+  type        = string
+  default     = "jackie.gg"
+}
+
+# TODO(ipv4-dual-stack): Palworld UDP port and NodePorts; remove IPv4-only game rules once IPv6 is supported.
+variable "palworld_public_port" {
+  description = "Public UDP port exposed on games-nlb for Palworld."
+  type        = number
+  default     = 8211
+}
+
+variable "palworld_nodeport_udp" {
+  description = "Worker NodePort for Palworld UDP game traffic (externalTrafficPolicy: Local on worker-00)."
+  type        = number
+  default     = 30211
+}
+
+variable "palworld_health_nodeport_tcp" {
+  description = "Worker NodePort for games-nlb internal TCP health probe (never exposed to the internet)."
+  type        = number
+  default     = 30212
+}

@@ -46,3 +46,23 @@ output "workers" {
     }
   }
 }
+
+output "apps_nlb" {
+  description = "Public IPv4, IPv6, and wildcard hostname for the kube-oci HTTP/HTTPS apps NLB."
+  value = {
+    id            = oci_network_load_balancer_network_load_balancer.apps.id
+    public_ipv4   = local.apps_nlb_public_ipv4
+    public_ipv6   = local.apps_nlb_public_ipv6
+    wildcard_fqdn = "*.apps.${var.public_domain}"
+  }
+}
+
+output "games_nlb" {
+  description = "Public IPv4, IPv6, and wildcard hostname for the kube-oci L4 games NLB."
+  value = {
+    id            = oci_network_load_balancer_network_load_balancer.games.id
+    public_ipv4   = local.games_nlb_public_ipv4
+    public_ipv6   = local.games_nlb_public_ipv6
+    wildcard_fqdn = "*.games.${var.public_domain}"
+  }
+}
