@@ -91,7 +91,7 @@ data:
         {{- $commonNs = index .commonLabels "namespace" | default "" -}}
       {{- end -}}
       {{- $shown := 5 -}}
-      {{- $total := add (len .alerts) (int (.truncatedAlerts | default 0)) -}}
+      {{- $total := add (len .alerts) (.truncatedAlerts | default 0) -}}
       Status: {{ .status | title }} ({{ $total }}){{ if $commonCluster }} | {{ $commonCluster }}{{ end }}{{ if $commonNs }}/{{ $commonNs }}{{ end }}
       {{- range $idx, $a := .alerts }}
       {{- if lt $idx $shown }}
