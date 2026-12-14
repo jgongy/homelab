@@ -64,7 +64,11 @@ resource "vault_policy" "kube_platform_eso_rotator" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-platform-tenant-proxmox/secret-id" {
+    path "auth/approle/role/kube-platform-tenant-internal-proxmox/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
+    path "auth/approle/role/kube-platform-tenant-dmz-proxmox/secret-id" {
       capabilities = ["create", "update"]
     }
 
@@ -286,24 +290,49 @@ resource "vault_approle_auth_backend_role" "kube_platform_kv_approles" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_policy" "kube_platform_tenant_proxmox" {
-  name = "kube-platform-tenant-proxmox"
+resource "vault_policy" "kube_platform_tenant_internal_proxmox" {
+  name = "kube-platform-tenant-internal-proxmox"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/+/proxmox-ccm" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-ccm" {
       capabilities = ["read"]
     }
 
-    path "${vault_mount.infra.path}/data/kubernetes/+/proxmox-csi" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-csi" {
       capabilities = ["read"]
     }
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_tenant_proxmox" {
+resource "vault_approle_auth_backend_role" "kube_platform_tenant_internal_proxmox" {
   backend               = "approle"
-  role_name             = "kube-platform-tenant-proxmox"
-  token_policies        = [vault_policy.kube_platform_tenant_proxmox.name]
+  role_name             = "kube-platform-tenant-internal-proxmox"
+  token_policies        = [vault_policy.kube_platform_tenant_internal_proxmox.name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_platform_tenant_dmz_proxmox" {
+  name = "kube-platform-tenant-dmz-proxmox"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-ccm" {
+      capabilities = ["read"]
+    }
+
+    path "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-csi" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_tenant_dmz_proxmox" {
+  backend               = "approle"
+  role_name             = "kube-platform-tenant-dmz-proxmox"
+  token_policies        = [vault_policy.kube_platform_tenant_dmz_proxmox.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs

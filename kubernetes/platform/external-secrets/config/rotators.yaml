@@ -445,11 +445,11 @@ spec:
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: VaultDynamicSecret
 metadata:
-  name: openbao-mint-tenant-proxmox
+  name: openbao-mint-tenant-internal-proxmox
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/${cluster_name}-tenant-proxmox/secret-id
+  path: auth/approle/role/${cluster_name}-tenant-internal-proxmox/secret-id
   parameters: {}
   resultType: Data
   provider:
@@ -467,12 +467,12 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: rotate-openbao-approle-tenant-proxmox
+  name: rotate-openbao-approle-tenant-internal-proxmox
   namespace: external-secrets
 spec:
   refreshInterval: 12h
   target:
-    name: openbao-approle-tenant-proxmox
+    name: openbao-approle-tenant-internal-proxmox
     creationPolicy: Merge
     template:
       engineVersion: v2
@@ -483,17 +483,16 @@ spec:
         generatorRef:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: VaultDynamicSecret
-          name: openbao-mint-tenant-proxmox
+          name: openbao-mint-tenant-internal-proxmox
 ---
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
-  name: openbao-tenant-proxmox
+  name: openbao-tenant-internal-proxmox
 spec:
   conditions:
-    - namespaceSelector:
-        matchLabels:
-          tenant.homelab/control-plane: "true"
+    - namespaces:
+        - tenant-internal
   provider:
     vault:
       server: https://openbao.internal.jackie.gg
@@ -503,11 +502,79 @@ spec:
         appRole:
           path: approle
           roleRef:
-            name: openbao-approle-tenant-proxmox
+            name: openbao-approle-tenant-internal-proxmox
             namespace: external-secrets
             key: role_id
           secretRef:
-            name: openbao-approle-tenant-proxmox
+            name: openbao-approle-tenant-internal-proxmox
+            namespace: external-secrets
+            key: secret_id
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-tenant-dmz-proxmox
+  namespace: external-secrets
+spec:
+  method: POST
+  path: auth/approle/role/${cluster_name}-tenant-dmz-proxmox/secret-id
+  parameters: {}
+  resultType: Data
+  provider:
+    server: https://openbao.internal.jackie.gg
+    auth:
+      appRole:
+        path: approle
+        roleRef:
+          name: openbao-approle-rotator
+          key: role_id
+        secretRef:
+          name: openbao-approle-rotator
+          key: secret_id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-tenant-dmz-proxmox
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-tenant-dmz-proxmox
+    creationPolicy: Merge
+    template:
+      engineVersion: v2
+      data:
+        secret_id: "{{ .secret_id }}"
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: VaultDynamicSecret
+          name: openbao-mint-tenant-dmz-proxmox
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-tenant-dmz-proxmox
+spec:
+  conditions:
+    - namespaces:
+        - tenant-dmz
+  provider:
+    vault:
+      server: https://openbao.internal.jackie.gg
+      path: infra
+      version: v2
+      auth:
+        appRole:
+          path: approle
+          roleRef:
+            name: openbao-approle-tenant-dmz-proxmox
+            namespace: external-secrets
+            key: role_id
+          secretRef:
+            name: openbao-approle-tenant-dmz-proxmox
             namespace: external-secrets
             key: secret_id
 ---

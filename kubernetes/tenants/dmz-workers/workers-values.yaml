@@ -30,10 +30,10 @@ workers:
 
 proxmox:
   ccm:
-    secretStore: openbao-tenant-proxmox
+    secretStore: openbao-tenant-dmz-proxmox
     secretKey: kubernetes/kube-dmz/proxmox-ccm
   csi:
-    secretStore: openbao-tenant-proxmox
+    secretStore: openbao-tenant-dmz-proxmox
     secretKey: kubernetes/kube-dmz/proxmox-csi
 
 harbor:

@@ -45,7 +45,16 @@ TARGETS = (
     AppRoleTarget(role_suffix="openbao-ca-signer", namespace="external-secrets", secret_name="openbao-approle-openbao-ca-signer"),
     AppRoleTarget(role_suffix="gateway-tls", namespace="external-secrets", secret_name="openbao-approle-gateway-tls"),
     AppRoleTarget(role_suffix="capi-proxmox", namespace="external-secrets", secret_name="openbao-approle-capi-proxmox"),
-    AppRoleTarget(role_suffix="tenant-proxmox", namespace="external-secrets", secret_name="openbao-approle-tenant-proxmox"),
+    AppRoleTarget(
+        role_suffix="tenant-internal-proxmox",
+        namespace="external-secrets",
+        secret_name="openbao-approle-tenant-internal-proxmox",
+    ),
+    AppRoleTarget(
+        role_suffix="tenant-dmz-proxmox",
+        namespace="external-secrets",
+        secret_name="openbao-approle-tenant-dmz-proxmox",
+    ),
     AppRoleTarget(
         role_suffix="openbao-tenants-ca-signer",
         namespace="external-secrets",

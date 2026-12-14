@@ -125,11 +125,11 @@ proxmox:
   haproxyV6: fd0d:5283:9200:80::80/128
   region: homelab
   ccm:
-    secretStore: openbao-tenant-proxmox
+    secretStore: openbao-tenant-internal-proxmox
     secretKey: kubernetes/kube-internal/proxmox-ccm
     image: ghcr.io/sergelogvinov/proxmox-cloud-controller-manager:v0.16.1
   csi:
-    secretStore: openbao-tenant-proxmox
+    secretStore: openbao-tenant-internal-proxmox
     secretKey: kubernetes/kube-internal/proxmox-csi
     image: ghcr.io/sergelogvinov/proxmox-csi-controller:v0.23.0
     attacherImage: registry.k8s.io/sig-storage/csi-attacher:v4.13.0
