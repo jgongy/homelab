@@ -233,6 +233,24 @@ template:
           - url: {{ $baseUrl }}/v2/{{ .proxyProject }}
             overridePath: true
 {{- end }}
+{{- if .Values.harbor.staticHostIpv6 }}
+{{- $harborHost := $baseUrl | trimPrefix "https://" | trimPrefix "http://" }}
+      - |
+        apiVersion: v1alpha1
+        kind: StaticHostConfig
+        name: {{ .Values.harbor.staticHostIpv6 }}
+        hostnames:
+          - {{ $harborHost }}
+{{- end }}
+{{- if and .Values.harbor.auth .Values.harbor.auth.username .Values.harbor.auth.password }}
+{{- $harborHost := $baseUrl | trimPrefix "https://" | trimPrefix "http://" }}
+      - |
+        apiVersion: v1alpha1
+        kind: RegistryAuthConfig
+        name: {{ $harborHost }}
+        username: {{ .Values.harbor.auth.username | quote }}
+        password: {{ .Values.harbor.auth.password | quote }}
+{{- end }}
       - |
         machine:
           sysctls:

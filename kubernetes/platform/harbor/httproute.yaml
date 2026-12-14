@@ -9,6 +9,9 @@ spec:
     - name: tenant-platform-api
       namespace: gateway-system
       sectionName: https
+    - name: tenant-internal-api
+      namespace: gateway-system
+      sectionName: harbor-https
   hostnames:
     - harbor.${cluster_domain}
   rules:

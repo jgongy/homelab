@@ -50,6 +50,15 @@ LOCAL_PROJECTS = (
     ProjectSpec(name="charts", public="true", auto_scan="false"),
 )
 
+DMZ_PULL_ROBOT_NAME = "kube-dmz-pull"
+DMZ_PULL_ROBOT_FULL_NAME = "robot$kube-dmz-pull"
+DMZ_PULL_PROJECTS = (
+    "proxy-dockerhub",
+    "proxy-ghcr",
+    "proxy-quay",
+    "proxy-registry-k8s",
+)
+
 
 @dataclass(frozen=True)
 class Config:
@@ -57,6 +66,7 @@ class Config:
 
     api_base: str
     admin_password: str
+    dmz_pull_secret: str
     oidc_endpoint: str
     oidc_client_id: str
     oidc_client_secret: str
@@ -87,6 +97,7 @@ def load_config() -> Config:
     return Config(
         api_base=require_env("HARBOR_API_BASE").rstrip("/"),
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
+        dmz_pull_secret=read_secret(require_env("DMZ_PULL_SECRET_PATH")),
         oidc_endpoint=require_env("OIDC_ENDPOINT").rstrip("/"),
         oidc_client_id=read_secret(require_env("OIDC_CLIENT_ID_PATH")),
         oidc_client_secret=read_secret(require_env("OIDC_CLIENT_SECRET_PATH")),
@@ -253,6 +264,88 @@ def ensure_projects(client: HarborClient, specs: tuple[ProjectSpec, ...], regist
             print(f"Project {spec.name} already configured", flush=True)
 
 
+def _normalize_robot_permissions(perms: list | None) -> tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...]:
+    """Normalize Harbor robot permission blocks for idempotent equality checks."""
+    normalized: list[tuple[str, str, tuple[tuple[str, str], ...]]] = []
+    for entry in perms or []:
+        if not isinstance(entry, dict):
+            continue
+        access = tuple(
+            sorted(
+                (str(a.get("resource", "")), str(a.get("action", "")))
+                for a in (entry.get("access") or [])
+                if isinstance(a, dict)
+            )
+        )
+        normalized.append((str(entry.get("kind", "")), str(entry.get("namespace", "")), access))
+    return tuple(sorted(normalized))
+
+
+def ensure_dmz_pull_robot(client: HarborClient, cfg: Config) -> None:
+    """Idempotently ensure the pull-only robot account for kube-dmz and sync its secret."""
+    desired_permissions = [
+        {
+            "kind": "project",
+            "namespace": project,
+            "access": [{"resource": "repository", "action": "pull"}],
+        }
+        for project in DMZ_PULL_PROJECTS
+    ]
+    robots = client.request("GET", "/api/v2.0/robots?page=1&page_size=100") or []
+    existing = next(
+        (
+            r
+            for r in robots
+            if isinstance(r, dict) and r.get("name") in (DMZ_PULL_ROBOT_FULL_NAME, DMZ_PULL_ROBOT_NAME)
+        ),
+        None,
+    )
+
+    if existing is None:
+        created = client.request(
+            "POST",
+            "/api/v2.0/robots",
+            {
+                "name": DMZ_PULL_ROBOT_NAME,
+                "description": "Pull-only robot for kube-dmz",
+                "duration": -1,
+                "level": "system",
+                "disable": False,
+                "permissions": desired_permissions,
+            },
+        )
+        if not isinstance(created, dict) or "id" not in created:
+            raise RuntimeError(f"Unexpected Harbor robot creation response for {DMZ_PULL_ROBOT_FULL_NAME}")
+        robot_id = int(created["id"])
+        print(f"Created Harbor robot {DMZ_PULL_ROBOT_FULL_NAME} (id={robot_id})", flush=True)
+    else:
+        robot_id = int(existing["id"])
+        robot_name = str(existing.get("name") or DMZ_PULL_ROBOT_FULL_NAME)
+        perms_match = _normalize_robot_permissions(existing.get("permissions")) == _normalize_robot_permissions(
+            desired_permissions
+        )
+        if not perms_match or existing.get("disable") is not False or existing.get("duration") != -1:
+            client.request(
+                "PUT",
+                f"/api/v2.0/robots/{robot_id}",
+                {
+                    "id": robot_id,
+                    "name": robot_name,
+                    "description": "Pull-only robot for kube-dmz",
+                    "duration": -1,
+                    "level": "system",
+                    "disable": False,
+                    "permissions": desired_permissions,
+                },
+            )
+            print(f"Updated Harbor robot permissions for {robot_name}", flush=True)
+        else:
+            print(f"Harbor robot {robot_name} permissions already up to date", flush=True)
+
+    client.request("PATCH", f"/api/v2.0/robots/{robot_id}", {"secret": cfg.dmz_pull_secret})
+    print(f"Synchronized secret for Harbor robot {DMZ_PULL_ROBOT_FULL_NAME}", flush=True)
+
+
 def main() -> int:
     """Reconcile Harbor OIDC, upstream registries, and projects."""
     cfg = load_config()
@@ -271,6 +364,7 @@ def main() -> int:
         for u in UPSTREAMS
     )
     ensure_projects(client, (*proxy_specs, *LOCAL_PROJECTS), registry_ids)
+    ensure_dmz_pull_robot(client, cfg)
     return 0
 
 

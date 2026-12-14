@@ -46,6 +46,10 @@ network:
 
 harbor:
   baseUrl: https://harbor.platform.kube.internal.jackie.gg
+  staticHostIpv6: ""
+  auth:
+    username: ""
+    password: ""
   mirrors:
     - host: docker.io
       proxyProject: proxy-dockerhub

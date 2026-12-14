@@ -53,6 +53,9 @@ spec:
             - name: oidc-client
               mountPath: /run/secrets/harbor-oidc
               readOnly: true
+            - name: dmz-pull-secret
+              mountPath: /run/secrets/harbor-dmz-pull
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -64,3 +67,6 @@ spec:
         - name: oidc-client
           secret:
             secretName: harbor-oidc
+        - name: dmz-pull-secret
+          secret:
+            secretName: harbor-dmz-pull

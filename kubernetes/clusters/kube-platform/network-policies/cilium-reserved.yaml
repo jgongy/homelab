@@ -77,6 +77,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: harbor
             app: harbor
             component: nginx
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app.kubernetes.io/name: harbor-dmz-mirror
       toPorts:
         - ports:
             - port: "8080"

@@ -27,3 +27,20 @@ spec:
           selector:
             matchLabels:
               gateway.homelab/expose: "true"
+    - name: harbor-https
+      protocol: HTTPS
+      port: 443
+      hostname: "harbor.${cluster_domain}"
+      # TODO: Enforce strict PQC TLS 1.3 (ECDHCurves) once Cilium 1.21 GA ships native Gateway API TLSOptions.
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: ${cluster_name}-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway.homelab/expose: "true"

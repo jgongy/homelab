@@ -20,6 +20,8 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: harbor-bootstrap
         - matchLabels:
+            app.kubernetes.io/name: harbor-dmz-mirror
+        - matchLabels:
             app.kubernetes.io/name: harbor-chart-mirror
         - matchLabels:
             app.kubernetes.io/name: harbor-grafana-plugin-mirror
@@ -463,6 +465,7 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::11/128
+        - fd0d:5283:9200:ca00::12/128
       toPorts:
         - ports:
             - port: "443"
@@ -495,6 +498,7 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::11/128
+        - fd0d:5283:9200:ca00::12/128
       toPorts:
         - ports:
             - port: "443"
@@ -515,4 +519,42 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: harbor-dmz-mirror
+  namespace: harbor
+spec:
+  description: Allow Cilium Ingress and host probes to reach harbor-dmz-mirror and forward allowlisted read-only pulls to Harbor nginx.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: harbor-dmz-mirror
+  ingress:
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app: harbor
+            component: nginx
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
               protocol: TCP
