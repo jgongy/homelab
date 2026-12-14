@@ -16,3 +16,4 @@ resources:
   - descheduler.yaml
   - monitoring.yaml
   - tetragon.yaml
+  - ntfy.yaml

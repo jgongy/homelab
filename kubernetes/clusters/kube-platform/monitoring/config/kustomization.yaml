@@ -7,6 +7,7 @@ resources:
   - gatus-platform-networkpolicy.yaml
   - platform-scrapes.yaml
   - tetragon-overrides.yaml
+  - ntfy-relay.yaml
 configMapGenerator:
   - name: gatus-config
     namespace: monitoring

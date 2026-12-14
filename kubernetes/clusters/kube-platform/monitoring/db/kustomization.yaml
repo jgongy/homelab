@@ -6,6 +6,7 @@ resources:
   - openbao-store.yaml
   - grafana-oidc-secret.yaml
   - gatus-oidc-secret.yaml
+  - ntfy-publisher-secret.yaml
 patches:
   - target:
       group: postgresql.cnpg.io
