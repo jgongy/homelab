@@ -25,6 +25,10 @@ spec:
         - remote-node
     - fromCIDR:
         - fd0d:5283:9200:4101::/64
+        # Allow kube-platform workers (Harbor) to push replicated artifacts to kube-dmz zot.
+        - fd0d:5283:9200:c101::11/128
+        - fd0d:5283:9200:c101::12/128
+        - fd0d:5283:9200:c101::13/128
       toPorts:
         - ports:
             - port: "443"
