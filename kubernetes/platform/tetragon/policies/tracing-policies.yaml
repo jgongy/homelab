@@ -40,6 +40,9 @@ spec:
         # Kamaji tenant control planes and Proxmox CCM/CSI mount tenant PKI/kubeconfigs at /etc/kubernetes/
         # (Talos host secrets live under /system/secrets/kubernetes/); isolating this selector keeps other
         # sensitive paths watched even for these binaries while catching unexpected readers of /etc/kubernetes/.
+        # matchBinaries compares the symlink-resolved exec path: Proxmox images symlink /bin -> usr/bin, so
+        # exclude /usr/bin/proxmox- (events still display /bin/proxmox-...). /proxy-server is Kamaji's
+        # konnectivity-server reading its own mounted serving cert.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
@@ -50,9 +53,10 @@ spec:
               values:
                 - /usr/bin/runc
                 - /usr/local/bin/kube-
-                - /bin/proxmox-
+                - /usr/bin/proxmox-
                 - /csi-
                 - /livenessprobe
+                - /proxy-server
           matchArgs:
             - index: 0
               operator: Prefix
