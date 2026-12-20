@@ -162,6 +162,12 @@ spec:
         labelSelector:
           matchLabels:
             kamaji.clastix.io/name: {{ .Values.clusterName }}
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            kamaji.clastix.io/component: deployment
     podSecurityContext:
 {{ include "tenant-cluster.podSecurityContext" . | indent 6 }}
     containerSecurityContexts:
@@ -290,6 +296,12 @@ spec:
           labelSelector:
             matchLabels:
               kamaji.clastix.io/name: {{ .Values.clusterName }}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              kamaji.clastix.io/component: deployment
       {{- if eq .Values.controlPlane.runtimeClassName "gvisor" }}
       podAdditionalMetadata:
         annotations:

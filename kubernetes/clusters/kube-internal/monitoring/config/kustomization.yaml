@@ -9,7 +9,6 @@ resources:
   - receivers/oci
   - receivers/oci-logs
   - gatus-internal-networkpolicy.yaml
-  - tetragon-overrides.yaml
 configMapGenerator:
   - name: gatus-config
     namespace: monitoring

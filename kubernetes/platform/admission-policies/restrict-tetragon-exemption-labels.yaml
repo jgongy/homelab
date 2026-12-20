@@ -1,0 +1,48 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: restrict-tetragon-exemption-labels
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments", "daemonsets", "statefulsets"]
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["jobs", "cronjobs"]
+  variables:
+    - name: objLabels
+      expression: "has(object.metadata.labels) ? object.metadata.labels : {}"
+    - name: podLabels
+      expression: "object.kind == 'Pod' ? variables.objLabels : object.kind == 'CronJob' ? (has(object.spec.jobTemplate.spec.template.metadata) && has(object.spec.jobTemplate.spec.template.metadata.labels) ? object.spec.jobTemplate.spec.template.metadata.labels : {}) : (has(object.spec.template.metadata) && has(object.spec.template.metadata.labels) ? object.spec.template.metadata.labels : {})"
+  validations:
+    - expression: "!((('ci.homelab/buildkit' in variables.objLabels) && variables.objLabels['ci.homelab/buildkit'] == 'true') || (('ci.homelab/buildkit' in variables.podLabels) && variables.podLabels['ci.homelab/buildkit'] == 'true')) || request.namespace in ['argo-builds', 'argo-workflows']"
+      message: "ci.homelab/buildkit=true is restricted to namespaces [argo-builds, argo-workflows]."
+    - expression: "!((('app.kubernetes.io/part-of' in variables.objLabels) && variables.objLabels['app.kubernetes.io/part-of'] == 'cilium') || (('app.kubernetes.io/part-of' in variables.podLabels) && variables.podLabels['app.kubernetes.io/part-of'] == 'cilium')) || request.namespace in ['kube-system', 'cilium']"
+      message: "app.kubernetes.io/part-of=cilium is restricted to namespaces [kube-system, cilium]."
+    - expression: "!((('app.kubernetes.io/part-of' in variables.objLabels) && variables.objLabels['app.kubernetes.io/part-of'] == 'tetragon') || (('app.kubernetes.io/part-of' in variables.podLabels) && variables.podLabels['app.kubernetes.io/part-of'] == 'tetragon')) || request.namespace == 'tetragon'"
+      message: "app.kubernetes.io/part-of=tetragon is restricted to namespace tetragon."
+    - expression: "!((('app.kubernetes.io/part-of' in variables.objLabels) && variables.objLabels['app.kubernetes.io/part-of'] == 'csi-seaweedfs') || (('app.kubernetes.io/part-of' in variables.podLabels) && variables.podLabels['app.kubernetes.io/part-of'] == 'csi-seaweedfs')) || request.namespace == 'csi-seaweedfs'"
+      message: "app.kubernetes.io/part-of=csi-seaweedfs is restricted to namespace csi-seaweedfs."
+    - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'proxmox-csi-plugin') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'proxmox-csi-plugin')) || request.namespace == 'csi-proxmox'"
+      message: "app.kubernetes.io/name=proxmox-csi-plugin is restricted to namespace csi-proxmox."
+    - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'binfmt-setup') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'binfmt-setup')) || request.namespace == 'binfmt-setup'"
+      message: "app.kubernetes.io/name=binfmt-setup is restricted to namespace binfmt-setup."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-tetragon-exemption-labels
+spec:
+  policyName: restrict-tetragon-exemption-labels
+  validationActions:
+    - Deny

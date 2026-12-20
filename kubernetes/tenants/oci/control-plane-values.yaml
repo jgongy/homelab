@@ -32,6 +32,10 @@ controlPlane:
     limits:
       memory: 128Mi
   resources:
+    apiServer:
+      requests:
+        cpu: 100m
+        memory: 768Mi
     kine:
       requests:
         cpu: 20m

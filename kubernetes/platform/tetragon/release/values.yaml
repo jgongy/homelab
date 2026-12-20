@@ -17,7 +17,7 @@ tetragon:
   exportFilePerm: "644"
   exportDenyList: |-
     {"health_check":true}
-    {"namespace":["", "kube-system", "cilium", "monitoring-logs", "monitoring-node-exporter"]}
+    {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"namespace":["", "kube-system", "cilium", "monitoring-logs", "monitoring-node-exporter"]}
   prometheus:
     enabled: true
     port: 2112

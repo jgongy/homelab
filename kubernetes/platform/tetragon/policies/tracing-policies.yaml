@@ -32,6 +32,7 @@ spec:
                 - /etc/sudoers
                 - /root/.ssh/
                 - /run/containerd/containerd.sock
+                - /system/secrets/
                 # Narrow to kubelet PKI/kubeconfig so CSI pods under /var/lib/kubelet/pods/ do not trigger false positives.
                 - /var/lib/kubelet/pki/
                 - /var/lib/kubelet/kubeconfig

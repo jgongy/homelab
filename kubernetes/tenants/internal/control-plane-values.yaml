@@ -9,6 +9,11 @@ controlPlane:
   dataStoreName: default
   apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
   apiIPv6: "fd0d:5283:9200:ca01::10"
+  resources:
+    apiServer:
+      requests:
+        cpu: 150m
+        memory: 1536Mi
   allowedVpcCidrs:
     - "fd0d:5283:9200:4000::11/128"
     - "fd0d:5283:9200:4000::12/128"

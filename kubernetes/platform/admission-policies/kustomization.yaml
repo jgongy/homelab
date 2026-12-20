@@ -5,3 +5,4 @@ resources:
   - disallow-latest-image.yaml
   - disallow-cpu-limits.yaml
   - allowed-image-registries.yaml
+  - restrict-tetragon-exemption-labels.yaml
