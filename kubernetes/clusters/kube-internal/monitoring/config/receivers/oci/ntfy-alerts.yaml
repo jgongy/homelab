@@ -1,0 +1,75 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-oci-ntfy-alerts
+  namespace: monitoring
+  labels:
+    monitoring.homelab/rules: oci
+spec:
+  groups:
+    - name: ntfy-auth-logs
+      type: vlogs
+      interval: 1m
+      rules:
+        - alert: NtfyLoginFailed
+          expr: |
+            kubernetes.pod_namespace:="ntfy" http_path:="/v1/account/token" http_method:="POST" error_code:="40101" _time:1h
+            | stats by (visitor_ip) count() as attempts
+            | filter attempts:>=1
+          labels:
+            severity: warning
+            namespace: ntfy
+            workload: ntfy
+          annotations:
+            summary: "Failed ntfy login attempt from {{ $labels.visitor_ip }}"
+            description: "{{ $value }} failed POST /v1/account/token login attempt(s) from {{ $labels.visitor_ip }} in the last 1h."
+        - alert: NtfyLoginBruteForce
+          expr: |
+            kubernetes.pod_namespace:="ntfy" http_path:="/v1/account/token" http_method:="POST" error_code:="40101" _time:1h
+            | stats by (visitor_ip) count() as attempts
+            | filter attempts:>=5
+          labels:
+            severity: critical
+            namespace: ntfy
+            workload: ntfy
+          annotations:
+            summary: "ntfy login brute-force burst from {{ $labels.visitor_ip }}"
+            description: "{{ $value }} failed POST /v1/account/token login attempts from {{ $labels.visitor_ip }} in the last 1h."
+        - alert: NtfyLoginSlowBruteForce
+          expr: |
+            kubernetes.pod_namespace:="ntfy" http_path:="/v1/account/token" http_method:="POST" error_code:="40101" _time:24h
+            | stats by (visitor_ip) count() as attempts
+            | filter attempts:>=10
+          labels:
+            severity: warning
+            namespace: ntfy
+            workload: ntfy
+          annotations:
+            summary: "Slow ntfy login brute-force from {{ $labels.visitor_ip }}"
+            description: "{{ $value }} failed POST /v1/account/token login attempts from {{ $labels.visitor_ip }} in the last 24h."
+        - alert: NtfyAuthRateLimited
+          expr: |
+            kubernetes.pod_namespace:="ntfy" error_code:="42909" _time:1h
+            | stats by (visitor_ip, http_path) count() as attempts
+            | filter attempts:>=1
+          labels:
+            severity: critical
+            namespace: ntfy
+            workload: ntfy
+          annotations:
+            summary: "ntfy auth rate limit triggered by {{ $labels.visitor_ip }}"
+            description: "{{ $value }} auth rate-limit strike(s) (42909) on {{ $labels.http_path }} from {{ $labels.visitor_ip }} in the last 1h."
+    - name: ntfy-auth-metrics
+      interval: 1m
+      rules:
+        # Defense-in-depth fallback over the independent metrics pipeline in case log shipping lags.
+        - alert: NtfyAuthRateLimitedMetrics
+          expr: sum(increase(ntfy_http_requests_total{namespace="ntfy",ntfy_code="42909"}[1h])) > 0
+          labels:
+            severity: critical
+            namespace: ntfy
+            workload: ntfy
+          annotations:
+            summary: "ntfy auth rate limit triggered (metrics fallback)"
+            description: "{{ printf \"%.0f\" $value }} ntfy auth rate-limit response(s) (42909) recorded in the last 1h."

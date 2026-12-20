@@ -3,6 +3,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - params.yaml
+  - ntfy-alerts.yaml
 components:
   - ../../../../../../platform/monitoring/remote-receiver
 patches:
@@ -18,3 +19,58 @@ patches:
         value:
           - fd0d:5283:9200:c101::21/128
           - fd0d:5283:9200:c101::22/128
+  # Route LogsQL stats queries from vmalert-oci to kube-oci VictoriaLogs without adding extra VMAlert pods.
+  - target:
+      group: operator.victoriametrics.com
+      version: v1beta1
+      kind: VMAuth
+      name: oci-query
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/unauthorizedUserAccessSpec/url_map/0
+        value:
+          src_paths:
+            - "/select/logsql/.*"
+          url_prefix:
+            - http://vlsingle-vl-oci-a.monitoring.svc.cluster.local:9428
+            - http://vlsingle-vl-oci-b.monitoring.svc.cluster.local:9428
+          load_balancing_policy: first_available
+          retry_status_codes:
+            - 500
+            - 502
+            - 503
+  - target:
+      group: cilium.io
+      version: v2
+      kind: CiliumNetworkPolicy
+      name: vmauth-oci-query
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/egress/-
+        value:
+          toEndpoints:
+            - matchLabels:
+                app.kubernetes.io/name: vlsingle
+                app.kubernetes.io/part-of: vlsingle-oci-ha
+          toPorts:
+            - ports:
+                - port: "9428"
+                  protocol: TCP
+  - target:
+      group: operator.victoriametrics.com
+      version: v1beta1
+      kind: VMAlert
+      name: oci
+      namespace: monitoring
+    patch: |
+      - op: replace
+        path: /spec/ruleSelector
+        value:
+          matchExpressions:
+            - key: monitoring.homelab/rules
+              operator: In
+              values:
+                - remote
+                - oci

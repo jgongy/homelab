@@ -35,6 +35,13 @@ data:
     listen-http: ":8080"
     metrics-listen-http: ":9090"
     behind-proxy: true
+    # Structured JSON lets vlagent index fields directly; overrides keep routine traffic at INFO
+    # while capturing login attempts (/v1/account/token) and auth rate-limit strikes (42909).
+    log-format: "json"
+    log-level: "info"
+    log-level-overrides:
+      - "http_path=/v1/account/token -> debug"
+      - "error_code=42909 -> debug"
     upstream-base-url: "https://ntfy.sh"
     auth-file: "/var/lib/ntfy/user.db"
     auth-default-access: "deny-all"

@@ -18,3 +18,16 @@ patches:
         value:
           - fd0d:5283:9200:c101::21/128
           - fd0d:5283:9200:c101::22/128
+  - target:
+      group: cilium.io
+      version: v2
+      kind: CiliumNetworkPolicy
+      name: vlsingle-oci
+      namespace: monitoring
+    patch: |
+      - op: add
+        path: /spec/ingress/0/fromEndpoints/-
+        value:
+          matchLabels:
+            app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: oci-query
