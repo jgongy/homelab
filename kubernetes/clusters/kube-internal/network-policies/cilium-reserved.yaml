@@ -84,6 +84,14 @@ spec:
         - ports:
             - port: "2746"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/name: argocd-server
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
       toPorts:

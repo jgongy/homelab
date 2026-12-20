@@ -1,0 +1,101 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: argocd
+  namespace: argocd
+spec:
+  interval: 15m
+  timeout: 15m
+  chart:
+    spec:
+      chart: argo-cd
+      version: 10.20.12
+      sourceRef:
+        kind: HelmRepository
+        name: argo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    global:
+      dualStack:
+        ipFamilyPolicy: SingleStack
+        ipFamilies:
+          - IPv6
+      networkPolicy:
+        create: false
+    dex:
+      enabled: false
+    notifications:
+      enabled: false
+    applicationSet:
+      replicas: 0
+    redis:
+      image:
+        repository: docker.io/library/redis
+        tag: 8.6.4-alpine
+      extraArgs:
+        - --bind
+        - "::"
+      resources:
+        requests:
+          cpu: 15m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+    redisSecretInit:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+    controller:
+      replicas: 1
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          memory: 768Mi
+    server:
+      replicas: 1
+      resources:
+        requests:
+          cpu: 25m
+          memory: 96Mi
+        limits:
+          memory: 384Mi
+    repoServer:
+      replicas: 1
+      resources:
+        requests:
+          cpu: 25m
+          memory: 96Mi
+        limits:
+          memory: 384Mi
+    configs:
+      params:
+        server.insecure: true
+      cm:
+        url: https://argocd.${cluster_domain}
+        admin.enabled: "false"
+        oidc.config: |
+          name: OpenBao
+          issuer: https://${openbao_tenants_domain}/v1/${cluster_name}/identity/oidc/provider/${cluster_name}
+          clientID: $argocd-oidc-secret:clientId
+          clientSecret: $argocd-oidc-secret:clientSecret
+          requestedScopes:
+            - openid
+            - profile
+            - email
+            - groups
+      rbac:
+        policy.default: ""
+        policy.csv: |
+          g, cluster-admins, role:admin

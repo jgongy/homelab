@@ -32,6 +32,24 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 168h"
     alerts:
       - type: ntfy
+  - name: Argo Workflows
+    group: Internal Cluster
+    url: "https://workflows.internal.tenants.platform.kube.internal.jackie.gg/healthz"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Argo CD
+    group: Internal Cluster
+    url: "https://argocd.internal.tenants.platform.kube.internal.jackie.gg/healthz"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
   - name: Grafana
     group: Monitoring
     url: "https://grafana.internal.tenants.platform.kube.internal.jackie.gg/api/health"

@@ -1,0 +1,71 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-argocd-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-external-secrets-config
+    - name: platform-gateway
+    - name: platform-network-policies
+    - name: platform-oci
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/argocd/prereqs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-argocd-release
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-argocd-prereqs
+    - name: platform-cilium-config
+    - name: platform-coredns
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/argocd/release
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-argocd-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-argocd-release
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/argocd/config
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_domain: internal.tenants.platform.kube.internal.jackie.gg

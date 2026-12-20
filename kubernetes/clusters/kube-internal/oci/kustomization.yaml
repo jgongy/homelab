@@ -17,3 +17,4 @@ resources:
   - monitoring.yaml
   - tetragon.yaml
   - ntfy.yaml
+  - argocd-agent.yaml
