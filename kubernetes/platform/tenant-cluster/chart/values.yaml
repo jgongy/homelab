@@ -116,6 +116,7 @@ workers:
   memoryMiB: 4096
   bootDiskSizeGb: 32
   extraSysctls: {}
+  extraKernelModules: []
   zones:
     - hp-prodesk-600-1
     - hp-prodesk-600-2

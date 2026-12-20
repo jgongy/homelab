@@ -6,13 +6,13 @@ variable "talos_version" {
 
 variable "talos_schematic" {
   type        = string
-  default     = "ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f279833297925d67c7515"
-  description = "Talos Image Factory schematic ID including siderolabs/qemu-guest-agent."
+  default     = "eaa2c067a0e684bd522d412ec7662da954df92d47f806db351fcb4053a474e92"
+  description = "Talos Image Factory schematic ID including siderolabs/qemu-guest-agent and siderolabs/binfmt-misc."
 }
 
 variable "talos_qcow2_sha512" {
   type        = string
-  default     = "d71d303efc536e1c2f6539d2032972881183f479e0b413b4bb882763fcfe1981026e1f369ed6e8c64a66d35aff95cdc550271f20355fb7921e8d11addde3886a"
+  default     = "2290ffeab82b2087c5a474090956ee3cb732362a0999b67a739f96128206c01a36b2b1fced1dce758e143966ad593287ff04fba8eaab83cba8cbbaafb08931b2"
   description = "SHA-512 checksum of the pinned Talos Image Factory nocloud-amd64.qcow2 artifact."
 }
 

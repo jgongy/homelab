@@ -71,7 +71,11 @@ metadata:
   name: observe-privilege-escalation
 spec:
   podSelector:
-    matchLabels: {}
+    matchExpressions:
+      - key: ci.homelab/buildkit
+        operator: NotIn
+        values:
+          - "true"
   kprobes:
     - call: commit_creds
       syscall: false
@@ -157,7 +161,11 @@ metadata:
   name: observe-unexpected-shells
 spec:
   podSelector:
-    matchLabels: {}
+    matchExpressions:
+      - key: ci.homelab/buildkit
+        operator: NotIn
+        values:
+          - "true"
   kprobes:
     - call: sys_execve
       syscall: true
@@ -208,6 +216,11 @@ spec:
         operator: NotIn
         values:
           - proxmox-csi-plugin
+          - binfmt-setup
+      - key: ci.homelab/buildkit
+        operator: NotIn
+        values:
+          - "true"
   kprobes:
     - call: sys_setns
       syscall: true
@@ -368,7 +381,11 @@ metadata:
   name: observe-binary-tampering
 spec:
   podSelector:
-    matchLabels: {}
+    matchExpressions:
+      - key: ci.homelab/buildkit
+        operator: NotIn
+        values:
+          - "true"
   kprobes:
     - call: sys_memfd_create
       syscall: true

@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: binfmt-setup
+  labels:
+    # Privileged PSA is isolated to the one-shot binfmt_misc initContainer registering qemu-aarch64 with F flag.
+    pod-security.kubernetes.io/enforce: privileged

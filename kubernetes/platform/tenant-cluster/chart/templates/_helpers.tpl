@@ -261,6 +261,13 @@ template:
 {{- range $k, $v := .Values.workers.extraSysctls }}
             {{ $k }}: {{ $v | quote }}
 {{- end }}
+{{- if .Values.workers.extraKernelModules }}
+          kernel:
+            modules:
+{{- range .Values.workers.extraKernelModules }}
+              - name: {{ . | quote }}
+{{- end }}
+{{- end }}
 {{- end -}}
 
 {{- define "tenant-cluster.proxmoxMachineTemplateSpec" -}}
