@@ -9,8 +9,6 @@ spec:
   commonName: authentik-edge.${cluster_domain}
   dnsNames:
     - authentik-edge.${cluster_domain}
-  ipAddresses:
-    - "${authentik_edge_ipv6}"
   duration: 720h
   renewBefore: 240h
   privateKey:

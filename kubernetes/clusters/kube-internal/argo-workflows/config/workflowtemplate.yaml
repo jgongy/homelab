@@ -147,12 +147,12 @@ spec:
         args:
           - |
             mkdir -p /tmp/run /work
-            printf '%s\n' "$INLINE_DOCKERFILE" > /work/Dockerfile
+            printf '%s\n' "$$INLINE_DOCKERFILE" > /work/Dockerfile
             DEST="{{inputs.parameters.registry_repo}}/{{inputs.parameters.artifact}}:{{inputs.parameters.tag}}"
             if [ "{{inputs.parameters.no_push}}" = "true" ]; then
-              OUTPUT="type=image,name=${DEST},push=false"
+              OUTPUT="type=image,name=$${DEST},push=false"
             else
-              OUTPUT="type=image,name=${DEST},push=true"
+              OUTPUT="type=image,name=$${DEST},push=true"
             fi
             exec buildctl-daemonless.sh build \
               --frontend=dockerfile.v0 \
@@ -160,7 +160,7 @@ spec:
               --local=dockerfile=/work \
               --opt="filename=Dockerfile" \
               --opt="platform={{inputs.parameters.platform}}" \
-              --output="$OUTPUT"
+              --output="$$OUTPUT"
         env:
           - name: BUILDKITD_FLAGS
             value: --oci-worker-no-process-sandbox
@@ -246,17 +246,17 @@ spec:
             CTX="/work/{{inputs.parameters.context_subpath}}"
             DEST="{{inputs.parameters.registry_repo}}/{{inputs.parameters.artifact}}:{{inputs.parameters.tag}}"
             if [ "{{inputs.parameters.no_push}}" = "true" ]; then
-              OUTPUT="type=image,name=${DEST},push=false"
+              OUTPUT="type=image,name=$${DEST},push=false"
             else
-              OUTPUT="type=image,name=${DEST},push=true"
+              OUTPUT="type=image,name=$${DEST},push=true"
             fi
             exec buildctl-daemonless.sh build \
               --frontend=dockerfile.v0 \
-              --local=context="$CTX" \
-              --local=dockerfile="$CTX" \
+              --local=context="$$CTX" \
+              --local=dockerfile="$$CTX" \
               --opt="filename={{inputs.parameters.dockerfile}}" \
               --opt="platform={{inputs.parameters.platform}}" \
-              --output="$OUTPUT"
+              --output="$$OUTPUT"
         env:
           - name: BUILDKITD_FLAGS
             value: --oci-worker-no-process-sandbox
