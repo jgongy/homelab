@@ -1,0 +1,135 @@
+---
+# HTTPS-only HTTP CONNECT forward proxy on kube-dmz for kube-internal media apps.
+# kube-internal keeps direct internet egress disabled at its VPC gateway; Radarr, Sonarr,
+# Bazarr, Seerr, Profilarr, and Jellyfin route outbound HTTPS requests through this proxy
+# for DNS64/NAT64 translation while blocking direct internet and private-CIDR access.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: media-egress-proxy-config
+  namespace: egress-proxy
+data:
+  envoy.yaml: |
+    static_resources:
+      listeners:
+        - name: proxy
+          address:
+            socket_address: { address: "::", port_value: 3128 }
+          filter_chains:
+            - filters:
+                - name: envoy.filters.network.http_connection_manager
+                  typed_config:
+                    "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                    stat_prefix: media_egress_proxy
+                    upgrade_configs: [{ upgrade_type: CONNECT, connect_config: {} }]
+                    http_filters:
+                      - name: envoy.filters.http.dynamic_forward_proxy
+                        typed_config:
+                          "@type": type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig
+                          dns_cache_config: { name: dns_cache, dns_lookup_family: V6_ONLY }
+                      - name: envoy.filters.http.router
+                        typed_config:
+                          "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                    route_config:
+                      name: routes
+                      virtual_hosts:
+                        - name: allowed
+                          # TODO(security): Tighten to an explicit media/subtitle/GitHub domain allowlist once *arr apps are live.
+                          domains: ["*:443"]
+                          routes:
+                            - match: { connect_matcher: {} }
+                              route: { cluster: dfp, timeout: 0s }
+                        - name: deny
+                          domains: ["*"]
+                          routes:
+                            - match: { connect_matcher: {} }
+                              direct_response: { status: 403 }
+                            - match: { prefix: "/" }
+                              direct_response: { status: 403 }
+      clusters:
+        - name: dfp
+          lb_policy: CLUSTER_PROVIDED
+          connect_timeout: 10s
+          cluster_type:
+            name: envoy.clusters.dynamic_forward_proxy
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig
+              dns_cache_config: { name: dns_cache, dns_lookup_family: V6_ONLY }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: media-egress-proxy
+  namespace: egress-proxy
+  labels:
+    app.kubernetes.io/name: media-egress-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: media-egress-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: media-egress-proxy
+    spec:
+      automountServiceAccountToken: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - "fd00:10:160::53"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --concurrency
+            - "1"
+            - --log-level
+            - warn
+          ports:
+            - name: proxy
+              containerPort: 3128
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: proxy
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: proxy
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy/envoy.yaml
+              subPath: envoy.yaml
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: media-egress-proxy-config

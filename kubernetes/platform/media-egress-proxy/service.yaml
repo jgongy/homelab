@@ -1,0 +1,23 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: media-egress-proxy
+  namespace: egress-proxy
+  labels:
+    app.kubernetes.io/name: media-egress-proxy
+  annotations:
+    lbipam.cilium.io/ips: "${media_egress_proxy_ipv6}"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: media-egress-proxy
+  ports:
+    - name: proxy
+      port: 3128
+      targetPort: proxy
+      protocol: TCP

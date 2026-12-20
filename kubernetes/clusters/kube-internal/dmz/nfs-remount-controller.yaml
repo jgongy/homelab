@@ -1,0 +1,25 @@
+---
+# Recreates opted-in kube-dmz pods (e.g., qBittorrent and Unpackerr) when nfs-ganesha
+# restarts and rotates its .nfs-epoch (such as on the S3-backed ephemeral /qbt-config
+# export), preventing pods from remaining stuck on stale NFS mounts (ESTALE).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-nfs-remount-controller
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-network-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/platform/nfs-remount-controller
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

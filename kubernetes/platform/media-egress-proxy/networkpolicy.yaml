@@ -1,0 +1,52 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: media-egress-proxy
+  namespace: egress-proxy
+spec:
+  description: Allow kube-internal to use media-egress-proxy on TCP/3128 and restrict egress strictly to Unbound DNS64 and public HTTPS.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: media-egress-proxy
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200:4101::/64
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: unbound
+            app.kubernetes.io/name: unbound
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

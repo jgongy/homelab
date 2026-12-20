@@ -22,3 +22,5 @@ resources:
   - monitoring.yaml
   - zot.yaml
   - webhook-proxy.yaml
+  - media-egress-proxy.yaml
+  - nfs-remount-controller.yaml

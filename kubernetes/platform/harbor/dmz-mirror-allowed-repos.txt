@@ -1,15 +1,21 @@
 # Sorted list of Harbor proxy-cache repositories kube-dmz is allowed to pull.
 # Both /service/token scope matching and /v2/ manifest/blob routes are generated from this file.
 proxy-dockerhub/envoyproxy/envoy
+proxy-dockerhub/library/python
+proxy-dockerhub/qmcgaw/gluetun
 proxy-dockerhub/victoriametrics/operator
 proxy-dockerhub/victoriametrics/vlagent
 proxy-dockerhub/victoriametrics/vmagent
 proxy-ghcr/external-secrets/external-secrets
+proxy-ghcr/home-operations/prowlarr
+proxy-ghcr/home-operations/qbittorrent
 proxy-ghcr/klutchell/unbound
 proxy-ghcr/postfinance/kubelet-csr-approver
 proxy-ghcr/project-zot/zot-minimal
 proxy-ghcr/sergelogvinov/proxmox-csi-node
 proxy-ghcr/siderolabs/kubelet
+proxy-ghcr/tailscale/tailscale
+proxy-ghcr/unpackerr/unpackerr
 proxy-quay/cilium/cilium
 proxy-quay/cilium/cilium-envoy
 proxy-quay/cilium/hubble-export-stdout
