@@ -8,12 +8,11 @@ vmalert:
   spec:
     selectAllByDefault: false
     ruleNamespaceSelector: {}
+    # Exclude all remote/per-tenant rules so vmalert-vm only evaluates kube-internal rules.
     ruleSelector:
       matchExpressions:
         - key: monitoring.homelab/rules
-          operator: NotIn
-          values:
-            - remote
+          operator: DoesNotExist
     externalLabels:
       cluster: kube-internal
 
