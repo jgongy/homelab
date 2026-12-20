@@ -108,9 +108,10 @@ locals {
           interval   = "168h0m0s"
         },
         {
+          # TODO: Re-enable workloadIsolation once upstream Tetragon supports nested PID namespaces.
           apiVersion        = "v1alpha1"
           kind              = "SecurityProfileConfig"
-          workloadIsolation = true
+          workloadIsolation = false
         },
         {
           apiVersion = "v1alpha1"

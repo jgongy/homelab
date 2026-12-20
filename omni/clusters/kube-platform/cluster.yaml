@@ -47,7 +47,7 @@ patches:
         rotate-server-certificates: "true"
   - name: disable-workload-isolation
     inline:
-      # TODO(security): Re-enable workloadIsolation once upstream Tetragon supports nested PID namespaces (e.g. bpf_iter/task procfs replacement).
+      # TODO: Re-enable workloadIsolation once upstream Tetragon supports nested PID namespaces (e.g. bpf_iter/task procfs replacement).
       apiVersion: v1alpha1
       kind: SecurityProfileConfig
       workloadIsolation: false

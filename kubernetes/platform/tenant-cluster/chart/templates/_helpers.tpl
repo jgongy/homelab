@@ -184,6 +184,11 @@ template:
     talosVersion: {{ .Values.talos.version }}
     strategicPatches:
       - |
+        # TODO: Re-enable workloadIsolation once upstream Tetragon supports nested PID namespaces.
+        apiVersion: v1alpha1
+        kind: SecurityProfileConfig
+        workloadIsolation: false
+      - |
         apiVersion: v1alpha1
         kind: DiscoveryServiceConfig
         name: default
