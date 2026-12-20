@@ -21,7 +21,7 @@ data:
                   typed_config:
                     "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
                     stat_prefix: media_egress_proxy
-                    upgrade_configs: [{ upgrade_type: CONNECT, connect_config: {} }]
+                    upgrade_configs: [{ upgrade_type: CONNECT }]
                     http_filters:
                       - name: envoy.filters.http.dynamic_forward_proxy
                         typed_config:
@@ -38,7 +38,10 @@ data:
                           domains: ["*:443"]
                           routes:
                             - match: { connect_matcher: {} }
-                              route: { cluster: dfp, timeout: 0s }
+                              route:
+                                cluster: dfp
+                                timeout: 0s
+                                upgrade_configs: [{ upgrade_type: CONNECT, connect_config: {} }]
                         - name: deny
                           domains: ["*"]
                           routes:
