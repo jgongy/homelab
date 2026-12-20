@@ -28,6 +28,14 @@ vpc:
       dstCidr: "fd0d:5283:9200:4101:ca00::25/128"
       protocol: tcp
       port: 443
+    - srcCidr: "fd0d:5283:9200:4102::/64"
+      dstCidr: "fd0d:5283:9200:4101:ca00::26/128"
+      protocol: tcp
+      port: 443
+    - srcCidr: "fd0d:5283:9200:4102::/64"
+      dstCidr: "fd0d:5283:9200:4101:ca00::27/128"
+      protocol: tcp
+      port: 443
     - srcCidr: "fd0d:5283:9200:c101::21/128"
       dstCidr: "fd0d:5283:9200:4101:ca00::22/128"
       protocol: tcp
@@ -61,3 +69,6 @@ vpc:
     - cidr: "fd0d:5283:9200:ca01::12/128"
       protocol: tcp
       port: 6443
+    - cidr: "fd0d:5283:9200:4102:ca00::13/128"
+      protocol: tcp
+      port: 3128

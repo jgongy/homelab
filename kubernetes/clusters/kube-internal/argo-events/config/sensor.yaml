@@ -46,7 +46,6 @@ spec:
             comparator: "!="
             value:
               - "0000000000000000000000000000000000000000"
-              - ""
   triggers:
     - template:
         name: build-oci-artifact
