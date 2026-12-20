@@ -7,6 +7,7 @@ resources:
   - openbao-ca.yaml
   - openbao-kubeconfig-sync.yaml
   - zot-secrets-sync.yaml
+  - openbao-media-egress-proxy.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true
