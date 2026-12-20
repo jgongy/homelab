@@ -162,12 +162,17 @@ spec:
         labelSelector:
           matchLabels:
             kamaji.clastix.io/name: {{ .Values.clusterName }}
-      - maxSkew: 1
-        topologyKey: kubernetes.io/hostname
-        whenUnsatisfiable: ScheduleAnyway
-        labelSelector:
-          matchLabels:
-            kamaji.clastix.io/component: deployment
+    # Prefer spreading tenant control planes across HCP nodes across namespaces.
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              namespaceSelector: {}
+              labelSelector:
+                matchLabels:
+                  kamaji.clastix.io/component: deployment
     podSecurityContext:
 {{ include "tenant-cluster.podSecurityContext" . | indent 6 }}
     containerSecurityContexts:

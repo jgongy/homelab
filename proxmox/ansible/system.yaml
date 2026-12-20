@@ -80,6 +80,26 @@
         content: |
           options zfs zfs_arc_max={{ proxmox_zfs_arc_max_bytes }}
       notify: Update initramfs
+      tags:
+        - "zfs"
+
+    - name: Read active ZFS ARC max memory limit
+      ansible.builtin.slurp:
+        src: "/sys/module/zfs/parameters/zfs_arc_max"
+      register: proxmox_zfs_arc_max_live
+      tags:
+        - "zfs"
+
+    - name: Apply ZFS ARC max memory limit live
+      ansible.builtin.command:
+        argv:
+          - "/usr/bin/tee"
+          - "/sys/module/zfs/parameters/zfs_arc_max"
+        stdin: "{{ proxmox_zfs_arc_max_bytes }}\n"
+      when: (proxmox_zfs_arc_max_live.content | b64decode | trim) != (proxmox_zfs_arc_max_bytes | string)
+      changed_when: true
+      tags:
+        - "zfs"
 
     - name: Configure chrony NTP server preference
       ansible.builtin.copy:

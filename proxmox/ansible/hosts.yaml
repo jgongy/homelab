@@ -19,17 +19,17 @@ desktops:
       ansible_host: "fd0d:5283:9200:1000::203"
       proxmox_ipv4_address: "10.0.1.203"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::203"
-      proxmox_zfs_arc_max_bytes: 3353346048
+      proxmox_zfs_arc_max_bytes: 2147483648
     hp-prodesk-600-2:
       ansible_host: "fd0d:5283:9200:1000::204"
       proxmox_ipv4_address: "10.0.1.204"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::204"
-      proxmox_zfs_arc_max_bytes: 3353346048
+      proxmox_zfs_arc_max_bytes: 2147483648
     hp-prodesk-600-3:
       ansible_host: "fd0d:5283:9200:1000::205"
       proxmox_ipv4_address: "10.0.1.205"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::205"
-      proxmox_zfs_arc_max_bytes: 3353346048
+      proxmox_zfs_arc_max_bytes: 2147483648
 laptops:
   hosts:
     hp-envy:
