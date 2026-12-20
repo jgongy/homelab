@@ -61,3 +61,5 @@ certmate_managed_certs:
   - domain: "apps.jackie.gg"
     san_domains:
       - "*.apps.jackie.gg"
+  - domain: "authentik.auth.jackie.gg"
+    san_domains: []

@@ -1,0 +1,94 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authentik-oidc-blueprints
+  namespace: authentik
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-authentik
+    kind: SecretStore
+  target:
+    name: authentik-oidc-blueprints
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        10-oidc-providers.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC Providers
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_providers_oauth2.oauth2provider
+              id: grafana_provider
+              identifiers:
+                name: grafana
+              attrs:
+                client_id: grafana
+                client_secret: "{{ .grafana_secret }}"
+                authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+                signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+                redirect_uris:
+                  - url: "https://grafana.${cluster_domain}/login/generic_oauth"
+                    matching_mode: strict
+                property_mappings:
+                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-openid"]]
+                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-email"]]
+                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-profile"]]
+                  - !Find [authentik_providers_oauth2.scopemapping, [name, "OIDC Groups Scope"]]
+            - model: authentik_core.application
+              id: grafana_app
+              identifiers:
+                slug: grafana
+              attrs:
+                name: Grafana
+                provider: !KeyOf grafana_provider
+            - model: authentik_policies.policybinding
+              identifiers:
+                target: !KeyOf grafana_app
+                order: 0
+              attrs:
+                group: !Find [authentik_core.group, [name, admins]]
+
+            - model: authentik_providers_oauth2.oauth2provider
+              id: flux_web_provider
+              identifiers:
+                name: flux-web
+              attrs:
+                client_id: flux-web
+                client_secret: "{{ .flux_secret }}"
+                authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+                signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+                redirect_uris:
+                  - url: "https://flux.${cluster_domain}/oauth2/callback"
+                    matching_mode: strict
+                property_mappings:
+                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-openid"]]
+                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-email"]]
+                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-profile"]]
+                  - !Find [authentik_providers_oauth2.scopemapping, [name, "OIDC Groups Scope"]]
+            - model: authentik_core.application
+              id: flux_web_app
+              identifiers:
+                slug: flux-web
+              attrs:
+                name: Flux Web
+                provider: !KeyOf flux_web_provider
+            - model: authentik_policies.policybinding
+              identifiers:
+                target: !KeyOf flux_web_app
+                order: 0
+              attrs:
+                group: !Find [authentik_core.group, [name, admins]]
+  data:
+    - secretKey: grafana_secret
+      remoteRef:
+        key: authentik/oidc-grafana
+        property: client_secret
+    - secretKey: flux_secret
+      remoteRef:
+        key: authentik/oidc-flux
+        property: client_secret

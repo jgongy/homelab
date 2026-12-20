@@ -1,0 +1,72 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-argo-workflows-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-external-secrets-config
+    - name: platform-gateway
+    - name: platform-network-policies
+    - name: platform-argo-events-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/argo-workflows/prereqs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-argo-workflows-release
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-argo-workflows-prereqs
+    - name: platform-cilium-config
+    - name: platform-coredns
+  interval: 10m
+  retryInterval: 1m
+  timeout: 15m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/argo-workflows/release
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_name: kube-internal
+      cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-argo-workflows-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-argo-workflows-release
+    - name: platform-argo-events-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/argo-workflows/config
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substitute:
+      cluster_domain: internal.tenants.platform.kube.internal.jackie.gg

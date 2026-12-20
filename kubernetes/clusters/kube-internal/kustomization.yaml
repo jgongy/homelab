@@ -22,6 +22,8 @@ resources:
   - platform-binfmt-setup.yaml
   - platform-storage.yaml
   - platform-monitoring.yaml
+  - platform-authentik.yaml
   - platform-argo-events.yaml
+  - platform-argo-workflows.yaml
   - platform-dmz.yaml
   - platform-oci.yaml

@@ -88,3 +88,56 @@ spec:
     - match:
         remoteRef:
           remoteKey: apps-wildcard-tls
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authentik-auth-tls
+  namespace: tenant-oci
+spec:
+  refreshInterval: 6h
+  secretStoreRef:
+    name: openbao-oci-apps-tls
+    kind: ClusterSecretStore
+  target:
+    name: authentik-auth-tls
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/tls
+      engineVersion: v2
+      data:
+        tls.crt: '{{ index (.files | fromJson) "fullchain.pem" }}'
+        tls.key: '{{ index (.files | fromJson) "privkey.pem" }}'
+  data:
+    - secretKey: files
+      remoteRef:
+        # Prefix twice because ESO strips one leading mount name ("certmate/") from keys.
+        key: certmate/certmate/certificates/authentik.auth.jackie.gg
+        property: files
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-authentik-auth-tls
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: kube-oci-gateway-system
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: authentik-auth-tls
+  template:
+    type: kubernetes.io/tls
+    engineVersion: v2
+    mergePolicy: Replace
+    data:
+      tls.crt: '{{ index . "tls.crt" }}'
+      tls.key: '{{ index . "tls.key" }}'
+  data:
+    - match:
+        remoteRef:
+          remoteKey: authentik-auth-tls

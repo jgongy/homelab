@@ -1,0 +1,24 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: authentik-edge-tls
+  namespace: authentik
+spec:
+  secretName: authentik-edge-tls
+  commonName: authentik-edge.${cluster_domain}
+  dnsNames:
+    - authentik-edge.${cluster_domain}
+    - authentik.auth.jackie.gg
+  ipAddresses:
+    - "${authentik_edge_ipv6}"
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal

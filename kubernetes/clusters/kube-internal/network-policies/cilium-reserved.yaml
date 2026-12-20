@@ -61,11 +61,28 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
             k8s:k8s-app: hubble-ui
       toPorts:
         - ports:
             - port: "8081"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argo-workflows
+            app.kubernetes.io/name: argo-workflows-server
+      toPorts:
+        - ports:
+            - port: "2746"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128

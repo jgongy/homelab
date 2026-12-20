@@ -8,6 +8,7 @@ resources:
   - oci-metrics-proxy.yaml
   - oci-zot-proxy.yaml
   - oci-zot-pull-sync.yaml
+  - oci-edge-tailscale-sync.yaml
   - openbao-kubeconfig-sync.yaml
   - openbao-talos-bootstrap-push.yaml
   - apps-tls-sync.yaml

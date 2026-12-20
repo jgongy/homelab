@@ -8,6 +8,7 @@ resources:
   - openbao-kubeconfig-sync.yaml
   - zot-secrets-sync.yaml
   - openbao-media-egress-proxy.yaml
+  - openbao-oci-edge-tailscale.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

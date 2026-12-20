@@ -1,0 +1,134 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: argo-workflows
+  namespace: argo-workflows
+spec:
+  interval: 15m
+  timeout: 15m
+  chart:
+    spec:
+      chart: argo-workflows
+      version: 2.0.22
+      sourceRef:
+        kind: HelmRepository
+        name: argo
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    images:
+      tag: v4.1.7
+      pullPolicy: IfNotPresent
+    singleNamespace: false
+    crds:
+      install: true
+      keep: true
+      full: true
+      upgradeJob:
+        podSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 8737
+          runAsGroup: 8737
+          fsGroup: 8737
+          seccompProfile:
+            type: RuntimeDefault
+        securityContext:
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+    controller:
+      parallelism: 1
+      workflowNamespaces:
+        - argo-builds
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 8737
+        runAsGroup: 8737
+        fsGroup: 8737
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 25m
+          memory: 96Mi
+        limits:
+          memory: 256Mi
+    executor:
+      securityContext:
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+    server:
+      secure: false
+      authModes:
+        - sso
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 8737
+        runAsGroup: 8737
+        fsGroup: 8737
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+      sso:
+        enabled: true
+        issuer: https://${openbao_tenants_domain}/v1/${cluster_name}/identity/oidc/provider/${cluster_name}
+        redirectUrl: https://workflows.${cluster_domain}/oauth2/callback
+        clientId:
+          name: argo-workflows-sso
+          key: client-id
+        clientSecret:
+          name: argo-workflows-sso
+          key: client-secret
+        scopes:
+          - openid
+          - profile
+          - email
+          - groups
+        rbac:
+          enabled: true
+          secretWhitelist:
+            - sso-admin.service-account-token
