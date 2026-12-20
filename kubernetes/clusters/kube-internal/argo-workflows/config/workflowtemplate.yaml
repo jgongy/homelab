@@ -124,6 +124,9 @@ spec:
           limits:
             memory: 64Mi
     - name: build-inline
+      metadata:
+        labels:
+          ci.homelab/buildkit: "true"
       inputs:
         parameters:
           - name: artifact
@@ -172,15 +175,13 @@ spec:
             value: /tmp
           - name: INLINE_DOCKERFILE
             value: "{{inputs.parameters.inline_dockerfile}}"
+        # newuidmap/newgidmap require file capabilities (default CapBnd) and privilege elevation within UID 1000;
+        # argo-builds-rootless-guardrail blocks privileged, capabilities.add, host*, and uid=0.
         securityContext:
-          allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
           runAsNonRoot: true
           seccompProfile:
             type: Unconfined
-          capabilities:
-            drop:
-              - ALL
         resources:
           requests:
             cpu: 250m
@@ -203,6 +204,9 @@ spec:
           - name: tmp
             mountPath: /tmp
     - name: build-git
+      metadata:
+        labels:
+          ci.homelab/buildkit: "true"
       inputs:
         parameters:
           - name: repo_url
@@ -266,15 +270,13 @@ spec:
             value: /tmp/run
           - name: TMPDIR
             value: /tmp
+        # newuidmap/newgidmap require file capabilities (default CapBnd) and privilege elevation within UID 1000;
+        # argo-builds-rootless-guardrail blocks privileged, capabilities.add, host*, and uid=0.
         securityContext:
-          allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
           runAsNonRoot: true
           seccompProfile:
             type: Unconfined
-          capabilities:
-            drop:
-              - ALL
         resources:
           requests:
             cpu: 250m
