@@ -138,7 +138,7 @@ spec:
     providerid: proxmox
     providerdata: |
       node: hp-prodesk-600-1
-      cores: 4
+      cores: 2
       sockets: 1
       memory: 6144
       disk_size: 48
@@ -171,7 +171,7 @@ spec:
     providerid: proxmox
     providerdata: |
       node: hp-prodesk-600-2
-      cores: 4
+      cores: 2
       sockets: 1
       memory: 6144
       disk_size: 48
@@ -242,7 +242,7 @@ spec:
   autoprovision:
     providerid: proxmox
     providerdata: |
-      node: hp-prodesk-600-2
+      node: hp-prodesk-600-3
       cores: 2
       sockets: 1
       memory: 2560
