@@ -87,6 +87,16 @@ data:
               "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
               sni: events-webhook.internal.tenants.platform.kube.internal.jackie.gg
               common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_2
+                  tls_maximum_protocol_version: TLSv1_3
+                  ecdh_curves:
+                    - X25519
+                    - P-256
+                    - P-384
+                  signature_algorithms:
+                    - ecdsa_secp256r1_sha256
+                    - ecdsa_secp384r1_sha384
                 validation_context:
                   trusted_ca:
                     filename: /etc/envoy/ca/ca.crt
