@@ -1,0 +1,73 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: EventSource
+metadata:
+  name: forgejo-artifacts
+  namespace: argo-events
+spec:
+  eventBusName: default
+  template:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 9731
+      runAsGroup: 9731
+      fsGroup: 9731
+      seccompProfile:
+        type: RuntimeDefault
+    container:
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+  github:
+    artifacts:
+      repositories:
+        - owner: homelab
+          names:
+            - artifacts
+      events:
+        - push
+      contentType: json
+      active: true
+      webhookSecret:
+        name: forgejo-webhook-secret
+        key: secret
+      webhook:
+        endpoint: /forgejo/artifacts
+        method: POST
+        port: "12000"
+        url: https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg
+        serverCertSecret:
+          name: events-webhook-tls
+          key: tls.crt
+        serverKeySecret:
+          name: events-webhook-tls
+          key: tls.key
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-artifacts-lb
+  namespace: argo-events
+  annotations:
+    lbipam.cilium.io/ips: "fd0d:5283:9200:4101:ca00::25"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  selector:
+    controller: eventsource-controller
+    eventsource-name: forgejo-artifacts
+  ports:
+    - name: https
+      port: 443
+      protocol: TCP
+      targetPort: 12000

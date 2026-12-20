@@ -1,0 +1,86 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: artifacts-build-sensor
+  namespace: argo-events
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Sensor
+metadata:
+  name: artifacts-build
+  namespace: argo-events
+spec:
+  eventBusName: default
+  template:
+    serviceAccountName: artifacts-build-sensor
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 9731
+      runAsGroup: 9731
+      fsGroup: 9731
+      seccompProfile:
+        type: RuntimeDefault
+    container:
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+  dependencies:
+    - name: forgejo-push
+      eventSourceName: forgejo-artifacts
+      eventName: artifacts
+      filters:
+        data:
+          - path: body.after
+            type: string
+            comparator: "!="
+            value:
+              - "0000000000000000000000000000000000000000"
+              - ""
+  triggers:
+    - template:
+        name: build-oci-artifact
+        argoWorkflow:
+          operation: submit
+          source:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                generateName: artifacts-build-
+                namespace: argo-builds
+              spec:
+                serviceAccountName: build-runner
+                workflowTemplateRef:
+                  name: build-oci-artifact
+                arguments:
+                  parameters:
+                    - name: repo_url
+                      value: https://git.platform.kube.internal.jackie.gg/homelab/artifacts.git
+                    - name: ref
+                      value: refs/heads/main
+                    - name: revision
+                      value: ""
+                    - name: artifact
+                      value: ""
+                    - name: tag
+                      value: ""
+          parameters:
+            - src:
+                dependencyName: forgejo-push
+                dataKey: body.ref
+              dest: spec.arguments.parameters.1.value
+            - src:
+                dependencyName: forgejo-push
+                dataKey: body.after
+              dest: spec.arguments.parameters.2.value

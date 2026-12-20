@@ -78,3 +78,13 @@ spec:
   type: oci
   interval: 1h
   url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/victoriametrics/helm-charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: argo
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 1h
+  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/argoproj/argo-helm
