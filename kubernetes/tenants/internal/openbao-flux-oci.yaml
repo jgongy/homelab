@@ -25,6 +25,10 @@ spec:
     path "clusters/data/kube-oci-metrics" {
       capabilities = ["read"]
     }
+
+    path "clusters/data/kube-oci-edge" {
+      capabilities = ["read"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: JWTOIDCAuthEngineRole

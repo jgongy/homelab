@@ -48,7 +48,7 @@ spec:
   userClaim: sub
   boundAudiences:
     - https://kubernetes.default.svc.cluster.local
-  boundSubject: system:serviceaccount:oci-edge-proxy:external-secrets-oci-edge-proxy
+  boundSubject: system:serviceaccount:oci-tailscale-proxy:external-secrets-oci-tailscale-proxy
   tokenPolicies:
     - external-secrets-oci-edge-proxy
   tokenTTL: 10m

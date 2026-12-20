@@ -1,0 +1,64 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: oci-tailscale-proxy
+  namespace: oci-tailscale-proxy
+spec:
+  description: Allow oci-tailscale-proxy to store Tailscale state, reach Unbound DNS64, reach Tailscale control/DERP/WireGuard, and forward traffic to kube-internal edge VIPs.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: oci-tailscale-proxy
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9002"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: unbound
+            app.kubernetes.io/name: unbound
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4101:ca00::26/128
+        - fd0d:5283:9200:4101:ca00::27/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "3478"
+              protocol: UDP
+            - port: "1024"
+              endPort: 65535
+              protocol: UDP
