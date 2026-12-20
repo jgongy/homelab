@@ -37,6 +37,8 @@ spec:
       message: "app.kubernetes.io/name=proxmox-csi-plugin is restricted to namespace csi-proxmox."
     - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'binfmt-setup') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'binfmt-setup')) || request.namespace == 'binfmt-setup'"
       message: "app.kubernetes.io/name=binfmt-setup is restricted to namespace binfmt-setup."
+    - expression: "!((('app' in variables.objLabels) && variables.objLabels['app'] == 'multus') || (('app' in variables.podLabels) && variables.podLabels['app'] == 'multus')) || request.namespace == 'kube-system'"
+      message: "app=multus is restricted to namespace kube-system."
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

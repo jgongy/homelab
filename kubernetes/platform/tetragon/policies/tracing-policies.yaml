@@ -2,6 +2,44 @@
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
+  name: enforce-host-secret-reads
+spec:
+  podSelector:
+    matchLabels: {}
+  lsmhooks:
+    # Block Talos/host-only secret and containerd socket reads synchronously before any bytes are exposed.
+    - hook: file_open
+      args:
+        - index: 0
+          type: file
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /run/containerd/containerd.sock
+                - /system/secrets/etcd/
+                - /system/secrets/talos/
+                # Narrow to kubelet PKI/kubeconfig so CSI pods under /var/lib/kubelet/pods/ do not trigger false positives.
+                - /var/lib/kubelet/pki/
+                - /var/lib/kubelet/kubeconfig
+          matchActions:
+            - action: Override
+              argError: -1
+            - action: Sigkill
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
   name: observe-sensitive-file-reads
 spec:
   podSelector:
@@ -13,7 +51,7 @@ spec:
         - index: 0
           type: file
       selectors:
-        # Host-credential and runtime socket paths stay strict across every container binary.
+        # Standard Linux credential paths stay observe-only to avoid crashing legitimate container entrypoint lookups.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
@@ -31,12 +69,6 @@ spec:
                 - /etc/gshadow
                 - /etc/sudoers
                 - /root/.ssh/
-                - /run/containerd/containerd.sock
-                - /system/secrets/etcd/
-                - /system/secrets/talos/
-                # Narrow to kubelet PKI/kubeconfig so CSI pods under /var/lib/kubelet/pods/ do not trigger false positives.
-                - /var/lib/kubelet/pki/
-                - /var/lib/kubelet/kubeconfig
           matchActions:
             - action: Post
         # Kamaji tenant control planes and Proxmox CCM/CSI mount tenant PKI/kubeconfigs at /etc/kubernetes/
@@ -206,7 +238,7 @@ spec:
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
-  name: observe-container-escape
+  name: enforce-container-escape
 spec:
   podSelector:
     matchExpressions:
@@ -244,7 +276,7 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
-            - action: Post
+            - action: Sigkill
     - call: sys_unshare
       syscall: true
       args:
@@ -261,7 +293,7 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
-            - action: Post
+            - action: Sigkill
     - call: sys_mount
       syscall: true
       args:
@@ -280,7 +312,7 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
-            - action: Post
+            - action: Sigkill
     - call: sys_pivot_root
       syscall: true
       args:
@@ -299,12 +331,64 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
+            - action: Sigkill
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: observe-hostpid-setns
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/part-of
+        operator: NotIn
+        values:
+          - cilium
+          - tetragon
+          - csi-seaweedfs
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - proxmox-csi-plugin
+          - binfmt-setup
+      - key: ci.homelab/buildkit
+        operator: NotIn
+        values:
+          - "true"
+      - key: app
+        operator: NotIn
+        values:
+          - multus
+  kprobes:
+    # Observe-only setns detection for hostPID=true pods (which match host_ns Pid) via their distinct mount namespace.
+    - call: sys_setns
+      syscall: true
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: int
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: In
+              values:
+                - host_ns
+            - namespace: Mnt
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+          matchActions:
             - action: Post
 ---
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
-  name: observe-kernel-tampering
+  name: enforce-kernel-tampering
 spec:
   podSelector:
     matchExpressions:
@@ -327,7 +411,7 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
-            - action: Post
+            - action: Sigkill
     - call: sys_finit_module
       syscall: true
       selectors:
@@ -341,7 +425,7 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
-            - action: Post
+            - action: Sigkill
     - call: sys_bpf
       syscall: true
       args:
@@ -358,7 +442,7 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
-            - action: Post
+            - action: Sigkill
     - call: sys_ptrace
       syscall: true
       args:
@@ -377,7 +461,7 @@ spec:
               values:
                 - /usr/bin/runc
           matchActions:
-            - action: Post
+            - action: Sigkill
 ---
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
@@ -398,6 +482,29 @@ spec:
           type: string
         - index: 1
           type: uint32
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          # Technitium (.NET JIT/shm) and Keepalived legitimately allocate anonymous memfds; execveat still catches execution from memfds.
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /usr/bin/runc
+                - /usr/bin/dotnet
+                - /usr/sbin/keepalived
+          matchActions:
+            - action: Post
+    # Detect fileless execution (including AT_EMPTY_PATH over a memfd fd) across every container binary.
+    - call: sys_execveat
+      syscall: true
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: string
       selectors:
         - matchNamespaces:
             - namespace: Pid
@@ -469,7 +576,7 @@ spec:
               operator: NotIn
               values:
                 - host_ns
-          # Scope to interactive shells and transfer tools; exclude python so in-cluster Python controllers remain quiet.
+          # Scope to shells, BusyBox applets (Alpine symlinks sh/cat -> /bin/busybox), file readers, and transfer tools.
           matchBinaries:
             - operator: Postfix
               values:
@@ -478,6 +585,15 @@ spec:
                 - /dash
                 - /ash
                 - /zsh
+                - /busybox
+                - /cat
+                - /base64
+                - /head
+                - /tail
+                - /grep
+                - /sed
+                - /awk
+                - /cp
                 - /curl
                 - /wget
                 - /nc
