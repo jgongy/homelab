@@ -153,26 +153,7 @@ spec:
 {{- toYaml .Values.controlPlane.nodeSelector | nindent 6 }}
     tolerations:
 {{- toYaml .Values.controlPlane.tolerations | nindent 6 }}
-    topologySpreadConstraints:
-      - maxSkew: 1
-        topologyKey: topology.kubernetes.io/zone
-        whenUnsatisfiable: DoNotSchedule
-        matchLabelKeys:
-          - pod-template-hash
-        labelSelector:
-          matchLabels:
-            kamaji.clastix.io/name: {{ .Values.clusterName }}
-    # Prefer spreading tenant control planes across HCP nodes across namespaces.
-    affinity:
-      podAntiAffinity:
-        preferredDuringSchedulingIgnoredDuringExecution:
-          - weight: 100
-            podAffinityTerm:
-              topologyKey: kubernetes.io/hostname
-              namespaceSelector: {}
-              labelSelector:
-                matchLabels:
-                  kamaji.clastix.io/component: deployment
+{{ include "tenant-cluster.deploymentSpread" . | indent 4 }}
     podSecurityContext:
 {{ include "tenant-cluster.podSecurityContext" . | indent 6 }}
     containerSecurityContexts:
@@ -292,21 +273,7 @@ spec:
 {{- toYaml .Values.controlPlane.nodeSelector | nindent 8 }}
       tolerations:
 {{- toYaml .Values.controlPlane.tolerations | nindent 8 }}
-      topologySpreadConstraints:
-        - maxSkew: 1
-          topologyKey: topology.kubernetes.io/zone
-          whenUnsatisfiable: DoNotSchedule
-          matchLabelKeys:
-            - pod-template-hash
-          labelSelector:
-            matchLabels:
-              kamaji.clastix.io/name: {{ .Values.clusterName }}
-        - maxSkew: 1
-          topologyKey: kubernetes.io/hostname
-          whenUnsatisfiable: ScheduleAnyway
-          labelSelector:
-            matchLabels:
-              kamaji.clastix.io/component: deployment
+{{ include "tenant-cluster.deploymentSpread" . | indent 6 }}
       {{- if eq .Values.controlPlane.runtimeClassName "gvisor" }}
       podAdditionalMetadata:
         annotations:

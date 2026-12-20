@@ -358,3 +358,26 @@ template:
   secret:
     secretName: {{ .Values.clusterName }}-talos-csr-signer-tls
 {{- end -}}
+
+{{- define "tenant-cluster.deploymentSpread" -}}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    matchLabelKeys:
+      - pod-template-hash
+    labelSelector:
+      matchLabels:
+        kamaji.clastix.io/name: {{ .Values.clusterName }}
+# Prefer spreading tenant control planes across HCP nodes across namespaces.
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: kubernetes.io/hostname
+          namespaceSelector: {}
+          labelSelector:
+            matchLabels:
+              kamaji.clastix.io/component: deployment
+{{- end -}}
