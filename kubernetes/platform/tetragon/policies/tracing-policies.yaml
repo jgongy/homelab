@@ -600,10 +600,16 @@ spec:
                 - /ncat
                 - /socat
           matchArgs:
+            # Projected serviceaccount volumes resolve via symlink (token -> ..data/token -> ..YYYY_MM_DD_.../token),
+            # so match the directory prefix plus the /token suffix to catch token reads while ignoring ca.crt/namespace.
             - index: 0
               operator: Prefix
               values:
-                - /var/run/secrets/kubernetes.io/serviceaccount/token
-                - /run/secrets/kubernetes.io/serviceaccount/token
+                - /var/run/secrets/kubernetes.io/serviceaccount/
+                - /run/secrets/kubernetes.io/serviceaccount/
+            - index: 0
+              operator: Postfix
+              values:
+                - /token
           matchActions:
             - action: Post
