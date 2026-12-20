@@ -102,9 +102,9 @@ data:
 
       - model: authentik_brands.brand
         identifiers:
-          domain: "authentik.${cluster_domain}"
-        attrs:
           default: true
+        attrs:
+          domain: "authentik.${cluster_domain}"
           branding_title: Homelab Auth
           flow_authentication: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
           flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
@@ -127,6 +127,7 @@ data:
           external_host: "https://ntfy.apps.jackie.gg"
           authentication_flow: !KeyOf public_edge_flow
           authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
 
       - model: authentik_core.application
         id: ntfy_app

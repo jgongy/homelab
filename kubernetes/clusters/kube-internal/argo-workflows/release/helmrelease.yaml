@@ -29,28 +29,7 @@ spec:
     crds:
       install: true
       keep: true
-      full: true
-      upgradeJob:
-        podSecurityContext:
-          runAsNonRoot: true
-          runAsUser: 8737
-          runAsGroup: 8737
-          fsGroup: 8737
-          seccompProfile:
-            type: RuntimeDefault
-        securityContext:
-          readOnlyRootFilesystem: true
-          runAsNonRoot: true
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-              - ALL
-        resources:
-          requests:
-            cpu: 25m
-            memory: 64Mi
-          limits:
-            memory: 256Mi
+      full: false
     controller:
       parallelism: 1
       workflowNamespaces:
