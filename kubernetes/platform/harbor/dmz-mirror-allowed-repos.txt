@@ -1,5 +1,6 @@
 # Sorted list of Harbor proxy-cache repositories kube-dmz is allowed to pull.
 # Both /service/token scope matching and /v2/ manifest/blob routes are generated from this file.
+proxy-dockerhub/envoyproxy/envoy
 proxy-dockerhub/victoriametrics/operator
 proxy-dockerhub/victoriametrics/vlagent
 proxy-dockerhub/victoriametrics/vmagent
