@@ -9,6 +9,9 @@ spec:
     - name: public
       namespace: gateway-system
       sectionName: http
+  hostnames:
+    - "*.apps.jackie.gg"
+    - "authentik.auth.jackie.gg"
   rules:
     - filters:
         - type: RequestRedirect
