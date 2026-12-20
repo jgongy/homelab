@@ -131,4 +131,5 @@ spec:
         rbac:
           enabled: true
           secretWhitelist:
+            - argo-workflows-sso
             - sso-admin.service-account-token
