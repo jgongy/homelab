@@ -215,6 +215,13 @@ resource "opnsense_firewall_alias" "kube_dmz_zot" {
   description = "DMZ Kubernetes Private OCI Artifact Registry (zot) VIP."
 }
 
+resource "opnsense_firewall_alias" "kube_dmz_webhooks" {
+  name        = "Kube_DMZ_Webhooks"
+  type        = "host"
+  content     = ["fd0d:5283:9200:4102:ca00::12"]
+  description = "DMZ Kubernetes Stateless CI Webhook Proxy VIP."
+}
+
 resource "opnsense_firewall_alias" "ports_http_https" {
   name        = "Ports_HTTP_HTTPS"
   type        = "port"

@@ -21,3 +21,4 @@ resources:
   - tetragon.yaml
   - monitoring.yaml
   - zot.yaml
+  - webhook-proxy.yaml

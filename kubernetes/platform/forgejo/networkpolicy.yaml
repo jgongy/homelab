@@ -69,6 +69,12 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4102:ca00::12/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

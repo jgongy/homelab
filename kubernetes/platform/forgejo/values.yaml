@@ -37,11 +37,16 @@ deployment:
   env:
     - name: PGSSLROOTCERT
       value: /pg-ssl/ca.crt
+    - name: SSL_CERT_DIR
+      value: /etc/ssl/certs:/homelab-ca
 
 extraVolumes:
   - name: forgejo-db-ca
     secret:
       secretName: forgejo-db-ca
+  - name: homelab-ca
+    secret:
+      secretName: openbao-tls-ca
 
 extraInitVolumeMounts:
   - name: forgejo-db-ca
@@ -51,6 +56,9 @@ extraInitVolumeMounts:
 extraContainerVolumeMounts:
   - name: forgejo-db-ca
     mountPath: /pg-ssl
+    readOnly: true
+  - name: homelab-ca
+    mountPath: /homelab-ca
     readOnly: true
 
 persistence:
@@ -137,5 +145,8 @@ gitea:
       ALLOW_LOCALNETWORKS: false
     repository:
       DISABLE_HTTP_GIT: false
+    webhook:
+      ALLOWED_HOST_LIST: webhooks.dmz.tenants.platform.kube.internal.jackie.gg
+      SKIP_TLS_VERIFY: false
     packages:
       ENABLED: false

@@ -34,6 +34,8 @@ class Config:
     ci_username: str
     ci_password: str
     ci_email: str
+    artifacts_webhook_url: str
+    artifacts_webhook_secret: str
     ready_attempts: int
     ready_interval_seconds: int
 
@@ -73,6 +75,8 @@ def load_config() -> Config:
         ci_username=read_secret(require_env("CI_USERNAME_PATH")),
         ci_password=read_secret(require_env("CI_PASSWORD_PATH")),
         ci_email=require_env("CI_EMAIL"),
+        artifacts_webhook_url=require_env("ARTIFACTS_WEBHOOK_URL"),
+        artifacts_webhook_secret=read_secret(require_env("ARTIFACTS_WEBHOOK_SECRET_PATH")),
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
     )
@@ -349,6 +353,40 @@ def ensure_push_mirror(client: ForgejoClient, cfg: Config) -> None:
     create_and_sync()
 
 
+def ensure_artifacts_webhook(client: ForgejoClient, cfg: Config) -> None:
+    """Reconcile the Forgejo push webhook for homelab/artifacts toward the DMZ webhook proxy."""
+    repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}"
+    hooks = client.request("GET", f"{repo_path}/hooks") or []
+    matching = [
+        h
+        for h in hooks
+        if isinstance(h, dict) and (h.get("config") or {}).get("url") == cfg.artifacts_webhook_url
+    ]
+    for duplicate in matching[1:]:
+        client.request("DELETE", f"{repo_path}/hooks/{duplicate['id']}")
+        print(f"Deleted duplicate webhook id={duplicate['id']} on {cfg.org_name}/{cfg.artifacts_repo_name}", flush=True)
+
+    payload = {
+        "type": "forgejo",
+        "active": True,
+        "events": ["push"],
+        "config": {
+            "url": cfg.artifacts_webhook_url,
+            "content_type": "json",
+            "secret": cfg.artifacts_webhook_secret,
+        },
+    }
+    if not matching:
+        created = client.request("POST", f"{repo_path}/hooks", payload)
+        hook_id = (created or {}).get("id") if isinstance(created, dict) else None
+        print(f"Created Forgejo push webhook id={hook_id} -> {cfg.artifacts_webhook_url}", flush=True)
+        return
+
+    hook_id = matching[0]["id"]
+    client.request("PATCH", f"{repo_path}/hooks/{hook_id}", payload)
+    print(f"Reconciled Forgejo push webhook id={hook_id} -> {cfg.artifacts_webhook_url}", flush=True)
+
+
 def main() -> int:
     """Run Forgejo bootstrap reconciliation."""
     cfg = load_config()
@@ -359,6 +397,7 @@ def main() -> int:
     ensure_primary_repo(client, cfg)
     ensure_ci_user_and_collaborator(client, cfg)
     ensure_push_mirror(client, cfg)
+    ensure_artifacts_webhook(client, cfg)
     return 0
 
 

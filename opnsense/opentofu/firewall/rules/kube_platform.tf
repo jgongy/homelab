@@ -340,6 +340,34 @@ resource "opnsense_firewall_filter" "kube_platform_hcp_to_dmz_zot" {
   }
 }
 
+resource "opnsense_firewall_filter" "kube_platform_workers_to_dmz_webhooks" {
+  enabled     = true
+  sequence    = 343
+  description = "Platform Kubernetes Worker Nodes to DMZ Webhook Proxy."
+
+  interface = {
+    interface = [var.interfaces.kube_platform_worker]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.kube_platform_workers
+    }
+
+    destination = {
+      net  = var.aliases.kube_dmz_webhooks
+      port = "443"
+    }
+  }
+}
+
 resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv6" {
   for_each = local.kube_platform_interfaces
 

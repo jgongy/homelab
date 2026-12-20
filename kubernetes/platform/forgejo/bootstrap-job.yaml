@@ -58,6 +58,9 @@ spec:
             - name: github-artifacts-push
               mountPath: /run/secrets/forgejo-github-artifacts-push
               readOnly: true
+            - name: artifacts-webhook
+              mountPath: /run/secrets/forgejo-artifacts-webhook
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -72,3 +75,6 @@ spec:
         - name: github-artifacts-push
           secret:
             secretName: forgejo-github-artifacts-push
+        - name: artifacts-webhook
+          secret:
+            secretName: forgejo-artifacts-webhook

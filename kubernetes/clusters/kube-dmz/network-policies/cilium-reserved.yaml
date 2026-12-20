@@ -54,9 +54,18 @@ spec:
         - ports:
             - port: "5000"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: webhook-proxy
+            app.kubernetes.io/name: webhook-proxy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4102:ca00::10/128
         - fd0d:5283:9200:4102:ca00::11/128
+        - fd0d:5283:9200:4102:ca00::12/128
       toPorts:
         - ports:
             - port: "443"

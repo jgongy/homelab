@@ -1,0 +1,91 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: webhooks-tls
+  namespace: gateway-system
+spec:
+  secretName: webhooks-tls
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  commonName: webhooks.${cluster_domain}
+  dnsNames:
+    - webhooks.${cluster_domain}
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: webhook-proxy-upstream-ca
+  namespace: webhook-proxy
+spec:
+  secretName: webhook-proxy-upstream-ca
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  commonName: webhook-proxy.webhook-proxy.svc.cluster.local
+  dnsNames:
+    - webhook-proxy.webhook-proxy.svc.cluster.local
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: webhooks
+  namespace: gateway-system
+spec:
+  gatewayClassName: cilium-ipv6
+  addresses:
+    - type: IPAddress
+      value: ${webhooks_gateway_ipv6}
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "webhooks.${cluster_domain}"
+      # TODO: Enforce strict PQC TLS 1.3 (ECDHCurves) once Cilium 1.21 GA ships native Gateway API TLSOptions.
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: webhooks-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: webhook-proxy
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: webhooks
+  namespace: webhook-proxy
+spec:
+  parentRefs:
+    - name: webhooks
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - webhooks.${cluster_domain}
+  rules:
+    - timeouts:
+        request: "20s"
+        backendRequest: "15s"
+      backendRefs:
+        - name: webhook-proxy
+          port: 8080

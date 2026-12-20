@@ -1,0 +1,28 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-webhook-proxy
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-gateway
+    - name: dmz-cert-manager-config
+    - name: dmz-network-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/platform/webhook-proxy
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  postBuild:
+    substitute:
+      cluster_domain: dmz.tenants.platform.kube.internal.jackie.gg
+      webhooks_gateway_ipv6: "fd0d:5283:9200:4102:ca00::12"

@@ -10,6 +10,7 @@ resources:
   - openbao-flux-dmz.yaml
   - openbao-flux-oci.yaml
   - openbao-ci-secrets.yaml
+  - openbao-argo-oidc.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

@@ -51,6 +51,19 @@ vpc:
       dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
       protocol: tcp
       port: 443
+    # Allow kube-platform workers (Forgejo) to deliver signed webhooks to kube-dmz webhook-proxy.
+    - srcCidr: "fd0d:5283:9200:c101::11/128"
+      dstCidr: "fd0d:5283:9200:4102:ca00::12/128"
+      protocol: tcp
+      port: 443
+    - srcCidr: "fd0d:5283:9200:c101::12/128"
+      dstCidr: "fd0d:5283:9200:4102:ca00::12/128"
+      protocol: tcp
+      port: 443
+    - srcCidr: "fd0d:5283:9200:c101::13/128"
+      dstCidr: "fd0d:5283:9200:4102:ca00::12/128"
+      protocol: tcp
+      port: 443
   dns:
     ipv6: "fd0d:5283:9200:ca00::53"
   hcpApi:
@@ -64,5 +77,8 @@ vpc:
       protocol: tcp
       port: 443
     - cidr: "fd0d:5283:9200:4101:ca00::23/128"
+      protocol: tcp
+      port: 443
+    - cidr: "fd0d:5283:9200:4101:ca00::25/128"
       protocol: tcp
       port: 443

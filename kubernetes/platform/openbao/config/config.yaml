@@ -643,6 +643,14 @@ spec:
     path "apps/metadata/forgejo/artifacts-ci" {
       capabilities = ["read", "list"]
     }
+
+    path "apps/data/forgejo/artifacts-webhook" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/artifacts-webhook" {
+      capabilities = ["read", "list"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole
