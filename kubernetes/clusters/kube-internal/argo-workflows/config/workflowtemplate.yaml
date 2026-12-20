@@ -53,10 +53,10 @@ spec:
       steps:
         - - name: noop
             template: noop
-            when: "'{{workflow.parameters.artifact}}' == '' && '{{workflow.parameters.inline_dockerfile}}' == ''"
+            when: "{{= workflow.parameters.artifact == '' && workflow.parameters.inline_dockerfile == '' }}"
           - name: build-inline
             template: build-inline
-            when: "'{{workflow.parameters.inline_dockerfile}}' != '' && '{{workflow.parameters.artifact}}' != ''"
+            when: "{{= workflow.parameters.inline_dockerfile != '' && workflow.parameters.artifact != '' }}"
             arguments:
               parameters:
                 - name: artifact
@@ -73,7 +73,7 @@ spec:
                   value: "{{workflow.parameters.no_push}}"
           - name: build-git
             template: build-git
-            when: "'{{workflow.parameters.inline_dockerfile}}' == '' && '{{workflow.parameters.artifact}}' != ''"
+            when: "{{= workflow.parameters.inline_dockerfile == '' && workflow.parameters.artifact != '' }}"
             arguments:
               parameters:
                 - name: repo_url
