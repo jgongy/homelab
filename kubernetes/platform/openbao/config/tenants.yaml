@@ -427,25 +427,6 @@ spec:
     passwordPolicyName: lowercase-alnum-32
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
-kind: RandomSecret
-metadata:
-  name: kube-oci-db-password
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: apps/data/tenants/kube-oci
-  name: db
-  isKVSecretsEngineV2: true
-  kvSecretRetainPolicy: Retain
-  secretKey: value
-  secretFormat:
-    passwordPolicyName: lowercase-alnum-32
----
-apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
   name: external-secrets-tenant-kube-internal

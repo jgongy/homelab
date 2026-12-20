@@ -160,7 +160,6 @@ metadata:
 spec:
   dependsOn:
     - name: platform-kamaji
-    - name: platform-cnpg
     - name: platform-external-secrets-config
     - name: platform-openbao-config
     - name: platform-openbao-tenants-config

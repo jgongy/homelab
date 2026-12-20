@@ -21,7 +21,7 @@ openbaoAuthSync:
 controlPlane:
   replicas: 1
   runtimeClassName: ""
-  dataStoreName: oci-postgres
+  dataStoreName: default
   apiHostname: api.oci.tenants.platform.kube.internal.jackie.gg
   apiIPv6: "fd0d:5283:9200:ca01::12"
   konnectivityAgentHostNetwork: true
@@ -36,12 +36,6 @@ controlPlane:
       requests:
         cpu: 100m
         memory: 768Mi
-    kine:
-      requests:
-        cpu: 20m
-        memory: 64Mi
-      limits:
-        memory: 256Mi
   allowedEndpointSelectors:
     - matchLabels:
         app.kubernetes.io/name: kamaji-tailscale-proxy
@@ -49,7 +43,3 @@ controlPlane:
     - "fd0d:5283:9200:4000::11/128"
     - "fd0d:5283:9200:4000::12/128"
     - "fd0d:5283:9200:4101::/64"
-  datastoreEgress:
-    port: 5432
-    matchLabels:
-      cnpg.io/cluster: kamaji-oci-db
