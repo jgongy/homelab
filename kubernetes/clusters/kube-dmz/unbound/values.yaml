@@ -1,3 +1,22 @@
 ---
+dns64:
+  enabled: true
+  prefix: "64:ff9b::/96"
+  serviceClusterIP: "fd00:10:160::53"
+
+forwardZones:
+  - name: "."
+    forwardTlsUpstream: true
+    forwardAddrs:
+      - "2606:4700:4700::1111@853#cloudflare-dns.com"
+      - "2620:fe::fe@853#dns.quad9.net"
+
+ingress:
+  extraFromEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: egress-proxy
+        app.kubernetes.io/name: media-egress-proxy
+
 egress:
-  allowPublicInternet: false
+  allowPublicInternet: true
+  allowDoT: true

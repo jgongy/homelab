@@ -14,6 +14,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
             k8s:k8s-app: kube-dns
+{{- with .Values.ingress.extraFromEndpoints }}
+{{ toYaml . | indent 8 }}
+{{- end }}
       toPorts:
         - ports:
             - port: {{ .Values.port | quote }}
@@ -31,6 +34,10 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+{{- if .Values.egress.allowDoT }}
+            - port: "853"
+              protocol: TCP
+{{- end }}
 {{- end }}
 {{- if .Values.egress.allowPublicInternet }}
     - toCIDRSet:
@@ -42,6 +49,10 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+{{- if .Values.egress.allowDoT }}
+            - port: "853"
+              protocol: TCP
+{{- end }}
 {{- end }}
 {{- else }}
     - toEntities:

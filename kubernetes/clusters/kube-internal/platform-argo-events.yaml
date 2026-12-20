@@ -47,7 +47,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-argo-events-release
-    - name: platform-storage
+    - name: platform-proxmox-csi-node
   interval: 10m
   retryInterval: 1m
   timeout: 5m

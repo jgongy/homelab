@@ -29,6 +29,10 @@ server:
     logfile: ""
     pidfile: ""
     verbosity: 1
+{{- if .Values.dns64.enabled }}
+    module-config: "dns64 validator iterator"
+    dns64-prefix: {{ .Values.dns64.prefix }}
+{{- end }}
 
     root-hints: "/var/unbound/root.hints"
     trust-anchor-file: "/var/unbound/root.key"
@@ -73,6 +77,9 @@ remote-control:
 {{- range .Values.forwardZones }}
 forward-zone:
     name: "{{ .name }}"
+{{- if .forwardTlsUpstream }}
+    forward-tls-upstream: yes
+{{- end }}
 {{- range .forwardAddrs }}
     forward-addr: {{ . }}
 {{- end }}

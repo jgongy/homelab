@@ -18,7 +18,7 @@ network:
 workers:
   numSockets: 1
   numCores: 2
-  memoryMiB: 2560
+  memoryMiB: 3584
   bootDiskSizeGb: 32
   vmIDRange:
     start: 82000

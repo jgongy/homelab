@@ -29,6 +29,14 @@ privateDomains: []
 
 forwardZones: []
 
+dns64:
+  enabled: false
+  prefix: "64:ff9b::/96"
+  serviceClusterIP: ""
+
+ingress:
+  extraFromEndpoints: []
+
 healthDomain: health.unbound.internal
 
 cache:
@@ -38,6 +46,7 @@ cache:
 
 egress:
   allowPublicInternet: false
+  allowDoT: false
   allowedDnsCidrs: []
 
 resources:

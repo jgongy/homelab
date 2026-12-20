@@ -105,6 +105,21 @@ data:
       }
     }
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nfs-ganesha-torrents
+  namespace: nfs-ganesha
+  labels:
+    app.kubernetes.io/name: nfs-ganesha
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-media
+  resources:
+    requests:
+      storage: 200Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -289,15 +304,8 @@ spec:
           configMap:
             name: nfs-ganesha-qbt-sync
         - name: dmz-torrents
-          ephemeral:
-            volumeClaimTemplate:
-              spec:
-                accessModes:
-                  - ReadWriteOnce
-                storageClassName: proxmox-media-ephemeral
-                resources:
-                  requests:
-                    storage: 200Gi
+          persistentVolumeClaim:
+            claimName: nfs-ganesha-torrents
         - name: qbt-config
           ephemeral:
             volumeClaimTemplate:
