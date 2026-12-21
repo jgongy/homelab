@@ -33,6 +33,7 @@ spec:
           - name: ndots
             value: "5"
       securityContext:
+        fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
       initContainers:
