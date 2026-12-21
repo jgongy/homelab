@@ -4,8 +4,7 @@ kind: TracingPolicy
 metadata:
   name: enforce-host-secret-reads
 spec:
-  podSelector:
-    matchLabels: {}
+  # Omit podSelector so enforcement starts at t=0ms without policyfilter API-watch lag; Pid NotIn host_ns excludes host processes.
   lsmhooks:
     # Block Talos/host-only secret and containerd socket reads synchronously before any bytes are exposed.
     - hook: file_open
@@ -42,8 +41,7 @@ kind: TracingPolicy
 metadata:
   name: observe-sensitive-file-reads
 spec:
-  podSelector:
-    matchLabels: {}
+  # Omit podSelector so detection starts at t=0ms without policyfilter API-watch lag; Pid NotIn host_ns excludes host processes.
   kprobes:
     - call: security_file_open
       syscall: false
@@ -562,8 +560,7 @@ kind: TracingPolicy
 metadata:
   name: observe-k8s-token-read
 spec:
-  podSelector:
-    matchLabels: {}
+  # Omit podSelector so detection starts at t=0ms without policyfilter API-watch lag; Pid NotIn host_ns excludes host processes.
   kprobes:
     - call: security_file_open
       syscall: false
