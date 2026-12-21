@@ -44,6 +44,27 @@ static_resources:
                 merge_slashes: true
                 path_with_escaped_slashes_action: REJECT_REQUEST
                 use_remote_address: false
+                access_log:
+                  - name: envoy.access_loggers.stdout
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+                      log_format:
+                        json_format:
+                          start_time: "%START_TIME%"
+                          request_id: "%REQ(X-REQUEST-ID)%"
+                          client_ip: "%REQ(X-REAL-IP)%"
+                          x_forwarded_for: "%REQ(X-FORWARDED-FOR)%"
+                          authority: "%REQ(:AUTHORITY)%"
+                          method: "%REQ(:METHOD)%"
+                          # TODO: Add selective query-string redaction using Vector or Fluent Bit so single-use invite tokens and OAuth codes are masked while preserving bot probe payloads.
+                          path: "%REQ(:PATH)%"
+                          response_code: "%RESPONSE_CODE%"
+                          response_flags: "%RESPONSE_FLAGS%"
+                          duration_ms: "%DURATION%"
+                          bytes_received: "%BYTES_RECEIVED%"
+                          bytes_sent: "%BYTES_SENT%"
+                          user_agent: "%REQ(USER-AGENT)%"
+                          referer: "%REQ(REFERER)%"
                 http_filters:
                   - name: envoy.filters.http.router
                     typed_config:

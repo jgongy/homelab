@@ -1,0 +1,211 @@
+{
+  "uid": "oci-public-edge-bots",
+  "title": "OCI / Public Edge & Bot Tracking",
+  "tags": ["homelab", "kube-oci", "security", "anubis", "envoy"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "Host",
+        "type": "custom",
+        "query": "authentik.auth.jackie.gg,ntfy.apps.jackie.gg,.*",
+        "current": { "text": "authentik.auth.jackie.gg", "value": "authentik.auth.jackie.gg" },
+        "options": [
+          { "selected": true, "text": "authentik.auth.jackie.gg", "value": "authentik.auth.jackie.gg" },
+          { "selected": false, "text": "ntfy.apps.jackie.gg", "value": "ntfy.apps.jackie.gg" },
+          { "selected": false, "text": ".*", "value": ".*" }
+        ]
+      },
+      {
+        "name": "client_ip",
+        "label": "Client IP (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": { "text": ".*", "value": ".*" }
+      },
+      {
+        "name": "ja4",
+        "label": "JA4 (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": { "text": ".*", "value": ".*" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "anubis-auth Challenges Issued",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(anubis_challenges_issued{namespace=\"edge-auth\",job=\"anubis-auth\"}[$__range])) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "anubis-auth Challenges Solved",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(anubis_challenges_validated{namespace=\"edge-auth\",job=\"anubis-auth\"}[$__range])) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "anubis-auth Proxied Requests",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(anubis_proxied_requests_total{namespace=\"edge-auth\",job=\"anubis-auth\"}[$__range])) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "anubis-ntfy Challenges Issued",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(anubis_challenges_issued{namespace=\"edge-auth\",job=\"anubis-ntfy\"}[$__range])) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Anubis Challenges Issued vs Solved (rate/s)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job) (rate(anubis_challenges_issued{namespace=\"edge-auth\"}[5m]))",
+          "legendFormat": "{{job}} issued"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (job) (rate(anubis_challenges_validated{namespace=\"edge-auth\"}[5m]))",
+          "legendFormat": "{{job}} solved"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Edge Requests by HTTP Status (Envoy Gateway)",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" | stats by (response_code) count() as hits",
+          "legendFormat": "{{response_code}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Pre-Anubis Bot Campaigns by JA4 (Envoy Gateway)",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 11 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" | stats by (ja4) count() as hits, count_uniq(downstream_remote_address) as unique_ips, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Top Client IPs at Edge (Envoy Gateway)",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 11 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" | stats by (downstream_remote_address) count() as hits, count_uniq(ja4) as unique_ja4s, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Post-Anubis Active Sessions by IP (oci-auth-upstream)",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 19 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "kubernetes.pod_namespace:=\"edge-auth\" kubernetes.pod_name:~\"oci-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" | stats by (client_ip) count() as hits, count_uniq(path) as unique_paths, count_uniq(method) as methods, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Post-Anubis Non-Static Paths & Methods (oci-auth-upstream)",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 19 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "kubernetes.pod_namespace:=\"edge-auth\" kubernetes.pod_name:~\"oci-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\" | stats by (client_ip, method, path, response_code) count() as hits, max(duration_ms) as max_ms | sort by (hits desc) | limit 50"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "logs",
+      "title": "Post-Anubis Request Trail (oci-auth-upstream, non-static)",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 27 },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "maxLines": 500,
+          "expr": "kubernetes.pod_namespace:=\"edge-auth\" kubernetes.pod_name:~\"oci-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\""
+        }
+      ]
+    }
+  ]
+}

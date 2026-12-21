@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../../../platform/monitoring/config
   - ../../../../platform/monitoring/remote-receiver-rules
+  - dashboards
   - receivers/dmz
   - receivers/dmz-logs
   - receivers/oci

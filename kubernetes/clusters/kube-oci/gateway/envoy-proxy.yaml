@@ -13,19 +13,31 @@ spec:
             type: JSON
             json:
               start_time: "%START_TIME%"
+              request_id: "%REQ(X-REQUEST-ID)%"
+              connection_id: "%CONNECTION_ID%"
               method: "%REQ(:METHOD)%"
               authority: "%REQ(:AUTHORITY)%"
+              # TODO: Add selective query-string redaction using Vector or Fluent Bit so single-use invite tokens and OAuth codes are masked while preserving bot probe payloads.
               path: "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%"
               protocol: "%PROTOCOL%"
               response_code: "%RESPONSE_CODE%"
               response_flags: "%RESPONSE_FLAGS%"
               duration_ms: "%DURATION%"
+              upstream_service_time_ms: "%RESP(X-ENVOY-UPSTREAM-SERVICE-TIME)%"
+              bytes_received: "%BYTES_RECEIVED%"
+              bytes_sent: "%BYTES_SENT%"
               upstream_host: "%UPSTREAM_HOST%"
               downstream_remote_address: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+              user_agent: "%REQ(USER-AGENT)%"
+              sec_ch_ua: "%REQ(SEC-CH-UA)%"
+              sec_ch_ua_platform: "%REQ(SEC-CH-UA-PLATFORM)%"
+              accept_language: "%REQ(ACCEPT-LANGUAGE)%"
+              referer: "%REQ(REFERER)%"
               tls_version: "%DOWNSTREAM_TLS_VERSION%"
               tls_cipher: "%DOWNSTREAM_TLS_CIPHER%"
               sni: "%REQUESTED_SERVER_NAME%"
               ja4: "%TLS_JA4_FINGERPRINT%"
+              connection_termination_details: "%CONNECTION_TERMINATION_DETAILS%"
           sinks:
             - type: File
               file:
