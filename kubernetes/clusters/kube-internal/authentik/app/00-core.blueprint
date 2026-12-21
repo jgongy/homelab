@@ -46,6 +46,46 @@ entries:
             return False
         return True
 
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_is_admin_policy
+    identifiers:
+      name: public-edge-is-admin
+    attrs:
+      expression: |
+        user = request.context.get("pending_user") or (
+            request.user if request.user and request.user.is_authenticated else None
+        )
+        if not user:
+            return False
+        return user.is_superuser or user.ak_groups.filter(name="admins").exists()
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_not_client_user_policy
+    identifiers:
+      name: public-edge-not-client-user
+    attrs:
+      expression: |
+        user = request.context.get("pending_user") or (
+            request.user if request.user and request.user.is_authenticated else None
+        )
+        if not user:
+            return True
+        return not user.ak_groups.filter(name="client-users").exists()
+
+  - model: authentik_stages_deny.denystage
+    id: public_edge_deny_admin_stage
+    identifiers:
+      name: public-edge-deny-admin
+    attrs:
+      deny_message: "Admin accounts are not permitted on the public edge."
+
+  - model: authentik_stages_deny.denystage
+    id: public_edge_deny_non_client_stage
+    identifiers:
+      name: public-edge-deny-non-client
+    attrs:
+      deny_message: "Access denied. This account is not permitted on the public edge."
+
   - model: authentik_flows.flow
     id: public_edge_flow
     identifiers:
@@ -75,6 +115,40 @@ entries:
       target: !KeyOf public_edge_flow
       stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
       order: 30
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_deny_admin_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_deny_admin_stage
+      order: 90
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_deny_admin_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_is_admin_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_deny_non_client_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_deny_non_client_stage
+      order: 95
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_deny_non_client_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_client_user_policy
 
   - model: authentik_flows.flowstagebinding
     id: public_edge_login_binding

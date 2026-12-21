@@ -34,6 +34,7 @@ spec:
     - name: platform-argo-workflows-prereqs
     - name: platform-cilium-config
     - name: platform-coredns
+    - name: platform-trust-manager-config
   interval: 10m
   retryInterval: 1m
   timeout: 15m

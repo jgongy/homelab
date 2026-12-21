@@ -33,6 +33,12 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: grafana
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/name: argocd-server
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argo-workflows
+            app.kubernetes.io/name: argo-workflows-server
       toPorts:
         - ports:
             - port: "443"
