@@ -31,6 +31,8 @@ class Config:
     extra_repos_url: str
     extra_repos_username_path: str
     extra_repos_password_path: str
+    sync_mode: str
+    skip_existing_deb_sync: bool
     ready_attempts: int
     ready_interval_seconds: int
     task_timeout_seconds: int
@@ -52,8 +54,23 @@ def read_secret(path: str) -> str:
     return value
 
 
+def parse_bool_env(name: str, default: bool = False) -> bool:
+    """Parse an optional boolean environment variable."""
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    raise RuntimeError(f"Invalid boolean value for {name}: {raw!r}")
+
+
 def load_config() -> Config:
     """Load runtime configuration from environment variables and mounted secrets."""
+    sync_mode = (os.environ.get("SYNC_MODE", "all").strip().lower() or "all")
+    if sync_mode not in ("all", "files", "deb"):
+        raise RuntimeError(f"Invalid SYNC_MODE {sync_mode!r}: expected all, files, or deb")
     return Config(
         api_base=require_env("PULP_API_BASE").rstrip("/"),
         admin_username=read_secret(require_env("ADMIN_USERNAME_PATH")),
@@ -62,6 +79,8 @@ def load_config() -> Config:
         extra_repos_url=os.environ.get("EXTRA_REPOS_URL", "").strip(),
         extra_repos_username_path=os.environ.get("EXTRA_REPOS_USERNAME_PATH", "").strip(),
         extra_repos_password_path=os.environ.get("EXTRA_REPOS_PASSWORD_PATH", "").strip(),
+        sync_mode=sync_mode,
+        skip_existing_deb_sync=parse_bool_env("SKIP_EXISTING_DEB_SYNC", False),
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
         task_timeout_seconds=int(require_env("TASK_TIMEOUT_SECONDS")),
@@ -265,7 +284,7 @@ def wait_for_ready(client: PulpClient, cfg: Config) -> None:
     raise RuntimeError(f"Pulp did not become ready after {cfg.ready_attempts} attempts: {last_error}")
 
 
-def reconcile_deb_repo(client: PulpClient, spec: dict) -> None:
+def reconcile_deb_repo(client: PulpClient, spec: dict, *, skip_existing_sync: bool = False) -> None:
     """Reconcile an APT remote, repository, sync, verbatim publication, and distribution."""
     name = spec["name"]
     remote_payload = {
@@ -292,12 +311,22 @@ def reconcile_deb_repo(client: PulpClient, spec: dict) -> None:
     repo_obj, repo_changed = client.ensure_resource("/pulp/api/v3/repositories/deb/apt/", name, repo_payload)
     repo_href = str(repo_obj["pulp_href"])
 
-    sync_resp = client.request("POST", f"{repo_href}sync/", {"remote": remote_href, "mirror": True, "optimize": True})
-    client.wait_if_async(sync_resp)
+    existing_latest = str(repo_obj.get("latest_version_href") or "")
+    if (
+        skip_existing_sync
+        and not remote_changed
+        and existing_latest
+        and not existing_latest.rstrip("/").endswith("/versions/0")
+    ):
+        latest_version_href = existing_latest
+        print(f"Skipping unchanged deb repo sync for {name} (version={latest_version_href})", flush=True)
+    else:
+        sync_resp = client.request("POST", f"{repo_href}sync/", {"remote": remote_href, "mirror": True, "optimize": True})
+        client.wait_if_async(sync_resp)
 
-    refreshed_repo = client.request("GET", repo_href)
-    assert isinstance(refreshed_repo, dict)
-    latest_version_href = str(refreshed_repo["latest_version_href"])
+        refreshed_repo = client.request("GET", repo_href)
+        assert isinstance(refreshed_repo, dict)
+        latest_version_href = str(refreshed_repo["latest_version_href"])
 
     ver_query = urllib.parse.quote(latest_version_href, safe="")
     pubs = client.list_paginated(f"/pulp/api/v3/publications/deb/verbatim/?repository_version={ver_query}")
@@ -519,11 +548,13 @@ def main() -> int:
     client = PulpClient(cfg.api_base, cfg.admin_username, cfg.admin_password, cfg.task_timeout_seconds)
     wait_for_ready(client, cfg)
 
-    for deb_repo in catalog.get("deb_repos") or []:
-        reconcile_deb_repo(client, deb_repo)
+    if cfg.sync_mode in ("all", "files"):
+        for file_repo in catalog.get("file_repos") or []:
+            reconcile_file_repo(client, file_repo)
 
-    for file_repo in catalog.get("file_repos") or []:
-        reconcile_file_repo(client, file_repo)
+    if cfg.sync_mode in ("all", "deb"):
+        for deb_repo in catalog.get("deb_repos") or []:
+            reconcile_deb_repo(client, deb_repo, skip_existing_sync=cfg.skip_existing_deb_sync)
 
     return 0
 
