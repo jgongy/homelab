@@ -4,13 +4,6 @@ metadata:
   labels:
     blueprints.goauthentik.io/instantiate: "true"
 entries:
-  - model: authentik_admin.systemsettings
-    identifiers:
-      id: true
-    attrs:
-      avatars: initials
-      impersonation: false
-
   - model: authentik_core.group
     id: admins_group
     identifiers:

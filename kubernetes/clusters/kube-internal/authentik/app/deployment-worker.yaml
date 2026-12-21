@@ -88,6 +88,61 @@ spec:
               readOnly: true
             - name: ca-bundle
               mountPath: /etc/authentik-ca
+        - name: apply-system-settings
+          image: ghcr.io/goauthentik/server:2026.11.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - ak
+            - shell
+            - -c
+            - >-
+              from authentik.admin.models import SystemSettings;
+              SystemSettings.objects.get_or_create(pk=True);
+              SystemSettings.objects.filter(pk=True).update(avatars="initials", impersonation=False)
+          envFrom:
+            - secretRef:
+                name: authentik-env
+          env:
+            - name: AUTHENTIK_POSTGRESQL__HOST
+              value: authentik-db-rw.authentik.svc.cluster.local
+            - name: AUTHENTIK_POSTGRESQL__PORT
+              value: "5432"
+            - name: AUTHENTIK_POSTGRESQL__NAME
+              value: authentik
+            - name: AUTHENTIK_POSTGRESQL__USER
+              value: authentik
+            - name: AUTHENTIK_POSTGRESQL__PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-db-app
+                  key: password
+            - name: AUTHENTIK_DISABLE_UPDATE_CHECK
+              value: "true"
+            - name: AUTHENTIK_DISABLE_STARTUP_ANALYTICS
+              value: "true"
+            - name: AUTHENTIK_ERROR_REPORTING__ENABLED
+              value: "false"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: shm
+              mountPath: /dev/shm
+            - name: media
+              mountPath: /media
+            - name: certs
+              mountPath: /certs
       containers:
         - name: worker
           image: ghcr.io/goauthentik/server:2026.11.1
