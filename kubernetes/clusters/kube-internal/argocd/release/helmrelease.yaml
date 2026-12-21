@@ -111,6 +111,8 @@ spec:
               - apps
             kinds:
               - StatefulSet
+              - Deployment
+              - ReplicaSet
             clusters:
               - "*"
         oidc.config: |

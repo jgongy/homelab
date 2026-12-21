@@ -1,0 +1,83 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: anubis
+  namespace: mntrx
+spec:
+  description: Allow Envoy Gateway public ingress, host probes, and vmagent metrics scrape for anubis, and restrict egress strictly to mntrx.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: anubis
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: mntrx
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mntrx
+  namespace: mntrx
+spec:
+  description: Allow Anubis ingress, host probes, and vmagent metrics scrape, and restrict egress strictly to DMZ Tailscale TCP/13331.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: mntrx
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - ${oci_vpn_egress_tailscale_ipv6}/128
+      toPorts:
+        - ports:
+            - port: "13331"
+              protocol: TCP

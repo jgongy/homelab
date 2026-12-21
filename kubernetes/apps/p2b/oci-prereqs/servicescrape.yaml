@@ -1,0 +1,14 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: p2b
+  namespace: p2b
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: p2b
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

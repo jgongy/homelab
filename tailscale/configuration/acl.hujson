@@ -66,6 +66,11 @@
 			"dst": ["tag:oci-edge"],
 			"ip":  ["tcp:8096", "tcp:9443"],
 		},
+		{
+			"src": ["tag:kube-oci"],
+			"dst": ["tag:oci-vpn-egress"],
+			"ip":  ["tcp:13331", "tcp:13332"],
+		},
 	],
 
 	"ssh": [
@@ -85,6 +90,7 @@
 		"tag:oci-metrics":    ["autogroup:admin", "tag:opentofu"],
 		"tag:oci-zot":        ["autogroup:admin", "tag:opentofu"],
 		"tag:oci-edge":       ["autogroup:admin", "tag:opentofu"],
+		"tag:oci-vpn-egress": ["autogroup:admin", "tag:opentofu"],
 	},
 
 	"autoApprovers": {
@@ -125,8 +131,13 @@
 			"deny":   ["tag:oci-edge:22", "tag:oci-edge:80", "tag:oci-edge:443", "tag:oci-edge:6443"],
 		},
 		{
+			"src":    "tag:kube-oci",
+			"accept": ["tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332"],
+			"deny":   ["tag:oci-vpn-egress:22", "tag:oci-vpn-egress:443", "tag:oci-vpn-egress:6443", "tag:oci-vpn-egress:8096", "tag:oci-vpn-egress:9443"],
+		},
+		{
 			"src":  "tag:homelab-router",
-			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:oci-metrics:9428", "tag:oci-zot:443", "tag:oci-edge:8096", "tag:oci-edge:9443", "tag:kube-oci:50000"],
+			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:oci-metrics:9428", "tag:oci-zot:443", "tag:oci-edge:8096", "tag:oci-edge:9443", "tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332", "tag:kube-oci:50000"],
 		},
 	],
 }

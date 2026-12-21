@@ -27,6 +27,12 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: edge-auth
             app.kubernetes.io/name: ntfy-edge-router
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: mntrx
+            app.kubernetes.io/name: anubis
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: p2b
+            app.kubernetes.io/name: anubis
       toPorts:
         - ports:
             - port: "8080"

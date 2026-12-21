@@ -1,0 +1,21 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: mntrx
+  namespace: argocd
+spec:
+  description: Hardened web app mntrx on kube-oci
+  sourceRepos:
+    - https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
+  destinations:
+    - namespace: mntrx
+      name: kube-oci
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap

@@ -1,0 +1,93 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-p2b-prereqs
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-network-policies
+    - name: oci-admission-policies
+    - name: oci-monitoring-release
+    - name: oci-argocd-agent
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/apps/p2b/oci-prereqs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: kube-oci-vpn-egress-endpoint
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-p2b-anubis-secrets-push
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-p2b-prereqs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/oci/p2b-anubis-secrets-push
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-p2b-config-push
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-p2b-anubis-secrets-push
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  # apps/p2b/config is entered manually in OpenBao; do not block Flux while waiting for user input.
+  wait: false
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/oci/p2b-config-push
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-p2b-anubis
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-p2b-anubis-secrets-push
+    - name: oci-gateway
+    - name: oci-monitoring-release
+    - name: oci-reloader-release
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/apps/p2b/oci-anubis
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

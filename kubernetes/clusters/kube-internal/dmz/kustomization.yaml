@@ -27,4 +27,5 @@ resources:
   - media-egress-proxy.yaml
   - internal-egress-proxy.yaml
   - oci-tailscale-proxy.yaml
+  - vpn-egress.yaml
   - nfs-remount-controller.yaml

@@ -1,0 +1,57 @@
+static_resources:
+  listeners:
+    - name: listener_vpn_egress_mntrx
+      address:
+        socket_address:
+          address: "::1"
+          port_value: 13331
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.tcp_proxy
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+                stat_prefix: vpn_egress_mntrx_tcp
+                cluster: vpn_egress_mntrx
+                idle_timeout: 3600s
+    - name: listener_vpn_egress_p2b
+      address:
+        socket_address:
+          address: "::1"
+          port_value: 13332
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.tcp_proxy
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+                stat_prefix: vpn_egress_p2b_tcp
+                cluster: vpn_egress_p2b
+                idle_timeout: 3600s
+  clusters:
+    - name: vpn_egress_mntrx
+      type: STRICT_DNS
+      dns_lookup_family: V6_ONLY
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: vpn_egress_mntrx
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "vpn-egress.vpn-egress.svc.cluster.local"
+                      port_value: 13331
+    - name: vpn_egress_p2b
+      type: STRICT_DNS
+      dns_lookup_family: V6_ONLY
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: vpn_egress_p2b
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "vpn-egress.vpn-egress.svc.cluster.local"
+                      port_value: 13332

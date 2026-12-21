@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: p2b-egress
+  namespace: p2b
+data:
+  UPSTREAM_ADDR: "[${oci_vpn_egress_tailscale_ipv6}]:13332"
+  ALLOWED_ORIGIN: "https://p2b.apps.jackie.gg"

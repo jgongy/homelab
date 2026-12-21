@@ -46,6 +46,18 @@ resource "tailscale_tailnet_key" "oci_edge_proxy" {
   depends_on = [tailscale_acl.this]
 }
 
+resource "tailscale_tailnet_key" "oci_vpn_egress_proxy" {
+  reusable            = false
+  ephemeral           = false
+  preauthorized       = true
+  tags                = ["tag:oci-vpn-egress"]
+  expiry              = 3600
+  recreate_if_invalid = "never"
+  description         = "1h key for oci-vpn-egress proxy"
+
+  depends_on = [tailscale_acl.this]
+}
+
 resource "tailscale_tailnet_key" "kube_oci_workers" {
   for_each = toset(["00", "01"])
 
@@ -102,6 +114,13 @@ data "tailscale_devices" "oci_edge" {
   }
 }
 
+data "tailscale_devices" "oci_vpn_egress" {
+  filter {
+    name   = "hostname"
+    values = ["oci-vpn-egress"]
+  }
+}
+
 locals {
   kamaji_oci_tailscale_ipv6 = try(
     [
@@ -134,21 +153,31 @@ locals {
     ][0],
     ""
   )
+
+  oci_vpn_egress_tailscale_ipv6 = try(
+    [
+      for addr in data.tailscale_devices.oci_vpn_egress.devices[0].addresses :
+      addr if strcontains(addr, ":")
+    ][0],
+    ""
+  )
 }
 
 resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
   mount = "infra"
   name  = "kubernetes/kube-platform/kamaji-oci-tailscale"
   data_json = jsonencode({
-    auth_key                   = tailscale_tailnet_key.kamaji_oci_proxy.key
-    oci_metrics_auth_key       = tailscale_tailnet_key.oci_metrics_proxy.key
-    oci_zot_auth_key           = tailscale_tailnet_key.oci_zot_proxy.key
-    oci_edge_auth_key          = tailscale_tailnet_key.oci_edge_proxy.key
-    tailnet_dns_name           = data.sops_file.tailscale.data["tailnet_dns_name"]
-    tailscale_ipv6             = local.kamaji_oci_tailscale_ipv6
-    oci_metrics_tailscale_ipv6 = local.oci_metrics_tailscale_ipv6
-    oci_zot_tailscale_ipv6     = local.oci_zot_tailscale_ipv6
-    oci_tailscale_ipv6         = local.oci_tailscale_ipv6
+    auth_key                      = tailscale_tailnet_key.kamaji_oci_proxy.key
+    oci_metrics_auth_key          = tailscale_tailnet_key.oci_metrics_proxy.key
+    oci_zot_auth_key              = tailscale_tailnet_key.oci_zot_proxy.key
+    oci_edge_auth_key             = tailscale_tailnet_key.oci_edge_proxy.key
+    oci_vpn_egress_auth_key       = tailscale_tailnet_key.oci_vpn_egress_proxy.key
+    tailnet_dns_name              = data.sops_file.tailscale.data["tailnet_dns_name"]
+    tailscale_ipv6                = local.kamaji_oci_tailscale_ipv6
+    oci_metrics_tailscale_ipv6    = local.oci_metrics_tailscale_ipv6
+    oci_zot_tailscale_ipv6        = local.oci_zot_tailscale_ipv6
+    oci_tailscale_ipv6            = local.oci_tailscale_ipv6
+    oci_vpn_egress_tailscale_ipv6 = local.oci_vpn_egress_tailscale_ipv6
   })
 }
 

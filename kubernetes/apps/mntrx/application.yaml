@@ -1,0 +1,25 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mntrx
+  namespace: argocd
+spec:
+  project: mntrx
+  source:
+    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
+    targetRevision: main
+    path: deploy/mntrx
+  destination:
+    name: kube-oci
+    namespace: mntrx
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

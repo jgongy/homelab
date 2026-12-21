@@ -38,6 +38,14 @@ spec:
     path "kube-dmz/apps/metadata/oci-zot-proxy/tailscale" {
       capabilities = ["create", "read", "update", "delete"]
     }
+
+    path "kube-dmz/apps/data/oci-vpn-egress-proxy/tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "kube-dmz/apps/metadata/oci-vpn-egress-proxy/tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole
@@ -213,3 +221,85 @@ spec:
         remoteRef:
           remoteKey: oci-zot-proxy/tailscale
           property: auth_key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-vpn-egress-tailscale
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-vpn-egress-tailscale
+    creationPolicy: Owner
+  data:
+    - secretKey: auth_key
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_vpn_egress_auth_key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-vpn-egress-tailnet
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-vpn-egress-tailnet
+    creationPolicy: Owner
+  data:
+    - secretKey: tailscale_ipv6
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_vpn_egress_tailscale_ipv6
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-dmz-oci-vpn-egress-auth-key
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-dmz-oci-dmz-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-vpn-egress-tailscale
+  data:
+    - match:
+        secretKey: auth_key
+        remoteRef:
+          remoteKey: oci-vpn-egress-proxy/tailscale
+          property: auth_key
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-vpn-egress-endpoint
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-oci-kubeconfig-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-vpn-egress-tailnet
+  data:
+    - match:
+        secretKey: tailscale_ipv6
+        remoteRef:
+          remoteKey: kube-oci-vpn-egress
+          property: tailscale_ipv6

@@ -1,0 +1,47 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vpn-egress
+  namespace: vpn-egress
+spec:
+  description: Allow only oci-vpn-egress-tailscale-proxy into vpn-egress TCP/13331-13332 and enforce hard CNI killswitch allowing external UDP/1637 tunnel egress only.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vpn-egress
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: oci-tailscale-proxy
+            app.kubernetes.io/name: oci-vpn-egress-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "13331"
+              protocol: TCP
+            - port: "13332"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+            - port: "9999"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: unbound
+            app.kubernetes.io/name: unbound
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+    - toCIDR:
+        - 2000::/3
+      toPorts:
+        - ports:
+            - port: "1637"
+              protocol: UDP

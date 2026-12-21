@@ -8,6 +8,7 @@ resources:
   - networkpolicy.yaml
   - oci-metrics-proxy.yaml
   - oci-zot-proxy.yaml
+  - oci-vpn-egress-proxy.yaml
 configMapGenerator:
   - name: oci-tailscale-proxy-config
     namespace: oci-tailscale-proxy
@@ -24,3 +25,8 @@ configMapGenerator:
     files:
       - serve.json=oci-zot-serve.json
       - envoy.yaml=oci-zot-envoy.yaml
+  - name: oci-vpn-egress-tailscale-proxy-config
+    namespace: oci-tailscale-proxy
+    files:
+      - serve.json=oci-vpn-egress-serve.json
+      - envoy.yaml=oci-vpn-egress-envoy.yaml
