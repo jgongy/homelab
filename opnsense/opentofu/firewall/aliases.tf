@@ -208,6 +208,13 @@ resource "opnsense_firewall_alias" "kube_dmz_webhooks" {
   description = "DMZ Kubernetes Stateless CI Webhook Proxy VIP."
 }
 
+resource "opnsense_firewall_alias" "kube_oci_wireguard" {
+  name        = "Kube_OCI_WireGuard"
+  type        = "host"
+  content     = ["fd0d:5283:9200:3001::10", "fd0d:5283:9200:3001::11"]
+  description = "OCI Kubernetes Worker WireGuard Admin Tunnel Endpoints."
+}
+
 resource "opnsense_firewall_alias" "ports_http_https" {
   name        = "Ports_HTTP_HTTPS"
   type        = "port"

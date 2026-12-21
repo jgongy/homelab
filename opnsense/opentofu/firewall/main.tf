@@ -35,6 +35,7 @@ module "rules" {
     kube_tenant_vpc_gateways   = opnsense_firewall_alias.kube_tenant_vpc_gateways.name
     kube_dmz_zot               = opnsense_firewall_alias.kube_dmz_zot.name
     kube_dmz_webhooks          = opnsense_firewall_alias.kube_dmz_webhooks.name
+    kube_oci_wireguard         = opnsense_firewall_alias.kube_oci_wireguard.name
     ports_http_https           = opnsense_firewall_alias.ports_http_https.name
     ports_haproxy_anycast      = opnsense_firewall_alias.ports_haproxy_anycast.name
     ports_ssh_https            = opnsense_firewall_alias.ports_ssh_https.name

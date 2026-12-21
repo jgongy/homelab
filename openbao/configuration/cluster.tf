@@ -936,6 +936,10 @@ resource "vault_policy" "oci_kube_oci_reader" {
       capabilities = ["read"]
     }
 
+    path "${vault_mount.infra.path}/data/kubernetes/kube-oci/wireguard" {
+      capabilities = ["read"]
+    }
+
     path "${vault_mount.infra.path}/data/kubernetes/kube-oci/talos-bootstrap/*" {
       capabilities = ["read"]
     }

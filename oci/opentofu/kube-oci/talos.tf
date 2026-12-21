@@ -8,6 +8,11 @@ data "vault_kv_secret_v2" "kube_oci_tailscale" {
   name  = "kubernetes/kube-oci/tailscale"
 }
 
+data "vault_kv_secret_v2" "kube_oci_wireguard" {
+  mount = "infra"
+  name  = "kubernetes/kube-oci/wireguard"
+}
+
 data "vault_kv_secret_v2" "talos_secrets" {
   mount = "infra"
   name  = "kubernetes/kube-oci/talos-bootstrap/talos-secrets"
@@ -31,14 +36,20 @@ data "vault_kv_secret_v2" "zot_pull" {
 locals {
   worker_bootstrap = {
     "00" = {
-      auth_key      = data.vault_kv_secret_v2.kube_oci_tailscale.data["worker_00_auth_key"]
-      has_data_disk = true
-      node_labels   = { "storage.homelab/oci-data" = "true" }
+      auth_key       = data.vault_kv_secret_v2.kube_oci_tailscale.data["worker_00_auth_key"]
+      wg_host_offset = "10"
+      wg_private_key = data.vault_kv_secret_v2.kube_oci_wireguard.data["worker_00_private_key"]
+      wg_psk         = data.vault_kv_secret_v2.kube_oci_wireguard.data["worker_00_psk"]
+      has_data_disk  = true
+      node_labels    = { "storage.homelab/oci-data" = "true" }
     }
     "01" = {
-      auth_key      = data.vault_kv_secret_v2.kube_oci_tailscale.data["worker_01_auth_key"]
-      has_data_disk = false
-      node_labels   = {}
+      auth_key       = data.vault_kv_secret_v2.kube_oci_tailscale.data["worker_01_auth_key"]
+      wg_host_offset = "11"
+      wg_private_key = data.vault_kv_secret_v2.kube_oci_wireguard.data["worker_01_private_key"]
+      wg_psk         = data.vault_kv_secret_v2.kube_oci_wireguard.data["worker_01_psk"]
+      has_data_disk  = false
+      node_labels    = {}
     }
   }
 
@@ -64,7 +75,7 @@ locals {
               crt = local.talos_ca_crt_b64
               key = ""
             }
-            certSANs = []
+            certSANs = ["worker-${key}.kube-oci.talos.internal.jackie.gg"]
             sysctls = {
               "net.ipv6.conf.all.accept_ra"      = "2"
               "net.ipv6.conf.all.forwarding"     = "1"
@@ -177,6 +188,39 @@ locals {
             "TS_HOSTNAME=kube-oci-worker-${key}",
             "TS_ACCEPT_DNS=false",
             "TS_EXTRA_ARGS=--advertise-tags=tag:kube-oci --snat-subnet-routes=false",
+          ]
+        },
+        {
+          apiVersion = "v1alpha1"
+          kind       = "WireguardConfig"
+          name       = "wg-admin"
+          mtu        = 1280
+          privateKey = w.wg_private_key
+          listenPort = 51821
+          up         = true
+          addresses = [
+            {
+              address = "fd0d:5283:9200:3001::${w.wg_host_offset}/64"
+            },
+          ]
+          routes = [
+            {
+              destination = "fd0d:5283:9200:3000::/64"
+            },
+            {
+              destination = "fd0d:5283:9200:3478::/64"
+            },
+          ]
+          peers = [
+            {
+              publicKey    = data.vault_kv_secret_v2.kube_oci_wireguard.data["opnsense_public_key"]
+              presharedKey = w.wg_psk
+              allowedIPs = [
+                "fd0d:5283:9200:3001::1/128",
+                "fd0d:5283:9200:3000::/64",
+                "fd0d:5283:9200:3478::/64",
+              ]
+            },
           ]
         },
       ],

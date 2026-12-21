@@ -1127,3 +1127,58 @@ resource "opnsense_firewall_filter" "administrators_to_haproxy_anycast_icmp6" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "administrators_to_kube_oci_talos" {
+  enabled     = true
+  sequence    = 265
+  description = "Administrators to OCI Kubernetes Workers (Talos API)."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.aliases.kube_oci_wireguard
+      port = "50000"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "administrators_to_kube_oci_icmp6" {
+  enabled     = true
+  sequence    = 266
+  description = "Administrators to OCI Kubernetes Workers (ICMPv6)."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "IPV6-ICMP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net = var.aliases.kube_oci_wireguard
+    }
+  }
+}

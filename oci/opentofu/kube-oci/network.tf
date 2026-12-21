@@ -306,3 +306,20 @@ resource "oci_core_network_security_group_security_rule" "workers_ingress_palwor
     }
   }
 }
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_wireguard_ipv6" {
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "::/0"
+  stateless                 = false
+  description               = "Allow IPv6 WireGuard UDP 51821 for OPNsense wg-admin site-to-site tunnel."
+
+  udp_options {
+    destination_port_range {
+      min = 51821
+      max = 51821
+    }
+  }
+}

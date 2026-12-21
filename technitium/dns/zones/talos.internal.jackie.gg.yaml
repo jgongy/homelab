@@ -20,9 +20,15 @@ node-00.omni:
 omni:
   type: CNAME
   value: haproxy.internal.jackie.gg.
+worker-00.kube-oci:
+  type: AAAA
+  value: fd0d:5283:9200:3001::10
 worker-00.kube-platform:
   type: AAAA
   value: fd0d:5283:9200:c101::11
+worker-01.kube-oci:
+  type: AAAA
+  value: fd0d:5283:9200:3001::11
 worker-01.kube-platform:
   type: AAAA
   value: fd0d:5283:9200:c101::12
