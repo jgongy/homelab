@@ -5,7 +5,7 @@ metadata:
   name: authentik-db
   namespace: authentik
 spec:
-  instances: 1
+  instances: 2
   imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
   bootstrap:
     initdb:
@@ -28,5 +28,8 @@ spec:
     limits:
       memory: 512Mi
   affinity:
+    enablePodAntiAffinity: true
+    topologyKey: topology.kubernetes.io/zone
+    podAntiAffinityType: required
     nodeSelector:
       role.homelab/pool: platform

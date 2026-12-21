@@ -48,6 +48,8 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
+            - port: "8000"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
