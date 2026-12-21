@@ -19,6 +19,7 @@ resources:
   - descheduler.yaml
   - reloader.yaml
   - admission-policies.yaml
+  - agent-rbac.yaml
   - tetragon.yaml
   - monitoring.yaml
   - zot.yaml

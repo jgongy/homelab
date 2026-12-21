@@ -1,0 +1,14 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment-server.yaml
+  - deployment-worker.yaml
+  - service.yaml
+  - httproute.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: authentik-blueprints
+    namespace: authentik
+    files:
+      - 00-core.yaml=00-core.blueprint

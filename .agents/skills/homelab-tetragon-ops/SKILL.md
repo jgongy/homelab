@@ -1,0 +1,18 @@
+---
+name: homelab-tetragon-ops
+description: >-
+  Use this skill before editing Tetragon TracingPolicies, DaemonSet Helm values,
+  or debugging Tetragon alerts and Talos workloadIsolation behavior across
+  the four homelab clusters.
+---
+
+# Tetragon & Talos Runtime Security Guardrails
+
+## Critical Talos Invariants
+- **Keep `podSelector: matchLabels: {}` on host-secret policies:** Even with Talos `workloadIsolation: false`, Talos system services (`Containerd(etcd)`, `Containerd(kubelet)`) run in non-root PID namespaces (`Pid NotIn host_ns`). Omitting `podSelector` on `enforce-host-secret-reads` or `observe-sensitive-file-reads` causes BPF `lsmhooks: file_open` to kill `etcd` (`exit code 137`) on `/system/secrets/etcd/peer.crt`. Routing via `podSelector: matchLabels: {}` restricts matching to Kubernetes pod cgroups (`policyfilter`).
+- **Tetragon pod location:** DaemonSet pods run in namespace `tetragon` (`app.kubernetes.io/name=tetragon`), **not** `kube-system`.
+- **Single `matchArgs` per index:** Tetragon permits only one `matchArgs` filter predicate for a given argument `index` (e.g. projected ServiceAccount volume symlinks match via a single `Prefix` rule on `/var/run/secrets/kubernetes.io/serviceaccount/` and `/run/secrets/kubernetes.io/serviceaccount/`).
+
+## Values Synchronization
+- Keep `kubernetes/platform/tetragon/release/values.yaml`, `kubernetes/clusters/kube-dmz/tetragon/release/values.yaml`, and `kubernetes/clusters/kube-oci/tetragon/release/values.yaml` in sync (`kube-platform/tetragon/release/values.yaml` merges only its `tetragonOperator.nodeSelector` override).
+- Verify all `18` Tetragon pods (`10` platform, `3` internal, `3` dmz, `2` oci) report `9` enabled policies and `0` non-enabled after any change.

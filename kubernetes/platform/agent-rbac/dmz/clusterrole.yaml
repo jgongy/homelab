@@ -1,0 +1,24 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-readonly-dmz-extra
+  labels:
+    rbac.homelab/agent-readonly-dmz: "true"
+rules:
+  - apiGroups:
+      - gateway.envoyproxy.io
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-readonly-dmz
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.homelab/agent-readonly-base: "true"
+    - matchLabels:
+        rbac.homelab/agent-readonly-dmz: "true"
+rules: []

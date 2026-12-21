@@ -974,3 +974,61 @@ spec:
     - profile
     - email
     - groups
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-db-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: db
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-server-secret-key
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: server
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: secret_key
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-bootstrap-password
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: bootstrap-password
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+

@@ -1,0 +1,26 @@
+# Homelab Repository Guidelines
+
+## Read-Only Inspection First
+- Prefer the `homelab-ro` MCP tools (`k8s_get`, `k8s_logs`, `k8s_events`, `flux_status`) for read-only inspection across `platform`, `internal`, `dmz`, and `oci` before running `kubectl` via `run_command`.
+- `homelab-ro` enforces `agent-readonly-*` RBAC (`readonly-admins*` groups) with 10-hour Authentik OAuth tokens (`https://authentik.platform.kube.internal.jackie.gg`): `secrets`, `pods/exec`, `pods/attach`, `pods/portforward`, and mutations are denied.
+- If a session lacks `homelab-ro` or requires Proxmox/Omni reads (`omnictl-openbao.py`, `pvesh get`), use non-interactive scripts rather than inline browser auth.
+
+## Version Control (`jj`) & Multi-Agent Isolation
+- Always check `jj --no-pager status` before editing. Multiple agents may work concurrently in `/Users/jackie/github/homelab`.
+- If `@` contains unrelated uncommitted changes, do **not** edit the primary working copy: create an isolated workspace (`jj workspace add "$TMP/ws" --name <topic> -r main`), perform edits/lints/pushes there, and remove it with `jj workspace forget <topic>`.
+- End every commit description with a trailing period `.`.
+
+## Validation & Secrets Hygiene
+- Run `(cd kubernetes && task lint)` before pushing Kubernetes/Flux/Helm changes, and `task lint:tofu` for OpenTofu edits.
+- Never print decoded OpenBao secrets, SOPS plaintexts, kubeconfigs, private keys, or Kubernetes `Secret` values to stdout or logs. Use `chmod 0700` temp directories (`chmod 0600` files) with cleanup traps when temporary kubeconfigs are needed.
+
+## Cluster & Infrastructure Invariants
+- **No interactive Omni browser auth or `talosctl` via SideroV1:** Non-interactive access uses `./omni/scripts/omnictl-openbao.py` (`kubeconfig --service-account`, `get machines`, `machine-logs`) and Proxmox SSH (`pvesh`) when host/VM intervention is needed.
+- **Tenant API access:** `kube-internal`, `kube-dmz`, and `kube-oci` control planes are Kamaji pods on `kube-platform` (`tenant-{internal,dmz,oci}`). From LAN, `kube-oci` is reachable at `https://[fd0d:5283:9200:ca01::12]:6443` if its Tailscale VIP times out.
+- **Observability:** Tetragon DaemonSets run in namespace `tetragon` (`app.kubernetes.io/name=tetragon`). VictoriaMetrics stores live in `kube-platform` (`vmsingle-vm-a`) and `kube-internal` (`vmsingle-{vm,dmz,oci}-a`, port `8429`).
+- **Node scheduling:** Platform management workloads on `kube-platform` pin `nodeSelector: { role.homelab/pool: platform }`.
+
+## Domain Runbooks (`.agents/skills/`)
+- `homelab-jj-workflow` — safe isolated `jj workspace` commit/push workflow.
+- `homelab-flux-ops` — cross-cluster Flux reconciliation order (`kube-platform` vs `kube-internal` managing `flux-dmz` and `flux-oci`).
+- `homelab-tetragon-ops` — Talos `Containerd(etcd)` `podSelector` constraint and safe TracingPolicy verification.

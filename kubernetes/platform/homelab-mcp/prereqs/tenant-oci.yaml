@@ -1,0 +1,108 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: kube-oci-k8s-ca
+  namespace: tenant-oci
+spec:
+  ca:
+    secretName: kube-oci-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: agent-readonly-client
+  namespace: tenant-oci
+spec:
+  secretName: agent-readonly-client-tls
+  commonName: agent-readonly-oci
+  subject:
+    organizations:
+      - readonly-admins-oci
+  usages:
+    - client auth
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: kube-oci-k8s-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-homelab-mcp-pusher
+  namespace: tenant-oci
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: homelab-mcp-namespace-push
+  namespace: tenant-oci
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: homelab-mcp
+      server:
+        url: https://kubernetes.default.svc
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: external-secrets-homelab-mcp-pusher
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-agent-readonly-client-tls
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: homelab-mcp-namespace-push
+      kind: SecretStore
+  selector:
+    secret:
+      name: agent-readonly-client-tls
+  data:
+    - match:
+        secretKey: ca.crt
+        remoteRef:
+          remoteKey: kube-oci-agent-readonly-tls
+          property: ca.crt
+    - match:
+        secretKey: tls.crt
+        remoteRef:
+          remoteKey: kube-oci-agent-readonly-tls
+          property: tls.crt
+    - match:
+        secretKey: tls.key
+        remoteRef:
+          remoteKey: kube-oci-agent-readonly-tls
+          property: tls.key
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-homelab-mcp
+  namespace: tenant-oci
+spec:
+  endpointSelector:
+    matchLabels:
+      kamaji.clastix.io/component: deployment
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: homelab-mcp
+            app.kubernetes.io/name: homelab-mcp
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

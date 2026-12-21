@@ -20,6 +20,7 @@ resources:
   - platform-descheduler.yaml
   - platform-reloader.yaml
   - platform-admission-policies.yaml
+  - platform-agent-rbac.yaml
   - platform-tetragon.yaml
   - platform-binfmt-setup.yaml
   - platform-storage.yaml

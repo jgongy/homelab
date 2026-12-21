@@ -1,0 +1,29 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-readonly-internal-extra
+  labels:
+    rbac.homelab/agent-readonly-internal: "true"
+rules:
+  - apiGroups:
+      - source.toolkit.fluxcd.io
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - fluxcd.controlplane.io
+      - postgresql.cnpg.io
+      - argoproj.io
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-readonly-internal
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.homelab/agent-readonly-base: "true"
+    - matchLabels:
+        rbac.homelab/agent-readonly-internal: "true"
+rules: []

@@ -1,0 +1,34 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-readonly-platform-extra
+  labels:
+    rbac.homelab/agent-readonly-platform: "true"
+rules:
+  - apiGroups:
+      - source.toolkit.fluxcd.io
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - fluxcd.controlplane.io
+      - postgresql.cnpg.io
+      - kamaji.clastix.io
+      - cluster.x-k8s.io
+      - infrastructure.cluster.x-k8s.io
+      - bootstrap.cluster.x-k8s.io
+      - controlplane.cluster.x-k8s.io
+      - redhatcop.redhat.io
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-readonly-platform
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.homelab/agent-readonly-base: "true"
+    - matchLabels:
+        rbac.homelab/agent-readonly-platform: "true"
+rules: []

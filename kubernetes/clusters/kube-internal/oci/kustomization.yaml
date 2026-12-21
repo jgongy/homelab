@@ -11,6 +11,7 @@ resources:
   - coredns.yaml
   - kubelet-csr-approver.yaml
   - admission-policies.yaml
+  - agent-rbac.yaml
   - local-path-provisioner.yaml
   - network-policies.yaml
   - metrics-server.yaml

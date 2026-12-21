@@ -1,0 +1,59 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: homelab-mcp
+  namespace: homelab-mcp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homelab-mcp-agent-readonly-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agent-readonly-platform
+subjects:
+  - kind: ServiceAccount
+    name: homelab-mcp
+    namespace: homelab-mcp
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: external-secrets-homelab-mcp-cert-pusher
+  namespace: homelab-mcp
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - kube-internal-agent-readonly-tls
+      - kube-dmz-agent-readonly-tls
+      - kube-oci-agent-readonly-tls
+    verbs: ["get", "list", "watch", "update", "patch", "delete"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["selfsubjectrulesreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: external-secrets-homelab-mcp-cert-pusher
+  namespace: homelab-mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: external-secrets-homelab-mcp-cert-pusher
+subjects:
+  - kind: ServiceAccount
+    name: external-secrets-homelab-mcp-pusher
+    namespace: tenant-internal
+  - kind: ServiceAccount
+    name: external-secrets-homelab-mcp-pusher
+    namespace: tenant-dmz
+  - kind: ServiceAccount
+    name: external-secrets-homelab-mcp-pusher
+    namespace: tenant-oci

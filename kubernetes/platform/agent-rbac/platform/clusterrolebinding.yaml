@@ -1,0 +1,16 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: readonly-admins-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agent-readonly-platform
+subjects:
+  - kind: Group
+    name: readonly-admins-platform
+    apiGroup: rbac.authorization.k8s.io
+  - kind: Group
+    name: readonly-admins
+    apiGroup: rbac.authorization.k8s.io

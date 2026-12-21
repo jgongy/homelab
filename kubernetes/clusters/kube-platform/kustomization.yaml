@@ -17,6 +17,8 @@ resources:
   - platform-gateway.yaml
   - platform-harbor-db.yaml
   - platform-harbor.yaml
+  - platform-authentik.yaml
+  - platform-homelab-mcp.yaml
   - platform-forgejo.yaml
   - platform-pulp.yaml
   - platform-dns.yaml
@@ -29,6 +31,7 @@ resources:
   - platform-metrics-server.yaml
   - platform-descheduler.yaml
   - platform-admission-policies.yaml
+  - platform-agent-rbac.yaml
   - platform-tetragon.yaml
   - platform-cluster-api-operator.yaml
   - platform-cluster-api-providers.yaml

@@ -1,0 +1,155 @@
+version: 1
+metadata:
+  name: Homelab Platform Authentik Configuration
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_admin.systemsettings
+    identifiers:
+      id: true
+    attrs:
+      avatars: initials
+      impersonation: false
+
+  - model: authentik_core.group
+    id: admins_group
+    identifiers:
+      name: admins
+    attrs:
+      is_superuser: true
+
+  - model: authentik_core.group
+    id: readonly_admins_group
+    identifiers:
+      name: readonly-admins
+    attrs:
+      is_superuser: false
+
+  - model: authentik_core.group
+    id: readonly_admins_platform_group
+    identifiers:
+      name: readonly-admins-platform
+    attrs:
+      is_superuser: false
+
+  - model: authentik_core.group
+    id: readonly_admins_internal_group
+    identifiers:
+      name: readonly-admins-internal
+    attrs:
+      is_superuser: false
+
+  - model: authentik_core.group
+    id: readonly_admins_dmz_group
+    identifiers:
+      name: readonly-admins-dmz
+    attrs:
+      is_superuser: false
+
+  - model: authentik_core.group
+    id: readonly_admins_oci_group
+    identifiers:
+      name: readonly-admins-oci
+    attrs:
+      is_superuser: false
+
+  - model: authentik_providers_oauth2.scopemapping
+    id: oidc_groups_scope
+    identifiers:
+      name: "OIDC Groups Scope"
+    attrs:
+      scope_name: groups
+      expression: |
+        return {"groups": [group.name for group in request.user.ak_groups.all()]}
+
+  - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
+    identifiers:
+      name: default-authenticator-webauthn-setup
+    attrs:
+      friendly_name: Passkey
+      resident_key_requirement: required
+      user_verification: required
+
+  - model: authentik_brands.brand
+    identifiers:
+      default: true
+    attrs:
+      domain: "authentik.${cluster_domain}"
+      branding_title: Homelab Platform Auth
+      flow_authentication: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+
+  - model: authentik_providers_oauth2.oauth2provider
+    id: homelab_mcp_provider
+    identifiers:
+      name: homelab-mcp
+    attrs:
+      client_type: public
+      client_id: homelab-mcp
+      grant_types:
+        - authorization_code
+      access_code_validity: minutes=1
+      access_token_validity: hours=10
+      refresh_token_validity: seconds=0
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-explicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+      redirect_uris:
+        - url: "https://antigravity.google/oauth-callback"
+          matching_mode: strict
+        - url: "https://antigravity.google.com/oauth/callback"
+          matching_mode: strict
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-openid"]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-email"]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-profile"]]
+        - !Find [authentik_providers_oauth2.scopemapping, [name, "OIDC Groups Scope"]]
+
+  - model: authentik_core.application
+    id: homelab_mcp_app
+    identifiers:
+      slug: homelab-mcp
+    attrs:
+      name: Homelab Read-Only MCP
+      provider: !KeyOf homelab_mcp_provider
+      policy_engine_mode: any
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_mcp_app
+      group: !KeyOf readonly_admins_group
+    attrs:
+      enabled: true
+      order: 0
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_mcp_app
+      group: !KeyOf readonly_admins_platform_group
+    attrs:
+      enabled: true
+      order: 1
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_mcp_app
+      group: !KeyOf readonly_admins_internal_group
+    attrs:
+      enabled: true
+      order: 2
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_mcp_app
+      group: !KeyOf readonly_admins_dmz_group
+    attrs:
+      enabled: true
+      order: 3
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_mcp_app
+      group: !KeyOf readonly_admins_oci_group
+    attrs:
+      enabled: true
+      order: 4

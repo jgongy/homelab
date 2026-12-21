@@ -1,0 +1,32 @@
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: authentik-db
+  namespace: authentik
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.9-system-trixie
+  bootstrap:
+    initdb:
+      database: authentik
+      owner: authentik
+      encoding: UTF8
+      secret:
+        name: authentik-db-app
+  postgresql:
+    parameters:
+      max_connections: "200"
+      shared_buffers: "128MB"
+  storage:
+    size: 5Gi
+    storageClass: proxmox-zfs
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 512Mi
+  affinity:
+    nodeSelector:
+      role.homelab/pool: platform
