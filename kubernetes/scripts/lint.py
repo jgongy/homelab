@@ -4,15 +4,19 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import copy
 from dataclasses import dataclass
+import gzip
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
-from typing import Callable, Iterable
+from typing import Any, Callable, Iterable
 
 try:
     import yaml
@@ -26,6 +30,8 @@ SCAN_ROOTS = ("platform", "tenants", "clusters")
 FLUX_KS_PREFIX = "kustomize.toolkit.fluxcd.io/"
 VAR_PATTERN = re.compile(r"\$\{([A-Za-z0-9_]+)(?::-(.*?))?\}")
 WORKLOAD_KINDS = frozenset({"Deployment", "DaemonSet", "StatefulSet"})
+# Reserve ~174 KiB headroom below Kubernetes's 1,048,576-byte Secret cap for release metadata/fields.
+MAX_HELM_SECRET_BYTES = 850 * 1024
 
 
 @dataclass(frozen=True)
@@ -255,6 +261,226 @@ def discover_flux_releases(root: Path, cache: dict[Path, str]) -> list[HelmRelea
     return releases
 
 
+def _collect_flux_dag_dir(
+    cluster: str,
+    dir_path: Path,
+    nodes: dict[tuple[str, str], list[tuple[str, str]]],
+    cache: dict[Path, str],
+    visited_dirs: set[Path],
+    active_dirs: set[Path],
+    errors: list[str],
+) -> None:
+    """Recursively collect Flux Kustomizations and their dependsOn edges for one cluster."""
+    resolved = dir_path.resolve()
+    if resolved in visited_dirs:
+        return
+    if resolved in active_dirs:
+        errors.append(f"Flux DAG {cluster}: directory recursion loop at {resolved}")
+        return
+
+    active_dirs.add(resolved)
+    try:
+        for doc in yaml.safe_load_all(kustomize_build(resolved, cache)):
+            if not (isinstance(doc, dict) and doc.get("kind") == "Kustomization" and str(doc.get("apiVersion", "")).startswith(FLUX_KS_PREFIX)):
+                continue
+            meta = doc.get("metadata") or {}
+            spec = doc.get("spec") or {}
+            ns = str(meta.get("namespace") or "flux-system")
+            name = str(meta["name"])
+            key = (ns, name)
+            deps = [(str(dep.get("namespace") or ns), str(dep["name"])) for dep in (spec.get("dependsOn") or []) if isinstance(dep, dict) and dep.get("name")]
+            if key in nodes:
+                errors.append(f"Flux DAG {cluster}: duplicate Kustomization {ns}/{name}")
+            else:
+                nodes[key] = deps
+
+            raw_path = spec.get("path")
+            if not raw_path:
+                errors.append(f"Flux DAG {cluster}: {ns}/{name} is missing spec.path")
+                continue
+            ks_dir = resolve_ks_dir(str(raw_path))
+            if not (ks_dir.is_dir() and (ks_dir / "kustomization.yaml").is_file()):
+                errors.append(f"Flux DAG {cluster}: {ns}/{name} path missing kustomization.yaml: {raw_path}")
+                continue
+            _collect_flux_dag_dir(cluster, ks_dir, nodes, cache, visited_dirs, active_dirs, errors)
+    finally:
+        active_dirs.remove(resolved)
+        visited_dirs.add(resolved)
+
+
+def _find_dag_cycles(cluster: str, nodes: dict[tuple[str, str], list[tuple[str, str]]]) -> list[str]:
+    """Detect directed cycles in a cluster's Flux Kustomization dependsOn graph via 3-color DFS."""
+    state: dict[tuple[str, str], int] = {}
+    stack: list[tuple[str, str]] = []
+    seen_cycles: set[tuple[tuple[str, str], ...]] = set()
+    errors: list[str] = []
+
+    def _visit(node: tuple[str, str]) -> None:
+        state[node] = 1
+        stack.append(node)
+        for dep in nodes.get(node, ()):
+            if dep not in nodes:
+                continue
+            dep_state = state.get(dep, 0)
+            if dep_state == 1:
+                cycle = stack[stack.index(dep) :] + [dep]
+                core = cycle[:-1]
+                min_idx = min(range(len(core)), key=core.__getitem__)
+                sig = tuple(core[min_idx:] + core[:min_idx])
+                if sig not in seen_cycles:
+                    seen_cycles.add(sig)
+                    chain = " -> ".join(f"{n}/{k}" for n, k in cycle)
+                    errors.append(f"Flux DAG {cluster}: dependency cycle {chain}")
+            elif dep_state == 0:
+                _visit(dep)
+        stack.pop()
+        state[node] = 2
+
+    for node in sorted(nodes):
+        if state.get(node, 0) == 0:
+            _visit(node)
+    return errors
+
+
+def validate_flux_dag(root: Path, cache: dict[Path, str]) -> list[str]:
+    """Verify Flux Kustomization paths, references, uniqueness, and acyclicity per cluster."""
+    errors: list[str] = []
+    cluster_count = 0
+    total_ks = 0
+    for entry in sorted((root / "clusters").iterdir()):
+        if not (entry.is_dir() and (entry / "kustomization.yaml").exists()):
+            continue
+        cluster_count += 1
+        nodes: dict[tuple[str, str], list[tuple[str, str]]] = {}
+        _collect_flux_dag_dir(entry.name, entry, nodes, cache, set(), set(), errors)
+        total_ks += len(nodes)
+        for (ns, name), deps in sorted(nodes.items()):
+            for dep_ns, dep_name in deps:
+                if (dep_ns, dep_name) not in nodes:
+                    errors.append(f"Flux DAG {entry.name}: {ns}/{name} dependsOn missing Kustomization {dep_ns}/{dep_name}")
+        errors.extend(_find_dag_cycles(entry.name, nodes))
+    print(f"Verified Flux dependsOn DAG ({total_ks} Kustomizations across {cluster_count} clusters)")
+    return errors
+
+
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Recursively merge YAML mapping dicts to approximate Helm's value coalescing."""
+    for key, val in override.items():
+        if isinstance(base.get(key), dict) and isinstance(val, dict):
+            _deep_merge(base[key], val)
+        else:
+            base[key] = val
+    return base
+
+
+def _lookup_dotted(values: dict[str, Any], path: str) -> Any:
+    """Resolve a dotted Helm value path such as crds.enabled, returning None if absent."""
+    cur: Any = values
+    for part in path.strip().split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return None
+        cur = cur[part]
+    return cur
+
+
+def _disabled_subcharts(chart_files: list[tuple[tuple[str, ...], bytes]], override_config: dict[str, Any]) -> set[str]:
+    """Identify subchart directory names under charts/ disabled by Chart.yaml condition or tags."""
+    root_files = {parts[0]: data for parts, data in chart_files if len(parts) == 1}
+    chart_raw = root_files.get("Chart.yaml")
+    if not chart_raw:
+        return set()
+    chart_meta = yaml.safe_load(chart_raw) or {}
+    deps = chart_meta.get("dependencies") if isinstance(chart_meta, dict) else None
+    if not isinstance(deps, list):
+        return set()
+
+    merged_values: dict[str, Any] = {}
+    values_raw = root_files.get("values.yaml")
+    if values_raw:
+        parsed = yaml.safe_load(values_raw)
+        if isinstance(parsed, dict):
+            merged_values = copy.deepcopy(parsed)
+    _deep_merge(merged_values, copy.deepcopy(override_config))
+
+    disabled: set[str] = set()
+    tags_map = merged_values.get("tags") if isinstance(merged_values.get("tags"), dict) else {}
+    for dep in deps:
+        if not isinstance(dep, dict) or not dep.get("name"):
+            continue
+        enabled: bool | None = None
+        if dep.get("condition"):
+            for cond_path in str(dep["condition"]).split(","):
+                val = _lookup_dotted(merged_values, cond_path)
+                if isinstance(val, bool):
+                    enabled = val
+                    break
+        if enabled is None and isinstance(dep.get("tags"), list) and tags_map:
+            tag_bools = [tags_map[t] for t in dep["tags"] if isinstance(tags_map.get(t), bool)]
+            if tag_bools:
+                enabled = any(tag_bools)
+        if enabled is False:
+            disabled.add(str(dep["name"]))
+            if dep.get("alias"):
+                disabled.add(str(dep["alias"]))
+    return disabled
+
+
+def _iter_chart_files(chart_ref: Path) -> list[tuple[tuple[str, ...], bytes]]:
+    """Load chart files as relative path tuples and raw bytes from a .tgz archive or directory."""
+    entries: list[tuple[tuple[str, ...], bytes]] = []
+    if chart_ref.is_file():
+        with tarfile.open(chart_ref, "r:gz") as tf:
+            for member in sorted((m for m in tf.getmembers() if m.isfile()), key=lambda m: m.name):
+                handle = tf.extractfile(member)
+                if handle is not None:
+                    parts = Path(member.name).parts
+                    rel_parts = parts[1:] if len(parts) > 1 else parts
+                    entries.append((rel_parts, handle.read()))
+        return entries
+
+    for path in sorted(chart_ref.rglob("*")):
+        if not path.is_file() or any(part in (".git", "__pycache__") for part in path.parts):
+            continue
+        entries.append((path.relative_to(chart_ref).parts, path.read_bytes()))
+    return entries
+
+
+def estimate_helm_secret_bytes(hr: HelmReleaseSpec, chart_ref: Path, rendered_manifest: str) -> int:
+    """Estimate Helm v3 Secret data['release'] byte size via gzip + base64 release encoding."""
+    config: dict[str, Any] = {}
+    for content in hr.values_yamls:
+        parsed = yaml.safe_load(content)
+        if isinstance(parsed, dict):
+            _deep_merge(config, parsed)
+    raw_entries = _iter_chart_files(chart_ref)
+    disabled = _disabled_subcharts(raw_entries, config)
+    encoded_files = [
+        {"name": "/".join(parts), "data": base64.b64encode(raw).decode("ascii")}
+        for parts, raw in raw_entries
+        if not (len(parts) >= 2 and parts[0] == "charts" and parts[1] in disabled)
+    ]
+    payload = {
+        "name": hr.release_name,
+        "namespace": hr.target_namespace,
+        "version": 1,
+        "manifest": rendered_manifest,
+        "config": config,
+        "chart": {"files": encoded_files},
+    }
+    raw_json = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return len(base64.b64encode(gzip.compress(raw_json, compresslevel=6)))
+
+
+def check_helm_secret_budget(hr: HelmReleaseSpec, chart_ref: Path, rendered_manifest: str) -> None:
+    """Fail when a Helm release release Secret would approach Kubernetes's 1 MiB Secret limit."""
+    estimated = estimate_helm_secret_bytes(hr, chart_ref, rendered_manifest)
+    if estimated > MAX_HELM_SECRET_BYTES:
+        raise RuntimeError(
+            f"Estimated Helm v3 release Secret size {estimated} bytes exceeds {MAX_HELM_SECRET_BYTES} bytes "
+            f"(1 MiB etcd Secret limit); apply large CRD charts via Flux Kustomization SSA instead"
+        )
+
+
 def render_helm_release(hr: HelmReleaseSpec, chart_ref: Path) -> str:
     """Run helm template against a local chart or downloaded .tgz with resolved values."""
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -309,13 +535,16 @@ def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
     print(f"Linted local Helm charts ({len(chart_dirs)} charts)")
 
     if not kust_errors:
+        errors.extend(validate_flux_dag(root, cache))
         local_hrs = [hr for hr in discover_flux_releases(root, cache) if hr.source_kind == "GitRepository"]
 
         def _check_local(hr: HelmReleaseSpec) -> None:
             chart_path = (REPO_ROOT / hr.chart.lstrip("./")).resolve()
             if not (chart_path / "Chart.yaml").is_file():
                 raise FileNotFoundError(f"Local chart not found: {chart_path}")
-            for doc in yaml.safe_load_all(render_helm_release(hr, chart_path)):
+            rendered = render_helm_release(hr, chart_path)
+            check_helm_secret_budget(hr, chart_path, rendered)
+            for doc in yaml.safe_load_all(rendered):
                 if not isinstance(doc, dict):
                     continue
                 if doc.get("kind") == "NetworkAttachmentDefinition":
@@ -326,7 +555,7 @@ def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
                         json.loads(nets)
 
         errors.extend(run_parallel(local_hrs, _check_local, lambda hr: f"local HelmRelease {hr.label}", jobs))
-        print(f"Templated local HelmReleases + Multus JSON ({len(local_hrs)} releases)")
+        print(f"Templated local HelmReleases + Multus JSON + Secret budget ({len(local_hrs)} releases)")
 
     return errors
 
@@ -372,12 +601,14 @@ def lint_helm(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
 
         def _template(hr: HelmReleaseSpec) -> None:
             assert hr.repo is not None and hr.version is not None
-            out = render_helm_release(hr, archives[(hr.repo.repo_type, hr.repo.url, hr.chart, hr.version)])
+            chart_tgz = archives[(hr.repo.repo_type, hr.repo.url, hr.chart, hr.version)]
+            out = render_helm_release(hr, chart_tgz)
             if not any(d is not None for d in yaml.safe_load_all(out)):
                 raise RuntimeError(f"No Kubernetes manifests rendered for {hr.label}")
+            check_helm_secret_budget(hr, chart_tgz, out)
 
         errors.extend(run_parallel(remote_hrs, _template, lambda hr: f"remote HelmRelease {hr.label}", jobs))
-        print(f"Templated remote HelmReleases ({len(remote_hrs)} releases)")
+        print(f"Templated remote HelmReleases + Secret budget ({len(remote_hrs)} releases)")
 
     return errors
 
