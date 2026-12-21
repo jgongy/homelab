@@ -4,7 +4,10 @@ kind: TracingPolicy
 metadata:
   name: enforce-host-secret-reads
 spec:
-  # Omit podSelector so enforcement starts at t=0ms without policyfilter API-watch lag; Pid NotIn host_ns excludes host processes.
+  # Keep podSelector: matchLabels: {} so Tetragon routes through policyfilter (K8s pod cgroups only);
+  # Talos Containerd(etcd)/Containerd(kubelet) run in Pid NotIn host_ns and read /system/secrets/ and /var/lib/kubelet/.
+  podSelector:
+    matchLabels: {}
   lsmhooks:
     # Block Talos/host-only secret and containerd socket reads synchronously before any bytes are exposed.
     - hook: file_open
@@ -41,7 +44,10 @@ kind: TracingPolicy
 metadata:
   name: observe-sensitive-file-reads
 spec:
-  # Omit podSelector so detection starts at t=0ms without policyfilter API-watch lag; Pid NotIn host_ns excludes host processes.
+  # Keep podSelector: matchLabels: {} so Tetragon routes through policyfilter (K8s pod cgroups only)
+  # and does not alert on Talos system containers reading /system/secrets/kubernetes/ or /etc/kubernetes/.
+  podSelector:
+    matchLabels: {}
   kprobes:
     - call: security_file_open
       syscall: false
