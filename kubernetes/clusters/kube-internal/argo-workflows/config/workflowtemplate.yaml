@@ -149,7 +149,7 @@ spec:
           - -ceu
         args:
           - |
-            mkdir -p /tmp/run /work
+            mkdir -p /tmp/run/buildkit /work
             printf '%s\n' "$$INLINE_DOCKERFILE" > /work/Dockerfile
             DEST="{{inputs.parameters.registry_repo}}/{{inputs.parameters.artifact}}:{{inputs.parameters.tag}}"
             if [ "{{inputs.parameters.no_push}}" = "true" ]; then
@@ -167,6 +167,8 @@ spec:
         env:
           - name: BUILDKITD_FLAGS
             value: --oci-worker-no-process-sandbox
+          - name: BUILDCTL_CONNECT_RETRIES_MAX
+            value: "20"
           - name: DOCKER_CONFIG
             value: /home/user/.docker
           - name: XDG_RUNTIME_DIR
@@ -246,7 +248,7 @@ spec:
           - -ceu
         args:
           - |
-            mkdir -p /tmp/run
+            mkdir -p /tmp/run/buildkit
             CTX="/work/{{inputs.parameters.context_subpath}}"
             DEST="{{inputs.parameters.registry_repo}}/{{inputs.parameters.artifact}}:{{inputs.parameters.tag}}"
             if [ "{{inputs.parameters.no_push}}" = "true" ]; then
@@ -264,6 +266,8 @@ spec:
         env:
           - name: BUILDKITD_FLAGS
             value: --oci-worker-no-process-sandbox
+          - name: BUILDCTL_CONNECT_RETRIES_MAX
+            value: "20"
           - name: DOCKER_CONFIG
             value: /home/user/.docker
           - name: XDG_RUNTIME_DIR
