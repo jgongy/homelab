@@ -255,34 +255,6 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_platform_hcp_to_oci_metrics" {
-  enabled     = true
-  sequence    = 340
-  description = "Platform Kubernetes HCP Nodes to Internal OCI Metrics Receiver."
-
-  interface = {
-    interface = [var.interfaces.kube_platform_worker]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "TCP"
-    log         = false
-
-    source = {
-      net = var.aliases.kube_platform_hcp
-    }
-
-    destination = {
-      net  = var.aliases.kube_internal_oci_metrics
-      port = "443"
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "kube_platform_workers_to_dmz_zot" {
   enabled     = true
   sequence    = 341
@@ -302,35 +274,6 @@ resource "opnsense_firewall_filter" "kube_platform_workers_to_dmz_zot" {
 
     source = {
       net = var.aliases.kube_platform_workers
-    }
-
-    destination = {
-      net  = var.aliases.kube_dmz_zot
-      port = "443"
-    }
-  }
-}
-
-# TODO(security): Revisit hosting OCI-facing Tailscale proxies on kube-platform versus a lower-trust boundary.
-resource "opnsense_firewall_filter" "kube_platform_hcp_to_dmz_zot" {
-  enabled     = true
-  sequence    = 342
-  description = "Platform Kubernetes HCP Nodes to DMZ Zot Registry."
-
-  interface = {
-    interface = [var.interfaces.kube_platform_worker]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "TCP"
-    log         = false
-
-    source = {
-      net = var.aliases.kube_platform_hcp
     }
 
     destination = {

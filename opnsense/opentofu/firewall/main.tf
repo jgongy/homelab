@@ -30,11 +30,9 @@ module "rules" {
     kube_tenant_vip_pool       = opnsense_firewall_alias.kube_tenant_vip_pool.name
     kube_tenant_vpc_ula        = opnsense_firewall_alias.kube_tenant_vpc_ula.name
     kube_platform_tenant_api   = opnsense_firewall_alias.kube_platform_tenant_api.name
-    kube_platform_hcp          = opnsense_firewall_alias.kube_platform_hcp.name
     kube_platform_workers      = opnsense_firewall_alias.kube_platform_workers.name
     kube_platform_bgp_speakers = opnsense_firewall_alias.kube_platform_bgp_speakers.name
     kube_tenant_vpc_gateways   = opnsense_firewall_alias.kube_tenant_vpc_gateways.name
-    kube_internal_oci_metrics  = opnsense_firewall_alias.kube_internal_oci_metrics.name
     kube_dmz_zot               = opnsense_firewall_alias.kube_dmz_zot.name
     kube_dmz_webhooks          = opnsense_firewall_alias.kube_dmz_webhooks.name
     ports_http_https           = opnsense_firewall_alias.ports_http_https.name
