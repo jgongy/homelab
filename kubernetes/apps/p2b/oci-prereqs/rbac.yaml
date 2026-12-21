@@ -21,6 +21,7 @@ rules:
       - apps
     resources:
       - replicasets
+      - statefulsets
     verbs:
       - get
       - list
@@ -43,6 +44,7 @@ rules:
     resources:
       - pods
       - events
+      - persistentvolumeclaims
     verbs:
       - get
       - list
