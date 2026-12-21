@@ -39,7 +39,7 @@ spec:
       name: vault-config-operator
   name: userpass
   type: userpass
-  description: Tenant ${cluster_name} break-glass human userpass login for OpenBao UI
+  description: Tenant ${cluster_name} human userpass login for OpenBao UI and OIDC
   config:
     listingVisibility: hidden
 ---
