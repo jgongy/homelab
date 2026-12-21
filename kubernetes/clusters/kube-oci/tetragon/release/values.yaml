@@ -18,6 +18,14 @@ tetragon:
   exportDenyList: |-
     {"health_check":true}
     {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"namespace":["", "kube-system", "cilium", "monitoring-logs", "monitoring-node-exporter"]}
+  redactionFilters: |-
+    {"redact":["(?i)(?:^|[\\s'\"])--?[a-z0-9_-]*(?:password|passwd|secret|token|api[-_]?key|private[-_]?key)(?:=|\\s+)['\"]?([^\\s'\"]+)"]}
+    {"redact":["(?i)(?:authorization:\\s*(?:bearer|basic|token)\\s+|x-(?:vault-token|api-key|auth-token):\\s*)([^\\s'\"]+)"]}
+    {"redact":["[a-z][a-z0-9+.-]*://[^\\s/@:'\"]+:([^\\s/@'\"]+)@"]}
+    {"redact":["(?i)(?:^|[\\s'\"])[a-z0-9_.]*(?:password|passwd|secret|token|api_?key|private_?key|access_?key)=['\"]?([^\\s'\"]+)"]}
+    {"binary_regex":["(?:^|/)(?:curl|wget)$"],"redact":["(?:-u|--user)(?:\\s+|=)['\"]?[^\\s:'\"]+:([^\\s'\"]+)"]}
+    {"binary_regex":["(?:^|/)(?:redis-cli|valkey-cli)$"],"redact":["(?:-a|--pass)(?:\\s+|=)['\"]?([^\\s'\"]+)"]}
+    {"binary_regex":["(?:^|/)sshpass$"],"redact":["-p(?:\\s*|=)['\"]?([^\\s'\"]+)"]}
   prometheus:
     enabled: true
     port: 2112
