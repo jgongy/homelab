@@ -15,6 +15,9 @@ configMapGenerator:
     namespace: authentik
     files:
       - 00-core.yaml=00-core.blueprint
+      - 01-public-edge.yaml=01-public-edge.blueprint
+      - 02-enrollment-and-passwords.yaml=02-enrollment-and-passwords.blueprint
+      - 03-notifications.yaml=03-notifications.blueprint
   - name: authentik-edge-config
     namespace: authentik
     files:

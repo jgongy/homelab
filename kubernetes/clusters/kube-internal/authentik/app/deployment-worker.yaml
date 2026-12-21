@@ -5,7 +5,8 @@ metadata:
   name: authentik-worker
   namespace: authentik
   annotations:
-    secret.reloader.stakater.com/reload: "authentik-db-app,authentik-env,authentik-oidc-blueprints,authentik-smtp"
+    secret.reloader.stakater.com/reload: "authentik-db-app,authentik-env,authentik-oidc-blueprints,authentik-smtp,authentik-ntfy"
+    configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
     app.kubernetes.io/name: authentik
     app.kubernetes.io/component: worker
@@ -62,6 +63,31 @@ spec:
               readOnly: true
             - name: email-templates
               mountPath: /templates/email
+        - name: stage-ca-bundle
+          image: ghcr.io/goauthentik/server:2026.11.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - cat /etc/ssl/certs/ca-certificates.crt /mnt/homelab-ca/ca.crt > /etc/authentik-ca/ca-bundle.crt
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: homelab-ca
+              mountPath: /mnt/homelab-ca
+              readOnly: true
+            - name: ca-bundle
+              mountPath: /etc/authentik-ca
       containers:
         - name: worker
           image: ghcr.io/goauthentik/server:2026.11.1
@@ -121,6 +147,15 @@ spec:
                 secretKeyRef:
                   name: authentik-smtp
                   key: password
+            - name: REQUESTS_CA_BUNDLE
+              value: /etc/authentik-ca/ca-bundle.crt
+            - name: SSL_CERT_FILE
+              value: /etc/authentik-ca/ca-bundle.crt
+            - name: AUTHENTIK_NTFY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-ntfy
+                  key: token
           ports:
             - name: metrics
               containerPort: 9300
@@ -176,6 +211,9 @@ spec:
             - name: email-templates
               mountPath: /templates/email
               readOnly: true
+            - name: ca-bundle
+              mountPath: /etc/authentik-ca
+              readOnly: true
       volumes:
         - name: custom-blueprints
           projected:
@@ -197,4 +235,9 @@ spec:
         - name: media
           emptyDir: {}
         - name: certs
+          emptyDir: {}
+        - name: homelab-ca
+          configMap:
+            name: homelab-root-ca
+        - name: ca-bundle
           emptyDir: {}

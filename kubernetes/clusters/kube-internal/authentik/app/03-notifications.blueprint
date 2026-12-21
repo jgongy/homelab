@@ -1,0 +1,232 @@
+version: 1
+metadata:
+  name: Homelab Notifications Authentik Configuration
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        path: custom/00-core.yaml
+      required: false
+
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        path: default/events-default.yaml
+      required: false
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: invitation_auto_send_policy
+    identifiers:
+      name: invitation-auto-send-email
+    attrs:
+      expression: |
+        event = request.context.get("event")
+        if not event or event.action != "model_created":
+            return False
+        model = event.context.get("model") or {}
+        if (
+            model.get("app") != "authentik_stages_invitation"
+            or model.get("model_name") != "invitation"
+        ):
+            return False
+        pk = model.get("pk")
+        if not pk:
+            return False
+        from authentik.stages.invitation.models import Invitation
+
+        invite = Invitation.objects.select_related("flow").filter(pk=pk).first()
+        if not invite or not invite.flow or invite.flow.slug != "client-enrollment":
+            return False
+        recipient = (invite.fixed_data or {}).get("email")
+        if not isinstance(recipient, str) or not recipient.strip():
+            return False
+        url = f"https://authentik.auth.jackie.gg/if/flow/client-enrollment/?itoken={invite.pk}"
+        ak_send_email(
+            address=recipient.strip(),
+            subject="You have been invited to use Jackie's homelab",
+            template="email/invitation.html",
+            context={
+                "url": url,
+                "expires": invite.expires,
+                "host": "Jackie's homelab",
+            },
+        )
+        return False
+
+  - model: authentik_events.notificationrule
+    id: invitation_auto_send_rule
+    identifiers:
+      name: invitation-auto-send-email
+    attrs:
+      severity: notice
+      transports: []
+      destination_group: null
+      destination_event_user: false
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf invitation_auto_send_rule
+      order: 0
+    attrs:
+      policy: !KeyOf invitation_auto_send_policy
+
+  - model: authentik_events.notificationwebhookmapping
+    id: ntfy_auth_headers_mapping
+    identifiers:
+      name: ntfy-auth-headers
+    attrs:
+      expression: |
+        import os
+
+        token = os.environ.get("AUTHENTIK_NTFY_TOKEN", "").strip()
+        if not token:
+            raise ValueError("AUTHENTIK_NTFY_TOKEN is not set")
+        return {"Authorization": f"Bearer {token}"}
+
+  - model: authentik_events.notificationwebhookmapping
+    id: ntfy_body_mapping
+    identifiers:
+      name: ntfy-body
+    attrs:
+      expression: |
+        severity = str(getattr(notification, "severity", "notice") or "notice")
+        routes = {
+            "alert": ("homelab-critical", 4, ["rotating_light", "authentik"]),
+            "warning": ("homelab-warning", 3, ["warning", "authentik"]),
+        }
+        topic, priority, tags = routes.get(
+            severity, ("homelab-info", 2, ["information_source", "authentik"])
+        )
+        event = getattr(notification, "event", None)
+        action = str(getattr(event, "action", "") or "notification")
+        title = f"Authentik: {action.replace('_', ' ').title()}"
+        lines = [str(getattr(notification, "body", "") or "").strip()]
+        if event:
+            actor = (event.user or {}).get("username")
+            if actor:
+                lines.append(f"User: {actor}")
+            if event.client_ip:
+                lines.append(f"IP: {event.client_ip}")
+        message = "\n".join(line for line in lines if line) or title
+        return {
+            "topic": topic,
+            "title": title,
+            "message": message[:3500],
+            "priority": priority,
+            "tags": tags,
+        }
+
+  - model: authentik_events.notificationtransport
+    id: ntfy_transport
+    identifiers:
+      name: ntfy
+    attrs:
+      mode: webhook
+      webhook_url: "https://ntfy-relay.platform.kube.internal.jackie.gg/"
+      webhook_mapping_body: !KeyOf ntfy_body_mapping
+      webhook_mapping_headers: !KeyOf ntfy_auth_headers_mapping
+      send_once: true
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: homelab_match_critical_events_policy
+    identifiers:
+      name: homelab-match-critical-events
+    attrs:
+      expression: |
+        event = request.context.get("event")
+        if not event:
+            return False
+        return event.action in {
+            "configuration_error",
+            "system_exception",
+            "policy_exception",
+            "custom_public_edge_lockout",
+        }
+
+  - model: authentik_events.notificationrule
+    id: homelab_notify_critical_rule
+    identifiers:
+      name: homelab-notify-critical
+    attrs:
+      severity: alert
+      transports:
+        - !KeyOf ntfy_transport
+        - !Find [authentik_events.notificationtransport, [name, default-local-transport]]
+      destination_group: !Find [authentik_core.group, [name, admins]]
+      destination_event_user: false
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_notify_critical_rule
+      order: 0
+    attrs:
+      policy: !KeyOf homelab_match_critical_events_policy
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: homelab_match_warning_events_policy
+    identifiers:
+      name: homelab-match-warning-events
+    attrs:
+      expression: |
+        event = request.context.get("event")
+        if not event:
+            return False
+        if event.action == "configuration_warning":
+            return True
+        if event.action == "login":
+            return (event.user or {}).get("username") == "akadmin"
+        return False
+
+  - model: authentik_events.notificationrule
+    id: homelab_notify_warning_rule
+    identifiers:
+      name: homelab-notify-warning
+    attrs:
+      severity: warning
+      transports:
+        - !KeyOf ntfy_transport
+        - !Find [authentik_events.notificationtransport, [name, default-local-transport]]
+      destination_group: !Find [authentik_core.group, [name, admins]]
+      destination_event_user: false
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_notify_warning_rule
+      order: 0
+    attrs:
+      policy: !KeyOf homelab_match_warning_events_policy
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: homelab_match_info_events_policy
+    identifiers:
+      name: homelab-match-info-events
+    attrs:
+      expression: |
+        event = request.context.get("event")
+        if not event:
+            return False
+        return event.action in {
+            "update_available",
+            "invitation_used",
+        }
+
+  - model: authentik_events.notificationrule
+    id: homelab_notify_info_rule
+    identifiers:
+      name: homelab-notify-info
+    attrs:
+      severity: notice
+      transports:
+        - !KeyOf ntfy_transport
+        - !Find [authentik_events.notificationtransport, [name, default-local-transport]]
+      destination_group: !Find [authentik_core.group, [name, admins]]
+      destination_event_user: false
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf homelab_notify_info_rule
+      order: 0
+    attrs:
+      policy: !KeyOf homelab_match_info_events_policy

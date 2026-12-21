@@ -1,0 +1,443 @@
+version: 1
+metadata:
+  name: Homelab Public Edge Authentik Configuration
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        path: custom/00-core.yaml
+      required: false
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_policy
+    identifiers:
+      name: public-edge-deny-admins-require-client-users
+    attrs:
+      expression: |
+        user = request.context.get("pending_user") or (
+            request.user if request.user and request.user.is_authenticated else None
+        )
+        if not user:
+            return False
+        if user.is_superuser or user.ak_groups.filter(name="admins").exists():
+            ak_message("Admin accounts are not permitted on the public edge.")
+            return False
+        if not user.ak_groups.filter(name="client-users").exists():
+            ak_message("Access denied.")
+            return False
+        return True
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_is_admin_policy
+    identifiers:
+      name: public-edge-is-admin
+    attrs:
+      expression: |
+        user = request.context.get("pending_user") or (
+            request.user if request.user and request.user.is_authenticated else None
+        )
+        if not user:
+            return False
+        return user.is_superuser or user.ak_groups.filter(name="admins").exists()
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_not_client_user_policy
+    identifiers:
+      name: public-edge-not-client-user
+    attrs:
+      expression: |
+        user = request.context.get("pending_user") or (
+            request.user if request.user and request.user.is_authenticated else None
+        )
+        if not user:
+            return True
+        return not user.ak_groups.filter(name="client-users").exists()
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_not_passwordless_policy
+    identifiers:
+      name: public-edge-not-passwordless
+    attrs:
+      expression: |
+        return request.context.get("auth_method") != "auth_webauthn_pwl"
+
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_lockout_policy
+    identifiers:
+      name: public-edge-lockout
+    attrs:
+      expression: |
+        from django.core.cache import cache
+        from django.db.models import Q, Sum
+        from django.utils import timezone
+        from authentik.policies.reputation.models import Reputation
+        from authentik.root.middleware import ClientIPMiddleware
+
+        remote_ip = (
+            ClientIPMiddleware.get_client_ip(request.http_request)
+            if request.http_request
+            else None
+        )
+        pending_user = request.context.get("pending_user")
+        username = getattr(pending_user, "username", None) or None
+        active = Q(expires__isnull=True) | Q(expires__gt=timezone.now())
+
+        ip_score = (
+            Reputation.objects.filter(active, ip=remote_ip).aggregate(s=Sum("score"))["s"] or 0
+            if remote_ip
+            else 0
+        )
+        user_score = (
+            Reputation.objects.filter(active, identifier=username).aggregate(s=Sum("score"))["s"] or 0
+            if username
+            else 0
+        )
+
+        if ip_score <= -5 or user_score <= -5:
+            key = f"public_edge_lockout:{remote_ip or 'unknown'}:{username or 'anon'}"
+            if cache.add(key, 1, timeout=3600):
+                ak_create_event(
+                    "public_edge_lockout",
+                    message=f"Public edge lockout triggered (ip={remote_ip}, user={username or 'unknown'}, ip_score={ip_score}, user_score={user_score})",
+                    client_ip=remote_ip,
+                    username=username,
+                    ip_score=ip_score,
+                    user_score=user_score,
+                )
+            return True
+        return False
+
+  - model: authentik_stages_deny.denystage
+    id: public_edge_deny_admin_stage
+    identifiers:
+      name: public-edge-deny-admin
+    attrs:
+      deny_message: "Admin accounts are not permitted on the public edge."
+
+  - model: authentik_stages_deny.denystage
+    id: public_edge_deny_non_client_stage
+    identifiers:
+      name: public-edge-deny-non-client
+    attrs:
+      deny_message: "Access denied. This account is not permitted on the public edge."
+
+  - model: authentik_stages_deny.denystage
+    id: public_edge_deny_lockout_stage
+    identifiers:
+      name: public-edge-deny-lockout
+    attrs:
+      deny_message: "Too many failed sign-in attempts. Please try again later or contact an administrator."
+
+  - model: authentik_stages_user_login.userloginstage
+    id: public_edge_login_stage
+    identifiers:
+      name: public-edge-login
+    attrs:
+      session_duration: "days=7"
+      geoip_binding: bind_continent_country
+      network_binding: no_binding
+      terminate_other_sessions: false
+
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: public_edge_passkey_stage
+    identifiers:
+      name: public-edge-passkey-validate
+    attrs:
+      not_configured_action: deny
+      device_classes:
+        - webauthn
+      webauthn_user_verification: required
+
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: public_edge_mfa_validation_stage
+    identifiers:
+      name: public-edge-mfa-validation
+    attrs:
+      not_configured_action: configure
+      device_classes:
+        - webauthn
+        - totp
+        - static
+      configuration_stages:
+        - !Find [authentik_stages_authenticator_webauthn.authenticatorwebauthnstage, [name, default-authenticator-webauthn-setup]]
+        - !Find [authentik_stages_authenticator_totp.authenticatortotpstage, [name, default-authenticator-totp-setup]]
+
+  - model: authentik_flows.flow
+    id: public_edge_passwordless_flow
+    identifiers:
+      slug: public-edge-passwordless-flow
+    attrs:
+      name: Public Edge Passwordless Authentication
+      title: Sign in with Passkey
+      designation: authentication
+      authentication: require_unauthenticated
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_pwl_lockout_pre_binding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !KeyOf public_edge_deny_lockout_stage
+      order: 5
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_pwl_lockout_pre_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_lockout_policy
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !KeyOf public_edge_passkey_stage
+      order: 10
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_pwl_deny_admin_binding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !KeyOf public_edge_deny_admin_stage
+      order: 25
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_pwl_deny_admin_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_is_admin_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_pwl_deny_non_client_binding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !KeyOf public_edge_deny_non_client_stage
+      order: 27
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_pwl_deny_non_client_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_client_user_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_pwl_login_binding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      order: 100
+    attrs:
+      stage: !KeyOf public_edge_login_stage
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_pwl_login_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_policy
+
+  - model: authentik_stages_identification.identificationstage
+    id: public_edge_identification_stage
+    identifiers:
+      name: public-edge-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      case_insensitive_matching: true
+      show_matched_user: true
+      pretend_user_exists: true
+      webauthn_stage: !KeyOf public_edge_passkey_stage
+      passwordless_flow: !KeyOf public_edge_passwordless_flow
+
+  - model: authentik_flows.flow
+    id: public_edge_flow
+    identifiers:
+      slug: public-edge-authentication-flow
+    attrs:
+      name: Public Edge Authentication
+      title: Sign in
+      designation: authentication
+      authentication: require_unauthenticated
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_lockout_pre_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_deny_lockout_stage
+      order: 5
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_lockout_pre_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_lockout_policy
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_identification_stage
+      order: 10
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_lockout_post_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_deny_lockout_stage
+      order: 15
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_lockout_post_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_lockout_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_password_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+      order: 20
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_password_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_passwordless_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_deny_admin_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_deny_admin_stage
+    attrs:
+      order: 25
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_deny_admin_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_is_admin_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_deny_non_client_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_deny_non_client_stage
+    attrs:
+      order: 27
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_deny_non_client_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_client_user_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_mfa_validation_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_mfa_validation_stage
+      order: 30
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_mfa_validation_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_passwordless_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_login_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      order: 100
+    attrs:
+      stage: !KeyOf public_edge_login_stage
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_login_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_policy
+
+  - model: authentik_brands.brand
+    identifiers:
+      domain: "authentik.auth.jackie.gg"
+    attrs:
+      default: false
+      branding_title: Auth
+      flow_authentication: !KeyOf public_edge_flow
+      flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      flow_user_settings: !Find [authentik_flows.flow, [slug, default-user-settings-flow]]
+
+  - model: authentik_providers_proxy.proxyprovider
+    id: ntfy_edge_provider
+    identifiers:
+      name: ntfy-edge
+    attrs:
+      mode: forward_single
+      external_host: "https://ntfy.apps.jackie.gg"
+      authentication_flow: !KeyOf public_edge_flow
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+
+  - model: authentik_core.application
+    id: ntfy_app
+    identifiers:
+      slug: ntfy
+    attrs:
+      name: ntfy
+      provider: !KeyOf ntfy_edge_provider
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf ntfy_app
+      order: 0
+    attrs:
+      group: !Find [authentik_core.group, [name, client-users]]
+
+  - model: authentik_outposts.outpost
+    identifiers:
+      name: authentik Embedded Outpost
+    attrs:
+      type: proxy
+      providers:
+        - !KeyOf ntfy_edge_provider
+      config:
+        authentik_host: "https://authentik.auth.jackie.gg"
+        log_level: info

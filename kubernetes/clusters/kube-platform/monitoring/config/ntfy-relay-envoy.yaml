@@ -67,6 +67,16 @@ static_resources:
                             host_rewrite_literal: ntfy.apps.jackie.gg
                             timeout: 15s
                         - match:
+                            path: "/homelab-info"
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  exact: "POST"
+                          route:
+                            cluster: ntfy_upstream
+                            host_rewrite_literal: ntfy.apps.jackie.gg
+                            timeout: 15s
+                        - match:
                             prefix: "/"
                           direct_response:
                             status: 403
