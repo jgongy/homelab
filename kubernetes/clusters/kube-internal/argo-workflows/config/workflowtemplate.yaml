@@ -53,7 +53,7 @@ spec:
       steps:
         - - name: noop
             template: noop
-            when: "{{= workflow.parameters.artifact == '' && workflow.parameters.inline_dockerfile == '' }}"
+            when: "{{= workflow.parameters.inline_dockerfile == '' && workflow.parameters.artifact == '' && !(startsWith(workflow.parameters.ref, 'refs/tags/') && len(split(workflow.parameters.ref, '/')) == 4) }}"
           - name: build-inline
             template: build-inline
             when: "{{= workflow.parameters.inline_dockerfile != '' && workflow.parameters.artifact != '' }}"
@@ -73,7 +73,7 @@ spec:
                   value: "{{workflow.parameters.no_push}}"
           - name: build-git
             template: build-git
-            when: "{{= workflow.parameters.inline_dockerfile == '' && workflow.parameters.artifact != '' }}"
+            when: "{{= workflow.parameters.inline_dockerfile == '' && (workflow.parameters.artifact != '' || (startsWith(workflow.parameters.ref, 'refs/tags/') && len(split(workflow.parameters.ref, '/')) == 4)) }}"
             arguments:
               parameters:
                 - name: repo_url
@@ -83,13 +83,13 @@ spec:
                 - name: revision
                   value: "{{workflow.parameters.revision}}"
                 - name: artifact
-                  value: "{{workflow.parameters.artifact}}"
+                  value: "{{= workflow.parameters.artifact != '' ? workflow.parameters.artifact : split(workflow.parameters.ref, '/')[2] }}"
                 - name: tag
-                  value: "{{workflow.parameters.tag}}"
+                  value: "{{= workflow.parameters.tag != '' ? workflow.parameters.tag : split(workflow.parameters.ref, '/')[3] }}"
                 - name: platform
                   value: "{{workflow.parameters.platform}}"
                 - name: context_subpath
-                  value: "{{workflow.parameters.context_subpath}}"
+                  value: "{{= workflow.parameters.context_subpath != '.' ? workflow.parameters.context_subpath : (workflow.parameters.artifact == '' && startsWith(workflow.parameters.ref, 'refs/tags/') && len(split(workflow.parameters.ref, '/')) == 4 ? split(workflow.parameters.ref, '/')[2] : '.') }}"
                 - name: dockerfile
                   value: "{{workflow.parameters.dockerfile}}"
                 - name: registry_repo
@@ -189,7 +189,7 @@ spec:
             cpu: 250m
             memory: 512Mi
           limits:
-            memory: 2Gi
+            memory: 3Gi
         volumeMounts:
           - name: buildkitd-config
             mountPath: /home/user/.config/buildkit/buildkitd.toml
@@ -248,9 +248,14 @@ spec:
           - -ceu
         args:
           - |
+            ARTIFACT='{{inputs.parameters.artifact}}'
+            TAG='{{inputs.parameters.tag}}'
+            printf '%s' "$$ARTIFACT" | grep -Eq '^[a-z0-9-]+$$'
+            printf '%s' "$$TAG" | grep -Eq '^[A-Za-z0-9._-]+$$'
             mkdir -p /tmp/run/buildkit
             CTX="/work/{{inputs.parameters.context_subpath}}"
-            DEST="{{inputs.parameters.registry_repo}}/{{inputs.parameters.artifact}}:{{inputs.parameters.tag}}"
+            test -f "$$CTX/{{inputs.parameters.dockerfile}}"
+            DEST="{{inputs.parameters.registry_repo}}/$${ARTIFACT}:$${TAG}"
             if [ "{{inputs.parameters.no_push}}" = "true" ]; then
               OUTPUT="type=image,name=$${DEST},push=false"
             else
@@ -286,7 +291,7 @@ spec:
             cpu: 250m
             memory: 512Mi
           limits:
-            memory: 2Gi
+            memory: 3Gi
         volumeMounts:
           - name: buildkitd-config
             mountPath: /home/user/.config/buildkit/buildkitd.toml

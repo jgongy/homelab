@@ -21,6 +21,17 @@
       "policy": "on_demand",
       "download_concurrency": 1,
       "retain_repo_versions": 1
+    },
+    {
+      "name": "ubuntu-archive-noble",
+      "base_path": "ubuntu-archive-noble",
+      "url": "https://archive.ubuntu.com/ubuntu/",
+      "distributions": "noble noble-updates noble-security",
+      "components": "main",
+      "architectures": "amd64 i386",
+      "policy": "on_demand",
+      "download_concurrency": 1,
+      "retain_repo_versions": 1
     }
   ],
   "file_repos": [

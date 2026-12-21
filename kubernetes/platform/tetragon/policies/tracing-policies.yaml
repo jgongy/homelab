@@ -492,13 +492,15 @@ spec:
               operator: NotIn
               values:
                 - host_ns
-          # Technitium (.NET JIT/shm) and Keepalived legitimately allocate anonymous memfds; execveat still catches execution from memfds.
+          # Technitium (.NET JIT/shm), Keepalived, and FEX-Emu JIT legitimately allocate anonymous memfds;
+          # execveat still catches execution from memfds.
           matchBinaries:
             - operator: NotIn
               values:
                 - /usr/bin/runc
                 - /usr/bin/dotnet
                 - /usr/sbin/keepalived
+                - /usr/bin/FEX
           matchActions:
             - action: Post
     # Detect fileless execution (including AT_EMPTY_PATH over a memfd fd) across every container binary.
