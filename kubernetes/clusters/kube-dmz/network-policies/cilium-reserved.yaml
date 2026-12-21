@@ -37,10 +37,6 @@ spec:
         - fd0d:5283:9200:c101::11/128
         - fd0d:5283:9200:c101::12/128
         - fd0d:5283:9200:c101::13/128
-        # TODO(security): Revisit hosting OCI-facing Tailscale proxies on kube-platform versus a lower-trust boundary.
-        # Allow kube-platform HCP nodes (oci-zot-tailscale-proxy) to forward kube-oci pulls to kube-dmz zot.
-        - fd0d:5283:9200:c101::21/128
-        - fd0d:5283:9200:c101::22/128
       toPorts:
         - ports:
             - port: "443"

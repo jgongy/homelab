@@ -6,9 +6,21 @@ resources:
   - secrets.yaml
   - deployment.yaml
   - networkpolicy.yaml
+  - oci-metrics-proxy.yaml
+  - oci-zot-proxy.yaml
 configMapGenerator:
   - name: oci-tailscale-proxy-config
     namespace: oci-tailscale-proxy
     files:
       - serve.json
       - envoy.yaml
+  - name: oci-metrics-tailscale-proxy-config
+    namespace: oci-tailscale-proxy
+    files:
+      - serve.json=oci-metrics-serve.json
+      - envoy.yaml=oci-metrics-envoy.yaml
+  - name: oci-zot-tailscale-proxy-config
+    namespace: oci-tailscale-proxy
+    files:
+      - serve.json=oci-zot-serve.json
+      - envoy.yaml=oci-zot-envoy.yaml

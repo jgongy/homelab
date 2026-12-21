@@ -5,8 +5,6 @@ resources:
   - namespace.yaml
   - control-plane.yaml
   - tailscale-proxy.yaml
-  - oci-metrics-proxy.yaml
-  - oci-zot-proxy.yaml
   - oci-zot-pull-sync.yaml
   - oci-edge-tailscale-sync.yaml
   - oci-dmz-tailscale-sync.yaml
@@ -26,13 +24,3 @@ configMapGenerator:
     files:
       - serve.json=kamaji-tailscale-serve.json
       - envoy.yaml=kamaji-tailscale-envoy.yaml
-  - name: oci-metrics-tailscale-proxy-config
-    namespace: tenant-oci
-    files:
-      - serve.json=oci-metrics-tailscale-serve.json
-      - envoy.yaml=oci-metrics-tailscale-envoy.yaml
-  - name: oci-zot-tailscale-proxy-config
-    namespace: tenant-oci
-    files:
-      - serve.json=oci-zot-tailscale-serve.json
-      - envoy.yaml=oci-zot-tailscale-envoy.yaml

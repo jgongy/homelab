@@ -18,8 +18,6 @@ patches:
       - op: replace
         path: /spec/ingress/0/fromCIDR
         value:
-          - fd0d:5283:9200:c101::21/128
-          - fd0d:5283:9200:c101::22/128
           - fd0d:5283:9200:4102::/64
   # Route LogsQL stats queries from vmalert-oci to kube-oci VictoriaLogs without adding extra VMAlert pods.
   - target:

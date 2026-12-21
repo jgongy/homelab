@@ -60,7 +60,17 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: oci-tailscale-proxy
+        app.kubernetes.io/component: oci-tailscale-proxy
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeAffinityPolicy: Honor
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: oci-tailscale-proxy
       serviceAccountName: oci-tailscale-proxy
       automountServiceAccountToken: true
       dnsPolicy: None

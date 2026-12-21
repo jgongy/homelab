@@ -41,16 +41,6 @@ vpc:
       dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
       protocol: tcp
       port: 443
-    # TODO(security): Revisit hosting OCI-facing Tailscale proxies on kube-platform versus a lower-trust boundary.
-    # Allow kube-platform HCP nodes (oci-zot-tailscale-proxy) to forward kube-oci pulls to kube-dmz zot.
-    - srcCidr: "fd0d:5283:9200:c101::21/128"
-      dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
-      protocol: tcp
-      port: 443
-    - srcCidr: "fd0d:5283:9200:c101::22/128"
-      dstCidr: "fd0d:5283:9200:4102:ca00::11/128"
-      protocol: tcp
-      port: 443
     # Allow kube-platform workers (Forgejo) to deliver signed webhooks to kube-dmz webhook-proxy.
     - srcCidr: "fd0d:5283:9200:c101::11/128"
       dstCidr: "fd0d:5283:9200:4102:ca00::12/128"
