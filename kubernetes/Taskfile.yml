@@ -28,11 +28,6 @@ tasks:
     cmds:
       - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 1m -- ./scripts/seed-openbao-approle.py --cluster kube-platform
 
-  kube-dmz:seed-media-egress-allowlist:
-    desc: Seed the SOPS-encrypted *arr egress proxy allowlist into Tenant OpenBao
-    cmds:
-      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 5m -- ./scripts/seed-media-egress-allowlist.py
-
   kube-platform:bootstrap:
     desc: Bootstrap Cilium, BGP, Flux Operator, and OpenBao AppRole seeds for kube-platform
     cmds:

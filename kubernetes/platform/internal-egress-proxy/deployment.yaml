@@ -1,0 +1,84 @@
+---
+# Domain-allowlisted HTTP CONNECT proxy (:3128) and SMTPS TCP passthrough (:465 -> :1465) on kube-dmz
+# for kube-internal Authentik worker. kube-internal keeps direct internet egress disabled at its VPC
+# gateway; authentik-worker routes version checks (version.goauthentik.io) and end-to-end TLS SMTPS
+# (mail.smtp2go.com:465) through this proxy using kube-dmz Unbound DNS64/NAT64.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: internal-egress-proxy
+  namespace: internal-egress-proxy
+  labels:
+    app.kubernetes.io/name: internal-egress-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: internal-egress-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: internal-egress-proxy
+    spec:
+      automountServiceAccountToken: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - "fd00:10:160::53"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --concurrency
+            - "1"
+            - --log-level
+            - warn
+          ports:
+            - name: proxy
+              containerPort: 3128
+              protocol: TCP
+            - name: smtps
+              containerPort: 1465
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: proxy
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: proxy
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: internal-egress-proxy-envoy

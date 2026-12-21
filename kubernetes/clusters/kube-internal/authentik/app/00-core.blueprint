@@ -209,20 +209,6 @@ entries:
       authentication: require_unauthenticated
 
   - model: authentik_flows.flowstagebinding
-    state: absent
-    identifiers:
-      target: !KeyOf public_edge_flow
-      stage: !Find [authentik_stages_identification.identificationstage, [name, default-authentication-identification]]
-      order: 10
-
-  - model: authentik_flows.flowstagebinding
-    state: absent
-    identifiers:
-      target: !KeyOf public_edge_flow
-      stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
-      order: 30
-
-  - model: authentik_flows.flowstagebinding
     identifiers:
       target: !KeyOf public_edge_flow
       stage: !KeyOf public_edge_identification_stage

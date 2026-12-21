@@ -19,3 +19,7 @@ configMapGenerator:
     namespace: authentik
     files:
       - envoy.yaml=authentik-edge-envoy.yaml
+  - name: authentik-email-templates
+    namespace: authentik
+    files:
+      - invitation.html=email-invitation.html

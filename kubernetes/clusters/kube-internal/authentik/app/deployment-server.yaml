@@ -70,6 +70,8 @@ spec:
               value: "true"
             - name: AUTHENTIK_ERROR_REPORTING__ENABLED
               value: "false"
+            - name: AUTHENTIK_EMAIL__FROM
+              value: "noreply@mail.auth.jackie.gg"
           ports:
             - name: http
               containerPort: 9000
@@ -122,6 +124,9 @@ spec:
               mountPath: /media
             - name: certs
               mountPath: /certs
+            - name: email-templates
+              mountPath: /templates/email
+              readOnly: true
       volumes:
         - name: custom-blueprints
           projected:
@@ -130,6 +135,9 @@ spec:
                   name: authentik-blueprints
               - secret:
                   name: authentik-oidc-blueprints
+        - name: email-templates
+          configMap:
+            name: authentik-email-templates
         - name: tmp
           emptyDir: {}
         - name: shm

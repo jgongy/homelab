@@ -72,3 +72,9 @@ vpc:
     - cidr: "fd0d:5283:9200:4102:ca00::13/128"
       protocol: tcp
       port: 3128
+    - cidr: "fd0d:5283:9200:4102:ca00::14/128"
+      protocol: tcp
+      port: 3128
+    - cidr: "fd0d:5283:9200:4102:ca00::14/128"
+      protocol: tcp
+      port: 465

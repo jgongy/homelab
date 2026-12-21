@@ -29,6 +29,9 @@ ingress:
     - matchLabels:
         k8s:io.kubernetes.pod.namespace: oci-tailscale-proxy
         app.kubernetes.io/name: oci-tailscale-proxy
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: internal-egress-proxy
+        app.kubernetes.io/name: internal-egress-proxy
 
 egress:
   allowPublicInternet: true

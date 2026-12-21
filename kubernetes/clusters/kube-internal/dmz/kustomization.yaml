@@ -24,5 +24,6 @@ resources:
   - zot.yaml
   - webhook-proxy.yaml
   - media-egress-proxy.yaml
+  - internal-egress-proxy.yaml
   - oci-tailscale-proxy.yaml
   - nfs-remount-controller.yaml

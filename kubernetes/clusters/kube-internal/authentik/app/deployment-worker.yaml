@@ -5,7 +5,7 @@ metadata:
   name: authentik-worker
   namespace: authentik
   annotations:
-    secret.reloader.stakater.com/reload: "authentik-db-app,authentik-env,authentik-oidc-blueprints"
+    secret.reloader.stakater.com/reload: "authentik-db-app,authentik-env,authentik-oidc-blueprints,authentik-smtp"
   labels:
     app.kubernetes.io/name: authentik
     app.kubernetes.io/component: worker
@@ -24,6 +24,10 @@ spec:
         app.kubernetes.io/component: worker
     spec:
       automountServiceAccountToken: false
+      hostAliases:
+        - ip: "fd0d:5283:9200:4102:ca00::14"
+          hostnames:
+            - mail.smtp2go.com
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -59,11 +63,37 @@ spec:
             - name: AUTHENTIK_LISTEN__METRICS
               value: "[::]:9300"
             - name: AUTHENTIK_DISABLE_UPDATE_CHECK
-              value: "true"
+              value: "false"
             - name: AUTHENTIK_DISABLE_STARTUP_ANALYTICS
               value: "true"
             - name: AUTHENTIK_ERROR_REPORTING__ENABLED
               value: "false"
+            - name: HTTPS_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::14]:3128"
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+            - name: AUTHENTIK_EMAIL__HOST
+              value: "mail.smtp2go.com"
+            - name: AUTHENTIK_EMAIL__PORT
+              value: "465"
+            - name: AUTHENTIK_EMAIL__USE_SSL
+              value: "true"
+            - name: AUTHENTIK_EMAIL__USE_TLS
+              value: "false"
+            - name: AUTHENTIK_EMAIL__TIMEOUT
+              value: "15"
+            - name: AUTHENTIK_EMAIL__FROM
+              value: "noreply@mail.auth.jackie.gg"
+            - name: AUTHENTIK_EMAIL__USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-smtp
+                  key: username
+            - name: AUTHENTIK_EMAIL__PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-smtp
+                  key: password
           ports:
             - name: metrics
               containerPort: 9300
@@ -116,6 +146,9 @@ spec:
               mountPath: /media
             - name: certs
               mountPath: /certs
+            - name: email-templates
+              mountPath: /templates/email
+              readOnly: true
       volumes:
         - name: custom-blueprints
           projected:
@@ -124,6 +157,9 @@ spec:
                   name: authentik-blueprints
               - secret:
                   name: authentik-oidc-blueprints
+        - name: email-templates
+          configMap:
+            name: authentik-email-templates
         - name: tmp
           emptyDir: {}
         - name: shm
