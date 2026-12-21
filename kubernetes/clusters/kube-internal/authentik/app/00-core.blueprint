@@ -39,6 +39,48 @@ entries:
       resident_key_requirement: required
       user_verification: required
 
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: default_passkey_validate_stage
+    identifiers:
+      name: default-authentication-passkey-validate
+    attrs:
+      not_configured_action: deny
+      device_classes:
+        - webauthn
+      webauthn_user_verification: required
+
+  - model: authentik_flows.flow
+    id: default_passwordless_flow
+    identifiers:
+      slug: default-passwordless-authentication-flow
+    attrs:
+      name: Passwordless Authentication
+      title: Sign in with Passkey
+      designation: authentication
+      authentication: require_unauthenticated
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf default_passwordless_flow
+      stage: !KeyOf default_passkey_validate_stage
+      order: 10
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf default_passwordless_flow
+      stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+      order: 100
+
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      webauthn_stage: !KeyOf default_passkey_validate_stage
+      passwordless_flow: !KeyOf default_passwordless_flow
+
   - model: authentik_brands.brand
     identifiers:
       default: true

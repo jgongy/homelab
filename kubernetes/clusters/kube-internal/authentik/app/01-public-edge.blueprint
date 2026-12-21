@@ -441,3 +441,26 @@ entries:
       config:
         authentik_host: "https://authentik.auth.jackie.gg"
         log_level: info
+  - model: authentik_policies_expression.expressionpolicy
+    id: deny_public_edge_brand_policy
+    identifiers:
+      name: internal-flow-deny-public-edge-brand
+    attrs:
+      expression: |
+        brand = getattr(request.http_request, "brand", None)
+        host = (request.http_request.get_host() if request.http_request else "").split(":")[0].lower()
+        return (not brand or brand.domain != "authentik.auth.jackie.gg") and host != "authentik.auth.jackie.gg"
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_policies.policybindingmodel, [flow__slug, default-authentication-flow]]
+      order: 0
+    attrs:
+      policy: !KeyOf deny_public_edge_brand_policy
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !Find [authentik_policies.policybindingmodel, [flow__slug, default-passwordless-authentication-flow]]
+      order: 0
+    attrs:
+      policy: !KeyOf deny_public_edge_brand_policy
