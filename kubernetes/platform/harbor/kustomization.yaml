@@ -10,6 +10,7 @@ resources:
   - bootstrap-job.yaml
   - chart-mirror-job.yaml
   - grafana-plugin-mirror-job.yaml
+  - jellyfin-plugin-mirror-job.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: harbor-values

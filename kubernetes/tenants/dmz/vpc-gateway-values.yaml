@@ -93,6 +93,10 @@ vpc:
     - cidr: "fd0d:5283:9200:4101:ca00::27/128"
       protocol: tcp
       port: 443
+    # Allow kube-dmz Prowlarr to sync indexers to kube-internal arr-sync path-allowlisted proxy.
+    - cidr: "fd0d:5283:9200:4101:ca00::28/128"
+      protocol: tcp
+      port: 443
     # Allow kube-dmz oci-metrics-tailscale-proxy to reach kube-internal OCI metrics and logs receiver VIPs.
     - cidr: "fd0d:5283:9200:4101:ca00::22/128"
       protocol: tcp

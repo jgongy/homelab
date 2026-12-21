@@ -46,6 +46,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: harbor
             app.kubernetes.io/name: harbor-grafana-plugin-mirror
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app.kubernetes.io/name: harbor-jellyfin-plugin-mirror
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: forgejo
             app.kubernetes.io/name: forgejo
         - matchLabels:

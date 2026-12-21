@@ -26,6 +26,8 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: harbor-grafana-plugin-mirror
         - matchLabels:
+            app.kubernetes.io/name: harbor-jellyfin-plugin-mirror
+        - matchLabels:
             app.kubernetes.io/name: harbor-zot-replication
       toPorts:
         - ports:
@@ -507,6 +509,55 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: harbor-grafana-plugin-mirror
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app: harbor
+            component: nginx
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:ca00::12/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: harbor-jellyfin-plugin-mirror
+  namespace: harbor
+spec:
+  description: Allow harbor-jellyfin-plugin-mirror to download verified Jellyfin plugins and push OCI artifacts to Harbor.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: harbor-jellyfin-plugin-mirror
   egress:
     - toEndpoints:
         - matchLabels:

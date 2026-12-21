@@ -37,6 +37,10 @@ vpc:
       protocol: tcp
       port: 443
     - srcCidr: "fd0d:5283:9200:4102::/64"
+      dstCidr: "fd0d:5283:9200:4101:ca00::28/128"
+      protocol: tcp
+      port: 443
+    - srcCidr: "fd0d:5283:9200:4102::/64"
       dstCidr: "fd0d:5283:9200:4101:ca00::22/128"
       protocol: tcp
       port: 443
