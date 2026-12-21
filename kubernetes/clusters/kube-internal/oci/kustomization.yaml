@@ -16,5 +16,6 @@ resources:
   - descheduler.yaml
   - monitoring.yaml
   - tetragon.yaml
+  - edge-auth.yaml
   - ntfy.yaml
   - argocd-agent.yaml

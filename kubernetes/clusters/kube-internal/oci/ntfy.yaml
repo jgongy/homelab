@@ -33,6 +33,7 @@ spec:
     - name: oci-gateway
     - name: oci-local-path-provisioner
     - name: oci-monitoring-release
+    - name: oci-edge-auth
   interval: 10m
   retryInterval: 1m
   timeout: 10m

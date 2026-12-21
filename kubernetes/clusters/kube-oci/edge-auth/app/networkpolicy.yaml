@@ -1,0 +1,196 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: oci-auth-upstream
+  namespace: edge-auth
+spec:
+  description: Allow Anubis and ntfy-auth-gate to reach oci-auth-upstream and restrict egress strictly to oci-edge Tailscale port 9443.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: oci-auth-upstream
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis-auth
+        - matchLabels:
+            app.kubernetes.io/name: ntfy-auth-gate
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - ${oci_tailscale_ipv6}/128
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: anubis-auth
+  namespace: edge-auth
+spec:
+  description: Allow Gateway public ingress, host health probes, and vmagent metrics scrape for anubis-auth.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: anubis-auth
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-auth-upstream
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ntfy-edge-router
+  namespace: edge-auth
+spec:
+  description: Allow Gateway public ingress to route Web UI through anubis-ntfy and Bearer tk_ API/push traffic locally to ntfy.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: ntfy-edge-router
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis-ntfy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ntfy
+            app.kubernetes.io/name: ntfy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: anubis-ntfy
+  namespace: edge-auth
+spec:
+  description: Allow ntfy-edge-router ingress, host health probes, and vmagent metrics scrape for anubis-ntfy.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: anubis-ntfy
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: ntfy-edge-router
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: ntfy-auth-gate
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ntfy-auth-gate
+  namespace: edge-auth
+spec:
+  description: Allow anubis-ntfy ingress and enforce Authentik ext_authz via oci-auth-upstream before forwarding to ntfy.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: ntfy-auth-gate
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis-ntfy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-auth-upstream
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ntfy
+            app.kubernetes.io/name: ntfy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

@@ -1,0 +1,25 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: anubis-policy
+  namespace: edge-auth
+data:
+  botPolicies.yaml: |
+    dnsbl: false
+    openGraph:
+      enabled: false
+    honeypot:
+      enabled: false
+    status_codes:
+      CHALLENGE: 200
+      DENY: 403
+    bots:
+      - import: (data)/bots/spec-violations.yaml
+      - import: (data)/bots/headless-browsers.yaml
+      - name: challenge-all-clients
+        path_regex: ".*"
+        action: CHALLENGE
+        challenge:
+          algorithm: fast
+          difficulty: 4

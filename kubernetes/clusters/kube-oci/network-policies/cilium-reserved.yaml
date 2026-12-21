@@ -30,8 +30,11 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: ntfy
-            app.kubernetes.io/name: ntfy
+            k8s:io.kubernetes.pod.namespace: edge-auth
+            app.kubernetes.io/name: anubis-auth
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: edge-auth
+            app.kubernetes.io/name: ntfy-edge-router
       toPorts:
         - ports:
             - port: "8080"
