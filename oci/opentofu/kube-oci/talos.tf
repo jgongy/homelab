@@ -224,6 +224,15 @@ locals {
           ]
         },
       ],
+      var.enable_dual_stack_ipv4 ? [
+        {
+          # TODO(ipv4-dual-stack): Explicit DHCPv4Config on eth0 is required because adding WireguardConfig disables Talos default auto-DHCP; remove once IPv4 is not needed.
+          apiVersion  = "v1alpha1"
+          kind        = "DHCPv4Config"
+          name        = "eth0"
+          routeMetric = 1024
+        },
+      ] : [],
       local.oci_zot_tailscale_ipv6 != "" ? [
         {
           apiVersion = "v1alpha1"
