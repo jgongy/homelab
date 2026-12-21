@@ -96,6 +96,23 @@ spec:
       cm:
         url: https://argocd.${cluster_domain}
         admin.enabled: "false"
+        resource.inclusions: |
+          - apiGroups:
+              - ""
+            kinds:
+              - ConfigMap
+              - PersistentVolumeClaim
+              - Pod
+              - Service
+              - Event
+            clusters:
+              - "*"
+          - apiGroups:
+              - apps
+            kinds:
+              - StatefulSet
+            clusters:
+              - "*"
         oidc.config: |
           name: Authentik
           issuer: https://authentik.${cluster_domain}/application/o/argocd/
