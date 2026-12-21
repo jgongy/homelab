@@ -119,7 +119,7 @@ spec:
     - secretKey: tailscale_ipv6
       remoteRef:
         key: kubernetes/kube-platform/kamaji-oci-tailscale
-        property: oci_edge_tailscale_ipv6
+        property: oci_tailscale_ipv6
 ---
 apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret

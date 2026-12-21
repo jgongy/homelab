@@ -137,11 +137,13 @@ spec:
       dnsConfig:
         nameservers:
           - "fd00:10:160::53"
-      hostAliases:
-        - ip: "fd00:10:160::1"
-          hostnames:
-            - kubernetes.default.svc
-            - kubernetes.default.svc.cluster.local
+        searches:
+          - oci-tailscale-proxy.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+        options:
+          - name: ndots
+            value: "5"
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532

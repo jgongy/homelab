@@ -27,6 +27,8 @@ privateAddresses:
 
 privateDomains: []
 
+domainInsecure: []
+
 forwardZones: []
 
 dns64:

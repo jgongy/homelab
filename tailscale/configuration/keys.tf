@@ -127,7 +127,7 @@ locals {
     ""
   )
 
-  oci_edge_tailscale_ipv6 = try(
+  oci_tailscale_ipv6 = try(
     [
       for addr in data.tailscale_devices.oci_edge.devices[0].addresses :
       addr if strcontains(addr, ":")
@@ -148,7 +148,7 @@ resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
     tailscale_ipv6             = local.kamaji_oci_tailscale_ipv6
     oci_metrics_tailscale_ipv6 = local.oci_metrics_tailscale_ipv6
     oci_zot_tailscale_ipv6     = local.oci_zot_tailscale_ipv6
-    oci_edge_tailscale_ipv6    = local.oci_edge_tailscale_ipv6
+    oci_tailscale_ipv6         = local.oci_tailscale_ipv6
   })
 }
 

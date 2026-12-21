@@ -70,6 +70,9 @@ server:
 {{- range .Values.privateDomains }}
     private-domain: "{{ . }}"
 {{- end }}
+{{- range .Values.domainInsecure }}
+    domain-insecure: "{{ . }}"
+{{- end }}
 
 remote-control:
     control-enable: no

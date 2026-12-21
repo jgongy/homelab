@@ -4,7 +4,17 @@ dns64:
   prefix: "64:ff9b::/96"
   serviceClusterIP: "fd00:10:160::53"
 
+privateDomains:
+  - "cluster.local"
+
+domainInsecure:
+  - "cluster.local"
+
 forwardZones:
+  - name: "cluster.local"
+    forwardTlsUpstream: false
+    forwardAddrs:
+      - "fd00:10:160::a"
   - name: "."
     forwardTlsUpstream: true
     forwardAddrs:
