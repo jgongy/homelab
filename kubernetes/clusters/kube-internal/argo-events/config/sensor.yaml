@@ -65,7 +65,7 @@ spec:
                 arguments:
                   parameters:
                     - name: repo_url
-                      value: https://git.platform.kube.internal.jackie.gg/homelab/artifacts.git
+                      value: https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
                     - name: ref
                       value: refs/heads/main
                     - name: revision
