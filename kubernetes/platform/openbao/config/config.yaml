@@ -870,7 +870,11 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "identity/oidc/client/flux" {
+    path "apps/data/authentik/oidc-flux" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/authentik/oidc-flux" {
       capabilities = ["read"]
     }
 ---
@@ -1010,7 +1014,11 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "identity/oidc/client/harbor" {
+    path "apps/data/authentik/oidc-harbor" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/authentik/oidc-harbor" {
       capabilities = ["read"]
     }
 ---
@@ -1048,7 +1056,11 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "identity/oidc/client/forgejo" {
+    path "apps/data/authentik/oidc-forgejo" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/authentik/oidc-forgejo" {
       capabilities = ["read"]
     }
 ---
@@ -1086,7 +1098,11 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "identity/oidc/client/grafana" {
+    path "apps/data/authentik/oidc-grafana" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/authentik/oidc-grafana" {
       capabilities = ["read"]
     }
 ---
@@ -1124,7 +1140,11 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "identity/oidc/client/gatus" {
+    path "apps/data/authentik/oidc-gatus" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/authentik/oidc-gatus" {
       capabilities = ["read"]
     }
 ---

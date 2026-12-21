@@ -7,6 +7,7 @@ resources:
   - service.yaml
   - httproute.yaml
   - networkpolicy.yaml
+  - oidc-blueprints.yaml
 configMapGenerator:
   - name: authentik-blueprints
     namespace: authentik

@@ -27,6 +27,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-forgejo-db
+    - name: platform-authentik-app
     - name: platform-gateway
     - name: platform-network-policies
   interval: 10m

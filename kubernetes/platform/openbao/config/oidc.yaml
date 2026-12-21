@@ -728,254 +728,6 @@ spec:
     - cluster-admin
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Entity
-metadata:
-  name: platform-admin
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: platform-admin
-  policies:
-    - cluster-admin
-  metadata:
-    email: platform-admin@${cluster_domain}
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: EntityAlias
-metadata:
-  name: platform-admin-userpass
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  authEngineMountPath: userpass
-  entityName: platform-admin
-  name: platform-admin
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Group
-metadata:
-  name: cluster-admins
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: cluster-admins
-  memberEntityNames:
-    - platform-admin
-  policies:
-    - cluster-admin
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityTokenKey
-metadata:
-  name: ${cluster_name}
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: ${cluster_name}
-  algorithm: RS256
-  rotationPeriod: 24h
-  verificationTTL: 24h
-  allowedClientIDs:
-    - "*"
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCScope
-metadata:
-  name: profile
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: profile
-  description: Standard OIDC profile claims mapped from OpenBao entity.
-  template: |
-    {
-      "name": {{identity.entity.name}},
-      "preferred_username": {{identity.entity.name}}
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCScope
-metadata:
-  name: email
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: email
-  description: Standard OIDC email claim mapped from OpenBao entity.
-  template: |
-    {
-      "email": {{identity.entity.metadata.email}},
-      "email_verified": true
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCScope
-metadata:
-  name: groups
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: groups
-  description: OpenBao identity group memberships.
-  template: |
-    {
-      "groups": {{identity.entity.groups.names}}
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCClient
-metadata:
-  name: flux
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: flux
-  key: ${cluster_name}
-  redirectURIs:
-    - https://flux.${cluster_domain}/oauth2/callback
-  assignments:
-    - allow_all
-  clientType: confidential
-  idTokenTTL: 30m
-  accessTokenTTL: 1h
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCClient
-metadata:
-  name: harbor
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: harbor
-  key: ${cluster_name}
-  redirectURIs:
-    - https://harbor.${cluster_domain}/c/oidc/callback
-  assignments:
-    - allow_all
-  clientType: confidential
-  idTokenTTL: 30m
-  accessTokenTTL: 1h
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCClient
-metadata:
-  name: forgejo
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: forgejo
-  key: ${cluster_name}
-  redirectURIs:
-    - https://forgejo.${cluster_domain}/user/oauth2/OpenBao/callback
-  assignments:
-    - allow_all
-  clientType: confidential
-  idTokenTTL: 30m
-  accessTokenTTL: 1h
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCClient
-metadata:
-  name: grafana
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: grafana
-  key: ${cluster_name}
-  redirectURIs:
-    - https://grafana.${cluster_domain}/login/generic_oauth
-  assignments:
-    - allow_all
-  clientType: confidential
-  idTokenTTL: 30m
-  accessTokenTTL: 1h
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCClient
-metadata:
-  name: gatus
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: gatus
-  key: ${cluster_name}
-  redirectURIs:
-    - https://gatus.${cluster_domain}/authorization-code/callback
-  assignments:
-    - allow_all
-  clientType: confidential
-  idTokenTTL: 30m
-  accessTokenTTL: 1h
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: IdentityOIDCProvider
-metadata:
-  name: ${cluster_name}
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  name: ${cluster_name}
-  issuer: https://openbao.${cluster_domain}
-  allowedClientIDs:
-    - "*"
-  scopesSupported:
-    - profile
-    - email
-    - groups
----
-apiVersion: redhatcop.redhat.io/v1alpha1
 kind: RandomSecret
 metadata:
   name: authentik-db-password
@@ -1029,6 +781,101 @@ spec:
   isKVSecretsEngineV2: true
   kvSecretRetainPolicy: Retain
   secretKey: password
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-oidc-flux
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: oidc-flux
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: client_secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-oidc-harbor
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: oidc-harbor
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: client_secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-oidc-forgejo
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: oidc-forgejo
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: client_secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-oidc-grafana
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: oidc-grafana
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: client_secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: authentik-oidc-gatus
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: oidc-gatus
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: client_secret
   secretFormat:
     passwordPolicyName: alphanumeric-32
 

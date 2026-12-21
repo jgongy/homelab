@@ -43,8 +43,8 @@ configMapGenerator:
       - ARTIFACTS_CI_SECRET_PATH=/run/secrets/harbor-artifacts-ci/password
       - OIDC_CLIENT_ID_PATH=/run/secrets/harbor-oidc/client_id
       - OIDC_CLIENT_SECRET_PATH=/run/secrets/harbor-oidc/client_secret
-      - OIDC_ENDPOINT=https://openbao.${cluster_domain}/v1/identity/oidc/provider/${cluster_name}
-      - OIDC_ADMIN_GROUP=cluster-admins
+      - OIDC_ENDPOINT=https://authentik.${cluster_domain}/application/o/harbor/
+      - OIDC_ADMIN_GROUP=admins
       - PROXY_RETENTION_DAYS=30
       - READY_ATTEMPTS=60
       - READY_INTERVAL_SECONDS=5

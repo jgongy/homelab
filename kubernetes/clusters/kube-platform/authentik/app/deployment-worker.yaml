@@ -174,8 +174,12 @@ spec:
               mountPath: /certs
       volumes:
         - name: custom-blueprints
-          configMap:
-            name: authentik-blueprints
+          projected:
+            sources:
+              - configMap:
+                  name: authentik-blueprints
+              - secret:
+                  name: authentik-oidc-blueprints
         - name: tmp
           emptyDir: {}
         - name: shm

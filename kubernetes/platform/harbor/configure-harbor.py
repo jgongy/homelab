@@ -103,7 +103,7 @@ def load_config() -> Config:
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
         dmz_pull_secret=read_secret(require_env("DMZ_PULL_SECRET_PATH")),
         artifacts_ci_secret=read_secret(require_env("ARTIFACTS_CI_SECRET_PATH")),
-        oidc_endpoint=require_env("OIDC_ENDPOINT").rstrip("/"),
+        oidc_endpoint=require_env("OIDC_ENDPOINT"),
         oidc_client_id=read_secret(require_env("OIDC_CLIENT_ID_PATH")),
         oidc_client_secret=read_secret(require_env("OIDC_CLIENT_SECRET_PATH")),
         oidc_admin_group=require_env("OIDC_ADMIN_GROUP"),
@@ -162,7 +162,7 @@ def wait_for_ready(client: HarborClient, cfg: Config) -> None:
 
 
 def reconcile_oidc(client: HarborClient, cfg: Config) -> None:
-    """Configure Harbor OIDC authentication against kube-platform OpenBao."""
+    """Configure Harbor OIDC authentication against kube-platform Authentik."""
     current = client.request("GET", "/api/v2.0/configurations") or {}
 
     def cur_val(key: str) -> object:
@@ -171,7 +171,7 @@ def reconcile_oidc(client: HarborClient, cfg: Config) -> None:
 
     desired = {
         "auth_mode": "oidc_auth",
-        "oidc_name": "OpenBao",
+        "oidc_name": "Authentik",
         "oidc_endpoint": cfg.oidc_endpoint,
         "oidc_client_id": cfg.oidc_client_id,
         "oidc_client_secret": cfg.oidc_client_secret,
@@ -188,7 +188,7 @@ def reconcile_oidc(client: HarborClient, cfg: Config) -> None:
         return
 
     client.request("PUT", "/api/v2.0/configurations", desired)
-    print("Configured Harbor OIDC authentication via OpenBao", flush=True)
+    print("Configured Harbor OIDC authentication via Authentik", flush=True)
 
 
 def list_registries(client: HarborClient) -> dict[str, dict]:

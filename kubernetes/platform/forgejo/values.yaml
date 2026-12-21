@@ -103,13 +103,13 @@ gitea:
     - secret:
         secretName: forgejo-db-config
   oauth:
-    - name: OpenBao
+    - name: Authentik
       provider: openidConnect
       existingSecret: forgejo-oidc
-      autoDiscoverUrl: https://openbao.platform.kube.internal.jackie.gg/v1/identity/oidc/provider/kube-platform/.well-known/openid-configuration
+      autoDiscoverUrl: https://authentik.platform.kube.internal.jackie.gg/application/o/forgejo/.well-known/openid-configuration
       scopes: "openid profile email groups"
       groupClaimName: groups
-      adminGroup: cluster-admins
+      adminGroup: admins
   config:
     server:
       DOMAIN: forgejo.platform.kube.internal.jackie.gg

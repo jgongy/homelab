@@ -15,7 +15,7 @@ alerting:
       send-on-resolved: true
 security:
   oidc:
-    issuer-url: "https://openbao.platform.kube.internal.jackie.gg/v1/identity/oidc/provider/kube-platform"
+    issuer-url: "https://authentik.platform.kube.internal.jackie.gg/application/o/gatus/"
     redirect-url: "https://gatus.platform.kube.internal.jackie.gg/authorization-code/callback"
     client-id: "${GATUS_OIDC_CLIENT_ID}"
     client-secret: "${GATUS_OIDC_CLIENT_SECRET}"
@@ -37,6 +37,18 @@ endpoints:
   - name: OpenBao Tenants
     group: Platform
     url: "https://openbao.tenants.platform.kube.internal.jackie.gg/v1/sys/health?standbyok=true"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
+  - name: Authentik
+    group: Platform
+    url: "https://authentik.platform.kube.internal.jackie.gg/-/health/ready/"
     interval: 30s
     conditions:
       - "[STATUS] == 200"

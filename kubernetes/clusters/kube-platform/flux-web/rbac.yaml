@@ -9,5 +9,5 @@ roleRef:
   name: flux-web-admin
 subjects:
   - kind: Group
-    name: cluster-admins
+    name: admins
     apiGroup: rbac.authorization.k8s.io

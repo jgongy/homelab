@@ -11,12 +11,12 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: openbao
-            app.kubernetes.io/name: openbao
-            component: server
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
       toPorts:
         - ports:
-            - port: "8200"
+            - port: "9000"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::12/128

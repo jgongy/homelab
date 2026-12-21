@@ -27,6 +27,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-monitoring-db
+    - name: platform-authentik-app
     - name: platform-gateway
     - name: platform-network-policies
     - name: platform-harbor
