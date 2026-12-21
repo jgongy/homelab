@@ -4,6 +4,6 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - config.yaml
-  - oidc.yaml
+  - admin-user.yaml
   - ca-signer.yaml
   - tsig-sync.yaml

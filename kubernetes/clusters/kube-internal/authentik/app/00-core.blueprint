@@ -86,6 +86,118 @@ entries:
     attrs:
       deny_message: "Access denied. This account is not permitted on the public edge."
 
+  - model: authentik_policies_expression.expressionpolicy
+    id: public_edge_not_passwordless_policy
+    identifiers:
+      name: public-edge-not-passwordless
+    attrs:
+      expression: |
+        return request.context.get("auth_method") != "auth_webauthn_pwl"
+
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: public_edge_passkey_stage
+    identifiers:
+      name: public-edge-passkey-validate
+    attrs:
+      not_configured_action: deny
+      device_classes:
+        - webauthn
+      webauthn_user_verification: required
+
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: public_edge_mfa_validation_stage
+    identifiers:
+      name: public-edge-mfa-validation
+    attrs:
+      not_configured_action: configure
+      device_classes:
+        - webauthn
+        - totp
+        - static
+      configuration_stages:
+        - !Find [authentik_stages_authenticator_webauthn.authenticatorwebauthnstage, [name, default-authenticator-webauthn-setup]]
+        - !Find [authentik_stages_authenticator_totp.authenticatortotpstage, [name, default-authenticator-totp-setup]]
+
+  - model: authentik_flows.flow
+    id: public_edge_passwordless_flow
+    identifiers:
+      slug: public-edge-passwordless-flow
+    attrs:
+      name: Public Edge Passwordless Authentication
+      title: Sign in with Passkey
+      designation: authentication
+      authentication: require_unauthenticated
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !KeyOf public_edge_passkey_stage
+      order: 10
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_pwl_deny_admin_binding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !KeyOf public_edge_deny_admin_stage
+      order: 25
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_pwl_deny_admin_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_is_admin_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_pwl_deny_non_client_binding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !KeyOf public_edge_deny_non_client_stage
+      order: 27
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_pwl_deny_non_client_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_client_user_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_pwl_login_binding
+    identifiers:
+      target: !KeyOf public_edge_passwordless_flow
+      stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+      order: 100
+    attrs:
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_pwl_login_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_policy
+
+  - model: authentik_stages_identification.identificationstage
+    id: public_edge_identification_stage
+    identifiers:
+      name: public-edge-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      case_insensitive_matching: true
+      show_matched_user: true
+      pretend_user_exists: true
+      webauthn_stage: !KeyOf public_edge_passkey_stage
+      passwordless_flow: !KeyOf public_edge_passwordless_flow
+
   - model: authentik_flows.flow
     id: public_edge_flow
     identifiers:
@@ -97,32 +209,49 @@ entries:
       authentication: require_unauthenticated
 
   - model: authentik_flows.flowstagebinding
+    state: absent
     identifiers:
       target: !KeyOf public_edge_flow
       stage: !Find [authentik_stages_identification.identificationstage, [name, default-authentication-identification]]
       order: 10
 
   - model: authentik_flows.flowstagebinding
-    identifiers:
-      target: !KeyOf public_edge_flow
-      stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
-      order: 20
-    attrs:
-      re_evaluate_policies: true
-
-  - model: authentik_flows.flowstagebinding
+    state: absent
     identifiers:
       target: !KeyOf public_edge_flow
       stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
       order: 30
 
   - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_identification_stage
+      order: 10
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_password_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+      order: 20
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_password_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_passwordless_policy
+
+  - model: authentik_flows.flowstagebinding
     id: public_edge_deny_admin_binding
     identifiers:
       target: !KeyOf public_edge_flow
       stage: !KeyOf public_edge_deny_admin_stage
-      order: 90
     attrs:
+      order: 25
       evaluate_on_plan: false
       re_evaluate_policies: true
 
@@ -138,8 +267,8 @@ entries:
     identifiers:
       target: !KeyOf public_edge_flow
       stage: !KeyOf public_edge_deny_non_client_stage
-      order: 95
     attrs:
+      order: 27
       evaluate_on_plan: false
       re_evaluate_policies: true
 
@@ -149,6 +278,23 @@ entries:
       order: 0
     attrs:
       policy: !KeyOf public_edge_not_client_user_policy
+
+  - model: authentik_flows.flowstagebinding
+    id: public_edge_mfa_validation_binding
+    identifiers:
+      target: !KeyOf public_edge_flow
+      stage: !KeyOf public_edge_mfa_validation_stage
+      order: 30
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf public_edge_mfa_validation_binding
+      order: 0
+    attrs:
+      policy: !KeyOf public_edge_not_passwordless_policy
 
   - model: authentik_flows.flowstagebinding
     id: public_edge_login_binding
@@ -299,6 +445,12 @@ entries:
       target: !KeyOf client_enrollment_flow
       stage: !KeyOf client_enrollment_write_stage
       order: 30
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf client_enrollment_flow
+      stage: !KeyOf public_edge_mfa_validation_stage
+      order: 35
 
   - model: authentik_flows.flowstagebinding
     identifiers:

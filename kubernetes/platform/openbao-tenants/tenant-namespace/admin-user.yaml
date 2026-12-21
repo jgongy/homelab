@@ -1,0 +1,84 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: PasswordPolicy
+metadata:
+  name: ${cluster_name}-strong
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: strong
+  passwordPolicy: |
+    length = 32
+    rule "charset" {
+      charset   = "abcdefghijklmnopqrstuvwxyz"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "0123456789"
+      min-chars = 4
+    }
+    rule "charset" {
+      charset   = "!@#$%^&*()-_=+"
+      min-chars = 4
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: ${cluster_name}-openbao-admin-password
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  path: admin/data/openbao
+  name: admin
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: password
+  secretFormat:
+    passwordPolicyName: strong
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: UserpassAuthEngineUser
+metadata:
+  name: ${cluster_name}-admin
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${cluster_name}
+    serviceAccount:
+      name: vault-config-operator
+  path: userpass
+  name: ${cluster_name}-admin
+  passwordCredentials:
+    randomSecret:
+      name: ${cluster_name}-openbao-admin-password
+  tokenPolicies:
+    - cluster-admin

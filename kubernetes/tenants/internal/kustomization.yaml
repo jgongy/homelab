@@ -10,7 +10,6 @@ resources:
   - openbao-flux-dmz.yaml
   - openbao-flux-oci.yaml
   - openbao-ci-secrets.yaml
-  - openbao-argo-oidc.yaml
   - openbao-authentik-secrets.yaml
   - openbao-palworld-secrets.yaml
   - control-plane.yaml
