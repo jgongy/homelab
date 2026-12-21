@@ -7,7 +7,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-cert-manager
-    - name: platform-network-policies
+    - name: platform-cilium
   interval: 10m
   retryInterval: 1m
   timeout: 5m
