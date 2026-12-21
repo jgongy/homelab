@@ -29,11 +29,8 @@ patches:
         path: /spec/template/spec/volumes/-
         value:
           name: homelab-ca
-          secret:
-            secretName: dmz-metrics-tls
-            items:
-              - key: ca.crt
-                path: ca.crt
+          configMap:
+            name: homelab-root-ca
       - op: add
         path: /spec/template/spec/containers/0/volumeMounts/-
         value:

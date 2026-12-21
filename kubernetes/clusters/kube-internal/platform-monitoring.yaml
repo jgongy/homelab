@@ -33,6 +33,7 @@ spec:
   dependsOn:
     - name: platform-monitoring-db
     - name: platform-cert-manager-config
+    - name: platform-trust-manager-config
     - name: platform-gateway
     - name: platform-network-policies
   interval: 10m

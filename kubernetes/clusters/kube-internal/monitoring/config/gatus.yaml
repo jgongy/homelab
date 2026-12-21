@@ -23,6 +23,15 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 168h"
     alerts:
       - type: ntfy
+  - name: Authentik
+    group: Internal Cluster
+    url: "https://authentik.internal.tenants.platform.kube.internal.jackie.gg/-/health/ready/"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
   - name: Hubble UI
     group: Internal Cluster
     url: "https://hubble.internal.tenants.platform.kube.internal.jackie.gg/"

@@ -101,6 +101,11 @@ grafana:
           access: proxy
           url: http://vmauth-oci-logs-query.monitoring.svc.cluster.local:8427
           isDefault: false
+  extraConfigmapMounts:
+    - name: homelab-root-ca
+      mountPath: /etc/grafana/homelab-ca
+      configMap: homelab-root-ca
+      readOnly: true
   grafana.ini:
     server:
       domain: grafana.internal.tenants.platform.kube.internal.jackie.gg
@@ -108,6 +113,10 @@ grafana:
     security:
       cookie_secure: true
     auth.generic_oauth:
-      auth_url: https://openbao.tenants.platform.kube.internal.jackie.gg/ui/vault/kube-internal/identity/oidc/provider/kube-internal/authorize
-      token_url: https://openbao.tenants.platform.kube.internal.jackie.gg/v1/kube-internal/identity/oidc/provider/kube-internal/token
-      api_url: https://openbao.tenants.platform.kube.internal.jackie.gg/v1/kube-internal/identity/oidc/provider/kube-internal/userinfo
+      name: Authentik
+      auth_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/authorize/
+      token_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/token/
+      api_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/userinfo/
+      signout_redirect_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/grafana/end-session/
+      tls_client_ca: /etc/grafana/homelab-ca/ca.crt
+      role_attribute_path: "contains(groups[*], 'admins') && 'Admin' || 'Viewer'"

@@ -27,6 +27,7 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-gateway
     - name: platform-external-dns
+    - name: platform-trust-manager-config
   interval: 10m
   retryInterval: 1m
   timeout: 5m

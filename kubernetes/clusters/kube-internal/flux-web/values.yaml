@@ -5,3 +5,14 @@ web:
     create: false
   rbac:
     createRoles: true
+extraEnvs:
+  - name: SSL_CERT_DIR
+    value: /etc/flux-operator/homelab-ca
+extraVolumes:
+  - name: homelab-root-ca
+    configMap:
+      name: homelab-root-ca
+extraVolumeMounts:
+  - name: homelab-root-ca
+    mountPath: /etc/flux-operator/homelab-ca
+    readOnly: true
