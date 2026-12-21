@@ -601,15 +601,11 @@ spec:
                 - /socat
           matchArgs:
             # Projected serviceaccount volumes resolve via symlink (token -> ..data/token -> ..YYYY_MM_DD_.../token),
-            # so match the directory prefix plus the /token suffix to catch token reads while ignoring ca.crt/namespace.
+            # and Tetragon allows one matchArgs predicate per argument index, so match the directory prefix.
             - index: 0
               operator: Prefix
               values:
                 - /var/run/secrets/kubernetes.io/serviceaccount/
                 - /run/secrets/kubernetes.io/serviceaccount/
-            - index: 0
-              operator: Postfix
-              values:
-                - /token
           matchActions:
             - action: Post
