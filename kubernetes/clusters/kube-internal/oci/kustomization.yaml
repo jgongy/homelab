@@ -6,6 +6,7 @@ resources:
   - secrets.yaml
   - gateway-api-crds.yaml
   - cilium.yaml
+  - envoy-gateway.yaml
   - gateway.yaml
   - coredns.yaml
   - kubelet-csr-approver.yaml

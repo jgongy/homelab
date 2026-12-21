@@ -97,6 +97,18 @@ variable "public_domain" {
   default     = "jackie.gg"
 }
 
+variable "apps_http_nodeport" {
+  description = "Worker NodePort for Envoy Gateway HTTP listener."
+  type        = number
+  default     = 30080
+}
+
+variable "apps_https_nodeport" {
+  description = "Worker NodePort for Envoy Gateway HTTPS listener."
+  type        = number
+  default     = 30443
+}
+
 # TODO(ipv4-dual-stack): Palworld UDP port and NodePorts; remove IPv4-only game rules once IPv6 is supported.
 variable "palworld_public_port" {
   description = "Public UDP port exposed on games-nlb for Palworld."

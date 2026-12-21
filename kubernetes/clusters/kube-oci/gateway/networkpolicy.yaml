@@ -1,0 +1,33 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-public
+  namespace: envoy-gateway-system
+spec:
+  description: Allow public internet ingress to Gateway public Envoy proxies and restrict backend egress strictly to edge-auth entrypoints.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+      gateway.envoyproxy.io/owning-gateway-name: public
+  ingress:
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "10080"
+              protocol: TCP
+            - port: "10443"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: edge-auth
+            app.kubernetes.io/name: anubis-auth
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: edge-auth
+            app.kubernetes.io/name: ntfy-edge-router
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

@@ -55,6 +55,8 @@ spec:
               protocol: TCP
             - port: "9965"
               protocol: TCP
+            - port: "19001"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -189,6 +191,8 @@ spec:
               protocol: TCP
             - port: "9965"
               protocol: TCP
+            - port: "19001"
+              protocol: TCP
     - toEntities:
         - host
         - remote-node
@@ -208,6 +212,9 @@ spec:
               protocol: TCP
             - port: "10250"
               protocol: TCP
+            - port: "19001"
+              protocol: TCP
+            - port: "2112"
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

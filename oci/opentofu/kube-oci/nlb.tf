@@ -1,11 +1,15 @@
 locals {
   apps_nlb_specs = {
     for pair in flatten([
-      for proto_key, port in { http = 80, https = 443 } : [
+      for proto_key, ports in {
+        http  = { listener = 80, backend = var.apps_http_nodeport }
+        https = { listener = 443, backend = var.apps_https_nodeport }
+        } : [
         for fam_key, ip_ver in { v4 = "IPV4", v6 = "IPV6" } : {
           key                       = "${proto_key}-${fam_key}"
           name                      = "apps-${proto_key}-${fam_key}"
-          port                      = port
+          port                      = ports.listener
+          backend_port              = ports.backend
           ip_version                = ip_ver
           fam_key                   = fam_key
         }
@@ -21,7 +25,7 @@ locals {
           spec_key   = spec_key
           fam_key    = spec.fam_key
           worker_key = worker_key
-          port       = spec.port
+          port       = spec.backend_port
         }
       ]
     ]) : pair.key => pair
@@ -79,7 +83,7 @@ resource "oci_network_load_balancer_backend_set" "apps" {
 
   health_checker {
     protocol           = "TCP"
-    port               = each.value.port
+    port               = each.value.backend_port
     interval_in_millis = 10000
     timeout_in_millis  = 3000
     retries            = 3

@@ -82,7 +82,7 @@ resource "oci_core_network_security_group" "workers" {
   display_name   = "workers-nsg"
 }
 
-# Only NLB-forwarded app/game ports (TCP 80/443, UDP 30211, and games-nlb-nsg-only TCP 30212)
+# Only NLB-forwarded app/game ports (TCP 30080/30443, UDP 30211, and games-nlb-nsg-only TCP 30212)
 # are open from outside; all cluster/node management ports (22, 6443, 10250, 50000, 50001) stay closed.
 resource "oci_core_network_security_group_security_rule" "workers_intra_ingress" {
   network_security_group_id = oci_core_network_security_group.workers.id
@@ -165,7 +165,7 @@ resource "oci_core_network_security_group_security_rule" "apps_nlb_ingress_ipv6"
 }
 
 resource "oci_core_network_security_group_security_rule" "apps_nlb_egress_workers" {
-  for_each = toset(["80", "443"])
+  for_each = toset([tostring(var.apps_http_nodeport), tostring(var.apps_https_nodeport)])
 
   network_security_group_id = oci_core_network_security_group.apps_nlb.id
   direction                 = "EGRESS"
@@ -184,7 +184,7 @@ resource "oci_core_network_security_group_security_rule" "apps_nlb_egress_worker
 }
 
 resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_ipv4" {
-  for_each = toset(["80", "443"])
+  for_each = toset([tostring(var.apps_http_nodeport), tostring(var.apps_https_nodeport)])
 
   network_security_group_id = oci_core_network_security_group.workers.id
   direction                 = "INGRESS"
@@ -203,7 +203,7 @@ resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_i
 }
 
 resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_ipv6" {
-  for_each = toset(["80", "443"])
+  for_each = toset([tostring(var.apps_http_nodeport), tostring(var.apps_https_nodeport)])
 
   network_security_group_id = oci_core_network_security_group.workers.id
   direction                 = "INGRESS"

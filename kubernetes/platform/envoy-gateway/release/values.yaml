@@ -1,0 +1,30 @@
+---
+crds:
+  enabled: false
+topologyInjector:
+  enabled: false
+global:
+  images:
+    envoyGateway:
+      image: docker.io/envoyproxy/gateway:v1.10.1
+      pullPolicy: IfNotPresent
+    envoyProxy:
+      image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+      pullPolicy: IfNotPresent
+deployment:
+  replicas: 1
+  envoyGateway:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+certgen:
+  job:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi

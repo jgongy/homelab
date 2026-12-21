@@ -8,6 +8,7 @@ spec:
   dependsOn:
     - name: oci-gateway-api-crds
     - name: oci-cilium
+    - name: oci-envoy-gateway-release
   interval: 10m
   retryInterval: 1m
   timeout: 5m

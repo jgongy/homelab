@@ -6,7 +6,7 @@ reloader:
   reloadStrategy: annotations
   ignoreJobs: true
   ignoreCronJobs: true
-  ignoreNamespaces: "kube-system,flux-system,flux-dmz,flux-oci,cert-manager,external-secrets,tetragon,argocd,argo-builds,egress-proxy,gateway-system"
+  ignoreNamespaces: "kube-system,flux-system,flux-dmz,flux-oci,cert-manager,external-secrets,tetragon,argocd,argo-builds,egress-proxy,gateway-system,envoy-gateway-system"
   readOnlyRootFileSystem: true
   logFormat: json
   logLevel: info
