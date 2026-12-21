@@ -134,9 +134,54 @@ class FakeK8sClient(mcp.K8sClient):
                     }
                 ],
             })
+        if path.startswith("/api/v1/namespaces/monitoring/services/http:vmalertmanager-vm:9093/proxy/api/v2/alerts"):
+            return 200, json.dumps([
+                {
+                    "labels": {"alertname": "InternalHighCPU", "cluster": "kube-internal", "severity": "warning"},
+                    "annotations": {"summary": "Internal CPU high"},
+                    "status": {"state": "active"},
+                    "startsAt": "2026-12-21T00:00:00Z",
+                },
+                {
+                    "labels": {"alertname": "DmzPodCrashLoop", "cluster": "kube-dmz", "severity": "critical"},
+                    "annotations": {"summary": "DMZ pod restarting"},
+                    "status": {"state": "active"},
+                    "startsAt": "2026-12-21T00:01:00Z",
+                },
+                {
+                    "labels": {"alertname": "OciDown", "cluster": "kube-oci", "severity": "critical"},
+                    "annotations": {"summary": "OCI node down"},
+                    "status": {"state": "active"},
+                    "startsAt": "2026-12-21T00:02:00Z",
+                },
+            ])
+        if path.startswith("/api/v1/namespaces/monitoring/services/http:vmauth-") and "/proxy/api/v1/query" in path:
+            qtype = "matrix" if "/query_range" in path else "vector"
+            return 200, json.dumps({
+                "status": "success",
+                "data": {"resultType": qtype, "result": [{"metric": {"job": "tenant-stub"}, "value": [1, "1"]}]},
+            })
         if path.startswith("/apis/"):
             return 200, json.dumps({"kind": "List", "items": []})
         return 404, '{"kind":"Status","code":404}'
+
+    def request_http(self, url: str, accept: str = "application/json") -> tuple[int, str]:
+        if "/api/v2/alerts" in url:
+            return 200, json.dumps([
+                {
+                    "labels": {"alertname": "PlatformCertExpiring", "cluster": "kube-platform", "severity": "warning"},
+                    "annotations": {"summary": "Platform cert expiring soon"},
+                    "status": {"state": "active"},
+                    "startsAt": "2026-12-21T00:00:00Z",
+                }
+            ])
+        if "/api/v1/query" in url:
+            qtype = "matrix" if "/query_range" in url else "vector"
+            return 200, json.dumps({
+                "status": "success",
+                "data": {"resultType": qtype, "result": [{"metric": {"job": "platform-stub"}, "value": [1, "1"]}]},
+            })
+        return 404, '{"status":"error"}'
 
 
 class HomelabMcpServerTest(unittest.TestCase):
@@ -244,7 +289,7 @@ class HomelabMcpServerTest(unittest.TestCase):
         st, doc, _ = self._post_mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, token=self.tok_admin)
         self.assertEqual(st, 200)
         names = [t["name"] for t in doc["result"]["tools"]]
-        self.assertEqual(names, ["k8s_get", "k8s_logs", "k8s_events", "flux_status"])
+        self.assertEqual(names, ["k8s_get", "k8s_logs", "k8s_events", "flux_status", "vm_query", "alertmanager_alerts"])
 
         for cluster in ("platform", "internal", "dmz", "oci"):
             st, doc, _ = self._post_mcp(
@@ -276,6 +321,37 @@ class HomelabMcpServerTest(unittest.TestCase):
         )
         self.assertFalse(doc["result"]["isError"])
         self.assertGreaterEqual(json.loads(doc["result"]["content"][0]["text"])["count"], 1)
+
+        for cluster, expected_job in (
+            ("platform", "platform-stub"),
+            ("internal", "tenant-stub"),
+            ("dmz", "tenant-stub"),
+            ("oci", "tenant-stub"),
+        ):
+            st, doc, _ = self._post_mcp(
+                {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "vm_query", "arguments": {"cluster": cluster, "query": "up"}}},
+                token=self.tok_admin,
+            )
+            self.assertEqual(st, 200)
+            self.assertFalse(doc["result"]["isError"])
+            res = json.loads(doc["result"]["content"][0]["text"])
+            self.assertEqual(res["data"]["resultType"], "vector")
+            self.assertEqual(res["data"]["result"][0]["metric"]["job"], expected_job)
+
+        st, doc, _ = self._post_mcp(
+            {"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "vm_query", "arguments": {"cluster": "platform", "query": "up", "start": "1", "end": "2", "step": "30s"}}},
+            token=self.tok_admin,
+        )
+        self.assertFalse(doc["result"]["isError"])
+        self.assertEqual(json.loads(doc["result"]["content"][0]["text"])["data"]["resultType"], "matrix")
+
+        st, doc, _ = self._post_mcp(
+            {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "alertmanager_alerts", "arguments": {"cluster": "all"}}},
+            token=self.tok_admin,
+        )
+        self.assertFalse(doc["result"]["isError"])
+        alerts = json.loads(doc["result"]["content"][0]["text"])
+        self.assertEqual(alerts["count"], 4)
 
     def test_cluster_isolation_and_secret_blocking(self) -> None:
         st, doc, _ = self._post_mcp(
@@ -313,6 +389,35 @@ class HomelabMcpServerTest(unittest.TestCase):
                 token=self.tok_admin,
             )
             self.assertTrue(doc["result"]["isError"], f"Expected block for {bad_res!r}")
+
+        st, doc, _ = self._post_mcp(
+            {"jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": {"name": "vm_query", "arguments": {"cluster": "dmz", "query": "up"}}},
+            token=self.tok_dmz,
+        )
+        self.assertFalse(doc["result"]["isError"])
+
+        st, doc, _ = self._post_mcp(
+            {"jsonrpc": "2.0", "id": 15, "method": "tools/call", "params": {"name": "vm_query", "arguments": {"cluster": "internal", "query": "up"}}},
+            token=self.tok_dmz,
+        )
+        self.assertTrue(doc["result"]["isError"])
+        self.assertIn("Forbidden", doc["result"]["content"][0]["text"])
+
+        for scope in ("dmz", "all"):
+            st, doc, _ = self._post_mcp(
+                {"jsonrpc": "2.0", "id": 16, "method": "tools/call", "params": {"name": "alertmanager_alerts", "arguments": {"cluster": scope}}},
+                token=self.tok_dmz,
+            )
+            self.assertFalse(doc["result"]["isError"])
+            payload = json.loads(doc["result"]["content"][0]["text"])
+            self.assertEqual([a["alertname"] for a in payload["alerts"]], ["DmzPodCrashLoop"])
+
+        st, doc, _ = self._post_mcp(
+            {"jsonrpc": "2.0", "id": 17, "method": "tools/call", "params": {"name": "alertmanager_alerts", "arguments": {"cluster": "platform"}}},
+            token=self.tok_dmz,
+        )
+        self.assertTrue(doc["result"]["isError"])
+        self.assertIn("Forbidden", doc["result"]["content"][0]["text"])
 
 
 if __name__ == "__main__":

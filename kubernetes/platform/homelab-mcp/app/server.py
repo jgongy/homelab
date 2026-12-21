@@ -134,6 +134,8 @@ class ServerConfig:
     clock_skew_seconds: int = 60
     userinfo_cache_seconds: int = 30
     cert_dir: str = "/etc/homelab-mcp/certs"
+    platform_vm_url: str = "http://vmauth-vm-query.monitoring.svc.cluster.local:8427"
+    platform_alertmanager_url: str = "http://vmalertmanager-vm.monitoring.svc.cluster.local:9093"
     stdio_groups: tuple[str, ...] = ()
 
     @classmethod
@@ -159,6 +161,14 @@ class ServerConfig:
             clock_skew_seconds=int(os.environ.get("MCP_CLOCK_SKEW_SECONDS", "60")),
             userinfo_cache_seconds=int(os.environ.get("MCP_USERINFO_CACHE_SECONDS", "30")),
             cert_dir=os.environ.get("MCP_CERT_DIR", "/etc/homelab-mcp/certs"),
+            platform_vm_url=os.environ.get(
+                "MCP_PLATFORM_VM_URL",
+                "http://vmauth-vm-query.monitoring.svc.cluster.local:8427",
+            ),
+            platform_alertmanager_url=os.environ.get(
+                "MCP_PLATFORM_ALERTMANAGER_URL",
+                "http://vmalertmanager-vm.monitoring.svc.cluster.local:9093",
+            ),
             stdio_groups=groups,
         )
 
@@ -472,6 +482,17 @@ class K8sClient:
         except urllib.error.URLError as exc:
             raise ToolInputError(f"Cluster {cluster} API unreachable: {exc.reason}") from exc
 
+    def request_http(self, url: str, accept: str = "application/json") -> tuple[int, str]:
+        """Issue a strict GET request against an internal HTTP service URL."""
+        req = urllib.request.Request(url, headers={"Accept": accept}, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status, resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode("utf-8", errors="replace")
+        except urllib.error.URLError as exc:
+            raise ToolInputError(f"Service request to {url} failed: {exc.reason}") from exc
+
     def _resolve_resource(self, cluster: str, resource: str, api_version: str | None) -> tuple[str, str, bool]:
         res_clean = resource.strip().lower()
         if res_clean in FORBIDDEN_RESOURCES or "/" in res_clean:
@@ -677,6 +698,122 @@ class K8sClient:
 
         return _truncate_text(json.dumps({"count": len(results), "resources": results}, indent=2))
 
+    def tool_vm_query(self, args: dict[str, Any], auth: AuthContext) -> str:
+        """Execute a read-only PromQL/MetricsQL query against VictoriaMetrics."""
+        cluster = _validate_cluster(str(args.get("cluster", "")), auth)
+        query = str(args.get("query", "")).strip()
+        if not query:
+            raise ToolInputError("vm_query requires a non-empty PromQL/MetricsQL 'query'")
+
+        start = args.get("start")
+        end = args.get("end")
+        time_arg = args.get("time")
+        step = args.get("step")
+        if (start is not None) != (end is not None):
+            raise ToolInputError("vm_query range query requires both 'start' and 'end'")
+
+        if start is not None and end is not None:
+            endpoint = "/api/v1/query_range"
+            params: dict[str, str] = {
+                "query": query,
+                "start": str(start),
+                "end": str(end),
+                "step": str(step or "60s"),
+            }
+        else:
+            endpoint = "/api/v1/query"
+            params = {"query": query}
+            if time_arg is not None:
+                params["time"] = str(time_arg)
+
+        qs = urllib.parse.urlencode(params)
+        if cluster == "platform":
+            code, body = self.request_http(f"{self.config.platform_vm_url.rstrip('/')}{endpoint}?{qs}")
+        else:
+            svc = {
+                "internal": "vmauth-vm-query",
+                "dmz": "vmauth-dmz-query",
+                "oci": "vmauth-oci-query",
+            }[cluster]
+            code, body = self.request(
+                "internal",
+                f"/api/v1/namespaces/monitoring/services/http:{svc}:8427/proxy{endpoint}?{qs}",
+            )
+
+        if code != 200:
+            raise ToolInputError(f"{cluster} vm_query returned HTTP {code}: {body[:400]}")
+        try:
+            doc = json.loads(body)
+        except Exception as exc:
+            raise ToolInputError(f"{cluster} vm_query returned invalid JSON: {body[:200]}") from exc
+        return _truncate_text(json.dumps(doc, indent=2))
+
+    @staticmethod
+    def _summarize_alert(alert: dict[str, Any], source: str) -> dict[str, Any]:
+        labels = alert.get("labels") or {}
+        ann = alert.get("annotations") or {}
+        st_obj = alert.get("status") or {}
+        return {
+            "source": source,
+            "cluster": labels.get("cluster") or ("kube-platform" if source == "platform" else "kube-internal"),
+            "alertname": labels.get("alertname"),
+            "severity": labels.get("severity"),
+            "state": st_obj.get("state"),
+            "startsAt": alert.get("startsAt"),
+            "labels": labels,
+            "annotations": {k: ann[k] for k in ("summary", "description") if k in ann},
+        }
+
+    def tool_alertmanager_alerts(self, args: dict[str, Any], auth: AuthContext) -> str:
+        """Fetch read-only alerts from platform and/or internal Alertmanagers scoped by RBAC."""
+        target = str(args.get("cluster", "all"))
+        if target not in ("all", *SUPPORTED_CLUSTERS):
+            raise ToolInputError("alertmanager_alerts cluster must be 'all', 'platform', 'internal', 'dmz', or 'oci'")
+
+        want_platform = (target in ("all", "platform")) and auth.allows_cluster("platform")
+        allowed_tenants = [c for c in ("internal", "dmz", "oci") if target in ("all", c) and auth.allows_cluster(c)]
+        if not (want_platform or allowed_tenants):
+            raise ToolInputError(f"Forbidden: caller {auth.user!r} lacks Alertmanager cluster access for {target!r}")
+
+        query_items: list[tuple[str, str]] = [
+            ("active", "true" if bool(args.get("active_only", True)) else "false"),
+            ("silenced", "true" if bool(args.get("silenced", False)) else "false"),
+            ("inhibited", "true" if bool(args.get("inhibited", False)) else "false"),
+        ]
+        raw_filters = args.get("filter") or []
+        if isinstance(raw_filters, str):
+            raw_filters = [raw_filters]
+        for item in raw_filters:
+            if isinstance(item, str) and item.strip():
+                query_items.append(("filter", item.strip()))
+        qs = urllib.parse.urlencode(query_items, doseq=True)
+
+        alerts_out: list[dict[str, Any]] = []
+        if want_platform:
+            code, body = self.request_http(f"{self.config.platform_alertmanager_url.rstrip('/')}/api/v2/alerts?{qs}")
+            if code != 200:
+                raise ToolInputError(f"platform Alertmanager returned HTTP {code}: {body[:400]}")
+            for alert in json.loads(body) or []:
+                if isinstance(alert, dict):
+                    alerts_out.append(self._summarize_alert(alert, "platform"))
+
+        if allowed_tenants:
+            code, body = self.request(
+                "internal",
+                f"/api/v1/namespaces/monitoring/services/http:vmalertmanager-vm:9093/proxy/api/v2/alerts?{qs}",
+            )
+            if code != 200:
+                raise ToolInputError(f"internal Alertmanager returned HTTP {code}: {body[:400]}")
+            allowed_labels = {f"kube-{c}" for c in allowed_tenants}
+            for alert in json.loads(body) or []:
+                if not isinstance(alert, dict):
+                    continue
+                cluster_lbl = str((alert.get("labels") or {}).get("cluster") or "")
+                if cluster_lbl in allowed_labels or (not cluster_lbl and "internal" in allowed_tenants):
+                    alerts_out.append(self._summarize_alert(alert, "internal"))
+
+        return _truncate_text(json.dumps({"count": len(alerts_out), "alerts": alerts_out}, indent=2))
+
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -741,6 +878,36 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "vm_query",
+        "description": "Execute a read-only PromQL/MetricsQL instant or range query against VictoriaMetrics for platform, internal, dmz, or oci.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "cluster": {"type": "string", "enum": list(SUPPORTED_CLUSTERS)},
+                "query": {"type": "string", "description": "PromQL/MetricsQL expression."},
+                "time": {"type": "string", "description": "Optional RFC3339 or Unix timestamp for instant query."},
+                "start": {"type": "string", "description": "Range query start timestamp (RFC3339 or Unix); requires end."},
+                "end": {"type": "string", "description": "Range query end timestamp (RFC3339 or Unix); requires start."},
+                "step": {"type": "string", "default": "60s", "description": "Range query step duration (default 60s)."},
+            },
+            "required": ["cluster", "query"],
+        },
+    },
+    {
+        "name": "alertmanager_alerts",
+        "description": "Inspect active/silenced/inhibited Alertmanager alerts scoped to caller RBAC across platform, internal, dmz, and oci.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "cluster": {"type": "string", "enum": ["all", *SUPPORTED_CLUSTERS], "default": "all"},
+                "active_only": {"type": "boolean", "default": True},
+                "silenced": {"type": "boolean", "default": False},
+                "inhibited": {"type": "boolean", "default": False},
+                "filter": {"type": "array", "items": {"type": "string"}, "description": "Optional Alertmanager label matchers."},
+            },
+        },
+    },
 ]
 
 
@@ -800,6 +967,8 @@ class McpDispatcher:
             "k8s_logs": self.k8s.tool_k8s_logs,
             "k8s_events": self.k8s.tool_k8s_events,
             "flux_status": self.k8s.tool_flux_status,
+            "vm_query": self.k8s.tool_vm_query,
+            "alertmanager_alerts": self.k8s.tool_alertmanager_alerts,
         }
         fn = handlers.get(tool_name)
         if fn is None:

@@ -15,6 +15,18 @@ rules:
       - argoproj.io
     resources: ["*"]
     verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames:
+      - "vmauth-vm-query"
+      - "vmauth-dmz-query"
+      - "vmauth-oci-query"
+      - "vmalertmanager-vm"
+      - "http:vmauth-vm-query:8427"
+      - "http:vmauth-dmz-query:8427"
+      - "http:vmauth-oci-query:8427"
+      - "http:vmalertmanager-vm:9093"
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

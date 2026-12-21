@@ -122,6 +122,9 @@ spec:
             app.kubernetes.io/name: vmalert
         - matchLabels:
             app.kubernetes.io/name: vmagent
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: konnectivity-agent
       toPorts:
         - ports:
             - port: "8427"
