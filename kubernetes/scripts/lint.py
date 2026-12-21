@@ -286,6 +286,14 @@ def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
                 errors.append(f"{kind} {path.relative_to(root)}: {exc}")
         print(f"Verified {kind} syntax ({len(paths)} files)")
 
+    canonical_ca = REPO_ROOT / "ca-cert" / "root" / "ca.crt"
+    ca_copies = find_files(root, SCAN_ROOTS, ("homelab-root-ca.crt",))
+    expected_ca = canonical_ca.read_bytes()
+    for ca_copy in ca_copies:
+        if ca_copy.read_bytes() != expected_ca:
+            errors.append(f"CA drift {ca_copy.relative_to(root)}: differs from ca-cert/root/ca.crt")
+    print(f"Verified Homelab Root CA copies ({len(ca_copies)} files)")
+
     kust_dirs = find_kustomization_dirs(root)
     kust_errors = run_parallel(
         kust_dirs,

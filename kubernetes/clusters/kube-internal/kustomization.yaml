@@ -12,6 +12,7 @@ resources:
   - platform-cnpg.yaml
   - platform-external-secrets.yaml
   - platform-cert-manager.yaml
+  - platform-trust-manager.yaml
   - platform-gateway.yaml
   - platform-external-dns.yaml
   - platform-network-policies.yaml
