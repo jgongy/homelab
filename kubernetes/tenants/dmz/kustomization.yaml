@@ -9,6 +9,7 @@ resources:
   - zot-secrets-sync.yaml
   - openbao-media-egress-proxy.yaml
   - openbao-oci-edge-tailscale.yaml
+  - openbao-oci-dmz-tailscale.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

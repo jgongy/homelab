@@ -18,6 +18,7 @@ patches:
         value:
           - fd0d:5283:9200:c101::21/128
           - fd0d:5283:9200:c101::22/128
+          - fd0d:5283:9200:4102::/64
   - target:
       group: cilium.io
       version: v2

@@ -23,6 +23,14 @@ spec:
     - fromEntities:
         - host
         - remote-node
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: oci-tailscale-proxy
+            app.kubernetes.io/name: oci-zot-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - fromCIDR:
         - fd0d:5283:9200:4101::/64
         # Allow kube-platform workers (Harbor) to push replicated artifacts to kube-dmz zot.

@@ -41,25 +41,6 @@ roleRef:
   kind: Role
   name: oci-zot-tailscale-proxy
 ---
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: oci-zot-tailscale
-  namespace: tenant-oci
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    name: openbao-kamaji-oci-tailscale
-    kind: ClusterSecretStore
-  target:
-    name: oci-zot-tailscale
-    creationPolicy: Owner
-  data:
-    - secretKey: auth_key
-      remoteRef:
-        key: kubernetes/kube-platform/kamaji-oci-tailscale
-        property: oci_zot_auth_key
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
