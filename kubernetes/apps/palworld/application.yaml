@@ -11,7 +11,7 @@ spec:
     targetRevision: main
     path: palworld/deploy
   destination:
-    server: "https://[fd0d:5283:9200:ca01::12]:6443"
+    name: kube-oci
     namespace: palworld
   syncPolicy:
     automated:
