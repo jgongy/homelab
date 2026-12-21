@@ -108,6 +108,9 @@ spec:
   hostnames:
     - ntfy.apps.jackie.gg
   rules:
-    - backendRefs:
+    - timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
         - name: ntfy-edge-router
           port: 8080
