@@ -58,7 +58,39 @@ class FakeK8sClient(mcp.K8sClient):
         if "/secrets" in path:
             return 403, '{"kind":"Status","status":"Failure","code":403}'
         if path.startswith("/api/v1") and "/pods/" in path and "/log" in path:
+            if "application/json" not in accept:
+                return 406, '{"kind":"Status","code":406,"reason":"NotAcceptable"}'
             return 200, "2026-12-21T00:00:00Z line-one\n2026-12-21T00:00:01Z needle-match\n"
+        if path.startswith("/apis/external-secrets.io/v1/") and "/externalsecrets" in path:
+            return 200, json.dumps({
+                "kind": "ExternalSecretList",
+                "items": [
+                    {
+                        "metadata": {"name": "authentik-oidc-blueprints", "namespace": "authentik", "creationTimestamp": "2026-12-21T00:00:00Z"},
+                        "status": {"conditions": [{"type": "Ready", "status": "True", "reason": "SecretSynced"}]},
+                    }
+                ],
+            })
+        if path.startswith("/apis/external-secrets.io/v1alpha1/") and "/pushsecrets" in path:
+            return 200, json.dumps({
+                "kind": "PushSecretList",
+                "items": [
+                    {
+                        "metadata": {"name": "push-agent-readonly-client-tls", "namespace": "tenant-dmz", "creationTimestamp": "2026-12-21T00:00:00Z"},
+                        "status": {"conditions": [{"type": "Ready", "status": "True", "reason": "Synced"}]},
+                    }
+                ],
+            })
+        if path.startswith("/apis/redhatcop.redhat.io/v1alpha1/") and "/randomsecrets" in path:
+            return 200, json.dumps({
+                "kind": "RandomSecretList",
+                "items": [
+                    {
+                        "metadata": {"name": "authentik-oidc-flux", "namespace": "openbao", "creationTimestamp": "2026-12-21T00:00:00Z"},
+                        "status": {"conditions": [{"type": "ReconcileSuccessful", "status": "True", "reason": "LastReconcileCycleSucceded"}]},
+                    }
+                ],
+            })
         if path.startswith("/api/v1") and "/events" in path:
             return 200, json.dumps({
                 "kind": "EventList",
@@ -259,6 +291,21 @@ class HomelabMcpServerTest(unittest.TestCase):
         )
         self.assertTrue(doc["result"]["isError"])
         self.assertIn("Forbidden", doc["result"]["content"][0]["text"])
+
+        for res_name, expected_name, extra_key, extra_val in (
+            ("externalsecrets", "authentik-oidc-blueprints", "ready", "True"),
+            ("pushsecrets", "push-agent-readonly-client-tls", "ready", "True"),
+            ("randomsecrets", "authentik-oidc-flux", "condition", "ReconcileSuccessful"),
+        ):
+            st, doc, _ = self._post_mcp(
+                {"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": {"name": "k8s_get", "arguments": {"cluster": "platform", "resource": res_name}}},
+                token=self.tok_admin,
+            )
+            self.assertEqual(st, 200)
+            self.assertFalse(doc["result"]["isError"], f"Expected allowed for {res_name!r}: {doc}")
+            payload = json.loads(doc["result"]["content"][0]["text"])
+            self.assertEqual(payload["items"][0]["name"], expected_name)
+            self.assertEqual(payload["items"][0][extra_key], extra_val)
 
         for bad_res in ("secrets", "secret", "sec", "../secrets", "pods/exec"):
             st, doc, _ = self._post_mcp(

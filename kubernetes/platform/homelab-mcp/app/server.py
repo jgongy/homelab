@@ -111,6 +111,7 @@ RESOURCE_MAP: dict[str, tuple[str, str, bool]] = {
     "pushsecrets": ("external-secrets.io/v1alpha1", "pushsecrets", True),
     "secretstores": ("external-secrets.io/v1", "secretstores", True),
     "clustersecretstores": ("external-secrets.io/v1", "clustersecretstores", False),
+    "randomsecrets": ("redhatcop.redhat.io/v1alpha1", "randomsecrets", True),
     "tenantcontrolplanes": ("kamaji.clastix.io/v1alpha1", "tenantcontrolplanes", True),
     "tcp": ("kamaji.clastix.io/v1alpha1", "tenantcontrolplanes", True),
     "applications": ("argoproj.io/v1alpha1", "applications", True),
@@ -360,6 +361,14 @@ def _summarize_item(item: dict[str, Any], default_kind: str) -> dict[str, Any]:
                 summary["reason"] = ready.get("reason")
             if ready.get("message") and ready.get("status") != "True":
                 summary["message"] = str(ready.get("message"))[:300]
+        else:
+            cond = conditions[0]
+            summary["condition"] = cond.get("type")
+            summary["status"] = cond.get("status")
+            if cond.get("reason"):
+                summary["reason"] = cond.get("reason")
+            if cond.get("message") and cond.get("status") != "True":
+                summary["message"] = str(cond.get("message"))[:300]
 
     if kind == "Pod":
         cs = status.get("containerStatuses") or []
@@ -373,6 +382,10 @@ def _summarize_item(item: dict[str, Any], default_kind: str) -> dict[str, Any]:
         summary["replicas"] = f"{status.get('readyReplicas', 0)}/{(item.get('spec') or {}).get('replicas', 0)}"
     elif kind == "DaemonSet":
         summary["ready_nodes"] = f"{status.get('numberReady', 0)}/{status.get('desiredNumberScheduled', 0)}"
+    elif kind == "Job":
+        summary["active"] = status.get("active", 0)
+        summary["succeeded"] = status.get("succeeded", 0)
+        summary["failed"] = status.get("failed", 0)
     elif kind == "Event":
         inv = item.get("involvedObject") or {}
         summary = {
@@ -461,7 +474,7 @@ class K8sClient:
 
     def _resolve_resource(self, cluster: str, resource: str, api_version: str | None) -> tuple[str, str, bool]:
         res_clean = resource.strip().lower()
-        if res_clean in FORBIDDEN_RESOURCES or "secrets" in res_clean or "/" in res_clean:
+        if res_clean in FORBIDDEN_RESOURCES or "/" in res_clean:
             raise ToolInputError(f"Resource {resource!r} is forbidden by server policy")
         _validate_ident(res_clean, "resource")
 
@@ -572,7 +585,7 @@ class K8sClient:
             query["previous"] = "true"
 
         path = f"/api/v1/namespaces/{ns}/pods/{pod}/log?{urllib.parse.urlencode(query)}"
-        code, body = self.request(cluster, path, accept="text/plain")
+        code, body = self.request(cluster, path, accept="text/plain, application/json")
         if code != 200:
             raise ToolInputError(f"{cluster} logs returned HTTP {code}: {body[:400]}")
 
