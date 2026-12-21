@@ -53,7 +53,7 @@ spec:
       steps:
         - - name: noop
             template: noop
-            when: "{{= workflow.parameters.inline_dockerfile == '' && workflow.parameters.artifact == '' && !(startsWith(workflow.parameters.ref, 'refs/tags/') && len(split(workflow.parameters.ref, '/')) == 4) }}"
+            when: "{{= workflow.parameters.inline_dockerfile == '' && workflow.parameters.artifact == '' && !(sprig.hasPrefix('refs/tags/', workflow.parameters.ref) && len(sprig.splitList('/', workflow.parameters.ref)) == 4) }}"
           - name: build-inline
             template: build-inline
             when: "{{= workflow.parameters.inline_dockerfile != '' && workflow.parameters.artifact != '' }}"
@@ -73,7 +73,7 @@ spec:
                   value: "{{workflow.parameters.no_push}}"
           - name: build-git
             template: build-git
-            when: "{{= workflow.parameters.inline_dockerfile == '' && (workflow.parameters.artifact != '' || (startsWith(workflow.parameters.ref, 'refs/tags/') && len(split(workflow.parameters.ref, '/')) == 4)) }}"
+            when: "{{= workflow.parameters.inline_dockerfile == '' && (workflow.parameters.artifact != '' || (sprig.hasPrefix('refs/tags/', workflow.parameters.ref) && len(sprig.splitList('/', workflow.parameters.ref)) == 4)) }}"
             arguments:
               parameters:
                 - name: repo_url
@@ -83,13 +83,13 @@ spec:
                 - name: revision
                   value: "{{workflow.parameters.revision}}"
                 - name: artifact
-                  value: "{{= workflow.parameters.artifact != '' ? workflow.parameters.artifact : split(workflow.parameters.ref, '/')[2] }}"
+                  value: "{{= workflow.parameters.artifact != '' ? workflow.parameters.artifact : (sprig.hasPrefix('refs/tags/', workflow.parameters.ref) && len(sprig.splitList('/', workflow.parameters.ref)) == 4 ? sprig.splitList('/', workflow.parameters.ref)[2] : '') }}"
                 - name: tag
-                  value: "{{= workflow.parameters.tag != '' ? workflow.parameters.tag : split(workflow.parameters.ref, '/')[3] }}"
+                  value: "{{= workflow.parameters.tag != '' ? workflow.parameters.tag : (sprig.hasPrefix('refs/tags/', workflow.parameters.ref) && len(sprig.splitList('/', workflow.parameters.ref)) == 4 ? sprig.splitList('/', workflow.parameters.ref)[3] : '') }}"
                 - name: platform
                   value: "{{workflow.parameters.platform}}"
                 - name: context_subpath
-                  value: "{{= workflow.parameters.context_subpath != '.' ? workflow.parameters.context_subpath : (workflow.parameters.artifact == '' && startsWith(workflow.parameters.ref, 'refs/tags/') && len(split(workflow.parameters.ref, '/')) == 4 ? split(workflow.parameters.ref, '/')[2] : '.') }}"
+                  value: "{{= workflow.parameters.context_subpath != '.' ? workflow.parameters.context_subpath : (workflow.parameters.artifact == '' && sprig.hasPrefix('refs/tags/', workflow.parameters.ref) && len(sprig.splitList('/', workflow.parameters.ref)) == 4 ? sprig.splitList('/', workflow.parameters.ref)[2] : '.') }}"
                 - name: dockerfile
                   value: "{{workflow.parameters.dockerfile}}"
                 - name: registry_repo
