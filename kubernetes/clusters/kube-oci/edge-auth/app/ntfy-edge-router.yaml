@@ -77,6 +77,19 @@ data:
                                 cluster: anubis_ntfy
                                 timeout: 60s
                             - match:
+                                path: "/"
+                                headers:
+                                  - name: ":method"
+                                    string_match:
+                                      exact: "POST"
+                                  - name: authorization
+                                    string_match:
+                                      safe_regex:
+                                        regex: '^Bearer tk_[A-Za-z0-9_-]+$'
+                              route:
+                                cluster: ntfy_backend
+                                timeout: 15s
+                            - match:
                                 safe_regex:
                                   regex: '^(?:/|/app(?:/.*)?|/static(?:/.*)?|/docs(?:/.*)?|/manifest\.webmanifest|/sw\.js|/config\.js|/robots\.txt)$'
                               route:
