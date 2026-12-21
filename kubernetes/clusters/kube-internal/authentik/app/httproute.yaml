@@ -12,6 +12,40 @@ spec:
   hostnames:
     - authentik.${cluster_domain}
   rules:
+    # Keep invitation creation (POST /api/v3/stages/invitation/invitations/) on the internal Host.
+    - matches:
+        - path:
+            type: Exact
+            value: /api/v3/stages/invitation/invitations/
+          method: POST
+      backendRefs:
+        - name: authentik-server
+          port: 9000
+    # Rewrite Host + Origin on invitation send_email POSTs from the internal Admin UI so Authentik's
+    # hardcoded InvitationViewSet.send_email ("You have been invited to {host}" and invitation link)
+    # uses the public hostname instead of the internal cluster domain. Matching the exact internal
+    # Origin preserves Django CSRF origin checks without weakening cross-site protection.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v3/stages/invitation/invitations/
+          method: POST
+          headers:
+            - type: Exact
+              name: Origin
+              value: https://authentik.${cluster_domain}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: authentik.auth.jackie.gg
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: Origin
+                value: https://authentik.auth.jackie.gg
+      backendRefs:
+        - name: authentik-server
+          port: 9000
     - backendRefs:
         - name: authentik-server
           port: 9000
