@@ -23,6 +23,7 @@ resources:
   - platform-pulp.yaml
   - platform-dns.yaml
   - platform-monitoring.yaml
+  - platform-reloader.yaml
   - platform-multus.yaml
   - platform-kamaji.yaml
   - platform-kamaji-console.yaml

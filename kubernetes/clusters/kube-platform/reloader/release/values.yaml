@@ -1,0 +1,5 @@
+---
+reloader:
+  deployment:
+    nodeSelector:
+      role.homelab/pool: platform

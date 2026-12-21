@@ -4,6 +4,8 @@ kind: Deployment
 metadata:
   name: pulp
   namespace: pulp
+  annotations:
+    secret.reloader.stakater.com/reload: "pulp-runtime-secrets,pulp-db-encryption-key,pulp-db-ca,pulp-admin"
   labels:
     app.kubernetes.io/name: pulp
 spec:

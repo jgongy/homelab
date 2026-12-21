@@ -94,6 +94,10 @@ patches:
       namespace: monitoring
     patch: |
       - op: add
+        path: /metadata/annotations
+        value:
+          secret.reloader.stakater.com/reload: "gatus-oidc,monitoring-db-gatus,monitoring-db-ca,ntfy-publisher"
+      - op: add
         path: /spec/template/spec/nodeSelector
         value:
           role.homelab/pool: platform

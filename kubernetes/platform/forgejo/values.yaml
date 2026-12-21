@@ -32,6 +32,8 @@ containerSecurityContext:
     type: RuntimeDefault
 
 deployment:
+  annotations:
+    secret.reloader.stakater.com/reload: "forgejo-oidc,forgejo-admin,forgejo-db-config,forgejo-db-ca,openbao-tls-ca"
   labels:
     network.homelab/l7-dns: "true"
   env:

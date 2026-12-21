@@ -56,6 +56,8 @@ kubeEtcd:
   enabled: false
 
 grafana:
+  annotations:
+    secret.reloader.stakater.com/reload: "grafana-oidc,monitoring-db-grafana,monitoring-db-ca"
   nodeSelector:
     role.homelab/pool: platform
   grafana.ini:
