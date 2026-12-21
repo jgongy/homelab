@@ -99,6 +99,10 @@ spec:
               value: "false"
             - name: AUTHENTIK_EMAIL__FROM
               value: "noreply@mail.auth.jackie.gg"
+            - name: HTTPS_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::14]:3128"
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
           ports:
             - name: http
               containerPort: 9000

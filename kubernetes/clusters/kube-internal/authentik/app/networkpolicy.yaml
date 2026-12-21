@@ -46,6 +46,12 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:4102:ca00::14/128
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

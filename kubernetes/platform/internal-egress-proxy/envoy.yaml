@@ -28,6 +28,8 @@ static_resources:
                       domains:
                         - "version.goauthentik.io:443"
                         - "version.goauthentik.io"
+                        - "api.pwnedpasswords.com:443"
+                        - "api.pwnedpasswords.com"
                       routes:
                         - match: { connect_matcher: {} }
                           route:
