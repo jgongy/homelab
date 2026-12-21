@@ -38,6 +38,9 @@ includes:
   oci:
     taskfile: ./oci/Taskfile.yml
     dir: ./oci
+  porkbun:
+    taskfile: ./porkbun/Taskfile.yml
+    dir: ./porkbun
   kubernetes:
     taskfile: ./kubernetes/Taskfile.yml
     dir: ./kubernetes
@@ -92,6 +95,7 @@ tasks:
       - task: omni:lint
       - task: mikrotik:lint
       - task: oci:lint
+      - task: porkbun:lint
       - task: kubernetes:lint
       - task: lint:tofu
       - task: lint:scripts
