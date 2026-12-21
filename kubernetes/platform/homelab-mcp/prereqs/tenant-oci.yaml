@@ -71,22 +71,17 @@ spec:
   selector:
     secret:
       name: agent-readonly-client-tls
+  template:
+    engineVersion: v2
+    type: kubernetes.io/tls
+    data:
+      ca.crt: '{{ index . "ca.crt" }}'
+      tls.crt: '{{ index . "tls.crt" }}'
+      tls.key: '{{ index . "tls.key" }}'
   data:
     - match:
-        secretKey: ca.crt
         remoteRef:
           remoteKey: kube-oci-agent-readonly-tls
-          property: ca.crt
-    - match:
-        secretKey: tls.crt
-        remoteRef:
-          remoteKey: kube-oci-agent-readonly-tls
-          property: tls.crt
-    - match:
-        secretKey: tls.key
-        remoteRef:
-          remoteKey: kube-oci-agent-readonly-tls
-          property: tls.key
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
