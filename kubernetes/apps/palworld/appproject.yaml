@@ -1,0 +1,23 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: palworld
+  namespace: argocd
+spec:
+  description: Hardened ARM64 Palworld Dedicated Server on kube-oci
+  sourceRepos:
+    - https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
+  destinations:
+    - namespace: palworld
+      server: "https://[fd0d:5283:9200:ca01::12]:6443"
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: StatefulSet
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: PersistentVolumeClaim

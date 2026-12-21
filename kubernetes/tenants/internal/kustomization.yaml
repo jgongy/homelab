@@ -12,6 +12,7 @@ resources:
   - openbao-ci-secrets.yaml
   - openbao-argo-oidc.yaml
   - openbao-authentik-secrets.yaml
+  - openbao-palworld-secrets.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

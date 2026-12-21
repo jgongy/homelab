@@ -1,0 +1,14 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: palworld
+  namespace: palworld
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: palworld
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s

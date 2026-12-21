@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - params.yaml
   - ntfy-alerts.yaml
+  - palworld-alerts.yaml
 components:
   - ../../../../../../platform/monitoring/remote-receiver
 patches:

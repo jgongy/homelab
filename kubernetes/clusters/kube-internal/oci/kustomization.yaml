@@ -19,3 +19,4 @@ resources:
   - edge-auth.yaml
   - ntfy.yaml
   - argocd-agent.yaml
+  - palworld.yaml

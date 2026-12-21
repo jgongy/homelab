@@ -1,0 +1,43 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-oci-palworld-alerts
+  namespace: monitoring
+  labels:
+    monitoring.homelab/rules: oci
+spec:
+  groups:
+    - name: palworld-memory-watchdog
+      interval: 1m
+      rules:
+        - alert: PalworldBaselineUnrecovered
+          expr: max(palworld_memory_baseline_unrecovered{namespace="palworld"}) == 1
+          for: 5m
+          labels:
+            severity: warning
+            namespace: palworld
+            workload: palworld
+          annotations:
+            summary: "Palworld memory failed to return to baseline after watchdog restart"
+            description: "Post-restart settled working-set memory remained near pre-restart usage or elevated above the historical clean-boot baseline. Inspect palworld_memory_{pre_restart,post_restart,baseline}_bytes and PalServer logs for world save growth or upstream patch footprint increase."
+        - alert: PalworldBaselineHigh
+          expr: max(palworld_memory_baseline_bytes{namespace="palworld"} / palworld_memory_limit_bytes{namespace="palworld"}) > 0.75
+          for: 15m
+          labels:
+            severity: warning
+            namespace: palworld
+            workload: palworld
+          annotations:
+            summary: "Palworld clean-boot memory baseline exceeds 75% of container limit"
+            description: "Rolling clean-boot memory baseline is above 75% of the 12 GiB container memory limit. Review worker RAM headroom before adding more players or bases."
+        - alert: PalworldWatchdogRestartLoop
+          expr: sum(increase(palworld_watchdog_restarts_total{namespace="palworld"}[6h])) >= 3
+          for: 0m
+          labels:
+            severity: critical
+            namespace: palworld
+            workload: palworld
+          annotations:
+            summary: "Palworld watchdog restarted the server >= 3 times in 6h"
+            description: "Frequent memory-triggered restarts detected ({{ printf \"%.0f\" $value }} restarts in 6h). Inspect /metrics and PalServer logs for rapid memory growth or OOM proximity."
