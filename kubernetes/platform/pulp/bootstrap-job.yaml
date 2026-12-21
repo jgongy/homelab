@@ -57,6 +57,9 @@ spec:
             - name: admin
               mountPath: /run/secrets/pulp-admin
               readOnly: true
+            - name: artifacts-git
+              mountPath: /run/secrets/artifacts-git
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -70,6 +73,10 @@ spec:
         - name: admin
           secret:
             secretName: pulp-admin
+        - name: artifacts-git
+          secret:
+            secretName: pulp-artifacts-git
+            optional: true
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
@@ -136,6 +143,9 @@ spec:
                 - name: admin
                   mountPath: /run/secrets/pulp-admin
                   readOnly: true
+                - name: artifacts-git
+                  mountPath: /run/secrets/artifacts-git
+                  readOnly: true
                 - name: tmp
                   mountPath: /tmp
           volumes:
@@ -149,6 +159,10 @@ spec:
             - name: admin
               secret:
                 secretName: pulp-admin
+            - name: artifacts-git
+              secret:
+                secretName: pulp-artifacts-git
+                optional: true
             - name: tmp
               emptyDir:
                 sizeLimit: 256Mi

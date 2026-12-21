@@ -24,7 +24,7 @@ spec:
       - name: tag
         value: ""
       - name: platform
-        value: linux/arm64
+        value: ""
       - name: context_subpath
         value: "."
       - name: dockerfile
@@ -151,6 +151,10 @@ spec:
           - |
             mkdir -p /tmp/run/buildkit /work
             printf '%s\n' "$$INLINE_DOCKERFILE" > /work/Dockerfile
+            PLATFORM='{{inputs.parameters.platform}}'
+            if [ -z "$$PLATFORM" ]; then
+              PLATFORM="linux/arm64"
+            fi
             DEST="{{inputs.parameters.registry_repo}}/{{inputs.parameters.artifact}}:{{inputs.parameters.tag}}"
             if [ "{{inputs.parameters.no_push}}" = "true" ]; then
               OUTPUT="type=image,name=$${DEST},push=false"
@@ -162,7 +166,7 @@ spec:
               --local=context=/work \
               --local=dockerfile=/work \
               --opt="filename=Dockerfile" \
-              --opt="platform={{inputs.parameters.platform}}" \
+              --opt="platform=$$PLATFORM" \
               --output="$$OUTPUT"
         env:
           - name: BUILDKITD_FLAGS
@@ -255,7 +259,21 @@ spec:
             mkdir -p /tmp/run/buildkit
             CTX="/work/{{inputs.parameters.context_subpath}}"
             test -f "$$CTX/{{inputs.parameters.dockerfile}}"
-            DEST="{{inputs.parameters.registry_repo}}/$${ARTIFACT}:$${TAG}"
+            IMAGE_NAME="$$ARTIFACT"
+            if [ -f "$$CTX/.image" ]; then
+              IMAGE_NAME="$(tr -d ' \t\r\n' < "$$CTX/.image")"
+            fi
+            printf '%s' "$$IMAGE_NAME" | grep -Eq '^[a-z0-9-]+$$'
+            PLATFORM='{{inputs.parameters.platform}}'
+            if [ -z "$$PLATFORM" ]; then
+              if [ -f "$$CTX/.platform" ]; then
+                PLATFORM="$(tr -d ' \t\r\n' < "$$CTX/.platform")"
+              else
+                PLATFORM="linux/arm64"
+              fi
+            fi
+            printf '%s' "$$PLATFORM" | grep -Eq '^[a-z0-9/_,.-]+$$'
+            DEST="{{inputs.parameters.registry_repo}}/$${IMAGE_NAME}:$${TAG}"
             if [ "{{inputs.parameters.no_push}}" = "true" ]; then
               OUTPUT="type=image,name=$${DEST},push=false"
             else
@@ -266,7 +284,7 @@ spec:
               --local=context="$$CTX" \
               --local=dockerfile="$$CTX" \
               --opt="filename={{inputs.parameters.dockerfile}}" \
-              --opt="platform={{inputs.parameters.platform}}" \
+              --opt="platform=$$PLATFORM" \
               --output="$$OUTPUT"
         env:
           - name: BUILDKITD_FLAGS

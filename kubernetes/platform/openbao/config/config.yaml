@@ -693,6 +693,14 @@ spec:
     path "apps/metadata/pulp/*" {
       capabilities = ["read", "list"]
     }
+
+    path "apps/data/forgejo/artifacts-ci" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/artifacts-ci" {
+      capabilities = ["read", "list"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole

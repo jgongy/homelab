@@ -28,6 +28,9 @@ class Config:
     admin_username: str
     admin_password: str
     repos_config_path: Path
+    extra_repos_url: str
+    extra_repos_username_path: str
+    extra_repos_password_path: str
     ready_attempts: int
     ready_interval_seconds: int
     task_timeout_seconds: int
@@ -56,6 +59,9 @@ def load_config() -> Config:
         admin_username=read_secret(require_env("ADMIN_USERNAME_PATH")),
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
         repos_config_path=Path(require_env("REPOS_CONFIG_PATH")),
+        extra_repos_url=os.environ.get("EXTRA_REPOS_URL", "").strip(),
+        extra_repos_username_path=os.environ.get("EXTRA_REPOS_USERNAME_PATH", "").strip(),
+        extra_repos_password_path=os.environ.get("EXTRA_REPOS_PASSWORD_PATH", "").strip(),
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
         task_timeout_seconds=int(require_env("TASK_TIMEOUT_SECONDS")),
@@ -448,10 +454,68 @@ def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
     )
 
 
+def fetch_extra_catalog(cfg: Config) -> dict:
+    """Fetch optional JSON repo overlay from private Forgejo artifacts repository."""
+    if not cfg.extra_repos_url:
+        return {}
+    if not cfg.extra_repos_username_path or not cfg.extra_repos_password_path:
+        return {}
+    if not Path(cfg.extra_repos_username_path).exists() or not Path(cfg.extra_repos_password_path).exists():
+        print("Skipping extra repos overlay: credentials not mounted yet", flush=True)
+        return {}
+    username = read_secret(cfg.extra_repos_username_path)
+    password = read_secret(cfg.extra_repos_password_path)
+    creds = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    req = urllib.request.Request(
+        cfg.extra_repos_url,
+        headers={"Authorization": f"Basic {creds}", "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            print("No extra repos overlay found at EXTRA_REPOS_URL (404); skipping", flush=True)
+            return {}
+        raise
+
+
+def merge_catalogs(base_catalog: dict, extra_catalog: dict) -> dict:
+    """Merge base and overlay deb_repos and file_repos declaratively by repository name."""
+    deb_by_name: dict[str, dict] = {
+        str(repo["name"]): dict(repo) for repo in (base_catalog.get("deb_repos") or [])
+    }
+    for repo in extra_catalog.get("deb_repos") or []:
+        deb_by_name[str(repo["name"])] = dict(repo)
+
+    file_by_name: dict[str, dict] = {}
+    for repo in list(base_catalog.get("file_repos") or []) + list(extra_catalog.get("file_repos") or []):
+        name = str(repo["name"])
+        if name not in file_by_name:
+            merged = dict(repo)
+            merged["files"] = list(repo.get("files") or [])
+            file_by_name[name] = merged
+            continue
+        existing = file_by_name[name]
+        seen = {(str(f["relative_path"]), str(f["sha256"])) for f in existing.get("files") or []}
+        for f in repo.get("files") or []:
+            key = (str(f["relative_path"]), str(f["sha256"]))
+            if key not in seen:
+                seen.add(key)
+                existing["files"].append(dict(f))
+
+    return {
+        "deb_repos": list(deb_by_name.values()),
+        "file_repos": list(file_by_name.values()),
+    }
+
+
 def main() -> int:
     """Run declarative Pulp repository and curated file reconciliation."""
     cfg = load_config()
-    catalog = json.loads(cfg.repos_config_path.read_text(encoding="utf-8"))
+    base_catalog = json.loads(cfg.repos_config_path.read_text(encoding="utf-8"))
+    extra_catalog = fetch_extra_catalog(cfg)
+    catalog = merge_catalogs(base_catalog, extra_catalog)
     client = PulpClient(cfg.api_base, cfg.admin_username, cfg.admin_password, cfg.task_timeout_seconds)
     wait_for_ready(client, cfg)
 
