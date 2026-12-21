@@ -31,6 +31,33 @@ spec:
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: stage-email-templates
+          image: ghcr.io/goauthentik/server:2026.11.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/cp
+            - -L
+            - /mnt/email-templates/invitation.html
+            - /templates/email/invitation.html
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: email-templates-src
+              mountPath: /mnt/email-templates
+              readOnly: true
+            - name: email-templates
+              mountPath: /templates/email
       containers:
         - name: server
           image: ghcr.io/goauthentik/server:2026.11.1
@@ -135,9 +162,11 @@ spec:
                   name: authentik-blueprints
               - secret:
                   name: authentik-oidc-blueprints
-        - name: email-templates
+        - name: email-templates-src
           configMap:
             name: authentik-email-templates
+        - name: email-templates
+          emptyDir: {}
         - name: tmp
           emptyDir: {}
         - name: shm
