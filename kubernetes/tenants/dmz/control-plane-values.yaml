@@ -24,7 +24,7 @@ controlPlane:
     apiServer:
       requests:
         cpu: 100m
-        memory: 1024Mi
+        memory: 1536Mi
   allowedVpcCidrs:
     - "fd0d:5283:9200:4000::21/128"
     - "fd0d:5283:9200:4000::22/128"

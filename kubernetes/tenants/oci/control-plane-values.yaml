@@ -35,7 +35,7 @@ controlPlane:
     apiServer:
       requests:
         cpu: 100m
-        memory: 768Mi
+        memory: 1408Mi
   allowedEndpointSelectors:
     - matchLabels:
         app.kubernetes.io/name: kamaji-tailscale-proxy
