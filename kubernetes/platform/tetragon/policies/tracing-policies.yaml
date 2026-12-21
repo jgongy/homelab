@@ -521,6 +521,26 @@ spec:
             - operator: NotIn
               values:
                 - /usr/bin/runc
+                - /usr/bin/FEX
+          matchActions:
+            - action: Post
+        # FEX-Emu translates guest execve calls into host execveat; PalServer probes /bin/sh and FEX
+        # re-execs /proc/self/exe at startup, while empty-path memfd execution and other paths still alert.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/FEX
+          matchArgs:
+            - index: 1
+              operator: NotEqual
+              values:
+                - /bin/sh
+                - /proc/self/exe
           matchActions:
             - action: Post
     # Hook sys_openat write/create/trunc flags rather than security_file_permission to avoid hot read/write overhead.
