@@ -6,6 +6,8 @@ excludeDomains:
   - harbor.platform.kube.internal.jackie.gg
   - forgejo.platform.kube.internal.jackie.gg
   - openbao.tenants.platform.kube.internal.jackie.gg
+  - ntfy-relay.platform.kube.internal.jackie.gg
+  - pulp.platform.kube.internal.jackie.gg
 extraArgs:
   rfc2136-host: kube-platform-technitium.dns.svc.cluster.local
   rfc2136-zone: platform.kube.internal.jackie.gg
