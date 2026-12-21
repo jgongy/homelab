@@ -31,13 +31,16 @@ metadata:
 spec:
   dependsOn:
     - name: oci-gateway-api-crds
-    - name: oci-envoy-gateway-prereqs
+    - name: oci-cilium-config
   interval: 10m
   retryInterval: 1m
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-oci/envoy-gateway/crds
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/platform/envoy-gateway/crds
   sourceRef:
     kind: GitRepository
     name: flux-system

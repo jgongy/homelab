@@ -1,6 +1,0 @@
----
-crds:
-  gatewayAPI:
-    enabled: false
-  envoyGateway:
-    enabled: true
