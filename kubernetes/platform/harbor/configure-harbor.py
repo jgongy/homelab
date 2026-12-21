@@ -163,12 +163,6 @@ def wait_for_ready(client: HarborClient, cfg: Config) -> None:
 
 def reconcile_oidc(client: HarborClient, cfg: Config) -> None:
     """Configure Harbor OIDC authentication against kube-platform Authentik."""
-    current = client.request("GET", "/api/v2.0/configurations") or {}
-
-    def cur_val(key: str) -> object:
-        entry = current.get(key) if isinstance(current, dict) else None
-        return entry.get("value") if isinstance(entry, dict) else None
-
     desired = {
         "auth_mode": "oidc_auth",
         "oidc_name": "Authentik",
@@ -182,11 +176,7 @@ def reconcile_oidc(client: HarborClient, cfg: Config) -> None:
         "oidc_auto_onboard": True,
         "oidc_verify_cert": True,
     }
-    comparable_keys = [k for k in desired if k != "oidc_client_secret"]
-    if all(cur_val(k) == desired[k] for k in comparable_keys):
-        print("Harbor OIDC configuration already up to date", flush=True)
-        return
-
+    # Always send PUT so oidc_client_secret rotations/updates propagate (GET redacts secrets).
     client.request("PUT", "/api/v2.0/configurations", desired)
     print("Configured Harbor OIDC authentication via Authentik", flush=True)
 
