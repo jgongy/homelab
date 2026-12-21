@@ -31,3 +31,16 @@ spec:
   valuesFrom:
     - kind: ConfigMap
       name: logs-collector-dmz-values
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: DaemonSet
+              name: vlagent-collector-vl-collector
+            patch: |
+              apiVersion: apps/v1
+              kind: DaemonSet
+              metadata:
+                name: vlagent-collector-vl-collector
+                annotations:
+                  secret.reloader.stakater.com/reload: "dmz-logs-write-token,dmz-logs-ca"

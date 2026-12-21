@@ -37,6 +37,8 @@ spec:
               protocol: TCP
             - port: "8443"
               protocol: TCP
+            - port: "9090"
+              protocol: TCP
             - port: "9100"
               protocol: TCP
             - port: "9153"
@@ -175,6 +177,8 @@ spec:
             - port: "8435"
               protocol: TCP
             - port: "8443"
+              protocol: TCP
+            - port: "9090"
               protocol: TCP
             - port: "9100"
               protocol: TCP

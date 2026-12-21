@@ -13,10 +13,25 @@ resources:
   - openbao-talos-bootstrap-push.yaml
   - apps-tls-sync.yaml
   - ntfy-secrets-sync.yaml
-generatorOptions:
-  disableNameSuffixHash: true
 configMapGenerator:
   - name: kube-oci-control-plane-values
     namespace: flux-system
+    options:
+      disableNameSuffixHash: true
     files:
       - control-plane-values.yaml
+  - name: kamaji-tailscale-proxy-config
+    namespace: tenant-oci
+    files:
+      - serve.json=kamaji-tailscale-serve.json
+      - envoy.yaml=kamaji-tailscale-envoy.yaml
+  - name: oci-metrics-tailscale-proxy-config
+    namespace: tenant-oci
+    files:
+      - serve.json=oci-metrics-tailscale-serve.json
+      - envoy.yaml=oci-metrics-tailscale-envoy.yaml
+  - name: oci-zot-tailscale-proxy-config
+    namespace: tenant-oci
+    files:
+      - serve.json=oci-zot-tailscale-serve.json
+      - envoy.yaml=oci-zot-tailscale-envoy.yaml

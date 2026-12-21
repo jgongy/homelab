@@ -7,3 +7,8 @@ resources:
   - deployment.yaml
   - service.yaml
   - networkpolicy.yaml
+configMapGenerator:
+  - name: media-egress-proxy-envoy
+    namespace: egress-proxy
+    files:
+      - envoy.yaml

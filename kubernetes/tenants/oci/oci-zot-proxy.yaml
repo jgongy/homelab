@@ -60,50 +60,6 @@ spec:
         key: kubernetes/kube-platform/kamaji-oci-tailscale
         property: oci_zot_auth_key
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: oci-zot-tailscale-proxy-config
-  namespace: tenant-oci
-data:
-  serve.json: |
-    {
-      "TCP": {
-        "443": {
-          "TCPForward": "[::1]:10443"
-        }
-      }
-    }
-  envoy.yaml: |
-    static_resources:
-      listeners:
-        - name: listener_oci_zot
-          address:
-            socket_address:
-              address: "::1"
-              port_value: 10443
-          filter_chains:
-            - filters:
-                - name: envoy.filters.network.tcp_proxy
-                  typed_config:
-                    "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
-                    stat_prefix: oci_zot_tcp
-                    cluster: kube_dmz_zot
-                    idle_timeout: 600s
-      clusters:
-        - name: kube_dmz_zot
-          type: STATIC
-          connect_timeout: 5s
-          load_assignment:
-            cluster_name: kube_dmz_zot
-            endpoints:
-              - lb_endpoints:
-                  - endpoint:
-                      address:
-                        socket_address:
-                          address: "fd0d:5283:9200:4102:ca00::11"
-                          port_value: 443
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:

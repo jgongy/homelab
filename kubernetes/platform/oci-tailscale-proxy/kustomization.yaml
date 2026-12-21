@@ -6,3 +6,9 @@ resources:
   - secrets.yaml
   - deployment.yaml
   - networkpolicy.yaml
+configMapGenerator:
+  - name: oci-tailscale-proxy-config
+    namespace: oci-tailscale-proxy
+    files:
+      - serve.json
+      - envoy.yaml

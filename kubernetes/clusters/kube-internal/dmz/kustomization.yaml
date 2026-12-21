@@ -17,6 +17,7 @@ resources:
   - network-policies.yaml
   - metrics-server.yaml
   - descheduler.yaml
+  - reloader.yaml
   - admission-policies.yaml
   - tetragon.yaml
   - monitoring.yaml

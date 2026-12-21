@@ -26,6 +26,11 @@ patches:
       namespace: monitoring
     patch: |
       - op: add
+        path: /metadata/annotations
+        value:
+          secret.reloader.stakater.com/reload: "monitoring-db-gatus,monitoring-db-ca,ntfy-publisher"
+          configmap.reloader.stakater.com/reload: "homelab-root-ca"
+      - op: add
         path: /spec/template/spec/volumes/-
         value:
           name: homelab-ca

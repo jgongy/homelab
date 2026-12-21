@@ -4,6 +4,8 @@ kind: StatefulSet
 metadata:
   name: zot
   namespace: zot
+  annotations:
+    secret.reloader.stakater.com/reload: "zot-htpasswd"
   labels:
     app.kubernetes.io/name: zot
 spec:

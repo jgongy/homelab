@@ -2,10 +2,26 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - anubis-policy.yaml
   - oci-auth-upstream.yaml
   - anubis-auth.yaml
   - ntfy-auth-gate.yaml
   - anubis-ntfy.yaml
   - ntfy-edge-router.yaml
   - networkpolicy.yaml
+configMapGenerator:
+  - name: anubis-policy
+    namespace: edge-auth
+    files:
+      - botPolicies.yaml
+  - name: ntfy-auth-gate-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=ntfy-auth-gate-envoy.yaml
+  - name: ntfy-edge-router-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=ntfy-edge-router-envoy.yaml
+  - name: oci-auth-upstream-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=oci-auth-upstream-envoy.yaml

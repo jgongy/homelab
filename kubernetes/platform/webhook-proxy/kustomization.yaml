@@ -7,3 +7,8 @@ resources:
   - service.yaml
   - deployment.yaml
   - networkpolicy.yaml
+configMapGenerator:
+  - name: webhook-proxy-config
+    namespace: webhook-proxy
+    files:
+      - envoy.yaml

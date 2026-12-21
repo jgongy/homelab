@@ -69,7 +69,20 @@ spec:
         limits:
           memory: 128Mi
     server:
+      deploymentAnnotations:
+        secret.reloader.stakater.com/reload: "argo-workflows-sso"
       secure: false
+      extraEnv:
+        - name: SSL_CERT_DIR
+          value: /etc/argo-workflows/homelab-ca
+      volumes:
+        - name: homelab-root-ca
+          configMap:
+            name: homelab-root-ca
+      volumeMounts:
+        - name: homelab-root-ca
+          mountPath: /etc/argo-workflows/homelab-ca
+          readOnly: true
       authModes:
         - sso
       podSecurityContext:
@@ -94,7 +107,7 @@ spec:
           memory: 192Mi
       sso:
         enabled: true
-        issuer: https://${openbao_tenants_domain}/v1/${cluster_name}/identity/oidc/provider/${cluster_name}
+        issuer: https://authentik.${cluster_domain}/application/o/workflows/
         redirectUrl: https://workflows.${cluster_domain}/oauth2/callback
         clientId:
           name: argo-workflows-sso

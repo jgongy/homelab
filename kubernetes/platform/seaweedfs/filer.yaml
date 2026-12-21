@@ -62,6 +62,8 @@ kind: StatefulSet
 metadata:
   name: seaweedfs-filer
   namespace: seaweedfs
+  annotations:
+    secret.reloader.stakater.com/reload: "seaweedfs-db-ca,seaweedfs-filer-config,seaweedfs-s3-config"
   labels:
     app.kubernetes.io/name: seaweedfs-filer
     app.kubernetes.io/part-of: seaweedfs

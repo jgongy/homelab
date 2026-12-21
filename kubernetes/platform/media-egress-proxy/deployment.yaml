@@ -39,7 +39,7 @@ spec:
           imagePullPolicy: IfNotPresent
           args:
             - -c
-            - /etc/envoy/envoy.yaml
+            - /etc/envoy/bootstrap/envoy.yaml
             - --concurrency
             - "1"
             - --log-level
@@ -73,10 +73,16 @@ spec:
             limits:
               memory: 128Mi
           volumeMounts:
-            - name: config
-              mountPath: /etc/envoy
+            - name: bootstrap
+              mountPath: /etc/envoy/bootstrap
+              readOnly: true
+            - name: rds
+              mountPath: /etc/envoy/rds
               readOnly: true
       volumes:
-        - name: config
+        - name: bootstrap
+          configMap:
+            name: media-egress-proxy-envoy
+        - name: rds
           secret:
             secretName: media-egress-proxy-config

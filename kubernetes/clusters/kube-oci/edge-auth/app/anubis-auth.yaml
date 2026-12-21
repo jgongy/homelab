@@ -4,6 +4,8 @@ kind: Deployment
 metadata:
   name: anubis-auth
   namespace: edge-auth
+  annotations:
+    secret.reloader.stakater.com/reload: "anubis-signing-key"
   labels:
     app.kubernetes.io/name: anubis-auth
 spec:

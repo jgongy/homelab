@@ -18,6 +18,7 @@ resources:
   - platform-network-policies.yaml
   - platform-metrics-server.yaml
   - platform-descheduler.yaml
+  - platform-reloader.yaml
   - platform-admission-policies.yaml
   - platform-tetragon.yaml
   - platform-binfmt-setup.yaml

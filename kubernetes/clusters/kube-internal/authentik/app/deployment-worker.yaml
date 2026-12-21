@@ -4,6 +4,8 @@ kind: Deployment
 metadata:
   name: authentik-worker
   namespace: authentik
+  annotations:
+    secret.reloader.stakater.com/reload: "authentik-db-app,authentik-env,authentik-oidc-blueprints"
   labels:
     app.kubernetes.io/name: authentik
     app.kubernetes.io/component: worker

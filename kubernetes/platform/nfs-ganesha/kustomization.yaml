@@ -7,6 +7,10 @@ resources:
   - nfs-ganesha.yaml
   - networkpolicy.yaml
 configMapGenerator:
+  - name: nfs-ganesha-config
+    namespace: nfs-ganesha
+    files:
+      - custom.conf
   - name: nfs-ganesha-qbt-sync
     namespace: nfs-ganesha
     options:

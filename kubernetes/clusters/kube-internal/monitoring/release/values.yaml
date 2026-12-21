@@ -48,6 +48,9 @@ kubeEtcd:
   enabled: false
 
 grafana:
+  annotations:
+    secret.reloader.stakater.com/reload: "grafana-oidc,monitoring-db-grafana"
+    configmap.reloader.stakater.com/reload: "homelab-root-ca"
   datasources:
     datasources.yaml:
       apiVersion: 1

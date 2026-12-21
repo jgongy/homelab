@@ -1,0 +1,60 @@
+title: |
+  {{- $first := first .alerts -}}
+  {{- $cluster := "" -}}
+  {{- if $first.labels }}{{- $cluster = index $first.labels "cluster" | default "" }}{{- end -}}
+  {{- if and (not $cluster) .commonLabels }}{{- $cluster = index .commonLabels "cluster" | default "" }}{{- end -}}
+  {{- $prefix := "" -}}
+  {{- if $cluster }}{{- $prefix = printf "[%s] " $cluster }}{{- end -}}
+  {{- if eq .status "firing" -}}
+  {{ printf "🚨 %s%s" $prefix $first.labels.alertname | trunc 200 }}
+  {{- else if eq .status "resolved" -}}
+  {{ printf "✅ %sResolved: %s" $prefix $first.labels.alertname | trunc 200 }}
+  {{- else -}}
+  {{ fail "Unsupported Alertmanager status." }}
+  {{- end }}
+priority: |
+  {{- $first := first .alerts -}}
+  {{- $sev := "" -}}
+  {{- if $first.labels }}{{- $sev = index $first.labels "severity" | default "" }}{{- end -}}
+  {{- if and (not $sev) .commonLabels }}{{- $sev = index .commonLabels "severity" | default "" }}{{- end -}}
+  {{- if eq .status "resolved" -}}
+    {{- if eq $sev "critical" -}}default{{- else -}}low{{- end -}}
+  {{- else if eq $sev "critical" -}}
+    high
+  {{- else -}}
+    low
+  {{- end }}
+message: |
+  {{- $commonCluster := "" -}}
+  {{- $commonNs := "" -}}
+  {{- if .commonLabels -}}
+    {{- $commonCluster = index .commonLabels "cluster" | default "" -}}
+    {{- $commonNs = index .commonLabels "namespace" | default "" -}}
+  {{- end -}}
+  {{- $shown := 5 -}}
+  {{- $total := add (len .alerts) (.truncatedAlerts | default 0) -}}
+  Status: {{ .status | title }} ({{ $total }}){{ if $commonCluster }} | {{ $commonCluster }}{{ end }}{{ if $commonNs }}/{{ $commonNs }}{{ end }}
+  {{- range $idx, $a := .alerts }}
+  {{- if lt $idx $shown }}
+
+  • {{ $a.labels.alertname }} ({{ $a.labels.severity | default "unknown" }})
+  {{- $target := $a.labels.workload | default ($a.labels.pod | default ($a.labels.instance | default "")) -}}
+  {{- $ns := "" -}}
+  {{- if and $a.labels.namespace (ne $a.labels.namespace $commonNs) }}{{- $ns = printf "%s/" $a.labels.namespace }}{{- end -}}
+  {{- if or $ns $target }}: {{ $ns }}{{ $target }}{{ end }}
+  {{- if $a.labels.policy }}
+    Policy: {{ $a.labels.policy }}{{ if $a.labels.binary }} ({{ $a.labels.binary | trunc 100 }}){{ end }}
+  {{- end }}
+  {{- if $a.annotations.severity_override_reason }}
+    Override: {{ $a.annotations.severity_override_reason | trunc 120 }}
+  {{- end }}
+  {{- $detail := $a.annotations.description | default ($a.annotations.summary | default "") -}}
+  {{- if $detail }}
+    {{ $detail | trunc 240 }}
+  {{- end }}
+  {{- end }}
+  {{- end }}
+  {{- if gt $total $shown }}
+
+  … +{{ sub $total $shown }} more alert(s) — check Grafana/Alertmanager.
+  {{- end }}

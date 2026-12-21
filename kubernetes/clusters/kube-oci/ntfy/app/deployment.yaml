@@ -4,6 +4,8 @@ kind: Deployment
 metadata:
   name: ntfy
   namespace: ntfy
+  annotations:
+    secret.reloader.stakater.com/reload: "ntfy-auth"
   labels:
     app.kubernetes.io/name: ntfy
 spec:

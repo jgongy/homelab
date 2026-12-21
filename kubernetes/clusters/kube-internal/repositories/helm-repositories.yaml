@@ -88,3 +88,13 @@ spec:
   type: oci
   interval: 1h
   url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/argoproj/argo-helm
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: stakater
+  namespace: flux-system
+spec:
+  type: oci
+  interval: 1h
+  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/stakater/charts

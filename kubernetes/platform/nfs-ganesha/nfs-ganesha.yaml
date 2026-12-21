@@ -1,111 +1,5 @@
 ---
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: nfs-ganesha-config
-  namespace: nfs-ganesha
-data:
-  custom.conf: |
-    LOG {
-      Default_Log_Level = INFO;
-      Components {
-        ALL = INFO;
-      }
-      Format {
-        date_format = ISO-8601;
-        time_format = ISO-8601;
-        EPOCH = FALSE;
-        CLIENTIP = TRUE;
-        HOSTNAME = TRUE;
-        COMPONENT = TRUE;
-        LEVEL = TRUE;
-      }
-    }
-
-    NFS_Core_Param {
-      Bind_Addr = ::;
-      Protocols = 4;
-      Enable_NLM = false;
-      Enable_RQUOTA = false;
-      fsid_device = false;
-      Allow_Set_Io_Flusher_Fail = false;
-      Enable_Metrics = false;
-      Readdir_Res_Size = 1048576;
-    }
-
-    NFSV4 {
-      Graceless = true;
-      Grace_Period = 90;
-      Lease_Lifetime = 60;
-      Minor_Versions = 2;
-      RecoveryBackend = fs;
-      Allow_Numeric_Owners = true;
-      Only_Numeric_Owners = true;
-    }
-
-    DIRECTORY_SERVICES {
-      Idmapping_Active = false;
-    }
-
-    EXPORT {
-      Export_Id = 1;
-      Path = "/exports/torrents";
-      Pseudo = "/torrents";
-      Access_Type = NONE;
-      Squash = All_Squash;
-      Anonymous_uid = 1000;
-      Anonymous_gid = 1000;
-      Transports = TCP;
-      Protocols = 4;
-      SecType = sys;
-      Disable_ACL = true;
-      Manage_Gids = false;
-      Filesystem_id = 1.1;
-
-      CLIENT {
-        Clients = fd0d:5283:9200:4102::/64;
-        Access_Type = RW;
-        Protocols = 4;
-      }
-
-      CLIENT {
-        Clients = fd0d:5283:9200:4101::/64;
-        Access_Type = RO;
-        Protocols = 4;
-      }
-
-      FSAL {
-        name = VFS;
-      }
-    }
-
-    EXPORT {
-      Export_Id = 2;
-      Path = "/exports/qbt-config";
-      Pseudo = "/qbt-config";
-      Access_Type = NONE;
-      Squash = All_Squash;
-      Anonymous_uid = 1000;
-      Anonymous_gid = 1000;
-      Transports = TCP;
-      Protocols = 4;
-      SecType = sys;
-      Disable_ACL = true;
-      Manage_Gids = false;
-      Filesystem_id = 1.2;
-
-      CLIENT {
-        Clients = fd0d:5283:9200:4102::/64;
-        Access_Type = RW;
-        Protocols = 4;
-      }
-
-      FSAL {
-        name = VFS;
-      }
-    }
----
-apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: nfs-ganesha-torrents
@@ -125,6 +19,8 @@ kind: Deployment
 metadata:
   name: nfs-ganesha
   namespace: nfs-ganesha
+  annotations:
+    secret.reloader.stakater.com/reload: "nfs-ganesha-s3-backups"
   labels:
     app.kubernetes.io/name: nfs-ganesha
 spec:

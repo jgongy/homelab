@@ -1,0 +1,34 @@
+---
+fullnameOverride: reloader
+reloader:
+  autoReloadAll: false
+  watchGlobally: true
+  reloadStrategy: annotations
+  ignoreJobs: true
+  ignoreCronJobs: true
+  ignoreNamespaces: "kube-system,flux-system,flux-dmz,flux-oci,cert-manager,external-secrets,tetragon,argocd,argo-builds,egress-proxy,gateway-system"
+  readOnlyRootFileSystem: true
+  logFormat: json
+  logLevel: info
+  service:
+    port: 9090
+  deployment:
+    replicas: 1
+    gomaxprocsOverride: "1"
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65534
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop:
+          - ALL
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi

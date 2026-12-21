@@ -15,6 +15,10 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - config.yaml=gatus.yaml
+  - name: ntfy-relay-config
+    namespace: monitoring
+    files:
+      - envoy.yaml=ntfy-relay-envoy.yaml
 patches:
   - target:
       group: operator.victoriametrics.com
