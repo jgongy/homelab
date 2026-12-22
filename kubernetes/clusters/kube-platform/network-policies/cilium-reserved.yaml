@@ -179,3 +179,23 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # Required for host-network callers on kube-platform (e.g. kubelet/containerd pulling
+    # images from Harbor) to reach local Cilium Gateway listeners. Unlike pods (which bypass
+    # socketLB because socketLB.hostNamespaceOnly is true and hit Gateway VIP:443 above),
+    # host-network connect() calls to Gateway VIP:443 are rewritten by Cilium socketLB
+    # directly to local Envoy on [::1]:<listener-port> (allocated from Cilium's 10000-20000
+    # proxy port range). Envoy's cilium.l7policy filter then evaluates reserved:ingress egress
+    # against that loopback listener destination (which falls back to reserved:world without
+    # an explicit ::1/128 CIDR entry) and returns 403 Access denied. Upstream backend access
+    # remains gated by the explicit toEndpoints rules above; port 10250 (kubelet) is excluded
+    # as defense-in-depth.
+    - toCIDR:
+        - "::1/128"
+      toPorts:
+        - ports:
+            - port: "10000"
+              endPort: 10249
+              protocol: TCP
+            - port: "10251"
+              endPort: 20000
+              protocol: TCP
