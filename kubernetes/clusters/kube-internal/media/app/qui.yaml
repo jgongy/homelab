@@ -98,7 +98,7 @@ spec:
             - name: XDG_DATA_HOME
               value: /config
             - name: QUI__HOST
-              value: "::"
+              value: "[::]"
             - name: QUI__PORT
               value: "7476"
             - name: QUI__DATA_DIR
