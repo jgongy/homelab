@@ -31,6 +31,27 @@ spec:
     - fromEntities:
         - host
         - remote-node
+    # Required for host-network callers on kube-platform (e.g. kubelet/containerd pulling
+    # images from Harbor) to reach local Cilium Gateway listeners. Because socketLB is
+    # enabled in the host namespace (socketLB.hostNamespaceOnly: true), host-network
+    # connect() calls to Gateway VIP:443 are rewritten directly to the local Envoy
+    # listener on [::1]:<listener-port> (allocated from Cilium's 10000-20000 proxy port
+    # range), with loopback source IP ::1. Unlike pods (which bypass socketLB and hit
+    # VIP:443 with their pod identity), ::1 is not mapped to reserved:host in ipcache,
+    # so Envoy's enforce_policy_on_l7lb ingress check evaluates reserved:ingress ingress
+    # against source ::1/128 on the listener port and drops with 403 Access denied unless
+    # ::1/128 is explicitly allowed here. Port 10250 (kubelet) is excluded as
+    # defense-in-depth; upstream backend access remains gated by toEndpoints egress rules.
+    - fromCIDR:
+        - "::1/128"
+      toPorts:
+        - ports:
+            - port: "10000"
+              endPort: 10249
+              protocol: TCP
+            - port: "10251"
+              endPort: 20000
+              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
@@ -178,24 +199,4 @@ spec:
       toPorts:
         - ports:
             - port: "443"
-              protocol: TCP
-    # Required for host-network callers on kube-platform (e.g. kubelet/containerd pulling
-    # images from Harbor) to reach local Cilium Gateway listeners. Unlike pods (which bypass
-    # socketLB because socketLB.hostNamespaceOnly is true and hit Gateway VIP:443 above),
-    # host-network connect() calls to Gateway VIP:443 are rewritten by Cilium socketLB
-    # directly to local Envoy on [::1]:<listener-port> (allocated from Cilium's 10000-20000
-    # proxy port range). Envoy's cilium.l7policy filter then evaluates reserved:ingress egress
-    # against that loopback listener destination (which falls back to reserved:world without
-    # an explicit ::1/128 CIDR entry) and returns 403 Access denied. Upstream backend access
-    # remains gated by the explicit toEndpoints rules above; port 10250 (kubelet) is excluded
-    # as defense-in-depth.
-    - toCIDR:
-        - "::1/128"
-      toPorts:
-        - ports:
-            - port: "10000"
-              endPort: 10249
-              protocol: TCP
-            - port: "10251"
-              endPort: 20000
               protocol: TCP
