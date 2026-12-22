@@ -26,6 +26,7 @@ configMapGenerator:
       - init-dirs.py
       - init-bazarr.py
       - init-jellyfin-sso.py
+      - init-seerr.py
   - name: authentik-oidc-bridge-config
     namespace: media
     options:

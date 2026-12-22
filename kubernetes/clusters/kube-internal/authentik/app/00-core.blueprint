@@ -57,6 +57,13 @@ entries:
     attrs:
       is_superuser: false
 
+  - model: authentik_core.group
+    id: seerr_group
+    identifiers:
+      name: seerr
+    attrs:
+      is_superuser: false
+
   - model: authentik_providers_oauth2.scopemapping
     id: oidc_groups_scope
     identifiers:
