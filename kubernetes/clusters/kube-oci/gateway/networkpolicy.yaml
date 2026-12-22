@@ -30,6 +30,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: wbmnr
             app.kubernetes.io/name: anubis
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: trpt
+            app.kubernetes.io/name: anubis
       toPorts:
         - ports:
             - port: "8080"

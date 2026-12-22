@@ -236,9 +236,9 @@ endpoints:
         provider-override:
           topic: homelab-critical
           priority: 4
-  - name: wbmnr Public Edge (IPv6)
+  - name: trpt-data Public Edge (IPv6)
     group: OCI Cluster
-    url: "https://wbmnr.apps.jackie.gg/robots.txt"
+    url: "https://trpt-data.apps.jackie.gg/robots.txt"
     interval: 60s
     headers:
       User-Agent: "homelab-gatus/1.0"

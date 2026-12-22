@@ -12,11 +12,12 @@
         "name": "host",
         "label": "Host",
         "type": "custom",
-        "query": "authentik.auth.jackie.gg,ntfy.apps.jackie.gg,.*",
+        "query": "authentik.auth.jackie.gg,ntfy.apps.jackie.gg,trpt-data.apps.jackie.gg,.*",
         "current": { "text": "authentik.auth.jackie.gg", "value": "authentik.auth.jackie.gg" },
         "options": [
           { "selected": true, "text": "authentik.auth.jackie.gg", "value": "authentik.auth.jackie.gg" },
           { "selected": false, "text": "ntfy.apps.jackie.gg", "value": "ntfy.apps.jackie.gg" },
+          { "selected": false, "text": "trpt-data.apps.jackie.gg", "value": "trpt-data.apps.jackie.gg" },
           { "selected": false, "text": ".*", "value": ".*" }
         ]
       },

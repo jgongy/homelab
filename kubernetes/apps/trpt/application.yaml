@@ -1,0 +1,25 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: trpt
+  namespace: argocd
+spec:
+  project: trpt
+  source:
+    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
+    targetRevision: main
+    path: deploy/trpt
+  destination:
+    name: kube-oci
+    namespace: trpt
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
