@@ -29,16 +29,6 @@ spec:
             - port: "9999"
               protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: unbound
-            app.kubernetes.io/name: unbound
-      toPorts:
-        - ports:
-            - port: "5353"
-              protocol: UDP
-            - port: "5353"
-              protocol: TCP
     - toCIDR:
         - 2000::/3
       toPorts:

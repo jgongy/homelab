@@ -21,17 +21,6 @@ spec:
         app.kubernetes.io/name: vpn-egress
     spec:
       automountServiceAccountToken: false
-      dnsPolicy: None
-      dnsConfig:
-        nameservers:
-          - "fd00:10:160::53"
-        searches:
-          - vpn-egress.svc.cluster.local
-          - svc.cluster.local
-          - cluster.local
-        options:
-          - name: ndots
-            value: "5"
       securityContext:
         fsGroup: 65532
         seccompProfile:
@@ -77,7 +66,7 @@ spec:
               value: airvpn
             - name: VPN_TYPE
               value: wireguard
-            - name: VPN_ENDPOINT_PORT
+            - name: WIREGUARD_ENDPOINT_PORT
               value: "1637"
             - name: WIREGUARD_PRIVATE_KEY_SECRETFILE
               value: /run/secrets/airvpn/wireguard_private_key
@@ -87,14 +76,20 @@ spec:
               value: /run/secrets/airvpn/wireguard_addresses
             - name: SERVER_HOSTNAMES_SECRETFILE
               value: /run/secrets/airvpn/server_hostnames
-            - name: FIREWALL_OUTBOUND_SUBNETS
-              value: "fd00:10:128::/56,fd00:10:160::/108"
             - name: FIREWALL_INPUT_PORTS
               value: "13331,13332,8081,9999"
-            - name: DOT
-              value: "on"
-            - name: UPDATER_PERIOD
+            - name: STORAGE_FILEPATH
+              value: ""
+            - name: BLOCK_MALICIOUS
+              value: "off"
+            - name: DNS_UPDATE_PERIOD
               value: "0"
+            - name: VERSION_INFORMATION
+              value: "off"
+            - name: HTTP_CONTROL_SERVER_ADDRESS
+              value: "127.0.0.1:8000"
+            - name: HTTP_CONTROL_SERVER_LOG
+              value: "off"
             - name: HEALTH_SERVER_ADDRESS
               value: "[::]:9999"
             - name: TZ
@@ -133,13 +128,9 @@ spec:
             limits:
               memory: 256Mi
           volumeMounts:
-            - name: dev-net-tun
-              mountPath: /dev/net/tun
             - name: airvpn
               mountPath: /run/secrets/airvpn
               readOnly: true
-            - name: gluetun-state
-              mountPath: /gluetun
             - name: tmp
               mountPath: /tmp
         - name: tcp-relay
@@ -210,13 +201,7 @@ spec:
           secret:
             secretName: vpn-egress-airvpn
             defaultMode: 0400
-        - name: dev-net-tun
-          hostPath:
-            path: /dev/net/tun
-            type: CharDevice
         - name: envoy-config
-          emptyDir: {}
-        - name: gluetun-state
           emptyDir: {}
         - name: tmp
           emptyDir: {}
