@@ -88,13 +88,14 @@ def sync_config(username: str, password: str, port: int) -> None:
     if CONF_PATH.exists():
         cfg.read(CONF_PATH, encoding="utf-8")
 
-    for section in ("LegalNotice", "AutoRun", "BitTorrent", "Preferences"):
+    for section in ("LegalNotice", "AutoRun", "BitTorrent", "Preferences", "WebUI"):
         if not cfg.has_section(section):
             cfg.add_section(section)
 
     cfg.set("LegalNotice", "Accepted", "true")
     cfg.set("AutoRun", "enabled", "false")
     cfg.set("AutoRun", "program", "")
+    cfg.set("AutoRun", "OnTorrentAdded\\Enabled", "false")
 
     for key, val in (
         ("Session\\Interface", "tun0"),
@@ -112,11 +113,15 @@ def sync_config(username: str, password: str, port: int) -> None:
     ):
         cfg.set("BitTorrent", key, val)
 
+    for opt in list(cfg.options("Preferences")):
+        if opt.startswith("WebUI\\"):
+            cfg.remove_option("Preferences", opt)
+
     pw_sha = hashlib.sha256(password.encode("utf-8")).hexdigest()
     cached_sha = PW_HASH_STAMP.read_text(encoding="utf-8").strip() if PW_HASH_STAMP.exists() else ""
-    existing_pbkdf2 = cfg.get("Preferences", "WebUI\\Password_PBKDF2", fallback="")
+    existing_pbkdf2 = cfg.get("WebUI", "Password_PBKDF2", fallback="")
     if cached_sha != pw_sha or not existing_pbkdf2.startswith('"@ByteArray('):
-        cfg.set("Preferences", "WebUI\\Password_PBKDF2", qbt_pbkdf2_value(password))
+        cfg.set("WebUI", "Password_PBKDF2", qbt_pbkdf2_value(password))
         atomic_write_text(PW_HASH_STAMP, f"{pw_sha}\n", mode=0o600)
 
     for key, val in (
@@ -126,19 +131,23 @@ def sync_config(username: str, password: str, port: int) -> None:
         ("Connection\\UPnP", "false"),
         ("General\\Locale", "en"),
         ("General\\UseRandomPort", "false"),
-        ("WebUI\\Address", "::"),
-        ("WebUI\\Port", "8080"),
-        ("WebUI\\Username", username),
-        ("WebUI\\AuthSubnetWhitelistEnabled", "false"),
-        ("WebUI\\LocalHostAuth", "true"),
-        ("WebUI\\CSRFProtection", "true"),
-        ("WebUI\\HostHeaderValidation", "true"),
-        ("WebUI\\ServerDomains", SERVER_DOMAINS),
-        ("WebUI\\ReverseProxySupportEnabled", "true"),
-        ("WebUI\\TrustedReverseProxiesList", "fd00::/8;fd0d:5283:9200::/48"),
-        ("WebUI\\UseUPnP", "false"),
     ):
         cfg.set("Preferences", key, val)
+
+    for key, val in (
+        ("Address", "::"),
+        ("Port", "8080"),
+        ("Username", username),
+        ("AuthSubnetWhitelistEnabled", "false"),
+        ("LocalHostAuth", "true"),
+        ("CSRFProtection", "true"),
+        ("HostHeaderValidation", "true"),
+        ("ServerDomains", SERVER_DOMAINS),
+        ("ReverseProxySupportEnabled", "true"),
+        ("TrustedReverseProxiesList", "fd00::/8;fd0d:5283:9200::/48"),
+        ("UseUPnP", "false"),
+    ):
+        cfg.set("WebUI", key, val)
 
     from io import StringIO
 
