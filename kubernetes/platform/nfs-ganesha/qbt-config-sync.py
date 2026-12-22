@@ -128,10 +128,14 @@ def iter_entries(data_dir: Path) -> list[tuple[Path, str, bool]]:
         )
         for name in dirnames:
             full = root_path / name
+            if full.is_symlink():
+                continue
             rel = full.relative_to(data_dir).as_posix()
             entries.append((full, rel, True))
         for name in filtered_files:
             full = root_path / name
+            if full.is_symlink():
+                continue
             rel = full.relative_to(data_dir).as_posix()
             entries.append((full, rel, False))
     return entries
@@ -182,7 +186,12 @@ def restore() -> int:
                 staging_path.write_bytes(payload)
                 try:
                     with tarfile.open(staging_path, "r:gz") as tar:
-                        tar.extractall(path=data_dir, filter="data")
+                        all_members = tar.getmembers()
+                        members = [m for m in all_members if not (m.issym() or m.islnk())]
+                        skipped = len(all_members) - len(members)
+                        if skipped:
+                            print(f"Skipping {skipped} link member(s) during qbt-config restore.")
+                        tar.extractall(path=data_dir, members=members, filter="data")
                 finally:
                     staging_path.unlink(missing_ok=True)
                 print(f"Restored qbt-config from s3://{bucket}/{key} ({len(payload)} bytes).")
