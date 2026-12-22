@@ -81,8 +81,8 @@ spec:
               !/kubernetes
   sync:
     kind: GitRepository
-    interval: 1m
-    url: https://github.com/jgongy/homelab.git
+    interval: 30m
+    url: http://forgejo-http.forgejo.svc.cluster.local:3000/homelab/homelab.git
     ref: refs/heads/main
     path: kubernetes/clusters/kube-platform
     name: flux-system

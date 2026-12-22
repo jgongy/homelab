@@ -81,7 +81,7 @@ spec:
               !/kubernetes
   sync:
     kind: GitRepository
-    interval: 1m
+    interval: 30m
     url: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
     ref: refs/heads/main
     path: kubernetes/clusters/kube-internal

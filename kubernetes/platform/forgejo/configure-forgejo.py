@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Bootstrap Forgejo public mirror organization, primary artifacts repo, CI bot, and push mirror."""
+"""Bootstrap Forgejo primary repos, push mirrors to GitHub, CI bot, and webhooks."""
 
 from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,9 +23,12 @@ class Config:
     admin_username: str
     admin_password: str
     org_name: str
-    repo_name: str
-    clone_addr: str
-    mirror_interval: str
+    homelab_repo_name: str
+    homelab_seed_clone_addr: str
+    homelab_push_mirror_url: str
+    homelab_push_mirror_username: str
+    homelab_push_mirror_token: str
+    homelab_push_mirror_interval: str
     artifacts_repo_name: str
     artifacts_seed_clone_addr: str
     artifacts_push_mirror_url: str
@@ -36,6 +40,12 @@ class Config:
     ci_email: str
     artifacts_webhook_url: str
     artifacts_webhook_secret: str
+    flux_receiver_name: str
+    flux_receiver_namespace: str
+    flux_platform_webhook_base: str
+    flux_platform_webhook_secret: str
+    flux_internal_webhook_base: str
+    flux_internal_webhook_secret: str
     ready_attempts: int
     ready_interval_seconds: int
 
@@ -63,9 +73,12 @@ def load_config() -> Config:
         admin_username=read_secret(require_env("ADMIN_USERNAME_PATH")),
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
         org_name=require_env("ORG_NAME"),
-        repo_name=require_env("REPO_NAME"),
-        clone_addr=require_env("CLONE_ADDR"),
-        mirror_interval=require_env("MIRROR_INTERVAL"),
+        homelab_repo_name=require_env("HOMELAB_REPO_NAME"),
+        homelab_seed_clone_addr=require_env("HOMELAB_SEED_CLONE_ADDR"),
+        homelab_push_mirror_url=require_env("HOMELAB_PUSH_MIRROR_URL"),
+        homelab_push_mirror_username=require_env("HOMELAB_PUSH_MIRROR_USERNAME"),
+        homelab_push_mirror_token=read_secret(require_env("HOMELAB_PUSH_MIRROR_TOKEN_PATH")),
+        homelab_push_mirror_interval=require_env("HOMELAB_PUSH_MIRROR_INTERVAL"),
         artifacts_repo_name=require_env("ARTIFACTS_REPO_NAME"),
         artifacts_seed_clone_addr=require_env("ARTIFACTS_SEED_CLONE_ADDR"),
         artifacts_push_mirror_url=require_env("ARTIFACTS_PUSH_MIRROR_URL"),
@@ -77,6 +90,12 @@ def load_config() -> Config:
         ci_email=require_env("CI_EMAIL"),
         artifacts_webhook_url=require_env("ARTIFACTS_WEBHOOK_URL"),
         artifacts_webhook_secret=read_secret(require_env("ARTIFACTS_WEBHOOK_SECRET_PATH")),
+        flux_receiver_name=require_env("FLUX_RECEIVER_NAME"),
+        flux_receiver_namespace=require_env("FLUX_RECEIVER_NAMESPACE"),
+        flux_platform_webhook_base=require_env("FLUX_PLATFORM_WEBHOOK_BASE"),
+        flux_platform_webhook_secret=read_secret(require_env("FLUX_PLATFORM_WEBHOOK_SECRET_PATH")),
+        flux_internal_webhook_base=require_env("FLUX_INTERNAL_WEBHOOK_BASE"),
+        flux_internal_webhook_secret=read_secret(require_env("FLUX_INTERNAL_WEBHOOK_SECRET_PATH")),
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
     )
@@ -152,48 +171,29 @@ def ensure_org(client: ForgejoClient, org_name: str) -> None:
     print(f"Created public organization {org_name}", flush=True)
 
 
-def ensure_mirror_repo(client: ForgejoClient, cfg: Config) -> None:
-    """Ensure the pull-mirror repository exists and trigger a mirror sync."""
-    repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.repo_name}"
-    existing = client.request("GET", repo_path, allow_404=True)
-    if existing is None:
-        client.request(
-            "POST",
-            "/api/v1/repos/migrate",
-            {
-                "clone_addr": cfg.clone_addr,
-                "mirror": True,
-                "mirror_interval": cfg.mirror_interval,
-                "private": False,
-                "repo_owner": cfg.org_name,
-                "repo_name": cfg.repo_name,
-                "service": "git",
-            },
-        )
-        print(f"Created pull mirror {cfg.org_name}/{cfg.repo_name} -> {cfg.clone_addr}", flush=True)
-        return
-
-    if not isinstance(existing, dict) or not existing.get("mirror"):
-        raise RuntimeError(f"Repository {cfg.org_name}/{cfg.repo_name} exists but is not a mirror")
-
-    if existing.get("mirror_interval") != cfg.mirror_interval:
-        client.request("PATCH", repo_path, {"mirror_interval": cfg.mirror_interval})
-        print(f"Updated mirror_interval on {cfg.org_name}/{cfg.repo_name} to {cfg.mirror_interval}", flush=True)
-
-    client.request("POST", f"{repo_path}/mirror-sync")
-    print(f"Triggered mirror sync on {cfg.org_name}/{cfg.repo_name}", flush=True)
-
-
-def ensure_primary_repo(client: ForgejoClient, cfg: Config) -> None:
-    """Ensure the primary writable artifacts repository exists, seeded once from upstream."""
-    repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}"
+def ensure_primary_repo(
+    client: ForgejoClient,
+    org_name: str,
+    repo_name: str,
+    seed_clone_addr: str,
+    auth_username: str,
+    auth_password: str,
+    *,
+    convert_pull_mirror: bool = False,
+) -> None:
+    """Ensure a primary writable repository exists, seeding from upstream when absent."""
+    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
     existing = client.request("GET", repo_path, allow_404=True)
     if isinstance(existing, dict) and existing.get("empty") is True:
         client.request("DELETE", repo_path)
-        print(
-            f"Deleted empty orphaned repository {cfg.org_name}/{cfg.artifacts_repo_name}",
-            flush=True,
-        )
+        print(f"Deleted empty orphaned repository {org_name}/{repo_name}", flush=True)
+        existing = None
+    elif isinstance(existing, dict) and existing.get("mirror") is True:
+        if not convert_pull_mirror:
+            raise RuntimeError(f"Repository {org_name}/{repo_name} must be a non-mirror primary repo")
+        # Forgejo REST API cannot unset mirror on an existing repo, so replace the read-only pull mirror cleanly.
+        client.request("DELETE", repo_path)
+        print(f"Deleted read-only pull mirror {org_name}/{repo_name} for primary conversion", flush=True)
         existing = None
 
     if existing is None:
@@ -201,30 +201,27 @@ def ensure_primary_repo(client: ForgejoClient, cfg: Config) -> None:
             "POST",
             "/api/v1/repos/migrate",
             {
-                "auth_username": cfg.artifacts_push_mirror_username,
-                "auth_password": cfg.artifacts_push_mirror_token,
-                "clone_addr": cfg.artifacts_seed_clone_addr,
+                "auth_username": auth_username,
+                "auth_password": auth_password,
+                "clone_addr": seed_clone_addr,
                 "mirror": False,
                 "private": False,
-                "repo_owner": cfg.org_name,
-                "repo_name": cfg.artifacts_repo_name,
+                "repo_owner": org_name,
+                "repo_name": repo_name,
                 "service": "git",
             },
         )
-        print(
-            f"Seeded primary repository {cfg.org_name}/{cfg.artifacts_repo_name} from {cfg.artifacts_seed_clone_addr}",
-            flush=True,
-        )
+        print(f"Seeded primary repository {org_name}/{repo_name} from {seed_clone_addr}", flush=True)
         return
 
     if not isinstance(existing, dict) or existing.get("mirror") is not False:
-        raise RuntimeError(f"Repository {cfg.org_name}/{cfg.artifacts_repo_name} must be a non-mirror primary repo")
+        raise RuntimeError(f"Repository {org_name}/{repo_name} must be a non-mirror primary repo")
 
     if existing.get("private") is True:
         client.request("PATCH", repo_path, {"private": False})
-        print(f"Updated visibility to public on {cfg.org_name}/{cfg.artifacts_repo_name}", flush=True)
+        print(f"Updated visibility to public on {org_name}/{repo_name}", flush=True)
     else:
-        print(f"Primary repository {cfg.org_name}/{cfg.artifacts_repo_name} already exists", flush=True)
+        print(f"Primary repository {org_name}/{repo_name} already exists", flush=True)
 
 
 def ensure_ci_user_and_collaborator(client: ForgejoClient, cfg: Config) -> None:
@@ -289,7 +286,7 @@ def _sync_and_verify_push_mirror(
 ) -> tuple[dict | None, str]:
     client.request("POST", f"{repo_path}/push_mirrors-sync")
     latest: dict | None = None
-    for _ in range(15):
+    for _ in range(20):
         time.sleep(2)
         latest = _find_push_mirror(client, repo_path, remote_address)
         if latest is None:
@@ -302,89 +299,110 @@ def _sync_and_verify_push_mirror(
     return latest, last_error
 
 
-def ensure_push_mirror(client: ForgejoClient, cfg: Config) -> None:
-    """Reconcile the HTTPS push mirror for homelab/artifacts -> GitHub and verify sync succeeds."""
-    repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}"
-    existing = _find_push_mirror(client, repo_path, cfg.artifacts_push_mirror_url)
+def ensure_push_mirror(
+    client: ForgejoClient,
+    org_name: str,
+    repo_name: str,
+    remote_url: str,
+    remote_username: str,
+    remote_token: str,
+    interval: str,
+) -> None:
+    """Reconcile an HTTPS push mirror to GitHub and verify sync succeeds."""
+    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
+    existing = _find_push_mirror(client, repo_path, remote_url)
 
     def create_and_sync() -> None:
         client.request(
             "POST",
             f"{repo_path}/push_mirrors",
             {
-                "remote_address": cfg.artifacts_push_mirror_url,
-                "remote_username": cfg.artifacts_push_mirror_username,
-                "remote_password": cfg.artifacts_push_mirror_token,
-                "interval": cfg.artifacts_push_mirror_interval,
+                "remote_address": remote_url,
+                "remote_username": remote_username,
+                "remote_password": remote_token,
+                "interval": interval,
                 "sync_on_commit": True,
                 "use_ssh": False,
             },
         )
-        print(
-            f"Created push mirror {cfg.org_name}/{cfg.artifacts_repo_name} -> {cfg.artifacts_push_mirror_url}",
-            flush=True,
-        )
-        entry, last_error = _sync_and_verify_push_mirror(client, repo_path, cfg.artifacts_push_mirror_url, "")
+        print(f"Created push mirror {org_name}/{repo_name} -> {remote_url}", flush=True)
+        entry, last_error = _sync_and_verify_push_mirror(client, repo_path, remote_url, "")
         if last_error:
-            raise RuntimeError(f"Push mirror sync failed for {cfg.artifacts_push_mirror_url}: {last_error}")
+            raise RuntimeError(f"Push mirror sync failed for {org_name}/{repo_name} -> {remote_url}: {last_error}")
         last_update = (entry or {}).get("last_update")
-        print(f"Verified push mirror sync (last_update={last_update})", flush=True)
+        print(f"Verified push mirror sync for {org_name}/{repo_name} (last_update={last_update})", flush=True)
 
     settings_ok = (
         existing is not None
         and bool(existing.get("sync_on_commit")) is True
-        and existing.get("interval") == cfg.artifacts_push_mirror_interval
+        and existing.get("interval") == interval
         and not (existing.get("last_error") or "")
     )
     if settings_ok and existing is not None:
         prev_update = str(existing.get("last_update") or "")
-        entry, last_error = _sync_and_verify_push_mirror(client, repo_path, cfg.artifacts_push_mirror_url, prev_update)
+        entry, last_error = _sync_and_verify_push_mirror(client, repo_path, remote_url, prev_update)
         if not last_error:
             last_update = (entry or {}).get("last_update")
-            print(f"Verified existing push mirror sync (last_update={last_update})", flush=True)
+            print(f"Verified existing push mirror sync for {org_name}/{repo_name} (last_update={last_update})", flush=True)
             return
-        print(f"Existing push mirror sync failed ({last_error}); recreating with latest PAT", flush=True)
+        print(f"Existing push mirror sync failed for {org_name}/{repo_name} ({last_error}); recreating", flush=True)
 
     if existing is not None:
         remote_name = urllib.parse.quote(str(existing["remote_name"]), safe="")
         client.request("DELETE", f"{repo_path}/push_mirrors/{remote_name}")
-        print(f"Deleted stale push mirror {existing.get('remote_name')}", flush=True)
+        print(f"Deleted stale push mirror {existing.get('remote_name')} on {org_name}/{repo_name}", flush=True)
 
     create_and_sync()
 
 
-def ensure_artifacts_webhook(client: ForgejoClient, cfg: Config) -> None:
-    """Reconcile the Forgejo push webhook for homelab/artifacts toward the DMZ webhook proxy."""
-    repo_path = f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}"
+def flux_webhook_url(base_url: str, secret: str, receiver_name: str, receiver_namespace: str) -> str:
+    """Compute Flux notification-controller's deterministic /hook/<sha256> endpoint URL."""
+    digest = hashlib.sha256(f"{secret}{receiver_name}{receiver_namespace}".encode("utf-8")).hexdigest()
+    return f"{base_url.rstrip('/')}/{digest}"
+
+
+def ensure_push_webhook(
+    client: ForgejoClient,
+    org_name: str,
+    repo_name: str,
+    webhook_url: str,
+    webhook_secret: str,
+    *,
+    match_prefix: str | None = None,
+) -> None:
+    """Reconcile a signed Forgejo push webhook matched by prefix or exact URL."""
+    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
+    safe_label = match_prefix or webhook_url
     hooks = client.request("GET", f"{repo_path}/hooks") or []
-    matching = [
-        h
-        for h in hooks
-        if isinstance(h, dict) and (h.get("config") or {}).get("url") == cfg.artifacts_webhook_url
-    ]
+
+    def matches(hook: dict) -> bool:
+        url = str((hook.get("config") or {}).get("url") or "")
+        return url.startswith(match_prefix) if match_prefix is not None else url == webhook_url
+
+    matching = [h for h in hooks if isinstance(h, dict) and matches(h)]
     for duplicate in matching[1:]:
         client.request("DELETE", f"{repo_path}/hooks/{duplicate['id']}")
-        print(f"Deleted duplicate webhook id={duplicate['id']} on {cfg.org_name}/{cfg.artifacts_repo_name}", flush=True)
+        print(f"Deleted duplicate webhook id={duplicate['id']} on {org_name}/{repo_name}", flush=True)
 
     payload = {
         "type": "forgejo",
         "active": True,
         "events": ["push"],
         "config": {
-            "url": cfg.artifacts_webhook_url,
+            "url": webhook_url,
             "content_type": "json",
-            "secret": cfg.artifacts_webhook_secret,
+            "secret": webhook_secret,
         },
     }
     if not matching:
         created = client.request("POST", f"{repo_path}/hooks", payload)
         hook_id = (created or {}).get("id") if isinstance(created, dict) else None
-        print(f"Created Forgejo push webhook id={hook_id} -> {cfg.artifacts_webhook_url}", flush=True)
+        print(f"Created Forgejo push webhook id={hook_id} on {org_name}/{repo_name} -> {safe_label}", flush=True)
         return
 
     hook_id = matching[0]["id"]
     client.request("PATCH", f"{repo_path}/hooks/{hook_id}", payload)
-    print(f"Reconciled Forgejo push webhook id={hook_id} -> {cfg.artifacts_webhook_url}", flush=True)
+    print(f"Reconciled Forgejo push webhook id={hook_id} on {org_name}/{repo_name} -> {safe_label}", flush=True)
 
 
 def main() -> int:
@@ -393,11 +411,77 @@ def main() -> int:
     client = ForgejoClient(cfg.api_base, cfg.admin_username, cfg.admin_password)
     wait_for_ready(client, cfg)
     ensure_org(client, cfg.org_name)
-    ensure_mirror_repo(client, cfg)
-    ensure_primary_repo(client, cfg)
+    ensure_primary_repo(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.homelab_seed_clone_addr,
+        cfg.homelab_push_mirror_username,
+        cfg.homelab_push_mirror_token,
+        convert_pull_mirror=True,
+    )
+    ensure_primary_repo(
+        client,
+        cfg.org_name,
+        cfg.artifacts_repo_name,
+        cfg.artifacts_seed_clone_addr,
+        cfg.artifacts_push_mirror_username,
+        cfg.artifacts_push_mirror_token,
+    )
     ensure_ci_user_and_collaborator(client, cfg)
-    ensure_push_mirror(client, cfg)
-    ensure_artifacts_webhook(client, cfg)
+    ensure_push_mirror(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.homelab_push_mirror_url,
+        cfg.homelab_push_mirror_username,
+        cfg.homelab_push_mirror_token,
+        cfg.homelab_push_mirror_interval,
+    )
+    ensure_push_mirror(
+        client,
+        cfg.org_name,
+        cfg.artifacts_repo_name,
+        cfg.artifacts_push_mirror_url,
+        cfg.artifacts_push_mirror_username,
+        cfg.artifacts_push_mirror_token,
+        cfg.artifacts_push_mirror_interval,
+    )
+    ensure_push_webhook(
+        client,
+        cfg.org_name,
+        cfg.artifacts_repo_name,
+        cfg.artifacts_webhook_url,
+        cfg.artifacts_webhook_secret,
+    )
+    platform_flux_url = flux_webhook_url(
+        cfg.flux_platform_webhook_base,
+        cfg.flux_platform_webhook_secret,
+        cfg.flux_receiver_name,
+        cfg.flux_receiver_namespace,
+    )
+    ensure_push_webhook(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        platform_flux_url,
+        cfg.flux_platform_webhook_secret,
+        match_prefix=f"{cfg.flux_platform_webhook_base.rstrip('/')}/",
+    )
+    internal_flux_url = flux_webhook_url(
+        cfg.flux_internal_webhook_base,
+        cfg.flux_internal_webhook_secret,
+        cfg.flux_receiver_name,
+        cfg.flux_receiver_namespace,
+    )
+    ensure_push_webhook(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        internal_flux_url,
+        cfg.flux_internal_webhook_secret,
+        match_prefix=f"{cfg.flux_internal_webhook_base.rstrip('/')}/",
+    )
     return 0
 
 

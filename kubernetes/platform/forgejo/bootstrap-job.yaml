@@ -61,6 +61,15 @@ spec:
             - name: artifacts-webhook
               mountPath: /run/secrets/forgejo-artifacts-webhook
               readOnly: true
+            - name: github-homelab-push
+              mountPath: /run/secrets/forgejo-github-homelab-push
+              readOnly: true
+            - name: flux-platform-webhook
+              mountPath: /run/secrets/forgejo-flux-platform-webhook
+              readOnly: true
+            - name: flux-internal-webhook
+              mountPath: /run/secrets/forgejo-flux-internal-webhook
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -78,3 +87,12 @@ spec:
         - name: artifacts-webhook
           secret:
             secretName: forgejo-artifacts-webhook
+        - name: github-homelab-push
+          secret:
+            secretName: forgejo-github-homelab-push
+        - name: flux-platform-webhook
+          secret:
+            secretName: forgejo-flux-platform-webhook
+        - name: flux-internal-webhook
+          secret:
+            secretName: forgejo-flux-internal-webhook

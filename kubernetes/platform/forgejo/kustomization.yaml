@@ -29,9 +29,12 @@ configMapGenerator:
       - ADMIN_USERNAME_PATH=/run/secrets/forgejo-admin/username
       - ADMIN_PASSWORD_PATH=/run/secrets/forgejo-admin/password
       - ORG_NAME=homelab
-      - REPO_NAME=homelab
-      - CLONE_ADDR=https://github.com/jgongy/homelab.git
-      - MIRROR_INTERVAL=2m
+      - HOMELAB_REPO_NAME=homelab
+      - HOMELAB_SEED_CLONE_ADDR=https://github.com/jgongy/homelab.git
+      - HOMELAB_PUSH_MIRROR_URL=https://github.com/jgongy/homelab.git
+      - HOMELAB_PUSH_MIRROR_USERNAME=x-access-token
+      - HOMELAB_PUSH_MIRROR_TOKEN_PATH=/run/secrets/forgejo-github-homelab-push/token
+      - HOMELAB_PUSH_MIRROR_INTERVAL=10m
       - ARTIFACTS_REPO_NAME=artifacts
       - ARTIFACTS_SEED_CLONE_ADDR=https://github.com/jgongy/artifacts.git
       - ARTIFACTS_PUSH_MIRROR_URL=https://github.com/jgongy/artifacts.git
@@ -43,5 +46,11 @@ configMapGenerator:
       - CI_EMAIL=artifacts-ci@platform.kube.internal.jackie.gg
       - ARTIFACTS_WEBHOOK_URL=https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg/forgejo/artifacts
       - ARTIFACTS_WEBHOOK_SECRET_PATH=/run/secrets/forgejo-artifacts-webhook/secret
+      - FLUX_RECEIVER_NAME=forgejo-homelab
+      - FLUX_RECEIVER_NAMESPACE=flux-system
+      - FLUX_PLATFORM_WEBHOOK_BASE=http://webhook-receiver.flux-system.svc.cluster.local/hook
+      - FLUX_PLATFORM_WEBHOOK_SECRET_PATH=/run/secrets/forgejo-flux-platform-webhook/secret
+      - FLUX_INTERNAL_WEBHOOK_BASE=https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg/forgejo/flux-internal/hook
+      - FLUX_INTERNAL_WEBHOOK_SECRET_PATH=/run/secrets/forgejo-flux-internal-webhook/secret
       - READY_ATTEMPTS=60
       - READY_INTERVAL_SECONDS=5

@@ -140,15 +140,13 @@ gitea:
       ENABLED: true
       MIN_INTERVAL: 1m
       DEFAULT_INTERVAL: 2m
-    cron.update_mirrors:
-      SCHEDULE: "@every 1m"
     migrations:
       ALLOWED_DOMAINS: github.com,*.githubusercontent.com
       ALLOW_LOCALNETWORKS: false
     repository:
       DISABLE_HTTP_GIT: false
     webhook:
-      ALLOWED_HOST_LIST: webhooks.dmz.tenants.platform.kube.internal.jackie.gg
+      ALLOWED_HOST_LIST: webhooks.dmz.tenants.platform.kube.internal.jackie.gg,webhook-receiver.flux-system.svc.cluster.local
       SKIP_TLS_VERIFY: false
     packages:
       ENABLED: false
