@@ -135,7 +135,7 @@ spec:
   parentRefs:
     - name: public
       namespace: gateway-system
-      sectionName: https
+      sectionName: https-trpt-data
   hostnames:
     - trpt-data.apps.jackie.gg
   rules:
