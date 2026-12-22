@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wbmnr-runtime
+  namespace: wbmnr
+data:
+  # Valid values: "mntrx", "p2b", or "mntrx,p2b" (reloaded live without pod restart).
+  active_algos: "mntrx"

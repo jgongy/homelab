@@ -34,6 +34,8 @@ static_resources:
                         - "mntrx.apps.jackie.gg"
                         - "p2b.apps.jackie.gg:443"
                         - "p2b.apps.jackie.gg"
+                        - "wbmnr.apps.jackie.gg:443"
+                        - "wbmnr.apps.jackie.gg"
                       routes:
                         - match: { connect_matcher: {} }
                           route:
@@ -74,6 +76,8 @@ static_resources:
                         - "mntrx.apps.jackie.gg"
                         - "p2b.apps.jackie.gg:443"
                         - "p2b.apps.jackie.gg"
+                        - "wbmnr.apps.jackie.gg:443"
+                        - "wbmnr.apps.jackie.gg"
                       routes:
                         - match: { connect_matcher: {} }
                           route:
