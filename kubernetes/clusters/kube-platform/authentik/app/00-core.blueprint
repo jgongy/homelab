@@ -7,42 +7,42 @@ entries:
   - model: authentik_core.group
     id: admins_group
     identifiers:
-      name: admins
+      name: admin
     attrs:
       is_superuser: true
 
   - model: authentik_core.group
     id: readonly_admins_group
     identifiers:
-      name: readonly-admins
+      name: readonly-admin
     attrs:
       is_superuser: false
 
   - model: authentik_core.group
     id: readonly_admins_platform_group
     identifiers:
-      name: readonly-admins-platform
+      name: readonly-admin-platform
     attrs:
       is_superuser: false
 
   - model: authentik_core.group
     id: readonly_admins_internal_group
     identifiers:
-      name: readonly-admins-internal
+      name: readonly-admin-internal
     attrs:
       is_superuser: false
 
   - model: authentik_core.group
     id: readonly_admins_dmz_group
     identifiers:
-      name: readonly-admins-dmz
+      name: readonly-admin-dmz
     attrs:
       is_superuser: false
 
   - model: authentik_core.group
     id: readonly_admins_oci_group
     identifiers:
-      name: readonly-admins-oci
+      name: readonly-admin-oci
     attrs:
       is_superuser: false
 

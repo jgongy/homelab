@@ -18,7 +18,7 @@ spec:
   commonName: agent-readonly-oci
   subject:
     organizations:
-      - readonly-admins-oci
+      - readonly-admin-oci
   usages:
     - client auth
   duration: 720h

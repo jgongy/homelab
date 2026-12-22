@@ -18,7 +18,7 @@ spec:
   commonName: agent-readonly-internal
   subject:
     organizations:
-      - readonly-admins-internal
+      - readonly-admin-internal
   usages:
     - client auth
   duration: 720h

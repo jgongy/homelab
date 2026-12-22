@@ -7,14 +7,14 @@ entries:
   - model: authentik_core.group
     id: admins_group
     identifiers:
-      name: admins
+      name: admin
     attrs:
       is_superuser: true
 
   - model: authentik_core.group
     id: client_users_group
     identifiers:
-      name: client-users
+      name: homelab-client
     attrs:
       is_superuser: false
       attributes:

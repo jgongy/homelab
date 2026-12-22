@@ -122,4 +122,4 @@ grafana:
       api_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/userinfo/
       signout_redirect_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/grafana/end-session/
       tls_client_ca: /etc/grafana/homelab-ca/ca.crt
-      role_attribute_path: "contains(groups[*], 'admins') && 'Admin' || 'Viewer'"
+      role_attribute_path: "contains(groups[*], 'admin') && 'Admin' || 'Viewer'"

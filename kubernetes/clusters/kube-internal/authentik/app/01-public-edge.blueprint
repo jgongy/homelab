@@ -21,10 +21,10 @@ entries:
         )
         if not user:
             return False
-        if user.is_superuser or user.groups.filter(name="admins").exists():
+        if user.is_superuser or user.groups.filter(name="admin").exists():
             ak_message("Admin accounts are not permitted on the public edge.")
             return False
-        if not user.groups.filter(name="client-users").exists():
+        if not user.groups.filter(name="homelab-client").exists():
             ak_message("Access denied.")
             return False
         return True
@@ -40,7 +40,7 @@ entries:
         )
         if not user:
             return False
-        return user.is_superuser or user.groups.filter(name="admins").exists()
+        return user.is_superuser or user.groups.filter(name="admin").exists()
 
   - model: authentik_policies_expression.expressionpolicy
     id: public_edge_not_client_user_policy
@@ -53,7 +53,7 @@ entries:
         )
         if not user:
             return True
-        return not user.groups.filter(name="client-users").exists()
+        return not user.groups.filter(name="homelab-client").exists()
 
   - model: authentik_policies_expression.expressionpolicy
     id: public_edge_not_passwordless_policy
@@ -429,7 +429,7 @@ entries:
       target: !KeyOf ntfy_app
       order: 0
     attrs:
-      group: !Find [authentik_core.group, [name, client-users]]
+      group: !Find [authentik_core.group, [name, homelab-client]]
 
   - model: authentik_providers_proxy.proxyprovider
     id: jellyfin_edge_provider

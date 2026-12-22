@@ -55,7 +55,7 @@ spec:
                 target: !KeyOf flux_web_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: harbor_provider
@@ -90,7 +90,7 @@ spec:
                 target: !KeyOf harbor_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: forgejo_provider
@@ -125,7 +125,7 @@ spec:
                 target: !KeyOf forgejo_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: grafana_provider
@@ -160,7 +160,7 @@ spec:
                 target: !KeyOf grafana_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: gatus_provider
@@ -195,7 +195,7 @@ spec:
                 target: !KeyOf gatus_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
   data:
     - secretKey: flux_secret
       remoteRef:

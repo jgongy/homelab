@@ -61,7 +61,7 @@ spec:
                 target: !KeyOf grafana_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: flux_web_provider
@@ -96,7 +96,7 @@ spec:
                 target: !KeyOf flux_web_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: argocd_provider
@@ -131,7 +131,7 @@ spec:
                 target: !KeyOf argocd_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: workflows_provider
@@ -166,7 +166,7 @@ spec:
                 target: !KeyOf workflows_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: jellyfin_public_provider

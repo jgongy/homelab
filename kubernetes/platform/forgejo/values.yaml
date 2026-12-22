@@ -111,8 +111,8 @@ gitea:
       autoDiscoverUrl: https://authentik.platform.kube.internal.jackie.gg/application/o/forgejo/.well-known/openid-configuration
       scopes: "openid profile email groups"
       groupClaimName: groups
-      adminGroup: admins
-      groupTeamMap: '{"admins":{"homelab":["Owners"]}}'
+      adminGroup: admin
+      groupTeamMap: '{"admin":{"homelab":["Owners"]}}'
       groupTeamMapRemoval: true
   config:
     server:

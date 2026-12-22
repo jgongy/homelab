@@ -128,4 +128,4 @@ spec:
       rbac:
         policy.default: ""
         policy.csv: |
-          g, admins, role:admin
+          g, admin, role:admin

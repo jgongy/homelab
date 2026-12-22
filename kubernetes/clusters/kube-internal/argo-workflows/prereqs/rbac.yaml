@@ -85,7 +85,7 @@ metadata:
   name: sso-admin
   namespace: argo-workflows
   annotations:
-    workflows.argoproj.io/rbac-rule: "'admins' in groups"
+    workflows.argoproj.io/rbac-rule: "'admin' in groups"
     workflows.argoproj.io/rbac-rule-precedence: "1"
 ---
 apiVersion: v1

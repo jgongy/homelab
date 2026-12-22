@@ -154,7 +154,7 @@ entries:
       transports:
         - !KeyOf ntfy_transport
         - !Find [authentik_events.notificationtransport, [name, default-local-transport]]
-      destination_group: !Find [authentik_core.group, [name, admins]]
+      destination_group: !Find [authentik_core.group, [name, admin]]
       destination_event_user: false
 
   - model: authentik_policies.policybinding
@@ -188,7 +188,7 @@ entries:
       transports:
         - !KeyOf ntfy_transport
         - !Find [authentik_events.notificationtransport, [name, default-local-transport]]
-      destination_group: !Find [authentik_core.group, [name, admins]]
+      destination_group: !Find [authentik_core.group, [name, admin]]
       destination_event_user: false
 
   - model: authentik_policies.policybinding
@@ -221,7 +221,7 @@ entries:
       transports:
         - !KeyOf ntfy_transport
         - !Find [authentik_events.notificationtransport, [name, default-local-transport]]
-      destination_group: !Find [authentik_core.group, [name, admins]]
+      destination_group: !Find [authentik_core.group, [name, admin]]
       destination_event_user: false
 
   - model: authentik_policies.policybinding
