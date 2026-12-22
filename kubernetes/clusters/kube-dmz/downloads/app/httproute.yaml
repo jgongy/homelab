@@ -10,7 +10,7 @@ spec:
       namespace: gateway-system
       sectionName: https
   hostnames:
-    - qbt.${cluster_domain}
+    - qbittorrent.${cluster_domain}
   rules:
     - backendRefs:
         - name: qbittorrent
