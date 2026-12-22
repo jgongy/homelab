@@ -75,7 +75,10 @@ def ensure_network_xml() -> None:
         set_text_child(root, "RequireHttps", "false")
         tree = ET.ElementTree(root)
 
-    set_text_child(root, "EnableIPV6", "true")
+    stale_ipv6 = root.find("EnableIPV6")
+    if stale_ipv6 is not None:
+        root.remove(stale_ipv6)
+    set_text_child(root, "EnableIPv6", "true")
     kp = root.find("KnownProxies")
     if kp is None:
         kp = ET.SubElement(root, "KnownProxies")

@@ -95,12 +95,6 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: argo-workflows
             app.kubernetes.io/name: argo-workflows-server
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: media
-            app.kubernetes.io/name: jellyfin
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: media
-            app.kubernetes.io/name: qui
       toPorts:
         - ports:
             - port: "2746"

@@ -104,7 +104,7 @@ spec:
             - name: QUI__DATA_DIR
               value: /config
             - name: QUI__ALLOWED_HOSTS
-              value: "qui.${cluster_domain}"
+              value: "qui.${cluster_domain},qui.media.svc.cluster.local,qui.media.svc,qui.media,qui"
             - name: QUI__CHECK_FOR_UPDATES
               value: "false"
             - name: QUI__TRACKER_ICONS_FETCH_ENABLED
@@ -133,6 +133,9 @@ spec:
             httpGet:
               path: /healthz/liveness
               port: http
+              httpHeaders:
+                - name: Host
+                  value: "qui.${cluster_domain}"
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 36
@@ -140,6 +143,9 @@ spec:
             httpGet:
               path: /healthz/readiness
               port: http
+              httpHeaders:
+                - name: Host
+                  value: "qui.${cluster_domain}"
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
@@ -147,6 +153,9 @@ spec:
             httpGet:
               path: /healthz/liveness
               port: http
+              httpHeaders:
+                - name: Host
+                  value: "qui.${cluster_domain}"
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3
