@@ -1,0 +1,296 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jellyfin-config
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-zfs
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin
+  namespace: media
+  annotations:
+    secret.reloader.stakater.com/reload: "jellyfin-oidc,authentik-oidc-bridge-ca"
+    configmap.reloader.stakater.com/reload: "homelab-root-ca"
+  labels:
+    app.kubernetes.io/name: jellyfin
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jellyfin
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: jellyfin
+        app.kubernetes.io/part-of: media
+        storage.homelab/nfs-remount: "true"
+    spec:
+      automountServiceAccountToken: false
+      hostAliases:
+        - ip: "fd00:10:160::27"
+          hostnames:
+            - authentik.auth.jackie.gg
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: media
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: build-ca-bundle
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/build-ca-bundle.py
+            - /etc/bridge-ca/bridge-ca.crt
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: homelab-ca
+              mountPath: /etc/homelab-ca
+              readOnly: true
+            - name: bridge-ca
+              mountPath: /etc/bridge-ca
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+        - name: init-jellyfin-sso
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/init-jellyfin-sso.py
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: jellyfin-config
+              mountPath: /config
+            - name: jellyfin-oidc
+              mountPath: /run/secrets/jellyfin-oidc
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+              readOnly: true
+      containers:
+        - name: jellyfin
+          image: docker.io/jellyfin/jellyfin:12.4
+          imagePullPolicy: IfNotPresent
+          command:
+            - /jellyfin/jellyfin
+          env:
+            - name: TZ
+              value: UTC
+            - name: HOME
+              value: /tmp
+            - name: DOTNET_EnableDiagnostics
+              value: "0"
+            - name: JELLYFIN_DATA_DIR
+              value: /config
+            - name: JELLYFIN_CONFIG_DIR
+              value: /config/config
+            - name: JELLYFIN_LOG_DIR
+              value: /config/log
+            - name: JELLYFIN_CACHE_DIR
+              value: /cache
+            - name: SSL_CERT_FILE
+              value: /etc/ssl/custom/ca-certificates.crt
+            - name: HTTP_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+            - name: HTTPS_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,authentik.auth.jackie.gg,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+          ports:
+            - name: http
+              containerPort: 8096
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 1536Mi
+          volumeMounts:
+            - name: jellyfin-config
+              mountPath: /config
+            - name: media-library
+              mountPath: /media
+              readOnly: true
+            - name: media-torrents
+              mountPath: /misc
+              subPath: complete/misc
+              readOnly: true
+            - name: cache
+              mountPath: /cache
+            - name: tmp
+              mountPath: /tmp
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+              readOnly: true
+        - name: nfs-watch
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/nfs-watch.py
+            - /torrents/.nfs-epoch
+          terminationMessagePath: /dev/termination-log
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 48Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: media-torrents
+              mountPath: /torrents
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: media-scripts
+            defaultMode: 0555
+        - name: homelab-ca
+          configMap:
+            name: homelab-root-ca
+        - name: bridge-ca
+          secret:
+            secretName: authentik-oidc-bridge-ca
+            defaultMode: 0440
+            items:
+              - key: ca.crt
+                path: bridge-ca.crt
+        - name: jellyfin-oidc
+          secret:
+            secretName: jellyfin-oidc
+            defaultMode: 0440
+        - name: jellyfin-config
+          persistentVolumeClaim:
+            claimName: jellyfin-config
+        - name: media-library
+          persistentVolumeClaim:
+            claimName: media-library
+        - name: media-torrents
+          persistentVolumeClaim:
+            claimName: media-torrents
+        - name: cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: custom-ca
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyfin
+  namespace: media
+  labels:
+    app.kubernetes.io/name: jellyfin
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: jellyfin
+  ports:
+    - name: http
+      port: 8096
+      targetPort: http
+      protocol: TCP

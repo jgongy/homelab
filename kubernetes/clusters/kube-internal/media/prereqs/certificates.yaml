@@ -1,0 +1,106 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: jellyfin-edge-tls
+  namespace: media
+spec:
+  secretName: jellyfin-edge-tls
+  commonName: jellyfin-edge.${cluster_domain}
+  dnsNames:
+    - jellyfin-edge.${cluster_domain}
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: arr-sync-tls
+  namespace: media
+spec:
+  secretName: arr-sync-tls
+  commonName: radarr-sync.${cluster_domain}
+  dnsNames:
+    - radarr-sync.${cluster_domain}
+    - sonarr-sync.${cluster_domain}
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+# Namespace-scoped CA for authentik-oidc-bridge so openbao-internal stays Name-Constrained
+# to internal cluster domains while Jellyfin validates the authentik.auth.jackie.gg issuer TLS.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: authentik-oidc-bridge-selfsigned
+  namespace: media
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: authentik-oidc-bridge-ca
+  namespace: media
+spec:
+  isCA: true
+  secretName: authentik-oidc-bridge-ca
+  commonName: media-authentik-oidc-bridge-ca
+  duration: 8760h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: authentik-oidc-bridge-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: authentik-oidc-bridge-ca
+  namespace: media
+spec:
+  ca:
+    secretName: authentik-oidc-bridge-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: authentik-oidc-bridge-tls
+  namespace: media
+spec:
+  secretName: authentik-oidc-bridge-tls
+  commonName: authentik.auth.jackie.gg
+  dnsNames:
+    - authentik.auth.jackie.gg
+  usages:
+    - server auth
+    - digital signature
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: authentik-oidc-bridge-ca

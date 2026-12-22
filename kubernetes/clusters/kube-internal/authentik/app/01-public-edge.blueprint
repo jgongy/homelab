@@ -431,6 +431,32 @@ entries:
     attrs:
       group: !Find [authentik_core.group, [name, client-users]]
 
+  - model: authentik_providers_proxy.proxyprovider
+    id: jellyfin_edge_provider
+    identifiers:
+      name: jellyfin-edge
+    attrs:
+      mode: forward_single
+      external_host: "https://jellyfin.apps.jackie.gg"
+      authentication_flow: !KeyOf public_edge_flow
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+
+  - model: authentik_core.application
+    id: jellyfin_app
+    identifiers:
+      slug: jellyfin
+    attrs:
+      name: Jellyfin
+      provider: !KeyOf jellyfin_edge_provider
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf jellyfin_app
+      order: 0
+    attrs:
+      group: !Find [authentik_core.group, [name, client-users]]
+
   - model: authentik_outposts.outpost
     identifiers:
       name: authentik Embedded Outpost
@@ -438,6 +464,7 @@ entries:
       type: proxy
       providers:
         - !KeyOf ntfy_edge_provider
+        - !KeyOf jellyfin_edge_provider
       config:
         authentik_host: "https://authentik.auth.jackie.gg"
         log_level: info

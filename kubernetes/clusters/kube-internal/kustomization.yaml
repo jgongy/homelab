@@ -26,6 +26,7 @@ resources:
   - platform-storage.yaml
   - platform-monitoring.yaml
   - platform-authentik.yaml
+  - platform-media.yaml
   - platform-argo-events.yaml
   - platform-argo-workflows.yaml
   - platform-argocd.yaml

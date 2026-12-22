@@ -1,0 +1,46 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - authentik-oidc-bridge.yaml
+  - jellyfin-edge.yaml
+  - arr-sync.yaml
+  - jellyfin.yaml
+  - radarr.yaml
+  - sonarr.yaml
+  - bazarr.yaml
+  - seerr.yaml
+  - profilarr.yaml
+  - qui.yaml
+  - httproute.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: media-scripts
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - build-ca-bundle.py
+      - nfs-watch.py
+      - init-dirs.py
+      - init-bazarr.py
+      - init-jellyfin-sso.py
+  - name: authentik-oidc-bridge-config
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - envoy.yaml=authentik-oidc-bridge-envoy.yaml
+  - name: jellyfin-edge-config
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - envoy.yaml=jellyfin-edge-envoy.yaml
+  - name: arr-sync-config
+    namespace: media
+    files:
+      - envoy.yaml=arr-sync-envoy.yaml

@@ -1,0 +1,116 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authentik-oidc-bridge
+  namespace: media
+  annotations:
+    secret.reloader.stakater.com/reload: "authentik-oidc-bridge-tls"
+  labels:
+    app.kubernetes.io/name: authentik-oidc-bridge
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik-oidc-bridge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: authentik-oidc-bridge
+        app.kubernetes.io/part-of: media
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: media
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --concurrency
+            - "1"
+            - --log-level
+            - warn
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            - name: health
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+            - name: tls
+              mountPath: /etc/envoy/tls
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: authentik-oidc-bridge-config
+        - name: tls
+          secret:
+            secretName: authentik-oidc-bridge-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-oidc-bridge
+  namespace: media
+  labels:
+    app.kubernetes.io/name: authentik-oidc-bridge
+spec:
+  type: ClusterIP
+  clusterIP: "fd00:10:160::27"
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: authentik-oidc-bridge
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+      protocol: TCP

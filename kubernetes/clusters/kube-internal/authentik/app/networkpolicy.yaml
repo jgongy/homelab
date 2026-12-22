@@ -26,6 +26,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+            app.kubernetes.io/name: authentik-oidc-bridge
       toPorts:
         - ports:
             - port: "9000"

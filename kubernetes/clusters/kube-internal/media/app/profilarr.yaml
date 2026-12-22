@@ -1,0 +1,233 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: profilarr-config
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-zfs
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profilarr
+  namespace: media
+  annotations:
+    configmap.reloader.stakater.com/reload: "homelab-root-ca"
+  labels:
+    app.kubernetes.io/name: profilarr
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: profilarr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: profilarr
+        app.kubernetes.io/part-of: media
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: media
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: build-ca-bundle
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/build-ca-bundle.py
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: homelab-ca
+              mountPath: /etc/homelab-ca
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+        - name: init-profilarr
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/init-dirs.py
+            - /config/data
+            - /config/logs
+            - /config/backups
+            - /config/databases
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: profilarr-config
+              mountPath: /config
+      containers:
+        - name: profilarr
+          image: ghcr.io/dictionarry-hub/profilarr:2.3.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /sbin/tini
+            - --
+            - /app/profilarr
+          env:
+            - name: TZ
+              value: UTC
+            - name: HOME
+              value: /config
+            - name: HOST
+              value: "::"
+            - name: PORT
+              value: "6868"
+            - name: APP_BASE_PATH
+              value: /config
+            - name: DENO_DIR
+              value: /app/deno-cache
+            - name: DENO_SQLITE_PATH
+              value: /usr/lib/libsqlite3.so.0
+            - name: LD_LIBRARY_PATH
+              value: /usr/local/lib/glibc
+            - name: DENO_CERT
+              value: /etc/ssl/custom/ca-certificates.crt
+            - name: SSL_CERT_FILE
+              value: /etc/ssl/custom/ca-certificates.crt
+            - name: GIT_SSL_CAINFO
+              value: /etc/ssl/custom/ca-certificates.crt
+            - name: HTTP_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+            - name: HTTPS_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+          ports:
+            - name: http
+              containerPort: 6868
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: profilarr-config
+              mountPath: /config
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: media-scripts
+            defaultMode: 0555
+        - name: homelab-ca
+          configMap:
+            name: homelab-root-ca
+        - name: profilarr-config
+          persistentVolumeClaim:
+            claimName: profilarr-config
+        - name: custom-ca
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: profilarr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: profilarr
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: profilarr
+  ports:
+    - name: http
+      port: 6868
+      targetPort: http
+      protocol: TCP

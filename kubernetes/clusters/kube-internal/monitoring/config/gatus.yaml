@@ -139,6 +139,24 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 168h"
     alerts:
       - type: ntfy
+  - name: qBittorrent
+    group: DMZ Cluster
+    url: "https://qbittorrent.dmz.tenants.platform.kube.internal.jackie.gg/"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Prowlarr
+    group: DMZ Cluster
+    url: "https://prowlarr.dmz.tenants.platform.kube.internal.jackie.gg/ping"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
   - name: Kubernetes DMZ API
     group: DMZ Cluster
     url: "https://[fd0d:5283:9200:ca01::11]:6443/livez"
@@ -242,5 +260,68 @@ endpoints:
       timeout: 5s
     conditions:
       - "[CONNECTED] == true"
+    alerts:
+      - type: ntfy
+  - name: Jellyfin (Internal)
+    group: Media
+    url: "https://jellyfin.internal.tenants.platform.kube.internal.jackie.gg/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Radarr
+    group: Media
+    url: "https://radarr.internal.tenants.platform.kube.internal.jackie.gg/ping"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Sonarr
+    group: Media
+    url: "https://sonarr.internal.tenants.platform.kube.internal.jackie.gg/ping"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Bazarr
+    group: Media
+    url: "https://bazarr.internal.tenants.platform.kube.internal.jackie.gg/ping"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Seerr
+    group: Media
+    url: "https://seerr.internal.tenants.platform.kube.internal.jackie.gg/api/v1/status"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Profilarr
+    group: Media
+    url: "https://profilarr.internal.tenants.platform.kube.internal.jackie.gg/api/v1/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: qui
+    group: Media
+    url: "https://qui.internal.tenants.platform.kube.internal.jackie.gg/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
     alerts:
       - type: ntfy

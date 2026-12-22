@@ -1,0 +1,275 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: radarr-config
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-zfs
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: radarr
+  namespace: media
+  annotations:
+    secret.reloader.stakater.com/reload: "radarr-api"
+    configmap.reloader.stakater.com/reload: "homelab-root-ca"
+  labels:
+    app.kubernetes.io/name: radarr
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: radarr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: radarr
+        app.kubernetes.io/part-of: media
+        storage.homelab/nfs-remount: "true"
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: media
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: build-ca-bundle
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/build-ca-bundle.py
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: homelab-ca
+              mountPath: /etc/homelab-ca
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+        - name: init-media-dirs
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/init-dirs.py
+            - /media/movies
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: media-library
+              mountPath: /media
+      containers:
+        - name: radarr
+          image: ghcr.io/home-operations/radarr:7.1.1.11035
+          imagePullPolicy: IfNotPresent
+          command:
+            - /app/bin/Radarr
+            - --nobrowser
+            - --data=/config
+          env:
+            - name: TZ
+              value: UTC
+            - name: HOME
+              value: /tmp
+            - name: RADARR__SERVER__BINDADDRESS
+              value: "*"
+            - name: RADARR__SERVER__PORT
+              value: "7878"
+            - name: RADARR__AUTH__METHOD
+              value: Forms
+            - name: RADARR__AUTH__REQUIRED
+              value: Enabled
+            - name: RADARR__AUTH__APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: radarr-api
+                  key: api_key
+            - name: RADARR__LOG__ANALYTICSENABLED
+              value: "False"
+            - name: RADARR__UPDATE__MECHANISM
+              value: External
+            - name: SSL_CERT_FILE
+              value: /etc/ssl/custom/ca-certificates.crt
+            - name: HTTP_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+            - name: HTTPS_PROXY
+              value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+          ports:
+            - name: http
+              containerPort: 7878
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: radarr-config
+              mountPath: /config
+            - name: media-library
+              mountPath: /media
+            - name: media-torrents
+              mountPath: /torrents
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+        - name: nfs-watch
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/nfs-watch.py
+            - /torrents/.nfs-epoch
+          terminationMessagePath: /dev/termination-log
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 48Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: media-torrents
+              mountPath: /torrents
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: media-scripts
+            defaultMode: 0555
+        - name: homelab-ca
+          configMap:
+            name: homelab-root-ca
+        - name: radarr-config
+          persistentVolumeClaim:
+            claimName: radarr-config
+        - name: media-library
+          persistentVolumeClaim:
+            claimName: media-library
+        - name: media-torrents
+          persistentVolumeClaim:
+            claimName: media-torrents
+        - name: custom-ca
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: radarr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: radarr
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: radarr
+  ports:
+    - name: http
+      port: 7878
+      targetPort: http
+      protocol: TCP

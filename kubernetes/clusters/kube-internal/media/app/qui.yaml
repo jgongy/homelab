@@ -1,0 +1,216 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qui-config
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: proxmox-zfs
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qui
+  namespace: media
+  annotations:
+    secret.reloader.stakater.com/reload: "qui-secrets"
+    configmap.reloader.stakater.com/reload: "homelab-root-ca"
+  labels:
+    app.kubernetes.io/name: qui
+    app.kubernetes.io/part-of: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: qui
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: qui
+        app.kubernetes.io/part-of: media
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: media
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: build-ca-bundle
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/build-ca-bundle.py
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: homelab-ca
+              mountPath: /etc/homelab-ca
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+      containers:
+        - name: qui
+          image: ghcr.io/autobrr/qui:v1.39.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - /usr/local/bin/qui
+            - serve
+          env:
+            - name: TZ
+              value: UTC
+            - name: HOME
+              value: /config
+            - name: XDG_CONFIG_HOME
+              value: /config
+            - name: XDG_DATA_HOME
+              value: /config
+            - name: QUI__HOST
+              value: "::"
+            - name: QUI__PORT
+              value: "7476"
+            - name: QUI__DATA_DIR
+              value: /config
+            - name: QUI__ALLOWED_HOSTS
+              value: "qui.${cluster_domain}"
+            - name: QUI__CHECK_FOR_UPDATES
+              value: "false"
+            - name: QUI__TRACKER_ICONS_FETCH_ENABLED
+              value: "false"
+            - name: QUI__SESSION_SECRET_FILE
+              value: /run/secrets/qui/session_secret
+            - name: QUI__OIDC_ENABLED
+              value: "true"
+            - name: QUI__OIDC_ISSUER
+              value: "https://authentik.${cluster_domain}/application/o/qui/"
+            - name: QUI__OIDC_CLIENT_ID
+              value: qui
+            - name: QUI__OIDC_CLIENT_SECRET_FILE
+              value: /run/secrets/qui/oidc_client_secret
+            - name: QUI__OIDC_REDIRECT_URL
+              value: "https://qui.${cluster_domain}/api/auth/oidc/callback"
+            - name: QUI__OIDC_DISABLE_BUILT_IN_LOGIN
+              value: "true"
+            - name: SSL_CERT_FILE
+              value: /etc/ssl/custom/ca-certificates.crt
+          ports:
+            - name: http
+              containerPort: 7476
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /healthz/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /healthz/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: qui-config
+              mountPath: /config
+            - name: qui-secrets
+              mountPath: /run/secrets/qui
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: media-scripts
+            defaultMode: 0555
+        - name: homelab-ca
+          configMap:
+            name: homelab-root-ca
+        - name: qui-secrets
+          secret:
+            secretName: qui-secrets
+            defaultMode: 0440
+        - name: qui-config
+          persistentVolumeClaim:
+            claimName: qui-config
+        - name: custom-ca
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qui
+  namespace: media
+  labels:
+    app.kubernetes.io/name: qui
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: qui
+  ports:
+    - name: http
+      port: 7476
+      targetPort: http
+      protocol: TCP

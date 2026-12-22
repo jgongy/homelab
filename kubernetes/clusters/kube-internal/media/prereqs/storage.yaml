@@ -1,0 +1,53 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-library
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: seaweedfs-media
+  resources:
+    requests:
+      storage: 1800Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: media-torrents
+spec:
+  capacity:
+    storage: 200Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: media
+    name: media-torrents
+  mountOptions:
+    - nfsvers=4.2
+    - proto=tcp6
+    - ro
+    - hard
+    - timeo=300
+    - retrans=3
+    - noatime
+  nfs:
+    server: "fd00:10:160::20"
+    path: /torrents
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-torrents
+  namespace: media
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: ""
+  volumeName: media-torrents
+  resources:
+    requests:
+      storage: 200Gi
