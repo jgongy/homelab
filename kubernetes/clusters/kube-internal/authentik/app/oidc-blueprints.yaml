@@ -205,7 +205,7 @@ spec:
                 target: !KeyOf jellyfin_public_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, client-users]]
+                group: !Find [authentik_core.group, [name, jellyfin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: jellyfin_internal_provider
@@ -242,7 +242,7 @@ spec:
                 target: !KeyOf jellyfin_internal_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, jellyfin-admin]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: qui_provider
@@ -277,7 +277,7 @@ spec:
                 target: !KeyOf qui_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admins]]
+                group: !Find [authentik_core.group, [name, qui]]
 
             - model: authentik_providers_oauth2.oauth2provider
               id: radarr_provider

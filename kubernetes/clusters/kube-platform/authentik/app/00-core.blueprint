@@ -53,7 +53,7 @@ entries:
     attrs:
       scope_name: groups
       expression: |
-        return {"groups": [group.name for group in request.user.ak_groups.all()]}
+        return {"groups": [group.name for group in request.user.groups.all()]}
 
   - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
     identifiers:
