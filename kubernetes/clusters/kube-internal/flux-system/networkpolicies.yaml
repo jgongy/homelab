@@ -225,6 +225,14 @@ spec:
         - ports:
             - port: "9090"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-webhook
+            app.kubernetes.io/name: flux-webhook-proxy
+      toPorts:
+        - ports:
+            - port: "9292"
+              protocol: TCP
   egress:
     - toEntities:
         - kube-apiserver

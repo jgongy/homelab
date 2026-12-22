@@ -56,6 +56,25 @@ static_resources:
                             host_rewrite_literal: events-webhook.internal.tenants.platform.kube.internal.jackie.gg
                             timeout: 15s
                         - match:
+                            safe_regex:
+                              regex: "^/forgejo/flux-internal/hook/[0-9a-f]{64}$"
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  exact: "POST"
+                              - name: "x-hub-signature-256"
+                                present_match: true
+                              - name: "x-github-event"
+                                present_match: true
+                          route:
+                            cluster: flux_internal_webhook
+                            regex_rewrite:
+                              pattern:
+                                regex: "^/forgejo/flux-internal(/hook/[0-9a-f]{64})$"
+                              substitution: "\\1"
+                            host_rewrite_literal: flux-webhook.internal.tenants.platform.kube.internal.jackie.gg
+                            timeout: 15s
+                        - match:
                             prefix: "/"
                           direct_response:
                             status: 403
@@ -95,3 +114,38 @@ static_resources:
                 - san_type: DNS
                   matcher:
                     exact: events-webhook.internal.tenants.platform.kube.internal.jackie.gg
+    - name: flux_internal_webhook
+      type: STATIC
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: flux_internal_webhook
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "fd0d:5283:9200:4101:ca00::29"
+                      port_value: 443
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: flux-webhook.internal.tenants.platform.kube.internal.jackie.gg
+          common_tls_context:
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_2
+              tls_maximum_protocol_version: TLSv1_3
+              ecdh_curves:
+                - X25519
+                - P-256
+                - P-384
+              signature_algorithms:
+                - ecdsa_secp256r1_sha256
+                - ecdsa_secp384r1_sha384
+            validation_context:
+              trusted_ca:
+                filename: /etc/envoy/ca/ca.crt
+              match_typed_subject_alt_names:
+                - san_type: DNS
+                  matcher:
+                    exact: flux-webhook.internal.tenants.platform.kube.internal.jackie.gg

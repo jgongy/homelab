@@ -5,7 +5,7 @@ metadata:
   name: webhook-proxy
   namespace: webhook-proxy
 spec:
-  description: Allow only Cilium Gateway Ingress and host probes into webhook-proxy, and egress strictly to kube-internal Argo Events VIP.
+  description: Allow only Cilium Gateway Ingress and host probes into webhook-proxy, and egress strictly to kube-internal webhook VIPs.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: webhook-proxy
@@ -20,6 +20,7 @@ spec:
   egress:
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::25/128
+        - fd0d:5283:9200:4101:ca00::29/128
       toPorts:
         - ports:
             - port: "443"

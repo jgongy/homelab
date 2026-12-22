@@ -651,6 +651,14 @@ spec:
     path "apps/metadata/forgejo/artifacts-webhook" {
       capabilities = ["read", "list"]
     }
+
+    path "apps/data/forgejo/flux-internal-webhook" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/flux-internal-webhook" {
+      capabilities = ["read", "list"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole
@@ -897,6 +905,48 @@ spec:
       - flux-system
   policies:
     - external-secrets-flux-oidc
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-flux-webhook
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/forgejo/flux-platform-webhook" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/flux-platform-webhook" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-flux-webhook
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-flux-webhook
+  targetNamespaces:
+    targetNamespaces:
+      - flux-system
+  policies:
+    - external-secrets-flux-webhook
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1

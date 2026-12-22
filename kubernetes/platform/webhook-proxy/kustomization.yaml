@@ -10,5 +10,8 @@ resources:
 configMapGenerator:
   - name: webhook-proxy-config
     namespace: webhook-proxy
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - envoy.yaml

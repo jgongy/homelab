@@ -1,0 +1,110 @@
+---
+# TLS-terminating Envoy frontend forwarding signed webhook POSTs from kube-dmz to Flux notification-controller.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flux-webhook-proxy
+  namespace: flux-webhook
+  annotations:
+    secret.reloader.stakater.com/reload: "flux-webhook-tls"
+  labels:
+    app.kubernetes.io/name: flux-webhook-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flux-webhook-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flux-webhook-proxy
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --concurrency
+            - "1"
+            - --log-level
+            - warn
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            - name: health
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+            - name: tls
+              mountPath: /etc/envoy/tls
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: flux-webhook-proxy-config
+        - name: tls
+          secret:
+            secretName: flux-webhook-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flux-webhook
+  namespace: flux-webhook
+  labels:
+    app.kubernetes.io/name: flux-webhook-proxy
+  annotations:
+    lbipam.cilium.io/ips: "${flux_webhook_ipv6}"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: flux-webhook-proxy
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+      protocol: TCP

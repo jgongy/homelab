@@ -99,6 +99,10 @@ vpc:
     - cidr: "fd0d:5283:9200:4101:ca00::25/128"
       protocol: tcp
       port: 443
+    # Allow kube-dmz webhook-proxy to forward signed Forgejo webhooks to kube-internal Flux webhook receiver.
+    - cidr: "fd0d:5283:9200:4101:ca00::29/128"
+      protocol: tcp
+      port: 443
     # Allow kube-dmz oci-media-tailscale-proxy to reach kube-internal Jellyfin and Authentik edge VIPs.
     - cidr: "fd0d:5283:9200:4101:ca00::26/128"
       protocol: tcp
