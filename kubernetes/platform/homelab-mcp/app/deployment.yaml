@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mcp
-          image: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-mcp:v1.2.1
+          image: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-mcp:v1.2.2
           imagePullPolicy: IfNotPresent
           env:
             - name: PYTHONUNBUFFERED
