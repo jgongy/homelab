@@ -78,7 +78,7 @@ static_resources:
                       routes:
                         - match:
                             safe_regex:
-                              regex: "^/hook/[0-9a-f]{64}$"
+                              regex: "^/hook/[0-9a-f]+$"
                             headers:
                               - name: ":method"
                                 string_match:

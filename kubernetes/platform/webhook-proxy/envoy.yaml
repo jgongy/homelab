@@ -57,7 +57,7 @@ static_resources:
                             timeout: 15s
                         - match:
                             safe_regex:
-                              regex: "^/forgejo/flux-internal/hook/[0-9a-f]{64}$"
+                              regex: "^/forgejo/flux-internal/hook/[0-9a-f]+$"
                             headers:
                               - name: ":method"
                                 string_match:
@@ -70,7 +70,7 @@ static_resources:
                             cluster: flux_internal_webhook
                             regex_rewrite:
                               pattern:
-                                regex: "^/forgejo/flux-internal(/hook/[0-9a-f]{64})$"
+                                regex: "^/forgejo/flux-internal(/hook/[0-9a-f]+)$"
                               substitution: "\\1"
                             host_rewrite_literal: flux-webhook.internal.tenants.platform.kube.internal.jackie.gg
                             timeout: 15s
