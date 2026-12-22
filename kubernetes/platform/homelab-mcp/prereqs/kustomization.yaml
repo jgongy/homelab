@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - rbac.yaml
+  - harbor-pull-secret.yaml
   - tenant-internal.yaml
   - tenant-dmz.yaml
   - tenant-oci.yaml

@@ -59,6 +59,9 @@ spec:
             - name: artifacts-ci-secret
               mountPath: /run/secrets/harbor-artifacts-ci
               readOnly: true
+            - name: artifacts-pull-secret
+              mountPath: /run/secrets/harbor-artifacts-pull
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -76,3 +79,6 @@ spec:
         - name: artifacts-ci-secret
           secret:
             secretName: harbor-artifacts-ci
+        - name: artifacts-pull-secret
+          secret:
+            secretName: harbor-artifacts-pull

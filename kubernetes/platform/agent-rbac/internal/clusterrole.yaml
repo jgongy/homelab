@@ -21,10 +21,16 @@ rules:
       - "vmauth-vm-query"
       - "vmauth-dmz-query"
       - "vmauth-oci-query"
+      - "vmauth-vl-query"
+      - "vmauth-dmz-logs-query"
+      - "vmauth-oci-logs-query"
       - "vmalertmanager-vm"
       - "http:vmauth-vm-query:8427"
       - "http:vmauth-dmz-query:8427"
       - "http:vmauth-oci-query:8427"
+      - "http:vmauth-vl-query:8427"
+      - "http:vmauth-dmz-logs-query:8427"
+      - "http:vmauth-oci-logs-query:8427"
       - "http:vmalertmanager-vm:9093"
     verbs: ["get"]
 ---

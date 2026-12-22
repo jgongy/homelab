@@ -42,6 +42,7 @@ configMapGenerator:
       - ADMIN_PASSWORD_PATH=/run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
       - DMZ_PULL_SECRET_PATH=/run/secrets/harbor-dmz-pull/password
       - ARTIFACTS_CI_SECRET_PATH=/run/secrets/harbor-artifacts-ci/password
+      - ARTIFACTS_PULL_SECRET_PATH=/run/secrets/harbor-artifacts-pull/password
       - OIDC_CLIENT_ID_PATH=/run/secrets/harbor-oidc/client_id
       - OIDC_CLIENT_SECRET_PATH=/run/secrets/harbor-oidc/client_secret
       - OIDC_ENDPOINT=https://authentik.${cluster_domain}/application/o/harbor/

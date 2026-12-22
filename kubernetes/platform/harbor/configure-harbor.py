@@ -61,6 +61,7 @@ DMZ_PULL_PROJECTS = (
     "proxy-registry-k8s",
 )
 ARTIFACTS_CI_ROBOT_NAME = "artifacts-ci"
+ARTIFACTS_PULL_ROBOT_NAME = "artifacts-pull"
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,7 @@ class Config:
     admin_password: str
     dmz_pull_secret: str
     artifacts_ci_secret: str
+    artifacts_pull_secret: str
     oidc_endpoint: str
     oidc_client_id: str
     oidc_client_secret: str
@@ -103,6 +105,7 @@ def load_config() -> Config:
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
         dmz_pull_secret=read_secret(require_env("DMZ_PULL_SECRET_PATH")),
         artifacts_ci_secret=read_secret(require_env("ARTIFACTS_CI_SECRET_PATH")),
+        artifacts_pull_secret=read_secret(require_env("ARTIFACTS_PULL_SECRET_PATH")),
         oidc_endpoint=require_env("OIDC_ENDPOINT"),
         oidc_client_id=read_secret(require_env("OIDC_CLIENT_ID_PATH")),
         oidc_client_secret=read_secret(require_env("OIDC_CLIENT_SECRET_PATH")),
@@ -347,7 +350,7 @@ def ensure_system_robot(
 
 
 def reconcile_robots(client: HarborClient, cfg: Config) -> None:
-    """Reconcile least-privilege Harbor system robots for DMZ pulls and CI artifact pushes."""
+    """Reconcile least-privilege Harbor system robots for DMZ pulls and artifacts project access."""
     ensure_system_robot(
         client,
         short_name=DMZ_PULL_ROBOT_NAME,
@@ -377,6 +380,19 @@ def reconcile_robots(client: HarborClient, cfg: Config) -> None:
             }
         ],
         secret=cfg.artifacts_ci_secret,
+    )
+    ensure_system_robot(
+        client,
+        short_name=ARTIFACTS_PULL_ROBOT_NAME,
+        description="Pull-only robot for artifacts project",
+        permissions=[
+            {
+                "kind": "project",
+                "namespace": "artifacts",
+                "access": [{"resource": "repository", "action": "pull"}],
+            }
+        ],
+        secret=cfg.artifacts_pull_secret,
     )
 
 

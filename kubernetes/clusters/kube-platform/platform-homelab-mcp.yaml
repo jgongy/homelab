@@ -10,6 +10,7 @@ spec:
     - name: platform-cert-manager-config
     - name: platform-external-secrets-config
     - name: platform-network-policies
+    - name: platform-openbao-config
     - name: tenant-internal
     - name: tenant-dmz
     - name: tenant-oci
@@ -33,6 +34,7 @@ spec:
     - name: platform-homelab-mcp-prereqs
     - name: platform-authentik-app
     - name: platform-gateway
+    - name: platform-harbor
     - name: platform-network-policies
   interval: 10m
   retryInterval: 1m

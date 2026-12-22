@@ -53,6 +53,10 @@ spec:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: vmauth
             app.kubernetes.io/instance: vm-query
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: vl-query
       toPorts:
         - ports:
             - port: "8427"
