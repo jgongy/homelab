@@ -21,6 +21,9 @@ spec:
             app.kubernetes.io/name: jellyfin-edge
         - matchLabels:
             app.kubernetes.io/name: seerr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "8096"
@@ -88,6 +91,9 @@ spec:
             app.kubernetes.io/name: seerr
         - matchLabels:
             app.kubernetes.io/name: profilarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "7878"
@@ -133,6 +139,9 @@ spec:
             app.kubernetes.io/name: seerr
         - matchLabels:
             app.kubernetes.io/name: profilarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "8989"
@@ -165,6 +174,14 @@ spec:
     - fromEntities:
         - ingress
         - host
+      toPorts:
+        - ports:
+            - port: "6767"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "6767"
@@ -204,6 +221,14 @@ spec:
     - fromEntities:
         - ingress
         - host
+      toPorts:
+        - ports:
+            - port: "5055"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "5055"
@@ -254,6 +279,14 @@ spec:
         - ports:
             - port: "6868"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "6868"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:
@@ -298,6 +331,9 @@ spec:
             app.kubernetes.io/name: radarr
         - matchLabels:
             app.kubernetes.io/name: sonarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "7476"
