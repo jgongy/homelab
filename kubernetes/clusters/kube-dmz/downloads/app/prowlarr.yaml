@@ -1,0 +1,201 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prowlarr
+  namespace: downloads
+  annotations:
+    secret.reloader.stakater.com/reload: "prowlarr-api,gluetun-proxy,arr-sync-ca"
+  labels:
+    app.kubernetes.io/name: prowlarr
+    app.kubernetes.io/part-of: downloads
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prowlarr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prowlarr
+        app.kubernetes.io/part-of: downloads
+    spec:
+      automountServiceAccountToken: false
+      hostAliases:
+        - ip: "fd0d:5283:9200:4101:ca00::28"
+          hostnames:
+            - radarr-sync.internal.tenants.platform.kube.internal.jackie.gg
+            - sonarr-sync.internal.tenants.platform.kube.internal.jackie.gg
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: downloads
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: build-ca-bundle
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/build-ca-bundle.py
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: arr-sync-ca
+              mountPath: /run/secrets/arr-sync-ca
+              readOnly: true
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+      containers:
+        - name: prowlarr
+          image: ghcr.io/home-operations/prowlarr:3.2.0.5840
+          imagePullPolicy: IfNotPresent
+          command:
+            - /app/bin/Prowlarr
+            - --nobrowser
+            - --data=/config
+          env:
+            - name: TZ
+              value: UTC
+            - name: HOME
+              value: /tmp
+            - name: PROWLARR__SERVER__BINDADDRESS
+              value: "*"
+            - name: PROWLARR__SERVER__PORT
+              value: "9696"
+            - name: PROWLARR__AUTH__METHOD
+              value: Forms
+            - name: PROWLARR__AUTH__REQUIRED
+              value: Enabled
+            - name: PROWLARR__AUTH__APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: prowlarr-api
+                  key: api_key
+            - name: PROWLARR__LOG__ANALYTICSENABLED
+              value: "False"
+            - name: PROWLARR__UPDATE__MECHANISM
+              value: External
+            - name: SSL_CERT_FILE
+              value: /etc/ssl/custom/ca-certificates.crt
+            - name: HTTP_PROXY
+              valueFrom:
+                secretKeyRef:
+                  name: gluetun-proxy
+                  key: proxy_url
+            - name: HTTPS_PROXY
+              valueFrom:
+                secretKeyRef:
+                  name: gluetun-proxy
+                  key: proxy_url
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,radarr-sync.internal.tenants.platform.kube.internal.jackie.gg,sonarr-sync.internal.tenants.platform.kube.internal.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+          ports:
+            - name: http
+              containerPort: 9696
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: prowlarr-config
+              mountPath: /config
+            - name: custom-ca
+              mountPath: /etc/ssl/custom
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: downloads-scripts
+            defaultMode: 0555
+        - name: arr-sync-ca
+          secret:
+            secretName: arr-sync-ca
+            defaultMode: 0440
+        - name: prowlarr-config
+          persistentVolumeClaim:
+            claimName: prowlarr-config
+        - name: custom-ca
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prowlarr
+  namespace: downloads
+  labels:
+    app.kubernetes.io/name: prowlarr
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: prowlarr
+  ports:
+    - name: http
+      port: 9696
+      targetPort: http
+      protocol: TCP

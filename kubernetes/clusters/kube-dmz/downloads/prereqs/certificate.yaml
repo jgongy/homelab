@@ -1,0 +1,22 @@
+---
+# Leaf certificate issued by openbao-internal so arr-sync-ca Secret carries the Homelab Root CA (ca.crt).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: arr-sync-ca
+  namespace: downloads
+spec:
+  secretName: arr-sync-ca
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  commonName: prowlarr.downloads.svc.cluster.local
+  dnsNames:
+    - prowlarr.downloads.svc.cluster.local
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal

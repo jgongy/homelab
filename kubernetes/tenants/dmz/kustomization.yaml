@@ -10,6 +10,7 @@ resources:
   - openbao-media-egress-proxy.yaml
   - openbao-oci-edge-tailscale.yaml
   - openbao-oci-dmz-tailscale.yaml
+  - openbao-downloads-secrets.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

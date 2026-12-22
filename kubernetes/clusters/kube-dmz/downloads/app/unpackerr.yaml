@@ -1,0 +1,216 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unpackerr
+  namespace: downloads
+  labels:
+    app.kubernetes.io/name: unpackerr
+    app.kubernetes.io/part-of: downloads
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: unpackerr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: unpackerr
+        app.kubernetes.io/part-of: downloads
+        storage.homelab/nfs-remount: "true"
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: downloads
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: ensure-dirs
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - -c
+            - |
+              from pathlib import Path
+              for d in ("movies", "tv", "misc"):
+                  (Path("/torrents/complete") / d).mkdir(parents=True, exist_ok=True)
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 48Mi
+          volumeMounts:
+            - name: torrents
+              mountPath: /torrents
+      containers:
+        - name: unpackerr
+          image: ghcr.io/unpackerr/unpackerr:1.1.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /unpackerr
+          env:
+            - name: TZ
+              value: UTC
+            - name: UN_DEBUG
+              value: "false"
+            - name: UN_QUIET
+              value: "false"
+            - name: UN_ACTIVITY
+              value: "false"
+            - name: UN_FILE_MODE
+              value: "0644"
+            - name: UN_DIR_MODE
+              value: "0755"
+            - name: UN_START_DELAY
+              value: "1m"
+            - name: UN_RETRY_DELAY
+              value: "5m"
+            - name: UN_MAX_RETRIES
+              value: "3"
+            - name: UN_PARALLEL
+              value: "1"
+            - name: UN_WEBSERVER_METRICS
+              value: "true"
+            - name: UN_WEBSERVER_LISTEN_ADDR
+              value: "[::]:5656"
+            - name: UN_FOLDER_0_PATH
+              value: /torrents/complete/movies
+            - name: UN_FOLDER_0_INTERVAL
+              value: 30s
+            - name: UN_FOLDER_0_DELETE_ORIGINAL
+              value: "false"
+            - name: UN_FOLDER_0_DELETE_FILES
+              value: "true"
+            - name: UN_FOLDER_0_DELETE_AFTER
+              value: 24h
+            - name: UN_FOLDER_0_MOVE_BACK
+              value: "true"
+            - name: UN_FOLDER_0_EXTRACT_ISOS
+              value: "false"
+            - name: UN_FOLDER_1_PATH
+              value: /torrents/complete/tv
+            - name: UN_FOLDER_1_INTERVAL
+              value: 30s
+            - name: UN_FOLDER_1_DELETE_ORIGINAL
+              value: "false"
+            - name: UN_FOLDER_1_DELETE_FILES
+              value: "true"
+            - name: UN_FOLDER_1_DELETE_AFTER
+              value: 24h
+            - name: UN_FOLDER_1_MOVE_BACK
+              value: "true"
+            - name: UN_FOLDER_1_EXTRACT_ISOS
+              value: "false"
+            - name: UN_FOLDER_2_PATH
+              value: /torrents/complete/misc
+            - name: UN_FOLDER_2_INTERVAL
+              value: 30s
+            - name: UN_FOLDER_2_DELETE_ORIGINAL
+              value: "false"
+            - name: UN_FOLDER_2_DELETE_FILES
+              value: "false"
+            - name: UN_FOLDER_2_DELETE_AFTER
+              value: 0s
+            - name: UN_FOLDER_2_MOVE_BACK
+              value: "true"
+            - name: UN_FOLDER_2_EXTRACT_ISOS
+              value: "false"
+          ports:
+            - name: metrics
+              containerPort: 5656
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: torrents
+              mountPath: /torrents
+            - name: tmp
+              mountPath: /tmp
+        - name: nfs-watch
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/nfs-watch.py
+            - /torrents/.nfs-epoch
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 48Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: torrents
+              mountPath: /torrents
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: downloads-scripts
+            defaultMode: 0555
+        - name: torrents
+          persistentVolumeClaim:
+            claimName: downloads-torrents
+        - name: tmp
+          emptyDir: {}
