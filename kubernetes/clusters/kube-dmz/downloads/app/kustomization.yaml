@@ -15,5 +15,6 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - init-qbt.py
+      - init-arr-auth.py
       - nfs-watch.py
       - build-ca-bundle.py

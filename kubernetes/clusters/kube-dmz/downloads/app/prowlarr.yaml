@@ -85,6 +85,35 @@ spec:
               readOnly: true
             - name: custom-ca
               mountPath: /etc/ssl/custom
+        - name: init-arr-auth
+          image: docker.io/library/python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/init-arr-auth.py
+            - /config/prowlarr.db
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: prowlarr-config
+              mountPath: /config
       containers:
         - name: prowlarr
           image: ghcr.io/home-operations/prowlarr:3.2.0.5840
@@ -102,8 +131,6 @@ spec:
               value: "*"
             - name: PROWLARR__SERVER__PORT
               value: "9696"
-            - name: PROWLARR__AUTH__METHOD
-              value: Forms
             - name: PROWLARR__AUTH__REQUIRED
               value: Enabled
             - name: PROWLARR__AUTH__APIKEY
