@@ -1,0 +1,602 @@
+{
+  "uid": "oci-trpt-data",
+  "title": "OCI / trpt-data",
+  "tags": ["homelab", "kube-oci", "trpt", "anubis"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "module",
+        "label": "Module",
+        "type": "custom",
+        "query": ".*,drip,compute",
+        "current": { "text": "All (.*)", "value": ".*" },
+        "options": [
+          { "selected": true, "text": "All (.*)", "value": ".*" },
+          { "selected": false, "text": "drip", "value": "drip" },
+          { "selected": false, "text": "compute", "value": "compute" }
+        ]
+      },
+      {
+        "name": "ua_class",
+        "label": "UA Class",
+        "type": "custom",
+        "query": ".*,browser,headless,bot,other",
+        "current": { "text": "All (.*)", "value": ".*" },
+        "options": [
+          { "selected": true, "text": "All (.*)", "value": ".*" },
+          { "selected": false, "text": "browser", "value": "browser" },
+          { "selected": false, "text": "headless", "value": "headless" },
+          { "selected": false, "text": "bot", "value": "bot" },
+          { "selected": false, "text": "other", "value": "other" }
+        ]
+      },
+      {
+        "name": "client_ip",
+        "label": "Client IP (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": { "text": ".*", "value": ".*" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Runtime Status & Live State",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Compute Enabled",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "OFF", "color": "orange" },
+                "1": { "text": "ON", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(app_enabled{namespace=\"trpt\"}) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Drip Enabled",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "OFF", "color": "orange" },
+                "1": { "text": "ON", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(app_drip_enabled{namespace=\"trpt\"}) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active Compute Clients",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(app_active_clients{namespace=\"trpt\"}) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Active Drip Clients",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(app_drip_active_clients{namespace=\"trpt\"}) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Upstream Connected",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(app_upstream_connected{namespace=\"trpt\"}) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Active Algos",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 8, "x": 8, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(app_active_algos{namespace=\"trpt\"}) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "DMZ Egress Relay Ready",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-DMZ" },
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 5 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kube_pod_status_ready{namespace=\"vpn-egress\",condition=\"true\"}) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Visitor Dwell Time & Sessions",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Total Dwell Time ($__range)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 10 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (module) (increase(app_page_access_seconds_total{namespace=\"trpt\",module=~\"$module\"}[$__range]))",
+          "legendFormat": "{{module}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Active Clients Over Time",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 16, "x": 8, "y": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(app_active_clients{namespace=\"trpt\"}) or vector(0)",
+          "legendFormat": "compute"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(app_drip_active_clients{namespace=\"trpt\"}) or vector(0)",
+          "legendFormat": "drip"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Session Duration p50 / p95",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 17 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le, module) (rate(app_page_access_duration_seconds_bucket{namespace=\"trpt\",module=~\"$module\"}[5m])))",
+          "legendFormat": "{{module}} p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, module) (rate(app_page_access_duration_seconds_bucket{namespace=\"trpt\",module=~\"$module\"}[5m])))",
+          "legendFormat": "{{module}} p95"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Completed Sessions by Module, UA Class & Outcome",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 17 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (module, ua_class, outcome) (increase(app_sessions_total{namespace=\"trpt\",module=~\"$module\",ua_class=~\"$ua_class\"}[$__interval]))",
+          "legendFormat": "{{module}} / {{ua_class}} / {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "row",
+      "title": "Drip Feed Throughput & CPU Cost",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Drip Bytes Sent ($__range)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 12, "x": 0, "y": 25 },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(app_drip_bytes_sent_total{namespace=\"trpt\"}[$__range])) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Drip Chunks Sent ($__range)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 4, "w": 12, "x": 12, "y": 25 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(app_drip_chunks_sent_total{namespace=\"trpt\"}[$__range])) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Drip Bytes Generated vs Sent Rate",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 29 },
+      "fieldConfig": {
+        "defaults": { "unit": "Bps" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(app_drip_bytes_generated_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "generated"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(app_drip_bytes_sent_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "sent"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Markov Generation CPU Time",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 29 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(app_drip_generate_seconds_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "cpu sec/s"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "Compute Work & Upstream Health",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 36 }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Work Submissions ($__range)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (algo) (increase(app_shares_submitted_total{namespace=\"trpt\"}[$__range]))",
+          "legendFormat": "submitted ({{algo}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (algo) (increase(app_shares_accepted_total{namespace=\"trpt\"}[$__range]))",
+          "legendFormat": "accepted ({{algo}})"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (algo) (increase(app_shares_rejected_total{namespace=\"trpt\"}[$__range]))",
+          "legendFormat": "rejected ({{algo}})"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Work Submission Rate (5m)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (algo) (rate(app_shares_submitted_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "submitted ({{algo}})"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (algo) (rate(app_shares_accepted_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "accepted ({{algo}})"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (algo) (rate(app_shares_rejected_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "rejected ({{algo}})"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Upstream Connected & Connect Errors",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (algo) (app_upstream_connected{namespace=\"trpt\"})",
+          "legendFormat": "{{algo}} connected"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (algo) (increase(app_upstream_connect_errors_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "{{algo}} errors"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "Anubis & Public Edge (trpt-data.apps.jackie.gg)",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 44 }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Anubis Policy Results",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 45 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (action, rule) (increase(anubis_policy_results{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "{{action}} ({{rule}})"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Anubis Challenges & Proxied Requests",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 45 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(anubis_challenges_issued{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "issued"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(anubis_challenges_validated{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "validated"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(increase(anubis_proxied_requests_total{namespace=\"trpt\"}[5m]))",
+          "legendFormat": "proxied"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Anubis Challenge Solve Time (p50 / p95)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 45 },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le, method) (rate(anubis_time_taken_bucket{namespace=\"trpt\"}[5m])))",
+          "legendFormat": "{{method}} p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, method) (rate(anubis_time_taken_bucket{namespace=\"trpt\"}[5m])))",
+          "legendFormat": "{{method}} p95"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "Edge HTTP Statuses (Envoy, excl. Gatus)",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 52 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:=\"trpt-data.apps.jackie.gg\" downstream_remote_address:~\"$client_ip\" !user_agent:=\"homelab-gatus/1.0\" | stats by (response_code) count() as hits",
+          "legendFormat": "{{response_code}}"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "table",
+      "title": "Top Edge Visitors by IP / JA4",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 52 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:=\"trpt-data.apps.jackie.gg\" downstream_remote_address:~\"$client_ip\" !user_agent:=\"homelab-gatus/1.0\" | stats by (downstream_remote_address, ja4) count() as hits, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "type": "row",
+      "title": "Client Sessions & Pod Resources",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 60 }
+    },
+    {
+      "id": 30,
+      "type": "table",
+      "title": "Top Clients by Dwell Time & Bytes",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 61 },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"session_end\" module:~\"$module\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\" | stats by (client_ip, ua_class, module) count() as sessions, sum(duration_s) as total_dwell_s, max(duration_s) as max_dwell_s, sum(bytes_sent) as bytes_sent, max(_time) as last_seen | sort by (total_dwell_s desc) | limit 25"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "logs",
+      "title": "Recent Session End Events",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 61 },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "maxLines": 500,
+          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"session_end\" module:~\"$module\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\""
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Pod CPU Usage (cores)",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 10, "x": 0, "y": 69 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"trpt\",container=~\"trpt|anubis\"}[5m]))",
+          "legendFormat": "{{pod}} / {{container}}"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Pod Memory Working Set",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 10, "x": 10, "y": 69 },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod, container) (container_memory_working_set_bytes{namespace=\"trpt\",container=~\"trpt|anubis\"})",
+          "legendFormat": "{{pod}} / {{container}}"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Restarts",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 4, "x": 20, "y": 69 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (container) (kube_pod_container_status_restarts_total{namespace=\"trpt\",container=~\"trpt|anubis\"})",
+          "legendFormat": "{{container}}"
+        }
+      ]
+    }
+  ]
+}

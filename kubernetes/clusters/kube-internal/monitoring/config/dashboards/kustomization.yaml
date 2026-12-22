@@ -12,3 +12,6 @@ configMapGenerator:
   - name: grafana-dashboard-oci-public-edge-bots
     files:
       - oci-public-edge-bots.json
+  - name: grafana-dashboard-oci-trpt-data
+    files:
+      - oci-trpt-data.json
