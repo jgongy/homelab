@@ -112,6 +112,8 @@ gitea:
       scopes: "openid profile email groups"
       groupClaimName: groups
       adminGroup: admins
+      groupTeamMap: '{"admins":{"homelab":["Owners"]}}'
+      groupTeamMapRemoval: true
   config:
     server:
       DOMAIN: forgejo.platform.kube.internal.jackie.gg
