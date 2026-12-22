@@ -1,7 +1,8 @@
 # Homelab Repository Guidelines
 
 ## Read-Only Inspection First
-- Prefer the `homelab-ro` MCP tools (`k8s_get`, `k8s_logs`, `k8s_events`, `k8s_pod_diagnose`, `k8s_top`, `flux_status`, `vm_query`, `vlogs_query`, `alertmanager_alerts`) for read-only inspection across `platform`, `internal`, `dmz`, and `oci` before running `kubectl` via `run_command`. Use `cluster="all"`, `only_unhealthy=True`, `collapse_dependencies=True`, and `vlogs_query` `fields` / `mode="stats"` to keep outputs compact.
+- Prefer the `homelab-ro` MCP tools (`k8s_get`, `k8s_logs`, `k8s_events`, `k8s_pod_diagnose`, `k8s_top`, `k8s_wait`, `flux_status`, `vm_query`, `vlogs_query`, `alertmanager_alerts`) for read-only inspection across `platform`, `internal`, `dmz`, and `oci` before running `kubectl` via `run_command`. Use `cluster="all"`, `only_unhealthy=True`, `collapse_dependencies=True`, and `vlogs_query` `fields` / `mode="stats"` to keep outputs compact.
+- For waiting on Jobs, Argo Workflows, Pods, workload rollouts, or Flux reconciliations across all 4 clusters, prefer `k8s_wait` (`60s` default / `180s` max checkpoints, `fail_fast=True`, SSE progress updates) rather than shell polling loops with `with-omni-kubeconfig.py`.
 - `homelab-ro` enforces `agent-readonly-*` RBAC (`readonly-admins*` groups) with 10-hour Authentik OAuth tokens (`https://authentik.platform.kube.internal.jackie.gg`): `secrets`, `pods/exec`, `pods/attach`, `pods/portforward`, and mutations are denied.
 - If a session lacks `homelab-ro` or requires Proxmox/Omni reads (`omnictl-openbao.py`, `pvesh get`), use non-interactive scripts rather than inline browser auth.
 

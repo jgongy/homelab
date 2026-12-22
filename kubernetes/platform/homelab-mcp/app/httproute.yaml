@@ -12,6 +12,9 @@ spec:
   hostnames:
     - mcp.${cluster_domain}
   rules:
-    - backendRefs:
+    - timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
         - name: homelab-mcp
           port: 8080

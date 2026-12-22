@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mcp
-          image: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-mcp:v1.1.0
+          image: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-mcp:v1.2.0
           imagePullPolicy: IfNotPresent
           env:
             - name: PYTHONUNBUFFERED
@@ -54,6 +54,8 @@ spec:
               value: "http://vmauth-vl-query.monitoring.svc.cluster.local:8427"
             - name: MCP_QUERY_TIMEOUT_SECONDS
               value: "25"
+            - name: MCP_MAX_WAIT_SECONDS
+              value: "180"
           ports:
             - name: http
               containerPort: 8080
