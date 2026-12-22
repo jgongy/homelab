@@ -44,10 +44,16 @@ kind: TracingPolicy
 metadata:
   name: observe-sensitive-file-reads
 spec:
-  # Keep podSelector: matchLabels: {} so Tetragon routes through policyfilter (K8s pod cgroups only)
-  # and does not alert on Talos system containers reading /system/secrets/kubernetes/ or /etc/kubernetes/.
+  # Keep podSelector set so Tetragon routes through policyfilter for K8s pod cgroups only,
+  # excluding Talos system containers and rootless BuildKit pods reading guest /etc/shadow,
+  # /etc/gshadow, or /etc/sudoers inside image layers; enforce-host-secret-reads and
+  # argo-builds-rootless-guardrail still block host secrets and hostPath mounts.
   podSelector:
-    matchLabels: {}
+    matchExpressions:
+      - key: ci.homelab/buildkit
+        operator: NotIn
+        values:
+          - "true"
   kprobes:
     - call: security_file_open
       syscall: false

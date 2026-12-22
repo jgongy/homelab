@@ -107,9 +107,8 @@ spec:
       container:
         image: docker.io/moby/buildkit:v0.35.2-rootless
         command:
-          - /bin/sh
-          - -c
-          - 'echo "No artifact parameter specified; skipping build for revision {{workflow.parameters.revision}}."'
+          - /bin/echo
+          - "No artifact parameter specified; skipping build for revision {{workflow.parameters.revision}}."
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
