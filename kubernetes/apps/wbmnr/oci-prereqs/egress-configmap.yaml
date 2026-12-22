@@ -8,3 +8,5 @@ data:
   UPSTREAM_ADDR_MNTRX: "[${oci_vpn_egress_tailscale_ipv6}]:13331"
   UPSTREAM_ADDR_P2B: "[${oci_vpn_egress_tailscale_ipv6}]:13332"
   ALLOWED_ORIGIN: "https://wbmnr.apps.jackie.gg"
+  MAX_WS_PER_IP: "32"
+  MAX_WS_CLIENTS: "128"
