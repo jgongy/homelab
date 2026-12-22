@@ -9,7 +9,9 @@ spec:
     - name: platform-gateway-api-crds
   interval: 10m
   retryInterval: 1m
-  timeout: 5m
+  # Match HelmRelease/cilium's 15m timeout so Kustomization wait does not time out while
+  # cilium-agent finishes BPF endpoint regeneration on dense 2-vCPU workers.
+  timeout: 15m
   wait: true
   prune: true
   path: ./kubernetes/clusters/kube-platform/cilium

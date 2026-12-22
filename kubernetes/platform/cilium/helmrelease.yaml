@@ -6,6 +6,11 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m
+  # Restarting cilium-agent on 2-vCPU workers (~35+ pods/node on kube-internal) takes ~5-6m
+  # to recompile BPF programs for restored endpoints, which queues new pod CNI sandboxes
+  # (such as hubble-relay). The default 5m Helm timeout triggers premature rollbacks that
+  # restart cilium-agent again in a thrash loop.
+  timeout: 15m
   releaseName: cilium
   targetNamespace: kube-system
   storageNamespace: kube-system
