@@ -242,6 +242,10 @@ resource "vault_policy" "kube_platform_oci_apps_tls" {
     path "${vault_mount.certmate.path}/data/certmate/certificates/authentik.auth.jackie.gg" {
       capabilities = ["read"]
     }
+
+    path "${vault_mount.certmate.path}/data/certmate/certificates/trpt-data.apps.jackie.gg" {
+      capabilities = ["read"]
+    }
   EOT
 }
 
