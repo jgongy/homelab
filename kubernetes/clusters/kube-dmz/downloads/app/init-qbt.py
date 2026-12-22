@@ -19,11 +19,11 @@ LOG_LINK = CONFIG_DIR / "logs" / "qbittorrent.log"
 LOCK_FILE = CONFIG_DIR / "lockfile"
 
 SERVER_DOMAINS = (
-    "qbittorrent.dmz.tenants.platform.kube.internal.jackie.gg,"
-    "qbittorrent.downloads.svc.cluster.local,"
-    "qbittorrent.downloads.svc,"
-    "localhost,"
-    "[::1]"
+    "qbittorrent.dmz.tenants.platform.kube.internal.jackie.gg;"
+    "qbittorrent.downloads.svc.cluster.local;"
+    "qbittorrent.downloads.svc;"
+    "localhost;"
+    "::1"
 )
 
 REQUIRED_CATEGORIES = {
