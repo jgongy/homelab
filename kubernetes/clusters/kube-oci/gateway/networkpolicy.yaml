@@ -28,9 +28,6 @@ spec:
             k8s:io.kubernetes.pod.namespace: edge-auth
             app.kubernetes.io/name: ntfy-edge-router
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: wbmnr
-            app.kubernetes.io/name: anubis
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: trpt
             app.kubernetes.io/name: anubis
       toPorts:

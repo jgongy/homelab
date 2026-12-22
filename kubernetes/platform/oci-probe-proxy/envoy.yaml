@@ -30,8 +30,6 @@ static_resources:
                         - "authentik.auth.jackie.gg"
                         - "ntfy.apps.jackie.gg:443"
                         - "ntfy.apps.jackie.gg"
-                        - "wbmnr.apps.jackie.gg:443"
-                        - "wbmnr.apps.jackie.gg"
                         - "trpt-data.apps.jackie.gg:443"
                         - "trpt-data.apps.jackie.gg"
                       routes:
@@ -70,8 +68,6 @@ static_resources:
                         - "authentik.auth.jackie.gg"
                         - "ntfy.apps.jackie.gg:443"
                         - "ntfy.apps.jackie.gg"
-                        - "wbmnr.apps.jackie.gg:443"
-                        - "wbmnr.apps.jackie.gg"
                         - "trpt-data.apps.jackie.gg:443"
                         - "trpt-data.apps.jackie.gg"
                       routes:
