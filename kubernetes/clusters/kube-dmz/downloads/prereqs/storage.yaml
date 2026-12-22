@@ -76,16 +76,3 @@ spec:
   resources:
     requests:
       storage: 2Gi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: prowlarr-config
-  namespace: downloads
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: proxmox-zfs
-  resources:
-    requests:
-      storage: 2Gi
