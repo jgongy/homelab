@@ -12,6 +12,19 @@ spec:
   hostnames:
     - jellyfin.${cluster_domain}
   rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /sso/login
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /sso/OID/start/authentik-internal
+      backendRefs:
+        - name: jellyfin
+          port: 8096
     - backendRefs:
         - name: jellyfin
           port: 8096

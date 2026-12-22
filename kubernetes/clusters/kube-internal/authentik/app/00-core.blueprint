@@ -22,6 +22,20 @@ entries:
         goauthentik.io/user/can-change-username: true
         goauthentik.io/user/can-change-email: false
 
+  - model: authentik_core.group
+    id: radarr_group
+    identifiers:
+      name: radarr
+    attrs:
+      is_superuser: false
+
+  - model: authentik_core.group
+    id: sonarr_group
+    identifiers:
+      name: sonarr
+    attrs:
+      is_superuser: false
+
   - model: authentik_providers_oauth2.scopemapping
     id: oidc_groups_scope
     identifiers:
@@ -30,6 +44,34 @@ entries:
       scope_name: groups
       expression: |
         return {"groups": [group.name for group in request.user.ak_groups.all()]}
+
+  - model: authentik_providers_oauth2.scopemapping
+    id: oidc_radarr_email_scope
+    identifiers:
+      name: "OIDC Radarr Email Scope"
+    attrs:
+      scope_name: email
+      expression: |
+        if request.user.ak_groups.filter(name="radarr").exists():
+            return {
+                "email": "radarr@internal.jackie.gg",
+                "email_verified": True,
+            }
+        return {}
+
+  - model: authentik_providers_oauth2.scopemapping
+    id: oidc_sonarr_email_scope
+    identifiers:
+      name: "OIDC Sonarr Email Scope"
+    attrs:
+      scope_name: email
+      expression: |
+        if request.user.ak_groups.filter(name="sonarr").exists():
+            return {
+                "email": "sonarr@internal.jackie.gg",
+                "email_verified": True,
+            }
+        return {}
 
   - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
     identifiers:

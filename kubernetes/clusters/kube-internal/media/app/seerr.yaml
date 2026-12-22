@@ -88,7 +88,7 @@ spec:
             - -B
             - /opt/scripts/init-dirs.py
             - /app/config
-            - --touch
+            - --rm
             - /app/config/DOCKER
           securityContext:
             runAsNonRoot: true

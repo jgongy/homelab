@@ -18,7 +18,7 @@ metadata:
   name: sonarr
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "sonarr-api"
+    secret.reloader.stakater.com/reload: "sonarr-api,sonarr-oidc"
     configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
     app.kubernetes.io/name: sonarr
@@ -113,7 +113,7 @@ spec:
               mountPath: /media
       containers:
         - name: sonarr
-          image: ghcr.io/home-operations/sonarr:4.0.20.3012
+          image: ghcr.io/home-operations/sonarr:5.0.0.3190
           imagePullPolicy: IfNotPresent
           command:
             - /app/bin/Sonarr
@@ -128,8 +128,10 @@ spec:
               value: "*"
             - name: SONARR__SERVER__PORT
               value: "8989"
+            - name: SONARR__SERVER__TRUSTEDNETWORKS
+              value: "fd00:10:128::/48,fd0d:5283:9200:4101::/64"
             - name: SONARR__AUTH__METHOD
-              value: Forms
+              value: Oidc
             - name: SONARR__AUTH__REQUIRED
               value: Enabled
             - name: SONARR__AUTH__APIKEY
@@ -137,6 +139,21 @@ spec:
                 secretKeyRef:
                   name: sonarr-api
                   key: api_key
+            - name: SONARR__AUTH__OIDCAUTHORITY
+              value: "https://authentik.${cluster_domain}/application/o/sonarr/"
+            - name: SONARR__AUTH__OIDCCLIENTID
+              value: sonarr
+            - name: SONARR__AUTH__OIDCCLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sonarr-oidc
+                  key: client_secret
+            - name: SONARR__AUTH__OIDCUSERIDENTIFIER
+              value: sonarr@internal.jackie.gg
+            - name: SONARR__AUTH__OIDCSCOPES
+              value: "openid profile email"
+            - name: SONARR__AUTH__OIDCPROVIDERNAME
+              value: Authentik
             - name: SONARR__LOG__ANALYTICSENABLED
               value: "False"
             - name: SONARR__UPDATE__MECHANISM

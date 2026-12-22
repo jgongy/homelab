@@ -18,7 +18,7 @@ metadata:
   name: radarr
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "radarr-api"
+    secret.reloader.stakater.com/reload: "radarr-api,radarr-oidc"
     configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
     app.kubernetes.io/name: radarr
@@ -128,8 +128,10 @@ spec:
               value: "*"
             - name: RADARR__SERVER__PORT
               value: "7878"
+            - name: RADARR__SERVER__TRUSTEDNETWORKS
+              value: "fd00:10:128::/48,fd0d:5283:9200:4101::/64"
             - name: RADARR__AUTH__METHOD
-              value: Forms
+              value: Oidc
             - name: RADARR__AUTH__REQUIRED
               value: Enabled
             - name: RADARR__AUTH__APIKEY
@@ -137,6 +139,19 @@ spec:
                 secretKeyRef:
                   name: radarr-api
                   key: api_key
+            - name: RADARR__AUTH__OIDCAUTHORITY
+              value: "https://authentik.${cluster_domain}/application/o/radarr/"
+            - name: RADARR__AUTH__OIDCCLIENTID
+              value: radarr
+            - name: RADARR__AUTH__OIDCCLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: radarr-oidc
+                  key: client_secret
+            - name: RADARR__AUTH__OIDCUSERIDENTIFIER
+              value: radarr@internal.jackie.gg
+            - name: RADARR__AUTH__OIDCSCOPES
+              value: "openid profile email"
             - name: RADARR__LOG__ANALYTICSENABLED
               value: "False"
             - name: RADARR__UPDATE__MECHANISM

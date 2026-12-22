@@ -17,6 +17,7 @@ import zipfile
 
 CA_BUNDLE = Path("/etc/ssl/custom/ca-certificates.crt")
 NETWORK_XML = Path("/config/config/network.xml")
+BRANDING_XML = Path("/config/config/branding.xml")
 PLUGINS_DIR = Path("/config/plugins")
 PLUGIN_VERSION = "5.1.1"
 PLUGIN_DIR = PLUGINS_DIR / "SSO-Auth_5.1.1.0"
@@ -32,6 +33,14 @@ INTERNAL_SECRET_PATH = Path("/run/secrets/jellyfin-oidc/internal_client_secret")
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
 XSD_NS = "http://www.w3.org/2001/XMLSchema"
 KNOWN_PROXIES = ("fd00::/8", "fd0d:5283:9200::/48")
+LOGIN_DISCLAIMER = (
+    '<form action="/sso/login">'
+    '<button class="raised block emby-button button-submit">'
+    "Sign in with Authentik"
+    "</button>"
+    "</form>"
+)
+CUSTOM_CSS = ".disclaimerContainer {\n  display: block;\n}\n"
 
 
 def atomic_write_bytes(path: Path, data: bytes, mode: int) -> None:
@@ -336,10 +345,33 @@ def ensure_sso_xml() -> None:
     print(f"Wrote SSO-Auth configuration to {SSO_CONFIG_XML}.")
 
 
+def ensure_branding_xml() -> None:
+    """Ensure Jellyfin login page renders an Authentik OIDC SSO button via BrandingOptions."""
+    ET.register_namespace("xsi", XSI_NS)
+    ET.register_namespace("xsd", XSD_NS)
+    BRANDING_XML.parent.mkdir(parents=True, exist_ok=True)
+    if BRANDING_XML.exists():
+        tree = ET.parse(BRANDING_XML)
+        root = tree.getroot()
+    else:
+        root = ET.Element("BrandingOptions", {"xmlns:xsi": XSI_NS, "xmlns:xsd": XSD_NS})
+        set_text_child(root, "SplashscreenEnabled", "false")
+        tree = ET.ElementTree(root)
+
+    set_text_child(root, "LoginDisclaimer", LOGIN_DISCLAIMER)
+    set_text_child(root, "CustomCss", CUSTOM_CSS)
+    ET.indent(tree, space="  ")
+    buf = io.BytesIO()
+    tree.write(buf, encoding="utf-8", xml_declaration=True)
+    atomic_write_bytes(BRANDING_XML, buf.getvalue() + b"\n", 0o644)
+    print(f"Configured Authentik SSO login button in {BRANDING_XML}.")
+
+
 def main() -> int:
-    """Configure Jellyfin networking, SSO-Auth plugin binary, and OIDC XML."""
+    """Configure Jellyfin networking, branding, SSO-Auth plugin binary, and OIDC XML."""
     ctx = ssl.create_default_context(cafile=str(CA_BUNDLE))
     ensure_network_xml()
+    ensure_branding_xml()
     ensure_plugin_binary(ctx)
     ensure_sso_xml()
     return 0

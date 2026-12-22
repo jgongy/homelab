@@ -12,11 +12,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dirs", nargs="+", help="Directory paths to create.")
     parser.add_argument("--touch", action="append", default=[], help="Marker file path to create if absent.")
+    parser.add_argument("--rm", action="append", default=[], help="Stale marker file path to remove if present.")
     return parser.parse_args()
 
 
 def main() -> int:
-    """Ensure directories and marker files exist."""
+    """Ensure directories and marker files match desired state."""
     args = parse_args()
     for raw_dir in args.dirs:
         Path(raw_dir).mkdir(parents=True, exist_ok=True)
@@ -24,7 +25,9 @@ def main() -> int:
         path = Path(raw_touch)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch(exist_ok=True)
-    print(f"Ensured {len(args.dirs)} dir(s) and {len(args.touch)} marker(s).")
+    for raw_rm in args.rm:
+        Path(raw_rm).unlink(missing_ok=True)
+    print(f"Ensured {len(args.dirs)} dir(s), {len(args.touch)} marker(s), removed {len(args.rm)} stale file(s).")
     return 0
 
 
