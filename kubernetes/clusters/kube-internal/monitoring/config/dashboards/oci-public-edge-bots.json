@@ -119,7 +119,7 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "statsRange",
-          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" | stats by (response_code) count() as hits",
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (response_code) count() as hits",
           "legendFormat": "{{response_code}}"
         }
       ]
@@ -135,7 +135,7 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" | stats by (ja4) count() as hits, count_uniq(downstream_remote_address) as unique_ips, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (ja4) count() as hits, count_uniq(downstream_remote_address) as unique_ips, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
         }
       ]
     },
@@ -150,7 +150,7 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" | stats by (downstream_remote_address) count() as hits, count_uniq(ja4) as unique_ja4s, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (downstream_remote_address) count() as hits, count_uniq(ja4) as unique_ja4s, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
         }
       ]
     },

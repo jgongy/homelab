@@ -167,3 +167,94 @@ endpoints:
         provider-override:
           topic: homelab-critical
           priority: 4
+  - name: OCI Apps Edge (IPv4)
+    group: OCI Cluster
+    url: "https://authentik.auth.jackie.gg/robots.txt"
+    interval: 60s
+    headers:
+      User-Agent: "homelab-gatus/1.0"
+    client:
+      proxy-url: "http://[fd0d:5283:9200:4102:ca00::15]:3129"
+      timeout: 10s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
+  - name: Authentik Public Edge (IPv6)
+    group: OCI Cluster
+    url: "https://authentik.auth.jackie.gg/robots.txt"
+    interval: 60s
+    headers:
+      User-Agent: "homelab-gatus/1.0"
+    client:
+      proxy-url: "http://[fd0d:5283:9200:4102:ca00::15]:3128"
+      timeout: 10s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
+  - name: ntfy Public Edge (IPv6)
+    group: OCI Cluster
+    url: "https://ntfy.apps.jackie.gg/robots.txt"
+    interval: 60s
+    headers:
+      User-Agent: "homelab-gatus/1.0"
+    client:
+      proxy-url: "http://[fd0d:5283:9200:4102:ca00::15]:3128"
+      timeout: 10s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
+  - name: mntrx Public Edge (IPv6)
+    group: OCI Cluster
+    url: "https://mntrx.apps.jackie.gg/robots.txt"
+    interval: 60s
+    headers:
+      User-Agent: "homelab-gatus/1.0"
+    client:
+      proxy-url: "http://[fd0d:5283:9200:4102:ca00::15]:3128"
+      timeout: 10s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: p2b Public Edge (IPv6)
+    group: OCI Cluster
+    url: "https://p2b.apps.jackie.gg/robots.txt"
+    interval: 60s
+    headers:
+      User-Agent: "homelab-gatus/1.0"
+    client:
+      proxy-url: "http://[fd0d:5283:9200:4102:ca00::15]:3128"
+      timeout: 10s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts:
+      - type: ntfy
+  - name: Palworld (games-nlb IPv4 UDP)
+    group: OCI Cluster
+    url: "udp://[fd0d:5283:9200:4102:ca00::15]:8211"
+    interval: 60s
+    # 34-byte Unreal Engine 5.1 StatelessConnectHandlerComponent initial handshake; requires real 17-byte reply.
+    body: " \x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01"
+    client:
+      timeout: 5s
+    conditions:
+      - "[CONNECTED] == true"
+    alerts:
+      - type: ntfy

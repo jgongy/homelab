@@ -1,0 +1,143 @@
+node:
+  id: oci-probe-proxy
+  cluster: oci-probe-proxy
+static_resources:
+  listeners:
+    - name: proxy_ipv6
+      address:
+        socket_address: { address: "::", port_value: 3128 }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: oci_probe_proxy_ipv6
+                upgrade_configs: [{ upgrade_type: CONNECT }]
+                http_filters:
+                  - name: envoy.filters.http.dynamic_forward_proxy
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig
+                      dns_cache_config: { name: dns_cache, dns_lookup_family: V6_ONLY }
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: routes_ipv6
+                  virtual_hosts:
+                    - name: allowed_oci_apps
+                      domains:
+                        - "authentik.auth.jackie.gg:443"
+                        - "authentik.auth.jackie.gg"
+                        - "ntfy.apps.jackie.gg:443"
+                        - "ntfy.apps.jackie.gg"
+                        - "mntrx.apps.jackie.gg:443"
+                        - "mntrx.apps.jackie.gg"
+                        - "p2b.apps.jackie.gg:443"
+                        - "p2b.apps.jackie.gg"
+                      routes:
+                        - match: { connect_matcher: {} }
+                          route:
+                            cluster: dfp_ipv6
+                            timeout: 0s
+                            upgrade_configs: [{ upgrade_type: CONNECT, connect_config: {} }]
+                    - name: deny
+                      domains: ["*"]
+                      routes:
+                        - match: { connect_matcher: {} }
+                          direct_response: { status: 403 }
+                        - match: { prefix: "/" }
+                          direct_response: { status: 403 }
+    - name: proxy_ipv4_nat64
+      address:
+        socket_address: { address: "::", port_value: 3129 }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: oci_probe_proxy_ipv4
+                upgrade_configs: [{ upgrade_type: CONNECT }]
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: routes_ipv4
+                  virtual_hosts:
+                    - name: allowed_oci_apps
+                      domains:
+                        - "authentik.auth.jackie.gg:443"
+                        - "authentik.auth.jackie.gg"
+                        - "ntfy.apps.jackie.gg:443"
+                        - "ntfy.apps.jackie.gg"
+                        - "mntrx.apps.jackie.gg:443"
+                        - "mntrx.apps.jackie.gg"
+                        - "p2b.apps.jackie.gg:443"
+                        - "p2b.apps.jackie.gg"
+                      routes:
+                        - match: { connect_matcher: {} }
+                          route:
+                            cluster: apps_nlb_ipv4_nat64
+                            timeout: 0s
+                            upgrade_configs: [{ upgrade_type: CONNECT, connect_config: {} }]
+                    - name: deny
+                      domains: ["*"]
+                      routes:
+                        - match: { connect_matcher: {} }
+                          direct_response: { status: 403 }
+                        - match: { prefix: "/" }
+                          direct_response: { status: 403 }
+    - name: udp_games_8211
+      address:
+        socket_address: { address: "::", port_value: 8211, protocol: UDP }
+      udp_listener_config: {}
+      listener_filters:
+        - name: envoy.filters.udp_listener.udp_proxy
+          typed_config:
+            "@type": type.googleapis.com/envoy.extensions.filters.udp.udp_proxy.v3.UdpProxyConfig
+            stat_prefix: oci_games_udp_8211
+            idle_timeout: 15s
+            matcher:
+              on_no_match:
+                action:
+                  name: route
+                  typed_config:
+                    "@type": type.googleapis.com/envoy.extensions.filters.udp.udp_proxy.v3.Route
+                    cluster: games_nlb_udp_8211
+  clusters:
+    - name: dfp_ipv6
+      lb_policy: CLUSTER_PROVIDED
+      connect_timeout: 5s
+      cluster_type:
+        name: envoy.clusters.dynamic_forward_proxy
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig
+          dns_cache_config: { name: dns_cache, dns_lookup_family: V6_ONLY }
+    # Static RFC 6052 NAT64 mapping of reserved OCI apps-nlb IPv4 129.159.170.97 to force IPv4 edge checks.
+    - name: apps_nlb_ipv4_nat64
+      type: STATIC
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: apps_nlb_ipv4_nat64
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "64:ff9b::819f:aa61"
+                      port_value: 443
+    # Static RFC 6052 NAT64 mapping of reserved OCI games-nlb IPv4 129.80.231.106 for UDP port 8211.
+    - name: games_nlb_udp_8211
+      type: STATIC
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: games_nlb_udp_8211
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "64:ff9b::8150:e76a"
+                      port_value: 8211

@@ -1,0 +1,31 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oci-probe-proxy
+  namespace: oci-probe-proxy
+  labels:
+    app.kubernetes.io/name: oci-probe-proxy
+  annotations:
+    lbipam.cilium.io/ips: "${oci_probe_proxy_ipv6}"
+spec:
+  type: LoadBalancer
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: oci-probe-proxy
+  ports:
+    - name: proxy-v6
+      port: 3128
+      targetPort: proxy-v6
+      protocol: TCP
+    - name: proxy-v4
+      port: 3129
+      targetPort: proxy-v4
+      protocol: TCP
+    - name: udp-8211
+      port: 8211
+      targetPort: udp-8211
+      protocol: UDP

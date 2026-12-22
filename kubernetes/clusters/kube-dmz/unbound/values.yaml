@@ -42,6 +42,9 @@ ingress:
         k8s:io.kubernetes.pod.namespace: internal-egress-proxy
         app.kubernetes.io/name: internal-egress-proxy
     - matchLabels:
+        k8s:io.kubernetes.pod.namespace: oci-probe-proxy
+        app.kubernetes.io/name: oci-probe-proxy
+    - matchLabels:
         k8s:io.kubernetes.pod.namespace: vpn-egress
         app.kubernetes.io/name: vpn-egress
 

@@ -1,0 +1,86 @@
+---
+# Dedicated least-privilege Envoy relay on kube-dmz so air-gapped kube-internal Gatus can probe
+# kube-oci public HTTPS endpoints over IPv6 and NAT64 IPv4 plus OCI games-nlb UDP endpoints
+# without opening direct internet egress on kube-internal.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oci-probe-proxy
+  namespace: oci-probe-proxy
+  labels:
+    app.kubernetes.io/name: oci-probe-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: oci-probe-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: oci-probe-proxy
+    spec:
+      automountServiceAccountToken: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - "fd00:10:160::53"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --concurrency
+            - "1"
+            - --log-level
+            - warn
+          ports:
+            - name: proxy-v6
+              containerPort: 3128
+              protocol: TCP
+            - name: proxy-v4
+              containerPort: 3129
+              protocol: TCP
+            - name: udp-8211
+              containerPort: 8211
+              protocol: UDP
+          livenessProbe:
+            tcpSocket:
+              port: proxy-v6
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: proxy-v6
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: oci-probe-proxy-envoy

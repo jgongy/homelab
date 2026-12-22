@@ -74,3 +74,13 @@ vpc:
     - cidr: "fd0d:5283:9200:4102:ca00::14/128"
       protocol: tcp
       port: 465
+    # Allow kube-internal Gatus to reach kube-dmz oci-probe-proxy for OCI public HTTPS and UDP probes.
+    - cidr: "fd0d:5283:9200:4102:ca00::15/128"
+      protocol: tcp
+      port: 3128
+    - cidr: "fd0d:5283:9200:4102:ca00::15/128"
+      protocol: tcp
+      port: 3129
+    - cidr: "fd0d:5283:9200:4102:ca00::15/128"
+      protocol: udp
+      port: 8211

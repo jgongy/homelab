@@ -41,3 +41,16 @@ spec:
           annotations:
             summary: "Palworld watchdog restarted the server >= 3 times in 6h"
             description: "Frequent memory-triggered restarts detected ({{ printf \"%.0f\" $value }} restarts in 6h). Inspect /metrics and PalServer logs for rapid memory growth or OOM proximity."
+    - name: palworld-availability
+      interval: 1m
+      rules:
+        - alert: PalworldDown
+          expr: max(palworld_up{namespace="palworld"}) == 0 or absent(palworld_up{namespace="palworld"})
+          for: 3m
+          labels:
+            severity: warning
+            namespace: palworld
+            workload: palworld
+          annotations:
+            summary: "Palworld server is down or unreachable internally"
+            description: "palworld_up has been 0 or missing for more than 3 minutes. Check palworld/palworld-0 pod status and logs on kube-oci."
