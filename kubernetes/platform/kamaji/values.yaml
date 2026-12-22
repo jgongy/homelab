@@ -8,7 +8,7 @@ telemetry:
 resources:
   requests:
     cpu: 25m
-    memory: 64Mi
+    memory: 112Mi
   limits:
     cpu: null
     memory: 256Mi
@@ -22,7 +22,7 @@ kamaji-etcd:
   resources:
     requests:
       cpu: 150m
-      memory: 256Mi
+      memory: 192Mi
     limits:
       memory: 512Mi
   nodeSelector:

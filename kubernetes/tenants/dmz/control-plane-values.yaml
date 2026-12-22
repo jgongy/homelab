@@ -25,6 +25,10 @@ controlPlane:
       requests:
         cpu: 100m
         memory: 1536Mi
+    controllerManager:
+      requests:
+        cpu: 20m
+        memory: 160Mi
   allowedVpcCidrs:
     - "fd0d:5283:9200:4000::21/128"
     - "fd0d:5283:9200:4000::22/128"

@@ -11,6 +11,28 @@ spec:
   deployment:
     nodeSelector:
       role.homelab/pool: platform
+  patches:
+    - target:
+        group: apps
+        version: v1
+        kind: Deployment
+        name: capi-controller-manager
+      patch: |
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: capi-controller-manager
+        spec:
+          template:
+            spec:
+              containers:
+                - name: manager
+                  resources:
+                    requests:
+                      cpu: 15m
+                      memory: 64Mi
+                    limits:
+                      memory: 256Mi
 ---
 apiVersion: operator.cluster.x-k8s.io/v1alpha2
 kind: ControlPlaneProvider
@@ -86,6 +108,9 @@ spec:
         kind: Deployment
         name: cabpt-controller-manager
       patch: |
+        - op: replace
+          path: /spec/template/spec/containers/0/resources/requests/memory
+          value: 64Mi
         - op: remove
           path: /spec/template/spec/containers/0/resources/limits/cpu
 ---
@@ -133,5 +158,8 @@ spec:
         kind: Deployment
         name: capi-ipam-in-cluster-controller-manager
       patch: |
+        - op: replace
+          path: /spec/template/spec/containers/0/resources/requests/memory
+          value: 32Mi
         - op: remove
           path: /spec/template/spec/containers/0/resources/limits/cpu

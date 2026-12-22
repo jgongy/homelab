@@ -2,7 +2,7 @@ installCRDs: true
 resources:
   requests:
     cpu: 10m
-    memory: 48Mi
+    memory: 80Mi
   limits:
     memory: 256Mi
 tolerations:
@@ -24,7 +24,7 @@ certController:
   resources:
     requests:
       cpu: 10m
-      memory: 48Mi
+      memory: 64Mi
     limits:
       memory: 256Mi
   tolerations:

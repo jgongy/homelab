@@ -78,6 +78,12 @@ controlPlane:
   advertiseAddress: ""
   konnectivityAgentHostNetwork: false
   konnectivityAgentResources: {}
+  konnectivityServerResources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 128Mi
   allowedEndpointSelectors: []
   allowedVpcCidrs: []
   additionalApiCidrs: []

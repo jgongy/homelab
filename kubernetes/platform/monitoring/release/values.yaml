@@ -89,7 +89,7 @@ victoria-metrics-operator:
   resources:
     requests:
       cpu: 15m
-      memory: 64Mi
+      memory: 96Mi
     limits:
       memory: 256Mi
 
@@ -126,7 +126,7 @@ vmagent:
     resources:
       requests:
         cpu: 25m
-        memory: 96Mi
+        memory: 192Mi
       limits:
         memory: 384Mi
     configReloaderResources:
@@ -339,14 +339,14 @@ grafana:
   resources:
     requests:
       cpu: 25m
-      memory: 192Mi
+      memory: 288Mi
     limits:
       memory: 512Mi
   sidecar:
     resources:
       requests:
         cpu: 5m
-        memory: 32Mi
+        memory: 80Mi
       limits:
         memory: 128Mi
     datasources:

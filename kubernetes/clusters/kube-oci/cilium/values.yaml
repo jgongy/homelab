@@ -1,6 +1,12 @@
 cluster:
   name: kube-oci
   id: 4
+resources:
+  requests:
+    cpu: 50m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
 bgpControlPlane:
   enabled: false
 loadBalancer:

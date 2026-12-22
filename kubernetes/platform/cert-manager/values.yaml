@@ -18,7 +18,7 @@ cainjector:
   resources:
     requests:
       cpu: 10m
-      memory: 48Mi
+      memory: 112Mi
     limits:
       memory: 256Mi
 config:

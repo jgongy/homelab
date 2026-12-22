@@ -1,0 +1,16 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../platform/descheduler
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: descheduler
+      namespace: kube-system
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 96Mi

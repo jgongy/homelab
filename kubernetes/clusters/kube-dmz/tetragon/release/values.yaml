@@ -32,7 +32,7 @@ tetragon:
   resources:
     requests:
       cpu: 20m
-      memory: 64Mi
+      memory: 192Mi
     limits:
       memory: 512Mi
 
@@ -63,7 +63,7 @@ tetragonOperator:
   resources:
     requests:
       cpu: 10m
-      memory: 64Mi
+      memory: 32Mi
     limits:
       cpu: null
       memory: 128Mi

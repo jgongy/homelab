@@ -17,7 +17,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/descheduler
+  path: ./kubernetes/clusters/kube-oci/descheduler
   sourceRef:
     kind: GitRepository
     name: flux-system

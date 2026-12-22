@@ -52,7 +52,14 @@ spec:
   replicas: {{ .Values.controlPlane.replicas }}
   addons:
     coreDNS: {}
+    {{- if .Values.controlPlane.konnectivityServerResources }}
+    konnectivity:
+      server:
+        resources:
+          {{- toYaml .Values.controlPlane.konnectivityServerResources | nindent 10 }}
+    {{- else }}
     konnectivity: {}
+    {{- end }}
   apiServer:
     extraArgs:
       - --encryption-provider-config=/etc/kubernetes/encryption/encryption-config.yaml
@@ -232,6 +239,11 @@ spec:
         resources:
           {{- toYaml . | nindent 10 }}
         {{- end }}
+      {{- with .Values.controlPlane.konnectivityServerResources }}
+      server:
+        resources:
+          {{- toYaml . | nindent 10 }}
+      {{- end }}
   controlPlane:
     service:
       serviceType: LoadBalancer

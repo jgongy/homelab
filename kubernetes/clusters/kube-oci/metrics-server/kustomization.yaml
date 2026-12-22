@@ -14,3 +14,6 @@ patches:
       - op: replace
         path: /spec/template/spec/topologySpreadConstraints/0/topologyKey
         value: kubernetes.io/hostname
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 96Mi

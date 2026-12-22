@@ -3,6 +3,12 @@ dnsPolicy: Default
 existingConfigSecret: proxmox-cloud-controller-manager
 nodeSelector:
   node-role.kubernetes.io/control-plane: ""
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 192Mi
 extraEnvs:
   - name: KUBERNETES_SERVICE_HOST
     value: "127.0.0.1"
