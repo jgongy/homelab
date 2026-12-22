@@ -6,7 +6,7 @@ metadata:
   namespace: trpt
 data:
   # Valid values: "true" or "false" (reloaded live without pod restart).
-  compute_enabled: "false"
+  compute_enabled: "true"
   ui_compute_enabled: "false"
   drip_enabled: "true"
   ui_drip_enabled: "true"
