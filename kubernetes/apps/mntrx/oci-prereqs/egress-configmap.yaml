@@ -1,9 +1,0 @@
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: mntrx-egress
-  namespace: mntrx
-data:
-  UPSTREAM_ADDR: "[${oci_vpn_egress_tailscale_ipv6}]:13331"
-  ALLOWED_ORIGIN: "https://mntrx.apps.jackie.gg"

@@ -30,10 +30,6 @@ static_resources:
                         - "authentik.auth.jackie.gg"
                         - "ntfy.apps.jackie.gg:443"
                         - "ntfy.apps.jackie.gg"
-                        - "mntrx.apps.jackie.gg:443"
-                        - "mntrx.apps.jackie.gg"
-                        - "p2b.apps.jackie.gg:443"
-                        - "p2b.apps.jackie.gg"
                         - "wbmnr.apps.jackie.gg:443"
                         - "wbmnr.apps.jackie.gg"
                       routes:
@@ -72,10 +68,6 @@ static_resources:
                         - "authentik.auth.jackie.gg"
                         - "ntfy.apps.jackie.gg:443"
                         - "ntfy.apps.jackie.gg"
-                        - "mntrx.apps.jackie.gg:443"
-                        - "mntrx.apps.jackie.gg"
-                        - "p2b.apps.jackie.gg:443"
-                        - "p2b.apps.jackie.gg"
                         - "wbmnr.apps.jackie.gg:443"
                         - "wbmnr.apps.jackie.gg"
                       routes:

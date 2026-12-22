@@ -23,6 +23,4 @@ resources:
   - ntfy.yaml
   - argocd-agent.yaml
   - palworld.yaml
-  - mntrx.yaml
-  - p2b.yaml
   - wbmnr.yaml

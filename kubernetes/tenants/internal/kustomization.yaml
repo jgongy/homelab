@@ -12,7 +12,7 @@ resources:
   - openbao-ci-secrets.yaml
   - openbao-authentik-secrets.yaml
   - openbao-palworld-secrets.yaml
-  - openbao-mntrx-p2b-secrets.yaml
+  - openbao-wbmnr-secrets.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true

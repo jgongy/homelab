@@ -218,23 +218,9 @@ endpoints:
         provider-override:
           topic: homelab-critical
           priority: 4
-  - name: mntrx Public Edge (IPv6)
+  - name: wbmnr Public Edge (IPv6)
     group: OCI Cluster
-    url: "https://mntrx.apps.jackie.gg/robots.txt"
-    interval: 60s
-    headers:
-      User-Agent: "homelab-gatus/1.0"
-    client:
-      proxy-url: "http://[fd0d:5283:9200:4102:ca00::15]:3128"
-      timeout: 10s
-    conditions:
-      - "[STATUS] == 200"
-      - "[CERTIFICATE_EXPIRATION] > 168h"
-    alerts:
-      - type: ntfy
-  - name: p2b Public Edge (IPv6)
-    group: OCI Cluster
-    url: "https://p2b.apps.jackie.gg/robots.txt"
+    url: "https://wbmnr.apps.jackie.gg/robots.txt"
     interval: 60s
     headers:
       User-Agent: "homelab-gatus/1.0"
