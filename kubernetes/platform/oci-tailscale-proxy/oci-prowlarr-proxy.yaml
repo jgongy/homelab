@@ -105,17 +105,17 @@ spec:
       type: kubernetes.io/tls
       engineVersion: v2
       data:
-        tls.crt: '{{ index . "tls.crt" }}'
-        tls.key: '{{ index . "tls.key" }}'
+        tls.crt: "{{ .tls_crt }}"
+        tls.key: "{{ .tls_key }}"
   data:
-    - secretKey: tls.crt
+    - secretKey: tls_crt
       remoteRef:
         key: oci-prowlarr-proxy/tls
-        property: tls.crt
-    - secretKey: tls.key
+        property: tls_crt
+    - secretKey: tls_key
       remoteRef:
         key: oci-prowlarr-proxy/tls
-        property: tls.key
+        property: tls_key
 ---
 apiVersion: apps/v1
 kind: Deployment

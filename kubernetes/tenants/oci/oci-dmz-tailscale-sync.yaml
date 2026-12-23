@@ -361,12 +361,12 @@ spec:
         secretKey: tls.crt
         remoteRef:
           remoteKey: oci-prowlarr-proxy/tls
-          property: tls.crt
+          property: tls_crt
     - match:
         secretKey: tls.key
         remoteRef:
           remoteKey: oci-prowlarr-proxy/tls
-          property: tls.key
+          property: tls_key
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
