@@ -5,7 +5,7 @@ metadata:
   name: qbittorrent
   namespace: downloads
 spec:
-  description: Enforce strict WireGuard UDP/1637 killswitch on qbittorrent+gluetun while permitting WebUI and authenticated internal proxy access.
+  description: Enforce strict WireGuard UDP/1637 killswitch on qbittorrent+gluetun+trawl while permitting WebUI, TRAWL API, and authenticated internal proxy access.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: qbittorrent
@@ -22,6 +22,8 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+            - port: "8191"
+              protocol: TCP
             - port: "9999"
               protocol: TCP
     - fromEndpoints:
@@ -32,6 +34,8 @@ spec:
             - port: "8888"
               protocol: TCP
             - port: "8080"
+              protocol: TCP
+            - port: "8191"
               protocol: TCP
   egress:
     - toCIDR:
@@ -47,7 +51,7 @@ metadata:
   name: prowlarr
   namespace: downloads
 spec:
-  description: Allow Prowlarr WebUI/API ingress and restrict egress strictly to Gluetun HTTP proxy, qBittorrent WebUI, and kube-internal arr-sync VIP.
+  description: Allow Prowlarr WebUI/API ingress and restrict egress strictly to Gluetun HTTP proxy, qBittorrent WebUI, TRAWL API, and kube-internal arr-sync VIP.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: prowlarr
@@ -68,6 +72,8 @@ spec:
             - port: "8888"
               protocol: TCP
             - port: "8080"
+              protocol: TCP
+            - port: "8191"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::28/128
