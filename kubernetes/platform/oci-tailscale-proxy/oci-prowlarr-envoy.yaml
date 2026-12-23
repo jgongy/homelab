@@ -146,6 +146,19 @@ static_resources:
                 stat_prefix: oci_prowlarr_arr_sync_tcp
                 cluster: kube_internal_arr_sync
                 idle_timeout: 120s
+    - name: listener_egress_proxy_in
+      address:
+        socket_address:
+          address: "::1"
+          port_value: 13128
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.tcp_proxy
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+                stat_prefix: oci_prowlarr_egress_proxy_tcp
+                cluster: prowlarr_egress_proxy
+                idle_timeout: 120s
   clusters:
     - name: prowlarr_local_tunnel
       type: STATIC
@@ -188,3 +201,17 @@ static_resources:
                     socket_address:
                       address: "fd0d:5283:9200:4101:ca00::28"
                       port_value: 443
+    - name: prowlarr_egress_proxy
+      type: STRICT_DNS
+      dns_lookup_family: V6_ONLY
+      connect_timeout: 5s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: prowlarr_egress_proxy
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "prowlarr-egress-proxy.oci-tailscale-proxy.svc.cluster.local"
+                      port_value: 3128

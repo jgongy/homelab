@@ -10,6 +10,7 @@ resources:
   - oci-zot-proxy.yaml
   - oci-vpn-egress-proxy.yaml
   - oci-prowlarr-proxy.yaml
+  - prowlarr-egress-proxy.yaml
 configMapGenerator:
   - name: oci-tailscale-proxy-config
     namespace: oci-tailscale-proxy
@@ -38,3 +39,9 @@ configMapGenerator:
     files:
       - serve.json=oci-prowlarr-serve.json
       - envoy.yaml=oci-prowlarr-envoy.yaml
+  - name: prowlarr-egress-proxy-config
+    namespace: oci-tailscale-proxy
+    options:
+      disableNameSuffixHash: true
+    files:
+      - envoy.yaml=prowlarr-egress-proxy-envoy.yaml

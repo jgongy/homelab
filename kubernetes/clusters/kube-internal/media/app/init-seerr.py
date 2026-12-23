@@ -6,12 +6,15 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import sqlite3
 import tempfile
 from typing import Any
+import urllib.request
 
 CONFIG_DIR = Path("/app/config")
 DOCKER_MARKER = CONFIG_DIR / "DOCKER"
 SETTINGS_PATH = CONFIG_DIR / "settings.json"
+DB_PATH = CONFIG_DIR / "db" / "db.sqlite3"
 INTERNAL_SECRET_PATH = Path("/run/secrets/seerr-oidc/client_secret")
 PUBLIC_SECRET_PATH = Path("/run/secrets/seerr-oidc/public_client_secret")
 PUBLIC_OIDC_PROVIDER_SLUG = "authentik-public"
@@ -87,6 +90,110 @@ def read_secret(path: Path, label: str) -> str:
     return value
 
 
+def reconcile_jellyfin_user_ids(settings: dict[str, Any]) -> None:
+    """Repair stale Jellyfin user IDs in Seerr's SQLite DB before startup."""
+    if not DB_PATH.is_file():
+        return
+
+    jf = settings.get("jellyfin")
+    if not isinstance(jf, dict):
+        return
+
+    ip = str(jf.get("ip") or "").strip()
+    api_key = str(jf.get("apiKey") or "").strip()
+    if not ip or not api_key:
+        return
+
+    try:
+        port = int(jf.get("port") or 8096)
+    except (TypeError, ValueError):
+        port = 8096
+
+    scheme = "https" if jf.get("useSsl") else "http"
+    host = f"[{ip}]" if ":" in ip and not ip.startswith("[") else ip
+    url_base = str(jf.get("urlBase") or "").strip().strip("/")
+    prefix = f"/{url_base}" if url_base else ""
+    users_url = f"{scheme}://{host}:{port}{prefix}/Users"
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    req = urllib.request.Request(
+        users_url,
+        headers={"X-Emby-Token": api_key, "Accept": "application/json"},
+    )
+    try:
+        with opener.open(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        print(f"Skipping Jellyfin user ID reconciliation (Jellyfin unavailable: {exc}).")
+        return
+
+    if not isinstance(payload, list):
+        return
+
+    live_ids: set[str] = set()
+    by_name: dict[str, str] = {}
+    for entry in payload:
+        if not isinstance(entry, dict):
+            continue
+        user_id = str(entry.get("Id") or "").strip()
+        user_name = str(entry.get("Name") or "").strip()
+        if user_id:
+            live_ids.add(user_id.lower())
+            if user_name:
+                by_name[user_name.lower()] = user_id
+
+    if not live_ids:
+        return
+
+    conn = sqlite3.connect(str(DB_PATH), timeout=5.0)
+    try:
+        cols = {row[1] for row in conn.execute('PRAGMA table_info("user")')}
+        if "id" not in cols or "jellyfinUserId" not in cols:
+            return
+
+        name_cols = [c for c in ("jellyfinUsername", "username") if c in cols]
+        if not name_cols:
+            return
+
+        select_cols = ", ".join(f'"{c}"' for c in ["id", "jellyfinUserId", *name_cols])
+        rows = conn.execute(
+            f'SELECT {select_cols} FROM "user" '
+            'WHERE "jellyfinUserId" IS NOT NULL AND TRIM("jellyfinUserId") != \'\''
+        ).fetchall()
+
+        updated = 0
+        for row in rows:
+            row_id = row[0]
+            current_id = str(row[1] or "").strip()
+            if not current_id or current_id.lower() in live_ids:
+                continue
+
+            matched_id = None
+            matched_name = None
+            for candidate in row[2:]:
+                cand_str = str(candidate or "").strip()
+                if cand_str and cand_str.lower() in by_name:
+                    matched_id = by_name[cand_str.lower()]
+                    matched_name = cand_str
+                    break
+
+            if matched_id and matched_id != current_id:
+                conn.execute(
+                    'UPDATE "user" SET "jellyfinUserId" = ? WHERE "id" = ?',
+                    (matched_id, row_id),
+                )
+                updated += 1
+                print(
+                    f"Reconciled stale jellyfinUserId for Seerr user#{row_id} "
+                    f"({matched_name}): {current_id} -> {matched_id}."
+                )
+
+        if updated:
+            conn.commit()
+    finally:
+        conn.close()
+
+
 def main() -> int:
     """Prepare /app/config and merge Authentik OIDC settings into settings.json."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -149,6 +256,7 @@ def main() -> int:
     oidc_cfg["providers"] = upsert_providers(existing_providers, managed_providers)
 
     atomic_write_text(SETTINGS_PATH, json.dumps(data, indent=1) + "\n", mode=0o600)
+    reconcile_jellyfin_user_ids(data)
     print(
         "Configured Seerr OIDC providers "
         f"'{PUBLIC_OIDC_PROVIDER_SLUG}' and '{INTERNAL_OIDC_PROVIDER_SLUG}' in {SETTINGS_PATH}."

@@ -348,7 +348,7 @@ metadata:
   name: oci-prowlarr-tailscale-proxy
   namespace: oci-tailscale-proxy
 spec:
-  description: Allow homelab admin and kube-internal HTTPS ingress to kube-oci Prowlarr and restrict reverse tunnel egress strictly to kube-internal arr-sync.
+  description: Allow homelab admin and kube-internal HTTPS ingress to kube-oci Prowlarr and restrict reverse tunnel egress strictly to kube-internal arr-sync and prowlarr-egress-proxy.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: oci-prowlarr-tailscale-proxy
@@ -388,6 +388,13 @@ spec:
             - port: "5353"
               protocol: UDP
             - port: "5353"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: prowlarr-egress-proxy
+      toPorts:
+        - ports:
+            - port: "3128"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::28/128

@@ -42,6 +42,9 @@ ingress:
         k8s:io.kubernetes.pod.namespace: oci-tailscale-proxy
         app.kubernetes.io/name: oci-prowlarr-tailscale-proxy
     - matchLabels:
+        k8s:io.kubernetes.pod.namespace: oci-tailscale-proxy
+        app.kubernetes.io/name: prowlarr-egress-proxy
+    - matchLabels:
         k8s:io.kubernetes.pod.namespace: internal-egress-proxy
         app.kubernetes.io/name: internal-egress-proxy
     - matchLabels:

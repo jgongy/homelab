@@ -5,7 +5,7 @@ metadata:
   name: trawl
   namespace: prowlarr
 spec:
-  description: Enforce strict WireGuard UDP/1637 killswitch on trawl+gluetun while permitting TRAWL API and authenticated HTTP proxy access solely from prowlarr.
+  description: Allow TRAWL API ingress solely from prowlarr and restrict egress strictly to prowlarr-tailscale-proxy TCP/3128.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: trawl
@@ -16,8 +16,6 @@ spec:
         - ports:
             - port: "8191"
               protocol: TCP
-            - port: "9999"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: prowlarr
@@ -25,15 +23,14 @@ spec:
         - ports:
             - port: "8191"
               protocol: TCP
-            - port: "8888"
-              protocol: TCP
   egress:
-    - toCIDR:
-        - 2000::/3
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: prowlarr-tailscale-proxy
       toPorts:
         - ports:
-            - port: "1637"
-              protocol: UDP
+            - port: "3128"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -41,7 +38,7 @@ metadata:
   name: prowlarr
   namespace: prowlarr
 spec:
-  description: Allow Prowlarr WebUI/API ingress solely from prowlarr-tailscale-proxy and restrict egress strictly to trawl (Gluetun proxy + TRAWL API) and prowlarr-tailscale-proxy (arr-sync).
+  description: Allow Prowlarr WebUI/API ingress solely from prowlarr-tailscale-proxy and restrict egress strictly to trawl (TRAWL API) and prowlarr-tailscale-proxy (arr-sync and kube-dmz egress proxy).
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: prowlarr
@@ -67,13 +64,13 @@ spec:
         - ports:
             - port: "8191"
               protocol: TCP
-            - port: "8888"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: prowlarr-tailscale-proxy
       toPorts:
         - ports:
+            - port: "3128"
+              protocol: TCP
             - port: "8443"
               protocol: TCP
 ---
@@ -83,7 +80,7 @@ metadata:
   name: prowlarr-tailscale-proxy
   namespace: prowlarr
 spec:
-  description: Allow prowlarr-tailscale-proxy to persist Tailscale state, reach Tailscale control/DERP/WireGuard, forward Tailnet ingress to prowlarr:9696, and tunnel arr-sync egress from prowlarr.
+  description: Allow prowlarr-tailscale-proxy to persist Tailscale state, reach Tailscale control/DERP/WireGuard, forward Tailnet ingress to prowlarr:9696, and tunnel arr-sync and kube-dmz egress proxy traffic from prowlarr and trawl.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: prowlarr-tailscale-proxy
@@ -101,7 +98,16 @@ spec:
             app.kubernetes.io/name: prowlarr
       toPorts:
         - ports:
+            - port: "3128"
+              protocol: TCP
             - port: "8443"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: trawl
+      toPorts:
+        - ports:
+            - port: "3128"
               protocol: TCP
   egress:
     - toEntities:

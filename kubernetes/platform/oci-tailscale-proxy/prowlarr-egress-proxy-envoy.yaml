@@ -1,0 +1,151 @@
+static_resources:
+  listeners:
+    - name: listener_health
+      address:
+        socket_address:
+          address: "::"
+          port_value: 8081
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: prowlarr_egress_proxy_health
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: health_routes
+                  virtual_hosts:
+                    - name: health
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            path: "/healthz"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: "ok\n"
+    - name: listener_proxy
+      address:
+        socket_address:
+          address: "::"
+          port_value: 3128
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: prowlarr_egress_proxy
+                stream_idle_timeout: 120s
+                upgrade_configs:
+                  - upgrade_type: CONNECT
+                http_filters:
+                  - name: envoy.filters.http.dynamic_forward_proxy
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig
+                      dns_cache_config:
+                        name: dns_cache
+                        dns_lookup_family: V6_ONLY
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: proxy_routes
+                  virtual_hosts:
+                    - name: deny_internal
+                      domains:
+                        - "localhost"
+                        - "localhost:*"
+                        - "*.localhost"
+                        - "*.localhost:*"
+                        - "*.internal.jackie.gg"
+                        - "*.internal.jackie.gg:*"
+                        - "*.cluster.local"
+                        - "*.cluster.local:*"
+                        - "*.svc"
+                        - "*.svc:*"
+                        - "*.local"
+                        - "*.local:*"
+                        - "*.lan"
+                        - "*.lan:*"
+                        - "*.home.arpa"
+                        - "*.home.arpa:*"
+                      routes:
+                        - match:
+                            connect_matcher: {}
+                          direct_response:
+                            status: 403
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
+                    - name: proxy
+                      domains: ["*"]
+                      routes:
+                        # Reject IPv6/IPv4 literal authorities; Cilium also blocks all non-public IPs at L3/L4.
+                        - match:
+                            connect_matcher: {}
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^(?:\[.*|\d+\.\d+\.\d+\.\d+(?::\d+)?)$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            prefix: "/"
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^(?:\[.*|\d+\.\d+\.\d+\.\d+(?::\d+)?)$'
+                          direct_response:
+                            status: 403
+                        # Allow CONNECT tunnels strictly on ports 443 and 80.
+                        - match:
+                            connect_matcher: {}
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^[^/:\s]+:(?:443|80)$'
+                          route:
+                            cluster: dfp
+                            timeout: 0s
+                            idle_timeout: 120s
+                            upgrade_configs:
+                              - upgrade_type: CONNECT
+                                connect_config: {}
+                        # Allow plain HTTP forward-proxy requests strictly on port 80.
+                        - match:
+                            prefix: "/"
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^[^/:\s]+(?::80)?$'
+                          route:
+                            cluster: dfp
+                            timeout: 120s
+                            idle_timeout: 120s
+                        - match:
+                            connect_matcher: {}
+                          direct_response:
+                            status: 403
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
+  clusters:
+    - name: dfp
+      lb_policy: CLUSTER_PROVIDED
+      connect_timeout: 10s
+      cluster_type:
+        name: envoy.clusters.dynamic_forward_proxy
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig
+          dns_cache_config:
+            name: dns_cache
+            dns_lookup_family: V6_ONLY

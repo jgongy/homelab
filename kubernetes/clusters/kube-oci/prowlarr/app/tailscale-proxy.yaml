@@ -165,6 +165,9 @@ spec:
             - name: arr-sync
               containerPort: 8443
               protocol: TCP
+            - name: egress-proxy
+              containerPort: 3128
+              protocol: TCP
             - name: envoy-health
               containerPort: 8081
               protocol: TCP
@@ -230,4 +233,8 @@ spec:
     - name: arr-sync
       port: 443
       targetPort: arr-sync
+      protocol: TCP
+    - name: egress-proxy
+      port: 3128
+      targetPort: egress-proxy
       protocol: TCP

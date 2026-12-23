@@ -4,8 +4,6 @@ kind: Deployment
 metadata:
   name: trawl
   namespace: prowlarr
-  annotations:
-    secret.reloader.stakater.com/reload: "prowlarr-airvpn,gluetun-proxy"
   labels:
     app.kubernetes.io/name: trawl
     app.kubernetes.io/part-of: prowlarr
@@ -29,122 +27,21 @@ spec:
       dnsPolicy: None
       dnsConfig:
         nameservers:
-          - "10.128.0.1"
-          - "fd7d:76ee:e68f:a993::1"
+          - "::1"
         options:
           - name: ndots
             value: "1"
+      hostAliases:
+        - ip: "fd00:10:160::9696"
+          hostnames:
+            - prowlarr-egress-proxy
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
-      initContainers:
-        - name: gluetun
-          image: docker.io/qmcgaw/gluetun:v3.41.3
-          imagePullPolicy: IfNotPresent
-          restartPolicy: Always
-          # TODO: Re-evaluate removing this startup WireGuard rule cleanup wrapper once Gluetun v3.41.4+ (PR #3510) is released as stable.
-          command:
-            - /bin/sh
-            - -c
-            - "/sbin/ip -4 rule del table 51820 2>/dev/null || true; /sbin/ip -6 rule del table 51820 2>/dev/null || true; exec /gluetun-entrypoint"
-          env:
-            - name: VPN_SERVICE_PROVIDER
-              value: airvpn
-            - name: VPN_TYPE
-              value: wireguard
-            - name: WIREGUARD_ENDPOINT_PORT
-              value: "1637"
-            - name: WIREGUARD_PRIVATE_KEY_SECRETFILE
-              value: /run/secrets/airvpn/wireguard_private_key
-            - name: WIREGUARD_PRESHARED_KEY_SECRETFILE
-              value: /run/secrets/airvpn/wireguard_preshared_key
-            - name: WIREGUARD_ADDRESSES_SECRETFILE
-              value: /run/secrets/airvpn/wireguard_addresses
-            - name: SERVER_HOSTNAMES_SECRETFILE
-              value: /run/secrets/airvpn/server_hostnames
-            - name: FIREWALL_INPUT_PORTS
-              value: "8191,8888,9999"
-            - name: FIREWALL_OUTBOUND_SUBNETS
-              value: "fd00:10:128::/48,10.244.0.0/16"
-            - name: HTTPPROXY
-              value: "on"
-            - name: HTTPPROXY_LISTENING_ADDRESS
-              value: "[::]:8888"
-            - name: HTTPPROXY_USER_SECRETFILE
-              value: /run/secrets/gluetun-proxy/username
-            - name: HTTPPROXY_PASSWORD_SECRETFILE
-              value: /run/secrets/gluetun-proxy/password
-            - name: DNS_SERVER
-              value: "off"
-            - name: DNS_ADDRESS
-              value: "10.128.0.1"
-            - name: GOMEMLIMIT
-              value: 300MiB
-            - name: UPDATER_PERIOD
-              value: "0"
-            - name: STORAGE_FILEPATH
-              value: ""
-            - name: VERSION_INFORMATION
-              value: "off"
-            - name: HTTP_CONTROL_SERVER_ADDRESS
-              value: "127.0.0.1:8000"
-            - name: HTTP_CONTROL_SERVER_LOG
-              value: "off"
-            - name: HEALTH_SERVER_ADDRESS
-              value: "[::]:9999"
-            - name: TZ
-              value: UTC
-          ports:
-            - name: http-proxy
-              containerPort: 8888
-              protocol: TCP
-            - name: gluetun-health
-              containerPort: 9999
-              protocol: TCP
-          startupProbe:
-            httpGet:
-              path: /
-              port: gluetun-health
-            initialDelaySeconds: 5
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 36
-          livenessProbe:
-            tcpSocket:
-              port: gluetun-health
-            periodSeconds: 20
-            timeoutSeconds: 5
-            failureThreshold: 6
-          readinessProbe:
-            httpGet:
-              path: /
-              port: gluetun-health
-            periodSeconds: 15
-            timeoutSeconds: 5
-            failureThreshold: 6
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-              add:
-                - NET_ADMIN
-          resources:
-            requests:
-              cpu: 20m
-              memory: 64Mi
-            limits:
-              memory: 384Mi
-          volumeMounts:
-            - name: airvpn
-              mountPath: /run/secrets/airvpn
-              readOnly: true
-            - name: gluetun-proxy
-              mountPath: /run/secrets/gluetun-proxy
-              readOnly: true
-            - name: gluetun-tmp
-              mountPath: /tmp
       containers:
         - name: trawl
           image: ghcr.io/germondai/trawl:2.0.1@sha256:75f2a84f57b366666cfa27b641927308312c8348f7b7531ca17cfe7c20e0f6d9
@@ -164,6 +61,14 @@ spec:
               value: "8191"
             - name: HOME
               value: /tmp
+            - name: PROXY_URL
+              value: "http://prowlarr-egress-proxy:3128"
+            - name: HTTP_PROXY
+              value: "http://prowlarr-egress-proxy:3128"
+            - name: HTTPS_PROXY
+              value: "http://prowlarr-egress-proxy:3128"
+            - name: NO_PROXY
+              value: "localhost,127.0.0.1,::1"
             - name: SESSION_CACHE_DRIVER
               value: memory
             - name: MEMORY_SESSION_CACHE_MAX_ENTRIES
@@ -254,16 +159,6 @@ spec:
             - name: trawl-shm
               mountPath: /dev/shm
       volumes:
-        - name: airvpn
-          secret:
-            secretName: prowlarr-airvpn
-            defaultMode: 0400
-        - name: gluetun-proxy
-          secret:
-            secretName: gluetun-proxy
-            defaultMode: 0400
-        - name: gluetun-tmp
-          emptyDir: {}
         - name: trawl-tmp
           emptyDir:
             sizeLimit: 1Gi
@@ -290,8 +185,4 @@ spec:
     - name: trawl
       port: 8191
       targetPort: trawl
-      protocol: TCP
-    - name: http-proxy
-      port: 8888
-      targetPort: http-proxy
       protocol: TCP

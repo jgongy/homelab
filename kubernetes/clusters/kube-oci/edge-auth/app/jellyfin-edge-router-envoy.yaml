@@ -63,10 +63,34 @@ static_resources:
                         - "jellyfin.apps.jackie.gg"
                         - "jellyfin.apps.jackie.gg:*"
                       routes:
-                        # 1. Hard denies: password login, user enumeration, internal admin OIDC, docs, power control.
+                        # Hard denies: password login, internal admin OIDC, docs, power control;
+                        # return synthetic empty JSON array on GET/HEAD /Users/Public to avoid leaking usernames
+                        # while keeping jellyfin-web and native clients happy.
                         - match:
                             safe_regex:
-                              regex: '^/(?i:Users/(?:AuthenticateByName|Public))(?:/.*)?$'
+                              regex: '^/(?i:Users/AuthenticateByName)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Users/Public)(?:/.*)?$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: "[]"
+                          response_headers_to_add:
+                            - header:
+                                key: "content-type"
+                                value: "application/json; charset=utf-8"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Users/Public)(?:/.*)?$'
                           direct_response:
                             status: 403
                         - match:
@@ -84,7 +108,8 @@ static_resources:
                               regex: '^/(?i:System/(?:Shutdown|Restart))(?:/.*)?$'
                           direct_response:
                             status: 403
-                        # 2. Browser UI, Authentik outpost, Anubis challenge, SSO, and robots.txt always pass through Anubis + Authentik.
+                        # Browser UI, Authentik outpost, Anubis challenge, SSO, and robots.txt pass through Anubis
+                        # (static web shell skips Authentik ext_authz at jellyfin-auth-gate; /sso/* remains gated).
                         - match:
                             prefix: "/outpost.goauthentik.io/"
                           route:
@@ -112,7 +137,7 @@ static_resources:
                           route:
                             cluster: anubis_jellyfin
                             timeout: 60s
-                        # 3. Tightly rate-limited Quick Connect initiation & token exchange for native apps (10/min).
+                        # Tightly rate-limited Quick Connect initiation & token exchange for native apps (10/min).
                         - match:
                             safe_regex:
                               regex: '^/(?i:QuickConnect/Initiate)$'
@@ -169,7 +194,7 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
-                        # 4. Moderately rate-limited server discovery, branding, and Quick Connect polling (60/min).
+                        # Moderately rate-limited server discovery, branding, and Quick Connect polling (60/min).
                         - match:
                             safe_regex:
                               regex: '^/(?i:System/(?:Info/Public|Ping)|health)$'
@@ -257,10 +282,10 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
-                        # TODO(mitigation-a): Replace syntax-only MediaBrowser/apikey regex bypass (rules 5-7) with a stateless
+                        # TODO(mitigation-a): Replace syntax-only MediaBrowser/apikey regex bypass (token/image routes below) with a stateless
                         # Envoy ext_authz token verifier on kube-oci calling ONLY GET /Users/Me (60s SHA-256 cache, negative cache,
                         # deny Policy.IsAdministrator=true) plus a mirrored Jellyfin Admin API blocklist on jellyfin-edge.
-                        # 5. Authenticated native-app API/streaming via Authorization: MediaBrowser Token="..."
+                        # Authenticated native-app API/streaming via Authorization: MediaBrowser Token="..."
                         - match:
                             prefix: "/"
                             headers:
@@ -290,7 +315,7 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
-                        # 6. Authenticated native-app WebSocket/HLS/media URLs via query token (apikey/api_key/PlaybackToken/token).
+                        # Authenticated native-app WebSocket/HLS/media URLs via query token (apikey/api_key/PlaybackToken/token).
                         - match:
                             prefix: "/"
                             headers:
@@ -349,7 +374,7 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
-                        # 7. Native-app anonymous poster/artwork fetches (GET/HEAD only, hex/UUID item ID).
+                        # Native-app anonymous poster/artwork fetches (GET/HEAD only, hex/UUID item ID).
                         - match:
                             safe_regex:
                               regex: '^/(?i:(?:Items|Users)/[0-9a-f-]+/Images/[A-Za-z0-9/._-]+)$'
@@ -379,7 +404,7 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
-                        # 8. Default catch-all routed through Anubis PoW + Authentik forward-auth.
+                        # Default catch-all routed through Anubis PoW + Authentik forward-auth.
                         - match:
                             prefix: "/"
                           route:

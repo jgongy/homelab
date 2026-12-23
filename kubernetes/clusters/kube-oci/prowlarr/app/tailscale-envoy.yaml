@@ -55,6 +55,21 @@ static_resources:
                 idle_timeout: 120s
                 tunneling_config:
                   hostname: "[${oci_prowlarr_proxy_tailscale_ipv6:=fd7a:115c:a1e0::1}]:8443"
+    - name: listener_egress_proxy_out
+      address:
+        socket_address:
+          address: "::"
+          port_value: 3128
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.tcp_proxy
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+                stat_prefix: egress_proxy_out_tcp
+                cluster: tailscale_outbound_proxy
+                idle_timeout: 120s
+                tunneling_config:
+                  hostname: "[${oci_prowlarr_proxy_tailscale_ipv6:=fd7a:115c:a1e0::1}]:3128"
   clusters:
     - name: prowlarr_local
       type: STRICT_DNS

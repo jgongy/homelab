@@ -100,6 +100,19 @@ static_resources:
                             envoy.filters.http.ext_authz:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
                               disabled: true
+                        # Serve Jellyfin's static public web shell through Anubis PoW without Authentik ext_authz
+                        # so the official Jellyfin mobile app WebView loads main.jellyfin.bundle.js within its 10s
+                        # startup timeout and reaches Quick Connect / Authentik OIDC; /sso/* and catch-all remain gated.
+                        - match:
+                            safe_regex:
+                              regex: '^/(?:|web(?:/.*)?|index\.html|favicon\.ico)$'
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 60s
+                          typed_per_filter_config:
+                            envoy.filters.http.ext_authz:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
+                              disabled: true
                         - match:
                             prefix: "/"
                           route:

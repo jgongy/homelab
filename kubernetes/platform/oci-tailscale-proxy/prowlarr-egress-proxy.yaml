@@ -1,0 +1,164 @@
+---
+# Dedicated zero-SSRF HTTP/HTTPS forward proxy on kube-dmz for kube-oci Prowlarr and TRAWL.
+# Kept separate from oci-prowlarr-tailscale-proxy so Cilium eBPF strictly denies kube-apiserver,
+# kube-internal arr-sync, homelab ULA, and private/RFC1918 CIDRs at L3/L4 even under DNS rebinding.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prowlarr-egress-proxy
+  namespace: oci-tailscale-proxy
+  annotations:
+    configmap.reloader.stakater.com/reload: "prowlarr-egress-proxy-config"
+  labels:
+    app.kubernetes.io/name: prowlarr-egress-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prowlarr-egress-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prowlarr-egress-proxy
+        network.homelab/l7-dns: "true"
+    spec:
+      automountServiceAccountToken: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - "fd00:10:160::53"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          imagePullPolicy: IfNotPresent
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --concurrency
+            - "1"
+            - --log-level
+            - warn
+          ports:
+            - name: proxy
+              containerPort: 3128
+              protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/envoy
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: prowlarr-egress-proxy-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prowlarr-egress-proxy
+  namespace: oci-tailscale-proxy
+  labels:
+    app.kubernetes.io/name: prowlarr-egress-proxy
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: prowlarr-egress-proxy
+  ports:
+    - name: proxy
+      port: 3128
+      targetPort: proxy
+      protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prowlarr-egress-proxy
+  namespace: oci-tailscale-proxy
+spec:
+  description: Allow oci-prowlarr-tailscale-proxy to reach prowlarr-egress-proxy on TCP/3128 and restrict egress strictly to Unbound DNS64 and public HTTP/HTTPS.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: prowlarr-egress-proxy
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-prowlarr-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: unbound
+            app.kubernetes.io/name: unbound
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+            - 64:ff9b::/104
+            - 64:ff9b::a00:0/104
+            - 64:ff9b::6440:0/106
+            - 64:ff9b::7f00:0/104
+            - 64:ff9b::a9fe:0/112
+            - 64:ff9b::ac10:0/108
+            - 64:ff9b::c0a8:0/112
+            - 64:ff9b::e000:0/100
+            - 64:ff9b::f000:0/100
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

@@ -18,7 +18,7 @@ metadata:
   name: prowlarr
   namespace: prowlarr
   annotations:
-    secret.reloader.stakater.com/reload: "prowlarr-api,gluetun-proxy,arr-sync-ca"
+    secret.reloader.stakater.com/reload: "prowlarr-api,arr-sync-ca"
   labels:
     app.kubernetes.io/name: prowlarr
     app.kubernetes.io/part-of: prowlarr
@@ -43,6 +43,7 @@ spec:
           hostnames:
             - radarr-sync.internal.tenants.platform.kube.internal.jackie.gg
             - sonarr-sync.internal.tenants.platform.kube.internal.jackie.gg
+            - prowlarr-egress-proxy
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
@@ -142,15 +143,9 @@ spec:
             - name: SSL_CERT_FILE
               value: /etc/ssl/custom/ca-certificates.crt
             - name: HTTP_PROXY
-              valueFrom:
-                secretKeyRef:
-                  name: gluetun-proxy
-                  key: proxy_url
+              value: "http://prowlarr-egress-proxy:3128"
             - name: HTTPS_PROXY
-              valueFrom:
-                secretKeyRef:
-                  name: gluetun-proxy
-                  key: proxy_url
+              value: "http://prowlarr-egress-proxy:3128"
             - name: NO_PROXY
               value: "localhost,127.0.0.1,::1,.svc,.cluster.local,radarr-sync.internal.tenants.platform.kube.internal.jackie.gg,sonarr-sync.internal.tenants.platform.kube.internal.jackie.gg,fd00::/8,fd0d:5283:9200::/48,10.0.0.0/8"
           ports:
