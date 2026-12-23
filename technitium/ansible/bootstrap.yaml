@@ -5,6 +5,9 @@
     - debian_bootstrap
   vars:
     internal_root_ca_path: "../../ca-cert/root/ca.crt"
+    # technitium-pod owns [::1]:53 for IPv6 Anycast healthchecks; keep systemd-resolved
+    # on 127.0.0.53:53 only so it cannot collide with [::1]:53 on VM reboot.
+    vm_dns_ipv6_stub_listener: false
   tasks:
     - name: Check whether external DNS resolution works before bootstrapping
       ansible.builtin.command:

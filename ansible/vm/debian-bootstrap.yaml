@@ -127,6 +127,7 @@
     mode: "0755"
   when:
     - vm_dns_use_resolved_stub | default(true) | bool
+    - vm_dns_ipv6_stub_listener | default(true) | bool
     - vm_dns_resolved_stub_stat.stat.exists | default(false)
   tags:
     - vm_dns
@@ -144,7 +145,19 @@
   register: vm_dns_ipv6_stub_dropin
   when:
     - vm_dns_use_resolved_stub | default(true) | bool
+    - vm_dns_ipv6_stub_listener | default(true) | bool
     - vm_dns_resolved_stub_stat.stat.exists | default(false)
+  tags:
+    - vm_dns
+
+- name: Remove systemd-resolved IPv6 loopback stub listener when disabled
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d/10-ipv6-stub.conf
+    state: absent
+  register: vm_dns_ipv6_stub_removed
+  when:
+    - not (vm_dns_ipv6_stub_listener | default(true) | bool)
   tags:
     - vm_dns
 
@@ -155,7 +168,7 @@
     state: restarted
   when:
     - vm_dns_use_resolved_stub | default(true) | bool
-    - vm_dns_ipv6_stub_dropin is changed
+    - (vm_dns_ipv6_stub_dropin is changed) or (vm_dns_ipv6_stub_removed is changed)
   tags:
     - vm_dns
 
