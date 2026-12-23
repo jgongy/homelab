@@ -270,7 +270,24 @@ template:
           kernel:
             modules:
 {{- range .Values.workers.extraKernelModules }}
+{{- if kindIs "string" . }}
               - name: {{ . | quote }}
+{{- else }}
+              - name: {{ .name | quote }}
+{{- if .parameters }}
+                parameters:
+{{- range .parameters }}
+                  - {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.workers.extraUdevRules }}
+          udev:
+            rules:
+{{- range .Values.workers.extraUdevRules }}
+              - {{ . | quote }}
 {{- end }}
 {{- end }}
 {{- end -}}
@@ -285,6 +302,9 @@ template:
     templateSelector:
       matchTags:
 {{- range $root.Values.templateTagsBase }}
+        - {{ . | quote }}
+{{- end }}
+{{- range $root.Values.workers.extraTemplateTags }}
         - {{ . | quote }}
 {{- end }}
         - {{ $zone | quote }}

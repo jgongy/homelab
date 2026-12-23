@@ -5,11 +5,22 @@ proxmoxPool: kube-internal
 storage: zfs-kube-internal
 workers:
   memoryMiB: 7168
+  # Only kube-internal claims the VFIO-passed Intel HD Graphics 630 iGPU (one physical GPU per
+  # ProDesk host, exclusive 1:1 VM passthrough): kube-internal hosts the media transcoding stack
+  # (Jellyfin), while kube-dmz runs untrusted public-facing edge workloads that must stay isolated
+  # from direct host PCI hardware and have no GPU workloads.
+  extraTemplateTags:
+    - igpu
   # Rootless BuildKit requires unprivileged user namespaces and binfmt_misc for emulated linux/arm64 builds.
   extraSysctls:
     user.max_user_namespaces: "11255"
   extraKernelModules:
     - binfmt_misc
+    - name: i915
+      parameters:
+        - enable_guc=2
+  extraUdevRules:
+    - 'SUBSYSTEM=="drm", KERNEL=="renderD*", GROUP="107", MODE="0660"'
   vmIDRange:
     start: 81000
     end: 81999

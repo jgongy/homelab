@@ -16,6 +16,9 @@ network:
   vlan: 20
 
 workers:
+  # Intentionally stays on the non-iGPU Talos templates: each ProDesk has one physical Intel iGPU
+  # (exclusive 1:1 VFIO passthrough) reserved for kube-internal media transcoding, and kube-dmz
+  # hosts internet-facing workloads that should remain isolated from direct PCI passthrough.
   numSockets: 1
   numCores: 2
   memoryMiB: 4608

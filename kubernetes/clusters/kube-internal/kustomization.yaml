@@ -23,6 +23,7 @@ resources:
   - platform-agent-rbac.yaml
   - platform-tetragon.yaml
   - platform-binfmt-setup.yaml
+  - platform-intel-gpu-plugin.yaml
   - platform-storage.yaml
   - platform-monitoring.yaml
   - platform-authentik.yaml
