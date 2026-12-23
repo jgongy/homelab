@@ -18,3 +18,5 @@ configMapGenerator:
       - init-arr-auth.py
       - nfs-watch.py
       - build-ca-bundle.py
+      # TODO: Re-evaluate removing clean-wg-rules.ip once Gluetun v3.41.4+ (PR #3510) is released as stable.
+      - clean-wg-rules.ip
