@@ -7,6 +7,7 @@ proxy-dockerhub/victoriametrics/operator
 proxy-dockerhub/victoriametrics/vlagent
 proxy-dockerhub/victoriametrics/vmagent
 proxy-ghcr/external-secrets/external-secrets
+proxy-ghcr/germondai/trawl
 proxy-ghcr/home-operations/prowlarr
 proxy-ghcr/home-operations/qbittorrent
 proxy-ghcr/klutchell/unbound
