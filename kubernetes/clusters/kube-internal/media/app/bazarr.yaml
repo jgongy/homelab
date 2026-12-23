@@ -18,7 +18,7 @@ metadata:
   name: bazarr
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "bazarr-api"
+    secret.reloader.stakater.com/reload: "bazarr-api,bazarr-oidc"
     configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
     app.kubernetes.io/name: bazarr
@@ -88,6 +88,19 @@ spec:
             - python3
             - -B
             - /opt/scripts/init-bazarr.py
+          env:
+            - name: BAZARR_OIDC_ISSUER
+              value: "https://authentik.${cluster_domain}/application/o/bazarr/"
+            - name: BAZARR_OIDC_REDIRECT_URI
+              value: "https://bazarr.${cluster_domain}/auth/oidc/callback"
+            - name: BAZARR_OIDC_CLIENT_ID
+              value: bazarr
+            - name: BAZARR_OIDC_CLIENT_SECRET_FILE
+              value: /run/secrets/bazarr-oidc/client_secret
+            - name: BAZARR_OIDC_ALLOWED_SUBJECTS
+              value: bazarr
+            - name: BAZARR_TRUSTED_PROXY
+              value: "fd00:10:128::/48,fd0d:5283:9200:4101::/64"
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -183,6 +196,9 @@ spec:
           volumeMounts:
             - name: bazarr-config
               mountPath: /config
+            - name: bazarr-oidc
+              mountPath: /run/secrets/bazarr-oidc
+              readOnly: true
             - name: media-library
               mountPath: /media
             - name: custom-ca
@@ -201,6 +217,10 @@ spec:
         - name: bazarr-api
           secret:
             secretName: bazarr-api
+            defaultMode: 0440
+        - name: bazarr-oidc
+          secret:
+            secretName: bazarr-oidc
             defaultMode: 0440
         - name: bazarr-config
           persistentVolumeClaim:

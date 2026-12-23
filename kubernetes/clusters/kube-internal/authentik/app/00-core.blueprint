@@ -71,6 +71,13 @@ entries:
     attrs:
       is_superuser: false
 
+  - model: authentik_core.group
+    id: bazarr_group
+    identifiers:
+      name: bazarr
+    attrs:
+      is_superuser: false
+
   - model: authentik_providers_oauth2.scopemapping
     id: oidc_groups_scope
     identifiers:
@@ -106,6 +113,17 @@ entries:
                 "email": "sonarr@internal.jackie.gg",
                 "email_verified": True,
             }
+        return {}
+
+  - model: authentik_providers_oauth2.scopemapping
+    id: oidc_bazarr_sub_scope
+    identifiers:
+      name: "OIDC Bazarr Subject Scope"
+    attrs:
+      scope_name: openid
+      expression: |
+        if request.user.groups.filter(name="bazarr").exists():
+            return {"sub": "bazarr"}
         return {}
 
   - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
