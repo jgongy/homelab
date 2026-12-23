@@ -27,7 +27,8 @@ spec:
       dnsPolicy: None
       dnsConfig:
         nameservers:
-          - "127.0.0.1"
+          - "10.128.0.1"
+          - "fd7d:76ee:e68f:a993::1"
         options:
           - name: ndots
             value: "1"
@@ -83,6 +84,11 @@ spec:
           image: docker.io/qmcgaw/gluetun:v3.41.3
           imagePullPolicy: IfNotPresent
           restartPolicy: Always
+          # TODO: Re-evaluate removing this startup WireGuard rule cleanup wrapper once Gluetun v3.41.4+ (PR #3510) is released as stable.
+          command:
+            - /bin/sh
+            - -c
+            - "/sbin/ip -4 rule del table 51820 2>/dev/null || true; /sbin/ip -6 rule del table 51820 2>/dev/null || true; exec /gluetun-entrypoint"
           env:
             - name: VPN_SERVICE_PROVIDER
               value: airvpn
@@ -114,21 +120,15 @@ spec:
             - name: HTTPPROXY_PASSWORD_SECRETFILE
               value: /run/secrets/gluetun-proxy/password
             - name: DNS_SERVER
-              value: "on"
-            - name: DNS_UPSTREAM_RESOLVER_TYPE
-              value: dot
-            - name: DNS_UPSTREAM_RESOLVERS
-              value: cloudflare
+              value: "off"
+            - name: DNS_ADDRESS
+              value: "10.128.0.1"
+            - name: GOMEMLIMIT
+              value: 300MiB
             - name: UPDATER_PERIOD
               value: "0"
             - name: STORAGE_FILEPATH
               value: ""
-            - name: PUBLICIP_FILE
-              value: ""
-            - name: BLOCK_MALICIOUS
-              value: "off"
-            - name: DNS_UPDATE_PERIOD
-              value: "0"
             - name: VERSION_INFORMATION
               value: "off"
             - name: HTTP_CONTROL_SERVER_ADDRESS
@@ -167,15 +167,6 @@ spec:
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 6
-          # TODO: Re-evaluate removing this preStop WireGuard rule cleanup once Gluetun v3.41.4+ (PR #3510) is released as stable.
-          lifecycle:
-            preStop:
-              exec:
-                command:
-                  - /sbin/ip
-                  - -force
-                  - -batch
-                  - /opt/scripts/clean-wg-rules.ip
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -188,11 +179,8 @@ spec:
               cpu: 20m
               memory: 64Mi
             limits:
-              memory: 256Mi
+              memory: 384Mi
           volumeMounts:
-            - name: scripts
-              mountPath: /opt/scripts
-              readOnly: true
             - name: airvpn
               mountPath: /run/secrets/airvpn
               readOnly: true
@@ -366,7 +354,7 @@ spec:
               cpu: 25m
               memory: 128Mi
             limits:
-              memory: 1536Mi
+              memory: 2Gi
           volumeMounts:
             - name: trawl-tmp
               mountPath: /tmp
