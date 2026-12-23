@@ -5,7 +5,7 @@ metadata:
   name: qbittorrent
   namespace: downloads
 spec:
-  description: Enforce strict WireGuard UDP/1637 killswitch on qbittorrent+gluetun+trawl while permitting WebUI, TRAWL API, and authenticated internal proxy access.
+  description: Enforce strict WireGuard UDP/1637 killswitch on qbittorrent+gluetun while permitting WebUI and kubelet health probe access.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: qbittorrent
@@ -22,20 +22,7 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-            - port: "8191"
-              protocol: TCP
             - port: "9999"
-              protocol: TCP
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: prowlarr
-      toPorts:
-        - ports:
-            - port: "8888"
-              protocol: TCP
-            - port: "8080"
-              protocol: TCP
-            - port: "8191"
               protocol: TCP
   egress:
     - toCIDR:
@@ -44,43 +31,6 @@ spec:
         - ports:
             - port: "1637"
               protocol: UDP
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: prowlarr
-  namespace: downloads
-spec:
-  description: Allow Prowlarr WebUI/API ingress and restrict egress strictly to Gluetun HTTP proxy, qBittorrent WebUI, TRAWL API, and kube-internal arr-sync VIP.
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: prowlarr
-  ingress:
-    - fromEntities:
-        - ingress
-        - host
-      toPorts:
-        - ports:
-            - port: "9696"
-              protocol: TCP
-  egress:
-    - toEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: qbittorrent
-      toPorts:
-        - ports:
-            - port: "8888"
-              protocol: TCP
-            - port: "8080"
-              protocol: TCP
-            - port: "8191"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:4101:ca00::28/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

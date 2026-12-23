@@ -120,7 +120,6 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
-        - fd0d:5283:9200:4102:ca00::10/128
         - fd0d:5283:9200:4102:ca00::16/128
       toPorts:
         - ports:
@@ -191,7 +190,6 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
-        - fd0d:5283:9200:4102:ca00::10/128
         - fd0d:5283:9200:4102:ca00::16/128
       toPorts:
         - ports:

@@ -5,7 +5,7 @@ metadata:
   name: qbittorrent
   namespace: downloads
   annotations:
-    secret.reloader.stakater.com/reload: "airvpn-wireguard,qbittorrent-webui,gluetun-proxy"
+    secret.reloader.stakater.com/reload: "airvpn-wireguard,qbittorrent-webui"
   labels:
     app.kubernetes.io/name: qbittorrent
     app.kubernetes.io/part-of: downloads
@@ -110,15 +110,7 @@ spec:
                   name: airvpn-wireguard
                   key: forwarded_port
             - name: FIREWALL_INPUT_PORTS
-              value: "8080,8191,8888,9999"
-            - name: HTTPPROXY
-              value: "on"
-            - name: HTTPPROXY_LISTENING_ADDRESS
-              value: "[::]:8888"
-            - name: HTTPPROXY_USER_SECRETFILE
-              value: /run/secrets/gluetun-proxy/username
-            - name: HTTPPROXY_PASSWORD_SECRETFILE
-              value: /run/secrets/gluetun-proxy/password
+              value: "8080,9999"
             - name: DNS_SERVER
               value: "off"
             - name: DNS_ADDRESS
@@ -140,9 +132,6 @@ spec:
             - name: TZ
               value: UTC
           ports:
-            - name: http-proxy
-              containerPort: 8888
-              protocol: TCP
             - name: gluetun-health
               containerPort: 9999
               protocol: TCP
@@ -183,9 +172,6 @@ spec:
           volumeMounts:
             - name: airvpn
               mountPath: /run/secrets/airvpn
-              readOnly: true
-            - name: gluetun-proxy
-              mountPath: /run/secrets/gluetun-proxy
               readOnly: true
             - name: gluetun-tmp
               mountPath: /tmp
@@ -253,113 +239,6 @@ spec:
               mountPath: /torrents
             - name: qbt-tmp
               mountPath: /tmp
-        - name: trawl
-          image: ghcr.io/germondai/trawl:2.0.1@sha256:75f2a84f57b366666cfa27b641927308312c8348f7b7531ca17cfe7c20e0f6d9
-          imagePullPolicy: IfNotPresent
-          command:
-            - /usr/bin/tini
-            - --
-            - /usr/local/bin/bun
-            - run
-            - apps/api/src/index.ts
-          env:
-            - name: TZ
-              value: UTC
-            - name: HOST
-              value: "::"
-            - name: PORT
-              value: "8191"
-            - name: HOME
-              value: /tmp
-            - name: SESSION_CACHE_DRIVER
-              value: memory
-            - name: MEMORY_SESSION_CACHE_MAX_ENTRIES
-              value: "100"
-            - name: BROWSER_COLD_BOOT
-              value: "true"
-            - name: BROWSER_IDLE_TIMEOUT_MS
-              value: "900000"
-            - name: BROWSER_ACQUIRE_TIMEOUT_MS
-              value: "60000"
-            - name: BROWSER_POOL_SIZE
-              value: "1"
-            - name: BROWSER_SESSION_MAX_ENTRIES
-              value: "1"
-            - name: BROWSER_MAX_CONTENT_PROCESSES
-              value: "2"
-            - name: WAF_DETECTION_ENABLED
-              value: "false"
-            - name: TIER1_TRANSPORT
-              value: bun
-            - name: FLARESOLVERR_COOKIE_FALLBACK
-              value: "true"
-            - name: MITM_ENABLED
-              value: "false"
-            - name: MCP_ENABLED
-              value: "false"
-            - name: METRICS_DASHBOARD_ENABLED
-              value: "false"
-            - name: OBSERVABILITY_ENABLED
-              value: "false"
-            - name: TELEMETRY_ENABLED
-              value: "false"
-            - name: METRICS_DB_PATH
-              value: ":memory:"
-            - name: MOZ_DISABLE_CONTENT_SANDBOX
-              value: "1"
-            - name: MOZ_DISABLE_GMP_SANDBOX
-              value: "1"
-            - name: MOZ_DISABLE_RDD_SANDBOX
-              value: "1"
-            - name: MOZ_DISABLE_SOCKET_PROCESS_SANDBOX
-              value: "1"
-            - name: MOZ_DISABLE_UTILITY_SANDBOX
-              value: "1"
-            - name: MOZ_CRASHREPORTER_DISABLE
-              value: "1"
-          ports:
-            - name: trawl
-              containerPort: 8191
-              protocol: TCP
-          startupProbe:
-            httpGet:
-              path: /health
-              port: trawl
-            periodSeconds: 5
-            timeoutSeconds: 3
-            failureThreshold: 24
-          readinessProbe:
-            tcpSocket:
-              port: trawl
-            periodSeconds: 10
-            timeoutSeconds: 3
-            failureThreshold: 3
-          livenessProbe:
-            tcpSocket:
-              port: trawl
-            periodSeconds: 20
-            timeoutSeconds: 5
-            failureThreshold: 3
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 1000
-            runAsGroup: 1000
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-          resources:
-            requests:
-              cpu: 25m
-              memory: 128Mi
-            limits:
-              memory: 2Gi
-          volumeMounts:
-            - name: trawl-tmp
-              mountPath: /tmp
-            - name: trawl-shm
-              mountPath: /dev/shm
         - name: nfs-watch
           image: docker.io/library/python:3.13-alpine
           imagePullPolicy: IfNotPresent
@@ -414,10 +293,6 @@ spec:
           secret:
             secretName: qbittorrent-webui
             defaultMode: 0440
-        - name: gluetun-proxy
-          secret:
-            secretName: gluetun-proxy
-            defaultMode: 0400
         - name: qbt-config
           persistentVolumeClaim:
             claimName: downloads-qbt-config
@@ -428,13 +303,6 @@ spec:
           emptyDir: {}
         - name: qbt-tmp
           emptyDir: {}
-        - name: trawl-tmp
-          emptyDir:
-            sizeLimit: 512Mi
-        - name: trawl-shm
-          emptyDir:
-            medium: Memory
-            sizeLimit: 256Mi
 ---
 apiVersion: v1
 kind: Service
@@ -453,28 +321,4 @@ spec:
     - name: webui
       port: 8080
       targetPort: webui
-      protocol: TCP
-    - name: http-proxy
-      port: 8888
-      targetPort: http-proxy
-      protocol: TCP
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: trawl
-  namespace: downloads
-  labels:
-    app.kubernetes.io/name: trawl
-    app.kubernetes.io/part-of: downloads
-spec:
-  ipFamilyPolicy: SingleStack
-  ipFamilies:
-    - IPv6
-  selector:
-    app.kubernetes.io/name: qbittorrent
-  ports:
-    - name: trawl
-      port: 8191
-      targetPort: trawl
       protocol: TCP

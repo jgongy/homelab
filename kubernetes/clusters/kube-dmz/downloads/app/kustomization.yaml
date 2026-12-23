@@ -3,7 +3,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - qbittorrent.yaml
-  - prowlarr.yaml
   - unpackerr.yaml
   - httproute.yaml
   - networkpolicy.yaml
@@ -15,6 +14,4 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - init-qbt.py
-      - init-arr-auth.py
       - nfs-watch.py
-      - build-ca-bundle.py
