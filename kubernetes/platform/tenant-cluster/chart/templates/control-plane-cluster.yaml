@@ -96,18 +96,22 @@ spec:
       {{- else }}
       - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
       {{- end }}
-      - --leader-elect-lease-duration=30s
-      - --leader-elect-renew-deadline=20s
-      - --leader-elect-retry-period=5s
+      # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+      # and kamaji-etcd WAL fsync p99 drop below 10ms.
+      - --leader-elect-lease-duration=60s
+      - --leader-elect-renew-deadline=40s
+      - --leader-elect-retry-period=10s
     {{- with ((.Values.controlPlane.resources).controllerManager) }}
     resources:
       {{- toYaml . | nindent 6 }}
     {{- end }}
   scheduler:
     extraArgs:
-      - --leader-elect-lease-duration=30s
-      - --leader-elect-renew-deadline=20s
-      - --leader-elect-retry-period=5s
+      # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+      # and kamaji-etcd WAL fsync p99 drop below 10ms.
+      - --leader-elect-lease-duration=60s
+      - --leader-elect-renew-deadline=40s
+      - --leader-elect-retry-period=10s
     {{- with ((.Values.controlPlane.resources).scheduler) }}
     resources:
       {{- toYaml . | nindent 6 }}
@@ -339,13 +343,17 @@ spec:
           {{- else }}
           - --node-cidr-mask-size={{ .Values.network.podNodeV6Mask }}
           {{- end }}
-          - --leader-elect-lease-duration=30s
-          - --leader-elect-renew-deadline=20s
-          - --leader-elect-retry-period=5s
+          # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+          # and kamaji-etcd WAL fsync p99 drop below 10ms.
+          - --leader-elect-lease-duration=60s
+          - --leader-elect-renew-deadline=40s
+          - --leader-elect-retry-period=10s
         scheduler:
-          - --leader-elect-lease-duration=30s
-          - --leader-elect-renew-deadline=20s
-          - --leader-elect-retry-period=5s
+          # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+          # and kamaji-etcd WAL fsync p99 drop below 10ms.
+          - --leader-elect-lease-duration=60s
+          - --leader-elect-renew-deadline=40s
+          - --leader-elect-retry-period=10s
       additionalVolumeMounts:
         apiServer:
           - name: encryption-config

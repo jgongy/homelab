@@ -19,12 +19,19 @@ nodeSelector:
 kamaji-etcd:
   deploy: true
   replicas: 3
+  autoCompactionMode: periodic
+  autoCompactionRetention: 30m
+  # TODO: Tighten Raft heartbeat/election back to 100ms/1000ms once ProDesk CPU saturation
+  # and kamaji-etcd WAL fsync p99 drop below 10ms.
+  extraArgs:
+    - --heartbeat-interval=250
+    - --election-timeout=2500
   resources:
     requests:
-      cpu: 150m
-      memory: 192Mi
+      cpu: 250m
+      memory: 384Mi
     limits:
-      memory: 512Mi
+      memory: 768Mi
   nodeSelector:
     role.homelab/pool: platform
   affinity:

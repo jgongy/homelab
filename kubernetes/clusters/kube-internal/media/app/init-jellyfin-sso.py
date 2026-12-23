@@ -40,8 +40,7 @@ LOGIN_DISCLAIMER = (
     "</button>"
     "</form>"
     '<p class="sso-mobile-hint">'
-    "Mobile &amp; TV apps: use Quick Connect (approve in your browser), "
-    "or sign in with password + TOTP (Android WebView does not support passkeys)."
+    "Mobile &amp; TV apps: tap Use Quick Connect and approve the code in your browser."
     "</p>"
 )
 CUSTOM_CSS = (

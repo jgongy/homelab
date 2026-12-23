@@ -134,7 +134,10 @@ def reconcile_jellyfin_user_ids(settings: dict[str, Any]) -> None:
             break
         except urllib.error.HTTPError as exc:
             last_exc = exc
-            break
+            if exc.code < 500:
+                break
+            if attempt < 14:
+                time.sleep(4)
         except Exception as exc:
             last_exc = exc
             if attempt < 14:

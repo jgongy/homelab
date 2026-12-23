@@ -54,36 +54,47 @@ static_resources:
                 route_config:
                   name: proxy_routes
                   virtual_hosts:
-                    - name: deny_internal
-                      domains:
-                        - "localhost"
-                        - "localhost:*"
-                        - "*.localhost"
-                        - "*.localhost:*"
-                        - "*.internal.jackie.gg"
-                        - "*.internal.jackie.gg:*"
-                        - "*.cluster.local"
-                        - "*.cluster.local:*"
-                        - "*.svc"
-                        - "*.svc:*"
-                        - "*.local"
-                        - "*.local:*"
-                        - "*.lan"
-                        - "*.lan:*"
-                        - "*.home.arpa"
-                        - "*.home.arpa:*"
+                    - name: proxy
+                      domains: ["*"]
                       routes:
+                        # Reject internal/local domains at L7 (Envoy domain matchers only allow one wildcard);
+                        # Cilium also blocks all non-public IPs at L3/L4.
                         - match:
                             connect_matcher: {}
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^(?:localhost|[^/:\s]+\.(?:localhost|internal\.jackie\.gg|home\.arpa))(?::\d+)?$'
                           direct_response:
                             status: 403
                         - match:
                             prefix: "/"
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^(?:localhost|[^/:\s]+\.(?:localhost|internal\.jackie\.gg|home\.arpa))(?::\d+)?$'
                           direct_response:
                             status: 403
-                    - name: proxy
-                      domains: ["*"]
-                      routes:
+                        - match:
+                            connect_matcher: {}
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^[^/:\s]+\.(?:cluster\.local|svc|local|lan)(?::\d+)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            prefix: "/"
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^[^/:\s]+\.(?:cluster\.local|svc|local|lan)(?::\d+)?$'
+                          direct_response:
+                            status: 403
                         # Reject IPv6/IPv4 literal authorities; Cilium also blocks all non-public IPs at L3/L4.
                         - match:
                             connect_matcher: {}

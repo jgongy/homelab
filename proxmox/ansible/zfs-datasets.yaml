@@ -46,6 +46,30 @@
       when: (proxmox_legacy_vzdump_files.files | default([])) | length > 0
       changed_when: true
 
+    - name: Check ZFS atime property on rpool
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/zfs
+          - get
+          - -H
+          - -o
+          - value
+          - atime
+          - rpool
+      register: proxmox_rpool_atime
+      changed_when: false
+      check_mode: false
+
+    - name: Disable ZFS atime writes on rpool
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/zfs
+          - set
+          - atime=off
+          - rpool
+      when: (proxmox_rpool_atime.stdout | trim) != "off"
+      changed_when: true
+
 - name: Create platform ZFS dataset on Proxmox desktop nodes
   hosts: desktops
   become: true

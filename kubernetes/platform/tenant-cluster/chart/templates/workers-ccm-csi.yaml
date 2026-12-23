@@ -62,6 +62,8 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: proxmox-ccm
@@ -85,6 +87,11 @@ spec:
             - --cloud-config=/etc/proxmox/config.yaml
             - --controllers=cloud-node,cloud-node-lifecycle
             - --leader-elect=true
+            # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+            # and kamaji-etcd WAL fsync p99 drop below 10ms.
+            - --leader-elect-lease-duration=60s
+            - --leader-elect-renew-deadline=45s
+            - --leader-elect-retry-period=10s
             - --leader-elect-resource-name=cloud-controller-manager-proxmox
             - --leader-elect-resource-namespace=kube-system
             - --use-service-account-credentials=false
@@ -136,6 +143,8 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: proxmox-csi-controller
@@ -187,6 +196,11 @@ spec:
             - --kubeconfig=/etc/kubernetes/kubeconfig
             - --timeout=3m
             - --leader-election
+            # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+            # and kamaji-etcd WAL fsync p99 drop below 10ms.
+            - --leader-election-lease-duration=60s
+            - --leader-election-renew-deadline=45s
+            - --leader-election-retry-period=10s
             - --leader-election-namespace=kube-system
             - --default-fstype=ext4
           securityContext:
@@ -213,6 +227,11 @@ spec:
             - --kubeconfig=/etc/kubernetes/kubeconfig
             - --timeout=3m
             - --leader-election
+            # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+            # and kamaji-etcd WAL fsync p99 drop below 10ms.
+            - --leader-election-lease-duration=60s
+            - --leader-election-renew-deadline=45s
+            - --leader-election-retry-period=10s
             - --leader-election-namespace=kube-system
             - --enable-capacity=false
             - --default-fstype=ext4
@@ -241,6 +260,11 @@ spec:
             - --timeout=3m
             - --handle-volume-inuse-error=false
             - --leader-election
+            # TODO: Reduce leader-election timers back to 30s/20s/5s once ProDesk CPU saturation
+            # and kamaji-etcd WAL fsync p99 drop below 10ms.
+            - --leader-election-lease-duration=60s
+            - --leader-election-renew-deadline=45s
+            - --leader-election-retry-period=10s
             - --leader-election-namespace=kube-system
           securityContext:
 {{ include "tenant-cluster.containerSecurityContext" . | indent 12 }}
