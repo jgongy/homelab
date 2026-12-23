@@ -149,8 +149,8 @@ endpoints:
     alerts:
       - type: ntfy
   - name: Prowlarr
-    group: DMZ Cluster
-    url: "https://prowlarr.dmz.tenants.platform.kube.internal.jackie.gg/ping"
+    group: OCI Cluster
+    url: "https://prowlarr.oci.tenants.platform.kube.internal.jackie.gg/ping"
     interval: 30s
     conditions:
       - "[STATUS] == 200"
