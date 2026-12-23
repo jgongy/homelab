@@ -76,6 +76,8 @@ static_resources:
                       domains:
                         - "authentik.auth.jackie.gg"
                         - "authentik.auth.jackie.gg:*"
+                        - "jellyfin.apps.jackie.gg"
+                        - "jellyfin.apps.jackie.gg:*"
                         - "ntfy.apps.jackie.gg"
                         - "ntfy.apps.jackie.gg:*"
                       routes:

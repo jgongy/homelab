@@ -66,25 +66,20 @@ static_resources:
                   name: jellyfin_edge_routes
                   virtual_hosts:
                     - name: jellyfin_edge
-                      domains: ["*"]
+                      domains:
+                        - "jellyfin.apps.jackie.gg"
+                        - "jellyfin.apps.jackie.gg:*"
                       routes:
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Users/AuthenticateByName|Users/Public|sso/OID/(?:start|redirect|r)/authentik-internal|api-docs|swagger|System/(?:Shutdown|Restart))(?:/.*)?$'
+                          direct_response:
+                            status: 403
                         - match:
                             path: "/sso/login"
                           redirect:
                             path_redirect: "/sso/OID/start/authentik"
                             response_code: FOUND
-                        - match:
-                            prefix: "/sso/OID/start/authentik-internal"
-                          direct_response:
-                            status: 403
-                        - match:
-                            prefix: "/sso/OID/redirect/authentik-internal"
-                          direct_response:
-                            status: 403
-                        - match:
-                            prefix: "/sso/OID/r/authentik-internal"
-                          direct_response:
-                            status: 403
                         - match:
                             prefix: "/"
                           route:
@@ -96,6 +91,13 @@ static_resources:
                                 key: "x-forwarded-proto"
                                 value: "https"
                               append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                    - name: deny
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
   clusters:
     - name: jellyfin
       type: STRICT_DNS

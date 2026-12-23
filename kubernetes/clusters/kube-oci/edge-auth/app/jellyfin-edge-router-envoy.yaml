@@ -1,0 +1,289 @@
+static_resources:
+  listeners:
+    - name: listener_health
+      address:
+        socket_address:
+          address: "::"
+          ipv4_compat: true
+          port_value: 8081
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: jellyfin_edge_router_health
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: health_routes
+                  virtual_hosts:
+                    - name: health
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            path: "/healthz"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: "ok\n"
+    - name: listener_http
+      address:
+        socket_address:
+          address: "::"
+          ipv4_compat: true
+          port_value: 8080
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: jellyfin_edge_router
+                normalize_path: true
+                merge_slashes: true
+                path_with_escaped_slashes_action: REJECT_REQUEST
+                use_remote_address: false
+                stream_idle_timeout: 3600s
+                upgrade_configs:
+                  - upgrade_type: websocket
+                http_filters:
+                  - name: envoy.filters.http.local_ratelimit
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                      stat_prefix: jellyfin_edge_router_ratelimit
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: jellyfin_edge_routes
+                  virtual_hosts:
+                    - name: jellyfin_edge
+                      domains:
+                        - "jellyfin.apps.jackie.gg"
+                        - "jellyfin.apps.jackie.gg:*"
+                      routes:
+                        # 1. Hard denies: password login, user enumeration, internal admin OIDC, docs, power control.
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Users/AuthenticateByName|Users/Public|sso/OID/(?:start|redirect|r)/authentik-internal|api-docs|swagger|System/(?:Shutdown|Restart))(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        # 2. Browser UI, Authentik outpost, Anubis challenge, SSO, and robots.txt always pass through Anubis + Authentik.
+                        - match:
+                            prefix: "/outpost.goauthentik.io/"
+                          route:
+                            cluster: anubis_jellyfin
+                            timeout: 60s
+                        - match:
+                            prefix: "/.within.website/"
+                          route:
+                            cluster: anubis_jellyfin
+                            timeout: 60s
+                        - match:
+                            path: "/robots.txt"
+                          route:
+                            cluster: anubis_jellyfin
+                            timeout: 15s
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:sso)(?:/.*)?$'
+                          route:
+                            cluster: anubis_jellyfin
+                            timeout: 60s
+                        - match:
+                            safe_regex:
+                              regex: '^/(?:|web(?:/.*)?|index\.html|favicon\.ico)$'
+                          route:
+                            cluster: anubis_jellyfin
+                            timeout: 60s
+                        # 3. Tightly rate-limited Quick Connect initiation & token exchange for native apps (10/min).
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:QuickConnect/Initiate|Users/AuthenticateWithQuickConnect)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  exact: "POST"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_quickconnect_write_rl
+                              token_bucket:
+                                max_tokens: 10
+                                tokens_per_fill: 10
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: jellyfin_quickconnect_write_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_quickconnect_write_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # 4. Moderately rate-limited server discovery, branding, and Quick Connect polling (60/min).
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:System/Info/Public|System/Ping|health|QuickConnect/Enabled|QuickConnect/Connect|Branding/Configuration|Branding/Css(?:\.css)?)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_discovery_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: jellyfin_discovery_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_discovery_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # 5. Authenticated native-app API/streaming via Authorization: MediaBrowser Token="..."
+                        - match:
+                            prefix: "/"
+                            headers:
+                              - name: authorization
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?i)^(?:MediaBrowser|Emby)\b.*\bToken="?[A-Za-z0-9_-]{16,128}"?.*$'
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 0s
+                            idle_timeout: 3600s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_api_header_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: jellyfin_api_header_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_api_header_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # 6. Authenticated native-app WebSocket/HLS/media URLs via query token (apikey/api_key/PlaybackToken/token).
+                        - match:
+                            prefix: "/"
+                            headers:
+                              - name: ":path"
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?i)^[^?]*\?(?:.*&)?(?:apikey|api_key|playbacktoken|token)=[A-Za-z0-9._-]{16,512}(?:&.*)?$'
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 0s
+                            idle_timeout: 3600s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_api_query_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: jellyfin_api_query_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_api_query_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # 7. Native-app anonymous poster/artwork fetches (GET/HEAD only, requires 32-36 char UUID).
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:(?:Items|Users)/[0-9a-f-]{32,36}/Images/[A-Za-z0-9/._-]+)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 30s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_images_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: jellyfin_images_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_images_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # 8. Default catch-all routed through Anubis PoW + Authentik forward-auth.
+                        - match:
+                            prefix: "/"
+                          route:
+                            cluster: anubis_jellyfin
+                            timeout: 0s
+                            idle_timeout: 3600s
+                    - name: deny
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
+  clusters:
+    - name: anubis_jellyfin
+      type: STRICT_DNS
+      dns_lookup_family: AUTO
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: anubis_jellyfin
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: anubis-jellyfin.edge-auth.svc.cluster.local
+                      port_value: 8080
+    - name: oci_jellyfin_upstream
+      type: STRICT_DNS
+      dns_lookup_family: AUTO
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: oci_jellyfin_upstream
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: oci-jellyfin-upstream.edge-auth.svc.cluster.local
+                      port_value: 8080

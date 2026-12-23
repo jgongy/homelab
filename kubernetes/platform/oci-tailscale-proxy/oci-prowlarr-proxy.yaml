@@ -256,6 +256,9 @@ spec:
             - --log-level
             - warn
           ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
             - name: https
               containerPort: 8443
               protocol: TCP
@@ -330,6 +333,10 @@ spec:
   selector:
     app.kubernetes.io/name: oci-prowlarr-tailscale-proxy
   ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
     - name: https
       port: 443
       targetPort: https
@@ -353,6 +360,8 @@ spec:
         - fd0d:5283:9200:4101::/64
       toPorts:
         - ports:
+            - port: "8080"
+              protocol: TCP
             - port: "8443"
               protocol: TCP
     - fromEntities:

@@ -5,7 +5,7 @@ metadata:
   name: oci-auth-upstream
   namespace: edge-auth
 spec:
-  description: Allow Anubis and ntfy-auth-gate to reach oci-auth-upstream and restrict egress strictly to oci-edge Tailscale port 9443.
+  description: Allow Anubis, ntfy-auth-gate, and jellyfin-auth-gate to reach oci-auth-upstream and restrict egress strictly to oci-edge Tailscale port 9443.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: oci-auth-upstream
@@ -15,6 +15,8 @@ spec:
             app.kubernetes.io/name: anubis-auth
         - matchLabels:
             app.kubernetes.io/name: ntfy-auth-gate
+        - matchLabels:
+            app.kubernetes.io/name: jellyfin-auth-gate
       toPorts:
         - ports:
             - port: "8080"
@@ -196,6 +198,163 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: ntfy
             app.kubernetes.io/name: ntfy
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: oci-jellyfin-upstream
+  namespace: edge-auth
+spec:
+  description: Allow jellyfin-auth-gate and jellyfin-edge-router to reach oci-jellyfin-upstream and restrict egress strictly to oci-edge Tailscale port 8096.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: oci-jellyfin-upstream
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: jellyfin-auth-gate
+        - matchLabels:
+            app.kubernetes.io/name: jellyfin-edge-router
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - ${oci_tailscale_ipv6}/128
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: jellyfin-edge-router
+  namespace: edge-auth
+spec:
+  description: Allow Envoy Gateway public ingress to route Jellyfin browser/SSO traffic through anubis-jellyfin and rate-limited QuickConnect/token native API traffic to oci-jellyfin-upstream.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: jellyfin-edge-router
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis-jellyfin
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-jellyfin-upstream
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: anubis-jellyfin
+  namespace: edge-auth
+spec:
+  description: Allow jellyfin-edge-router ingress, host health probes, and vmagent metrics scrape for anubis-jellyfin.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: anubis-jellyfin
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: jellyfin-edge-router
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: jellyfin-auth-gate
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: jellyfin-auth-gate
+  namespace: edge-auth
+spec:
+  description: Allow anubis-jellyfin ingress and enforce Authentik ext_authz via oci-auth-upstream before forwarding to oci-jellyfin-upstream.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: jellyfin-auth-gate
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis-jellyfin
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-auth-upstream
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-jellyfin-upstream
       toPorts:
         - ports:
             - port: "8080"

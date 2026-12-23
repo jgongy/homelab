@@ -7,6 +7,10 @@ resources:
   - ntfy-auth-gate.yaml
   - anubis-ntfy.yaml
   - ntfy-edge-router.yaml
+  - oci-jellyfin-upstream.yaml
+  - jellyfin-auth-gate.yaml
+  - anubis-jellyfin.yaml
+  - jellyfin-edge-router.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: anubis-policy
@@ -25,3 +29,15 @@ configMapGenerator:
     namespace: edge-auth
     files:
       - envoy.yaml=oci-auth-upstream-envoy.yaml
+  - name: oci-jellyfin-upstream-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=oci-jellyfin-upstream-envoy.yaml
+  - name: jellyfin-auth-gate-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=jellyfin-auth-gate-envoy.yaml
+  - name: jellyfin-edge-router-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=jellyfin-edge-router-envoy.yaml
