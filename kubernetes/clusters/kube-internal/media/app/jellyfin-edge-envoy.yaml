@@ -72,7 +72,22 @@ static_resources:
                       routes:
                         - match:
                             safe_regex:
-                              regex: '^/(?i:Users/AuthenticateByName|Users/Public|sso/OID/(?:start|redirect|r)/authentik-internal|api-docs|swagger|System/(?:Shutdown|Restart))(?:/.*)?$'
+                              regex: '^/(?i:Users/(?:AuthenticateByName|Public))(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:sso/OID/(?:start|redirect|r)/authentik-internal)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api-docs|swagger)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:System/(?:Shutdown|Restart))(?:/.*)?$'
                           direct_response:
                             status: 403
                         - match:

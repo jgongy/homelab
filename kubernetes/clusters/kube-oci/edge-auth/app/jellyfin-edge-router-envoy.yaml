@@ -66,7 +66,22 @@ static_resources:
                         # 1. Hard denies: password login, user enumeration, internal admin OIDC, docs, power control.
                         - match:
                             safe_regex:
-                              regex: '^/(?i:Users/AuthenticateByName|Users/Public|sso/OID/(?:start|redirect|r)/authentik-internal|api-docs|swagger|System/(?:Shutdown|Restart))(?:/.*)?$'
+                              regex: '^/(?i:Users/(?:AuthenticateByName|Public))(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:sso/OID/(?:start|redirect|r)/authentik-internal)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api-docs|swagger)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:System/(?:Shutdown|Restart))(?:/.*)?$'
                           direct_response:
                             status: 403
                         # 2. Browser UI, Authentik outpost, Anubis challenge, SSO, and robots.txt always pass through Anubis + Authentik.
@@ -100,7 +115,7 @@ static_resources:
                         # 3. Tightly rate-limited Quick Connect initiation & token exchange for native apps (10/min).
                         - match:
                             safe_regex:
-                              regex: '^/(?i:QuickConnect/Initiate|Users/AuthenticateWithQuickConnect)$'
+                              regex: '^/(?i:QuickConnect/Initiate)$'
                             headers:
                               - name: ":method"
                                 string_match:
@@ -111,25 +126,53 @@ static_resources:
                           typed_per_filter_config:
                             envoy.filters.http.local_ratelimit:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
-                              stat_prefix: jellyfin_quickconnect_write_rl
+                              stat_prefix: jellyfin_quickconnect_init_rl
                               token_bucket:
                                 max_tokens: 10
                                 tokens_per_fill: 10
                                 fill_interval: 60s
                               filter_enabled:
-                                runtime_key: jellyfin_quickconnect_write_rl_enabled
+                                runtime_key: jellyfin_quickconnect_init_rl_enabled
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
                               filter_enforced:
-                                runtime_key: jellyfin_quickconnect_write_rl_enforced
+                                runtime_key: jellyfin_quickconnect_init_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Users/AuthenticateWithQuickConnect)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  exact: "POST"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_quickconnect_auth_rl
+                              token_bucket:
+                                max_tokens: 10
+                                tokens_per_fill: 10
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: jellyfin_quickconnect_auth_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_quickconnect_auth_rl_enforced
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
                         # 4. Moderately rate-limited server discovery, branding, and Quick Connect polling (60/min).
                         - match:
                             safe_regex:
-                              regex: '^/(?i:System/Info/Public|System/Ping|health|QuickConnect/Enabled|QuickConnect/Connect|Branding/Configuration|Branding/Css(?:\.css)?)$'
+                              regex: '^/(?i:System/(?:Info/Public|Ping)|health)$'
                             headers:
                               - name: ":method"
                                 string_match:
@@ -141,18 +184,76 @@ static_resources:
                           typed_per_filter_config:
                             envoy.filters.http.local_ratelimit:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
-                              stat_prefix: jellyfin_discovery_rl
+                              stat_prefix: jellyfin_discovery_sys_rl
                               token_bucket:
                                 max_tokens: 60
                                 tokens_per_fill: 60
                                 fill_interval: 60s
                               filter_enabled:
-                                runtime_key: jellyfin_discovery_rl_enabled
+                                runtime_key: jellyfin_discovery_sys_rl_enabled
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
                               filter_enforced:
-                                runtime_key: jellyfin_discovery_rl_enforced
+                                runtime_key: jellyfin_discovery_sys_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:QuickConnect/(?:Enabled|Connect))$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_discovery_qc_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: jellyfin_discovery_qc_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_discovery_qc_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Branding/(?:Configuration|Css(?:\.css)?))$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_discovery_brand_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: jellyfin_discovery_brand_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_discovery_brand_rl_enforced
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
@@ -163,7 +264,7 @@ static_resources:
                               - name: authorization
                                 string_match:
                                   safe_regex:
-                                    regex: '(?i)^(?:MediaBrowser|Emby)\b.*\bToken="?[A-Za-z0-9_-]{16,128}"?.*$'
+                                    regex: '(?i)^(?:MediaBrowser|Emby)\b.*\bToken="?[A-Za-z0-9_-]+"?.*$'
                           route:
                             cluster: oci_jellyfin_upstream
                             timeout: 0s
@@ -193,7 +294,7 @@ static_resources:
                               - name: ":path"
                                 string_match:
                                   safe_regex:
-                                    regex: '(?i)^[^?]*\?(?:.*&)?(?:apikey|api_key|playbacktoken|token)=[A-Za-z0-9._-]{16,512}(?:&.*)?$'
+                                    regex: '(?i)^[^?]*\?(?:.*&)?(?:apikey|api_key)=[A-Za-z0-9._-]+(?:&.*)?$'
                           route:
                             cluster: oci_jellyfin_upstream
                             timeout: 0s
@@ -201,25 +302,54 @@ static_resources:
                           typed_per_filter_config:
                             envoy.filters.http.local_ratelimit:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
-                              stat_prefix: jellyfin_api_query_rl
+                              stat_prefix: jellyfin_api_query_key_rl
                               token_bucket:
                                 max_tokens: 300
                                 tokens_per_fill: 150
                                 fill_interval: 1s
                               filter_enabled:
-                                runtime_key: jellyfin_api_query_rl_enabled
+                                runtime_key: jellyfin_api_query_key_rl_enabled
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
                               filter_enforced:
-                                runtime_key: jellyfin_api_query_rl_enforced
+                                runtime_key: jellyfin_api_query_key_rl_enforced
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
-                        # 7. Native-app anonymous poster/artwork fetches (GET/HEAD only, requires 32-36 char UUID).
+                        - match:
+                            prefix: "/"
+                            headers:
+                              - name: ":path"
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?i)^[^?]*\?(?:.*&)?(?:playbacktoken|token)=[A-Za-z0-9._-]+(?:&.*)?$'
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 0s
+                            idle_timeout: 3600s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_api_query_tok_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: jellyfin_api_query_tok_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_api_query_tok_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # 7. Native-app anonymous poster/artwork fetches (GET/HEAD only, hex/UUID item ID).
                         - match:
                             safe_regex:
-                              regex: '^/(?i:(?:Items|Users)/[0-9a-f-]{32,36}/Images/[A-Za-z0-9/._-]+)$'
+                              regex: '^/(?i:(?:Items|Users)/[0-9a-f-]+/Images/[A-Za-z0-9/._-]+)$'
                             headers:
                               - name: ":method"
                                 string_match:
