@@ -9,6 +9,7 @@ spec:
     - name: dmz-unbound
     - name: dmz-external-secrets-config
     - name: dmz-network-policies
+    - name: dmz-reloader-release
   interval: 10m
   retryInterval: 1m
   timeout: 5m
@@ -26,3 +27,7 @@ spec:
     substitute:
       cluster_name: kube-dmz
       openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+    substituteFrom:
+      - kind: Secret
+        name: kube-oci-prowlarr-endpoint
+        optional: true

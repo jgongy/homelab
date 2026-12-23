@@ -1,0 +1,74 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr-prereqs
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-network-policies
+    - name: oci-admission-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/clusters/kube-oci/prowlarr/prereqs
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr-secrets-push
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-prowlarr-prereqs
+    - name: platform-media-prereqs
+      namespace: flux-system
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  # AirVPN credentials and migrated API key are populated manually in OpenBao; do not block platform-oci.
+  wait: false
+  prune: true
+  path: ./kubernetes/clusters/kube-internal/oci/prowlarr-secrets-push
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-prowlarr-prereqs
+    - name: oci-local-path-provisioner
+    - name: oci-reloader-release
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: false
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/clusters/kube-oci/prowlarr/app
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: kube-oci-prowlarr-proxy-endpoint
+        optional: true

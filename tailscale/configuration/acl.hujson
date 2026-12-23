@@ -71,6 +71,16 @@
 			"dst": ["tag:oci-vpn-egress"],
 			"ip":  ["tcp:13331", "tcp:13332"],
 		},
+		{
+			"src": ["tag:oci-prowlarr-proxy"],
+			"dst": ["tag:oci-prowlarr"],
+			"ip":  ["tcp:9696"],
+		},
+		{
+			"src": ["tag:oci-prowlarr"],
+			"dst": ["tag:oci-prowlarr-proxy"],
+			"ip":  ["tcp:8443"],
+		},
 	],
 
 	"ssh": [
@@ -89,8 +99,10 @@
 		"tag:kamaji-oci":     ["autogroup:admin", "tag:opentofu"],
 		"tag:oci-metrics":    ["autogroup:admin", "tag:opentofu"],
 		"tag:oci-zot":        ["autogroup:admin", "tag:opentofu"],
-		"tag:oci-edge":       ["autogroup:admin", "tag:opentofu"],
-		"tag:oci-vpn-egress": ["autogroup:admin", "tag:opentofu"],
+		"tag:oci-edge":           ["autogroup:admin", "tag:opentofu"],
+		"tag:oci-vpn-egress":     ["autogroup:admin", "tag:opentofu"],
+		"tag:oci-prowlarr-proxy": ["autogroup:admin", "tag:opentofu"],
+		"tag:oci-prowlarr":       ["autogroup:admin", "tag:opentofu"],
 	},
 
 	"autoApprovers": {
@@ -133,11 +145,21 @@
 		{
 			"src":    "tag:kube-oci",
 			"accept": ["tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332"],
-			"deny":   ["tag:oci-vpn-egress:22", "tag:oci-vpn-egress:443", "tag:oci-vpn-egress:6443", "tag:oci-vpn-egress:8096", "tag:oci-vpn-egress:9443"],
+			"deny":   ["tag:oci-vpn-egress:22", "tag:oci-vpn-egress:443", "tag:oci-vpn-egress:6443", "tag:oci-vpn-egress:8096", "tag:oci-vpn-egress:9443", "tag:oci-prowlarr-proxy:8443", "tag:oci-prowlarr:9696"],
+		},
+		{
+			"src":    "tag:oci-prowlarr-proxy",
+			"accept": ["tag:oci-prowlarr:9696"],
+			"deny":   ["tag:oci-prowlarr:22", "tag:oci-prowlarr:443", "tag:oci-prowlarr:8080", "tag:oci-prowlarr:8191", "tag:oci-prowlarr:8888", "tag:kube-oci:50000"],
+		},
+		{
+			"src":    "tag:oci-prowlarr",
+			"accept": ["tag:oci-prowlarr-proxy:8443"],
+			"deny":   ["tag:oci-prowlarr-proxy:22", "tag:oci-prowlarr-proxy:443", "tag:oci-prowlarr-proxy:8080", "tag:oci-prowlarr-proxy:9696", "tag:kamaji-oci:6443", "tag:oci-edge:9443"],
 		},
 		{
 			"src":  "tag:homelab-router",
-			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:oci-metrics:9428", "tag:oci-zot:443", "tag:oci-edge:8096", "tag:oci-edge:9443", "tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332", "tag:kube-oci:50000"],
+			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:oci-metrics:9428", "tag:oci-zot:443", "tag:oci-edge:8096", "tag:oci-edge:9443", "tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332", "tag:oci-prowlarr-proxy:8443", "tag:oci-prowlarr:9696", "tag:kube-oci:50000"],
 		},
 	],
 }

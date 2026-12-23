@@ -1,0 +1,155 @@
+static_resources:
+  listeners:
+    - name: listener_health
+      address:
+        socket_address:
+          address: "::"
+          port_value: 8081
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: oci_prowlarr_health
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: health_routes
+                  virtual_hosts:
+                    - name: health
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            path: "/healthz"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: "ok\n"
+    - name: listener_https
+      address:
+        socket_address:
+          address: "::"
+          port_value: 8443
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_2
+                  tls_maximum_protocol_version: TLSv1_3
+                tls_certificates:
+                  - certificate_chain:
+                      filename: /etc/envoy/tls/tls.crt
+                    private_key:
+                      filename: /etc/envoy/tls/tls.key
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: oci_prowlarr_https
+                normalize_path: true
+                merge_slashes: true
+                path_with_escaped_slashes_action: REJECT_REQUEST
+                use_remote_address: true
+                xff_num_trusted_hops: 0
+                upgrade_configs:
+                  - upgrade_type: websocket
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: prowlarr_routes
+                  virtual_hosts:
+                    - name: prowlarr_oci
+                      domains:
+                        - "prowlarr.oci.tenants.platform.kube.internal.jackie.gg"
+                        - "prowlarr.oci.tenants.platform.kube.internal.jackie.gg:443"
+                      routes:
+                        - match:
+                            prefix: "/"
+                          route:
+                            cluster: prowlarr_local_tunnel
+                            timeout: 120s
+                            idle_timeout: 120s
+                    - name: deny
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
+    - name: listener_prowlarr_tunnel
+      address:
+        socket_address:
+          address: "::1"
+          port_value: 19696
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.tcp_proxy
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+                stat_prefix: oci_prowlarr_tunnel_tcp
+                cluster: tailscale_outbound_proxy
+                idle_timeout: 300s
+                tunneling_config:
+                  hostname: "[${oci_prowlarr_tailscale_ipv6:=fd7a:115c:a1e0::1}]:9696"
+    - name: listener_arr_sync_in
+      address:
+        socket_address:
+          address: "::1"
+          port_value: 18443
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.tcp_proxy
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy
+                stat_prefix: oci_prowlarr_arr_sync_tcp
+                cluster: kube_internal_arr_sync
+                idle_timeout: 120s
+  clusters:
+    - name: prowlarr_local_tunnel
+      type: STATIC
+      connect_timeout: 10s
+      load_assignment:
+        cluster_name: prowlarr_local_tunnel
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "::1"
+                      port_value: 19696
+    - name: tailscale_outbound_proxy
+      type: STATIC
+      connect_timeout: 10s
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config:
+            http_protocol_options: {}
+      load_assignment:
+        cluster_name: tailscale_outbound_proxy
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "::1"
+                      port_value: 1055
+    - name: kube_internal_arr_sync
+      type: STATIC
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: kube_internal_arr_sync
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "fd0d:5283:9200:4101:ca00::28"
+                      port_value: 443

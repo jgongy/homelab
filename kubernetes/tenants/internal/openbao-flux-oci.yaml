@@ -33,6 +33,14 @@ spec:
     path "clusters/data/kube-oci-vpn-egress" {
       capabilities = ["read"]
     }
+
+    path "clusters/data/kube-oci-prowlarr-proxy" {
+      capabilities = ["read"]
+    }
+
+    path "clusters/data/kube-oci-prowlarr-auth" {
+      capabilities = ["read"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: JWTOIDCAuthEngineRole

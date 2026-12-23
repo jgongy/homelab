@@ -23,4 +23,5 @@ resources:
   - ntfy.yaml
   - argocd-agent.yaml
   - palworld.yaml
+  - prowlarr.yaml
   - trpt.yaml

@@ -46,6 +46,22 @@ spec:
     path "kube-dmz/apps/metadata/oci-vpn-egress-proxy/tailscale" {
       capabilities = ["create", "read", "update", "delete"]
     }
+
+    path "kube-dmz/apps/data/oci-prowlarr-proxy/tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "kube-dmz/apps/metadata/oci-prowlarr-proxy/tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "kube-dmz/apps/data/oci-prowlarr-proxy/tls" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "kube-dmz/apps/metadata/oci-prowlarr-proxy/tls" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole
@@ -302,4 +318,216 @@ spec:
         secretKey: tailscale_ipv6
         remoteRef:
           remoteKey: kube-oci-vpn-egress
+          property: tailscale_ipv6
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: prowlarr-oci-tls
+  namespace: tenant-oci
+spec:
+  secretName: prowlarr-oci-tls
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  commonName: prowlarr.oci.tenants.platform.kube.internal.jackie.gg
+  dnsNames:
+    - prowlarr.oci.tenants.platform.kube.internal.jackie.gg
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-dmz-oci-prowlarr-tls
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-dmz-oci-dmz-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: prowlarr-oci-tls
+  data:
+    - match:
+        secretKey: tls.crt
+        remoteRef:
+          remoteKey: oci-prowlarr-proxy/tls
+          property: tls.crt
+    - match:
+        secretKey: tls.key
+        remoteRef:
+          remoteKey: oci-prowlarr-proxy/tls
+          property: tls.key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-prowlarr-proxy-tailscale
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-prowlarr-proxy-tailscale
+    creationPolicy: Owner
+  data:
+    - secretKey: auth_key
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_prowlarr_proxy_auth_key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-prowlarr-proxy-tailnet
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-prowlarr-proxy-tailnet
+    creationPolicy: Owner
+  data:
+    - secretKey: tailscale_ipv6
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_prowlarr_proxy_tailscale_ipv6
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-dmz-oci-prowlarr-proxy-auth-key
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-dmz-oci-dmz-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-prowlarr-proxy-tailscale
+  data:
+    - match:
+        secretKey: auth_key
+        remoteRef:
+          remoteKey: oci-prowlarr-proxy/tailscale
+          property: auth_key
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-prowlarr-proxy-endpoint
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-oci-kubeconfig-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-prowlarr-proxy-tailnet
+  data:
+    - match:
+        secretKey: tailscale_ipv6
+        remoteRef:
+          remoteKey: kube-oci-prowlarr-proxy
+          property: tailscale_ipv6
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-prowlarr-tailscale
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-prowlarr-tailscale
+    creationPolicy: Owner
+  data:
+    - secretKey: auth_key
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_prowlarr_auth_key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: oci-prowlarr-tailnet
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  secretStoreRef:
+    name: openbao-kamaji-oci-tailscale
+    kind: ClusterSecretStore
+  target:
+    name: oci-prowlarr-tailnet
+    creationPolicy: Owner
+  data:
+    - secretKey: tailscale_ipv6
+      remoteRef:
+        key: kubernetes/kube-platform/kamaji-oci-tailscale
+        property: oci_prowlarr_tailscale_ipv6
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-prowlarr-auth-key
+  namespace: tenant-oci
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-oci-kubeconfig-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-prowlarr-tailscale
+  data:
+    - match:
+        secretKey: auth_key
+        remoteRef:
+          remoteKey: kube-oci-prowlarr-auth
+          property: auth_key
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-kube-oci-prowlarr-endpoint
+  namespace: tenant-oci
+spec:
+  refreshInterval: 5m
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-tenants-kube-oci-kubeconfig-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oci-prowlarr-tailnet
+  data:
+    - match:
+        secretKey: tailscale_ipv6
+        remoteRef:
+          remoteKey: kube-oci-prowlarr
           property: tailscale_ipv6

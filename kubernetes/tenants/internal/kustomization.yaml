@@ -13,6 +13,7 @@ resources:
   - openbao-authentik-secrets.yaml
   - openbao-media-secrets.yaml
   - openbao-palworld-secrets.yaml
+  - openbao-prowlarr-secrets.yaml
   - openbao-trpt-secrets.yaml
   - control-plane.yaml
 generatorOptions:

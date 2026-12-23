@@ -1,0 +1,140 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: trawl
+  namespace: prowlarr
+spec:
+  description: Enforce strict WireGuard UDP/1637 killswitch on trawl+gluetun while permitting TRAWL API and authenticated HTTP proxy access solely from prowlarr.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: trawl
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8191"
+              protocol: TCP
+            - port: "9999"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: prowlarr
+      toPorts:
+        - ports:
+            - port: "8191"
+              protocol: TCP
+            - port: "8888"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - 2000::/3
+      toPorts:
+        - ports:
+            - port: "1637"
+              protocol: UDP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prowlarr
+  namespace: prowlarr
+spec:
+  description: Allow Prowlarr WebUI/API ingress solely from prowlarr-tailscale-proxy and restrict egress strictly to trawl (Gluetun proxy + TRAWL API) and prowlarr-tailscale-proxy (arr-sync).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: prowlarr
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: prowlarr-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: trawl
+      toPorts:
+        - ports:
+            - port: "8191"
+              protocol: TCP
+            - port: "8888"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: prowlarr-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prowlarr-tailscale-proxy
+  namespace: prowlarr
+spec:
+  description: Allow prowlarr-tailscale-proxy to persist Tailscale state, reach Tailscale control/DERP/WireGuard, forward Tailnet ingress to prowlarr:9696, and tunnel arr-sync egress from prowlarr.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: prowlarr-tailscale-proxy
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+            - port: "9002"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: prowlarr
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: prowlarr
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 127.0.0.0/8
+            - 169.254.0.0/16
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 224.0.0.0/4
+            - 240.0.0.0/4
+        - cidr: 2000::/3
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "3478"
+              protocol: UDP
+            - port: "1024"
+              endPort: 65535
+              protocol: UDP

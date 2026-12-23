@@ -88,3 +88,7 @@ vpc:
     - cidr: "fd0d:5283:9200:4102:ca00::15/128"
       protocol: udp
       port: 8211
+    # Allow kube-internal media apps and Gatus to reach kube-oci Prowlarr via kube-dmz oci-prowlarr-tailscale-proxy VIP.
+    - cidr: "fd0d:5283:9200:4102:ca00::16/128"
+      protocol: tcp
+      port: 443

@@ -1,0 +1,297 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trawl
+  namespace: prowlarr
+  annotations:
+    secret.reloader.stakater.com/reload: "prowlarr-airvpn,gluetun-proxy"
+  labels:
+    app.kubernetes.io/name: trawl
+    app.kubernetes.io/part-of: prowlarr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: trawl
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: trawl
+        app.kubernetes.io/part-of: prowlarr
+        network.homelab/l7-dns: "true"
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        storage.homelab/oci-data: "true"
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - "10.128.0.1"
+          - "fd7d:76ee:e68f:a993::1"
+        options:
+          - name: ndots
+            value: "1"
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: gluetun
+          image: docker.io/qmcgaw/gluetun:v3.41.3
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          # TODO: Re-evaluate removing this startup WireGuard rule cleanup wrapper once Gluetun v3.41.4+ (PR #3510) is released as stable.
+          command:
+            - /bin/sh
+            - -c
+            - "/sbin/ip -4 rule del table 51820 2>/dev/null || true; /sbin/ip -6 rule del table 51820 2>/dev/null || true; exec /gluetun-entrypoint"
+          env:
+            - name: VPN_SERVICE_PROVIDER
+              value: airvpn
+            - name: VPN_TYPE
+              value: wireguard
+            - name: WIREGUARD_ENDPOINT_PORT
+              value: "1637"
+            - name: WIREGUARD_PRIVATE_KEY_SECRETFILE
+              value: /run/secrets/airvpn/wireguard_private_key
+            - name: WIREGUARD_PRESHARED_KEY_SECRETFILE
+              value: /run/secrets/airvpn/wireguard_preshared_key
+            - name: WIREGUARD_ADDRESSES_SECRETFILE
+              value: /run/secrets/airvpn/wireguard_addresses
+            - name: SERVER_HOSTNAMES_SECRETFILE
+              value: /run/secrets/airvpn/server_hostnames
+            - name: FIREWALL_INPUT_PORTS
+              value: "8191,8888,9999"
+            - name: FIREWALL_OUTBOUND_SUBNETS
+              value: "fd00:10:128::/48,10.244.0.0/16"
+            - name: HTTPPROXY
+              value: "on"
+            - name: HTTPPROXY_LISTENING_ADDRESS
+              value: "[::]:8888"
+            - name: HTTPPROXY_USER_SECRETFILE
+              value: /run/secrets/gluetun-proxy/username
+            - name: HTTPPROXY_PASSWORD_SECRETFILE
+              value: /run/secrets/gluetun-proxy/password
+            - name: DNS_SERVER
+              value: "off"
+            - name: DNS_ADDRESS
+              value: "10.128.0.1"
+            - name: GOMEMLIMIT
+              value: 300MiB
+            - name: UPDATER_PERIOD
+              value: "0"
+            - name: STORAGE_FILEPATH
+              value: ""
+            - name: VERSION_INFORMATION
+              value: "off"
+            - name: HTTP_CONTROL_SERVER_ADDRESS
+              value: "127.0.0.1:8000"
+            - name: HTTP_CONTROL_SERVER_LOG
+              value: "off"
+            - name: HEALTH_SERVER_ADDRESS
+              value: "[::]:9999"
+            - name: TZ
+              value: UTC
+          ports:
+            - name: http-proxy
+              containerPort: 8888
+              protocol: TCP
+            - name: gluetun-health
+              containerPort: 9999
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /
+              port: gluetun-health
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            tcpSocket:
+              port: gluetun-health
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /
+              port: gluetun-health
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - NET_ADMIN
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: airvpn
+              mountPath: /run/secrets/airvpn
+              readOnly: true
+            - name: gluetun-proxy
+              mountPath: /run/secrets/gluetun-proxy
+              readOnly: true
+            - name: gluetun-tmp
+              mountPath: /tmp
+      containers:
+        - name: trawl
+          image: ghcr.io/germondai/trawl:2.0.1@sha256:75f2a84f57b366666cfa27b641927308312c8348f7b7531ca17cfe7c20e0f6d9
+          imagePullPolicy: IfNotPresent
+          command:
+            - /usr/bin/tini
+            - --
+            - /usr/local/bin/bun
+            - run
+            - apps/api/src/index.ts
+          env:
+            - name: TZ
+              value: UTC
+            - name: HOST
+              value: "::"
+            - name: PORT
+              value: "8191"
+            - name: HOME
+              value: /tmp
+            - name: SESSION_CACHE_DRIVER
+              value: memory
+            - name: MEMORY_SESSION_CACHE_MAX_ENTRIES
+              value: "100"
+            - name: BROWSER_COLD_BOOT
+              value: "true"
+            - name: BROWSER_IDLE_TIMEOUT_MS
+              value: "900000"
+            - name: BROWSER_ACQUIRE_TIMEOUT_MS
+              value: "60000"
+            - name: BROWSER_POOL_SIZE
+              value: "1"
+            - name: BROWSER_SESSION_MAX_ENTRIES
+              value: "1"
+            - name: BROWSER_MAX_CONTENT_PROCESSES
+              value: "2"
+            - name: WAF_DETECTION_ENABLED
+              value: "false"
+            - name: TIER1_TRANSPORT
+              value: bun
+            - name: FLARESOLVERR_COOKIE_FALLBACK
+              value: "true"
+            - name: MITM_ENABLED
+              value: "false"
+            - name: MCP_ENABLED
+              value: "false"
+            - name: METRICS_DASHBOARD_ENABLED
+              value: "false"
+            - name: OBSERVABILITY_ENABLED
+              value: "false"
+            - name: TELEMETRY_ENABLED
+              value: "false"
+            - name: METRICS_DB_PATH
+              value: ":memory:"
+            - name: MOZ_DISABLE_CONTENT_SANDBOX
+              value: "1"
+            - name: MOZ_DISABLE_GMP_SANDBOX
+              value: "1"
+            - name: MOZ_DISABLE_RDD_SANDBOX
+              value: "1"
+            - name: MOZ_DISABLE_SOCKET_PROCESS_SANDBOX
+              value: "1"
+            - name: MOZ_DISABLE_UTILITY_SANDBOX
+              value: "1"
+            - name: MOZ_CRASHREPORTER_DISABLE
+              value: "1"
+          ports:
+            - name: trawl
+              containerPort: 8191
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /health
+              port: trawl
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          readinessProbe:
+            tcpSocket:
+              port: trawl
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: trawl
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 6Gi
+          volumeMounts:
+            - name: trawl-tmp
+              mountPath: /tmp
+            - name: trawl-shm
+              mountPath: /dev/shm
+      volumes:
+        - name: airvpn
+          secret:
+            secretName: prowlarr-airvpn
+            defaultMode: 0400
+        - name: gluetun-proxy
+          secret:
+            secretName: gluetun-proxy
+            defaultMode: 0400
+        - name: gluetun-tmp
+          emptyDir: {}
+        - name: trawl-tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: trawl-shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: trawl
+  namespace: prowlarr
+  labels:
+    app.kubernetes.io/name: trawl
+    app.kubernetes.io/part-of: prowlarr
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: trawl
+  ports:
+    - name: trawl
+      port: 8191
+      targetPort: trawl
+      protocol: TCP
+    - name: http-proxy
+      port: 8888
+      targetPort: http-proxy
+      protocol: TCP
