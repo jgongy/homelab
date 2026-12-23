@@ -457,6 +457,33 @@ entries:
     attrs:
       group: !Find [authentik_core.group, [name, jellyfin]]
 
+  - model: authentik_providers_proxy.proxyprovider
+    id: seerr_edge_provider
+    identifiers:
+      name: seerr-edge
+    attrs:
+      mode: forward_single
+      external_host: "https://seerr.apps.jackie.gg"
+      authentication_flow: !KeyOf public_edge_flow
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+
+  - model: authentik_core.application
+    id: seerr_edge_app
+    identifiers:
+      slug: seerr-edge
+    attrs:
+      name: Seerr (Edge)
+      meta_launch_url: "https://seerr.apps.jackie.gg"
+      provider: !KeyOf seerr_edge_provider
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf seerr_edge_app
+      order: 0
+    attrs:
+      group: !Find [authentik_core.group, [name, seerr]]
+
   - model: authentik_outposts.outpost
     identifiers:
       name: authentik Embedded Outpost
@@ -465,6 +492,7 @@ entries:
       providers:
         - !KeyOf ntfy_edge_provider
         - !KeyOf jellyfin_edge_provider
+        - !KeyOf seerr_edge_provider
       config:
         authentik_host: "https://authentik.auth.jackie.gg"
         log_level: info

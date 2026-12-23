@@ -64,7 +64,7 @@
 		{
 			"src": ["tag:kube-oci"],
 			"dst": ["tag:oci-edge"],
-			"ip":  ["tcp:8096", "tcp:9443"],
+			"ip":  ["tcp:5055", "tcp:8096", "tcp:9443"],
 		},
 		{
 			"src": ["tag:kube-oci"],
@@ -139,13 +139,13 @@
 		},
 		{
 			"src":    "tag:kube-oci",
-			"accept": ["tag:oci-edge:8096", "tag:oci-edge:9443"],
+			"accept": ["tag:oci-edge:5055", "tag:oci-edge:8096", "tag:oci-edge:9443"],
 			"deny":   ["tag:oci-edge:22", "tag:oci-edge:80", "tag:oci-edge:443", "tag:oci-edge:6443"],
 		},
 		{
 			"src":    "tag:kube-oci",
 			"accept": ["tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332"],
-			"deny":   ["tag:oci-vpn-egress:22", "tag:oci-vpn-egress:443", "tag:oci-vpn-egress:6443", "tag:oci-vpn-egress:8096", "tag:oci-vpn-egress:9443", "tag:oci-prowlarr-proxy:8443", "tag:oci-prowlarr:9696"],
+			"deny":   ["tag:oci-vpn-egress:22", "tag:oci-vpn-egress:443", "tag:oci-vpn-egress:6443", "tag:oci-vpn-egress:5055", "tag:oci-vpn-egress:8096", "tag:oci-vpn-egress:9443", "tag:oci-prowlarr-proxy:8443", "tag:oci-prowlarr:9696"],
 		},
 		{
 			"src":    "tag:oci-prowlarr-proxy",
@@ -159,7 +159,7 @@
 		},
 		{
 			"src":  "tag:homelab-router",
-			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:oci-metrics:9428", "tag:oci-zot:443", "tag:oci-edge:8096", "tag:oci-edge:9443", "tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332", "tag:oci-prowlarr-proxy:8443", "tag:oci-prowlarr:9696", "tag:kube-oci:50000"],
+			"deny": ["tag:kamaji-oci:6443", "tag:oci-metrics:8427", "tag:oci-metrics:9428", "tag:oci-zot:443", "tag:oci-edge:5055", "tag:oci-edge:8096", "tag:oci-edge:9443", "tag:oci-vpn-egress:13331", "tag:oci-vpn-egress:13332", "tag:oci-prowlarr-proxy:8443", "tag:oci-prowlarr:9696", "tag:kube-oci:50000"],
 		},
 	],
 }

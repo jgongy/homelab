@@ -11,6 +11,9 @@ resources:
   - jellyfin-auth-gate.yaml
   - anubis-jellyfin.yaml
   - jellyfin-edge-router.yaml
+  - oci-seerr-upstream.yaml
+  - seerr-auth-gate.yaml
+  - anubis-seerr.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: anubis-policy
@@ -41,3 +44,11 @@ configMapGenerator:
     namespace: edge-auth
     files:
       - envoy.yaml=jellyfin-edge-router-envoy.yaml
+  - name: oci-seerr-upstream-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=oci-seerr-upstream-envoy.yaml
+  - name: seerr-auth-gate-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=seerr-auth-gate-envoy.yaml

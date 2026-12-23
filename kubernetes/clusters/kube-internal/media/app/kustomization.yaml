@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - authentik-oidc-bridge.yaml
   - jellyfin-edge.yaml
+  - seerr-edge.yaml
   - arr-sync.yaml
   - jellyfin.yaml
   - radarr.yaml
@@ -41,6 +42,13 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - envoy.yaml=jellyfin-edge-envoy.yaml
+  - name: seerr-edge-config
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - envoy.yaml=seerr-edge-envoy.yaml
   - name: arr-sync-config
     namespace: media
     files:

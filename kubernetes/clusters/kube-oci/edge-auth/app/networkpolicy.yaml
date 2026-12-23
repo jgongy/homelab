@@ -5,7 +5,7 @@ metadata:
   name: oci-auth-upstream
   namespace: edge-auth
 spec:
-  description: Allow Anubis, ntfy-auth-gate, and jellyfin-auth-gate to reach oci-auth-upstream and restrict egress strictly to oci-edge Tailscale port 9443.
+  description: Allow Anubis, ntfy-auth-gate, jellyfin-auth-gate, and seerr-auth-gate to reach oci-auth-upstream and restrict egress strictly to oci-edge Tailscale port 9443.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: oci-auth-upstream
@@ -17,6 +17,8 @@ spec:
             app.kubernetes.io/name: ntfy-auth-gate
         - matchLabels:
             app.kubernetes.io/name: jellyfin-auth-gate
+        - matchLabels:
+            app.kubernetes.io/name: seerr-auth-gate
       toPorts:
         - ports:
             - port: "8080"
@@ -355,6 +357,121 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: oci-jellyfin-upstream
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: oci-seerr-upstream
+  namespace: edge-auth
+spec:
+  description: Allow seerr-auth-gate to reach oci-seerr-upstream and restrict egress strictly to oci-edge Tailscale port 5055.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: oci-seerr-upstream
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seerr-auth-gate
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toCIDR:
+        - ${oci_tailscale_ipv6}/128
+      toPorts:
+        - ports:
+            - port: "5055"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: anubis-seerr
+  namespace: edge-auth
+spec:
+  description: Allow Envoy Gateway public ingress, host health probes, and vmagent metrics scrape for anubis-seerr.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: anubis-seerr
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seerr-auth-gate
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seerr-auth-gate
+  namespace: edge-auth
+spec:
+  description: Allow anubis-seerr ingress and enforce Authentik ext_authz via oci-auth-upstream before forwarding to oci-seerr-upstream.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seerr-auth-gate
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis-seerr
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-auth-upstream
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-seerr-upstream
       toPorts:
         - ports:
             - port: "8080"

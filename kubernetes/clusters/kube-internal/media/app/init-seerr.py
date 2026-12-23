@@ -12,8 +12,10 @@ from typing import Any
 CONFIG_DIR = Path("/app/config")
 DOCKER_MARKER = CONFIG_DIR / "DOCKER"
 SETTINGS_PATH = CONFIG_DIR / "settings.json"
-SECRET_PATH = Path("/run/secrets/seerr-oidc/client_secret")
-OIDC_PROVIDER_SLUG = "authentik"
+INTERNAL_SECRET_PATH = Path("/run/secrets/seerr-oidc/client_secret")
+PUBLIC_SECRET_PATH = Path("/run/secrets/seerr-oidc/public_client_secret")
+PUBLIC_OIDC_PROVIDER_SLUG = "authentik-public"
+INTERNAL_OIDC_PROVIDER_SLUG = "authentik"
 
 
 def atomic_write_text(path: Path, content: str, mode: int = 0o600) -> None:
@@ -64,20 +66,25 @@ def load_settings(path: Path) -> dict[str, Any]:
     return parsed
 
 
-def upsert_provider(providers: list[Any], entry: dict[str, Any]) -> list[dict[str, Any]]:
-    """Insert or update the provider with matching slug while preserving others."""
-    updated: list[dict[str, Any]] = []
-    replaced = False
-    for item in providers:
-        if isinstance(item, dict) and item.get("slug") == entry["slug"]:
-            if not replaced:
-                updated.append(entry)
-                replaced = True
-        elif isinstance(item, dict):
-            updated.append(item)
-    if not replaced:
-        updated.append(entry)
-    return updated
+def upsert_providers(
+    providers: list[Any], managed: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Place managed OIDC providers first in order while preserving custom providers."""
+    managed_slugs = {entry["slug"] for entry in managed}
+    preserved = [
+        item
+        for item in providers
+        if isinstance(item, dict) and item.get("slug") not in managed_slugs
+    ]
+    return [*managed, *preserved]
+
+
+def read_secret(path: Path, label: str) -> str:
+    """Read a required non-empty secret file."""
+    value = path.read_text(encoding="utf-8").strip()
+    if not value:
+        raise RuntimeError(f"Empty {label} at {path}")
+    return value
 
 
 def main() -> int:
@@ -85,14 +92,21 @@ def main() -> int:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     DOCKER_MARKER.unlink(missing_ok=True)
 
-    app_url = require_env("SEERR_APPLICATION_URL")
-    issuer_url = require_env("SEERR_OIDC_ISSUER_URL")
-    if not issuer_url.endswith("/"):
-        raise RuntimeError("SEERR_OIDC_ISSUER_URL must end with '/' for Authentik openid-client discovery.")
+    app_url = os.environ.get("SEERR_APPLICATION_URL", "").strip()
+    internal_issuer_url = require_env("SEERR_OIDC_ISSUER_URL")
+    public_issuer_url = require_env("SEERR_PUBLIC_OIDC_ISSUER_URL")
+    for env_name, url in (
+        ("SEERR_OIDC_ISSUER_URL", internal_issuer_url),
+        ("SEERR_PUBLIC_OIDC_ISSUER_URL", public_issuer_url),
+    ):
+        if not url.endswith("/"):
+            raise RuntimeError(
+                f"{env_name} must end with '/' for Authentik openid-client discovery."
+            )
 
-    client_secret = SECRET_PATH.read_text(encoding="utf-8").strip()
-    if not client_secret:
-        raise RuntimeError(f"Empty OIDC client_secret at {SECRET_PATH}")
+    internal_client_secret = read_secret(INTERNAL_SECRET_PATH, "internal OIDC client_secret")
+    public_client_secret = read_secret(PUBLIC_SECRET_PATH, "public OIDC public_client_secret")
+    jellyfin_external_host = os.environ.get("SEERR_JELLYFIN_EXTERNAL_HOST", "").strip()
 
     data = load_settings(SETTINGS_PATH)
 
@@ -103,24 +117,42 @@ def main() -> int:
     network_cfg = ensure_dict(data, "network")
     network_cfg["trustProxy"] = True
 
+    if jellyfin_external_host:
+        jellyfin_cfg = ensure_dict(data, "jellyfin")
+        jellyfin_cfg["externalHostname"] = jellyfin_external_host
+
     oidc_cfg = ensure_dict(data, "oidc")
     existing_providers = oidc_cfg.get("providers", [])
     if not isinstance(existing_providers, list):
         raise RuntimeError("Expected list at settings.oidc.providers")
 
-    authentik_provider = {
-        "slug": OIDC_PROVIDER_SLUG,
-        "name": "Authentik",
-        "issuerUrl": issuer_url,
-        "clientId": "seerr",
-        "clientSecret": client_secret,
-        "scopes": "openid profile email",
-        "newUserLogin": True,
-    }
-    oidc_cfg["providers"] = upsert_provider(existing_providers, authentik_provider)
+    managed_providers = [
+        {
+            "slug": PUBLIC_OIDC_PROVIDER_SLUG,
+            "name": "Authentik",
+            "issuerUrl": public_issuer_url,
+            "clientId": "seerr-public",
+            "clientSecret": public_client_secret,
+            "scopes": "openid profile email",
+            "newUserLogin": True,
+        },
+        {
+            "slug": INTERNAL_OIDC_PROVIDER_SLUG,
+            "name": "Authentik (Internal)",
+            "issuerUrl": internal_issuer_url,
+            "clientId": "seerr",
+            "clientSecret": internal_client_secret,
+            "scopes": "openid profile email",
+            "newUserLogin": True,
+        },
+    ]
+    oidc_cfg["providers"] = upsert_providers(existing_providers, managed_providers)
 
     atomic_write_text(SETTINGS_PATH, json.dumps(data, indent=1) + "\n", mode=0o600)
-    print(f"Configured Seerr OIDC provider '{OIDC_PROVIDER_SLUG}' in {SETTINGS_PATH}.")
+    print(
+        "Configured Seerr OIDC providers "
+        f"'{PUBLIC_OIDC_PROVIDER_SLUG}' and '{INTERNAL_OIDC_PROVIDER_SLUG}' in {SETTINGS_PATH}."
+    )
     return 0
 
 

@@ -31,6 +31,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: edge-auth
             app.kubernetes.io/name: jellyfin-edge-router
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: edge-auth
+            app.kubernetes.io/name: anubis-seerr
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: trpt
             app.kubernetes.io/name: anubis
       toPorts:

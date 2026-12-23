@@ -80,6 +80,8 @@ static_resources:
                         - "jellyfin.apps.jackie.gg:*"
                         - "ntfy.apps.jackie.gg"
                         - "ntfy.apps.jackie.gg:*"
+                        - "seerr.apps.jackie.gg"
+                        - "seerr.apps.jackie.gg:*"
                       routes:
                         - match:
                             safe_regex:

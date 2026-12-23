@@ -32,6 +32,8 @@ static_resources:
                         - "jellyfin.apps.jackie.gg"
                         - "ntfy.apps.jackie.gg:443"
                         - "ntfy.apps.jackie.gg"
+                        - "seerr.apps.jackie.gg:443"
+                        - "seerr.apps.jackie.gg"
                         - "trpt-data.apps.jackie.gg:443"
                         - "trpt-data.apps.jackie.gg"
                       routes:
@@ -72,6 +74,8 @@ static_resources:
                         - "jellyfin.apps.jackie.gg"
                         - "ntfy.apps.jackie.gg:443"
                         - "ntfy.apps.jackie.gg"
+                        - "seerr.apps.jackie.gg:443"
+                        - "seerr.apps.jackie.gg"
                         - "trpt-data.apps.jackie.gg:443"
                         - "trpt-data.apps.jackie.gg"
                       routes:

@@ -132,11 +132,14 @@ vpc:
     - cidr: "fd0d:5283:9200:4101:ca00::29/128"
       protocol: tcp
       port: 443
-    # Allow kube-dmz oci-media-tailscale-proxy to reach kube-internal Jellyfin and Authentik edge VIPs.
+    # Allow kube-dmz oci-media-tailscale-proxy to reach kube-internal Jellyfin, Authentik, and Seerr edge VIPs.
     - cidr: "fd0d:5283:9200:4101:ca00::26/128"
       protocol: tcp
       port: 443
     - cidr: "fd0d:5283:9200:4101:ca00::27/128"
+      protocol: tcp
+      port: 443
+    - cidr: "fd0d:5283:9200:4101:ca00::2a/128"
       protocol: tcp
       port: 443
     # Allow oci-prowlarr-tailscale-proxy (forwarding kube-oci Prowlarr) to sync indexers to kube-internal arr-sync path-allowlisted proxy.

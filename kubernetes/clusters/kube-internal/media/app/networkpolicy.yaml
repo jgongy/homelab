@@ -292,6 +292,8 @@ spec:
               protocol: TCP
     - fromEndpoints:
         - matchLabels:
+            app.kubernetes.io/name: seerr-edge
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
       toPorts:
@@ -299,6 +301,13 @@ spec:
             - port: "5055"
               protocol: TCP
   egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: authentik-oidc-bridge
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: jellyfin
@@ -488,6 +497,8 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: jellyfin
+        - matchLabels:
+            app.kubernetes.io/name: seerr
       toPorts:
         - ports:
             - port: "8443"
@@ -532,6 +543,37 @@ spec:
       toPorts:
         - ports:
             - port: "8096"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seerr-edge
+  namespace: media
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seerr-edge
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromCIDR:
+        - fd0d:5283:9200:4102::/64
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seerr
+      toPorts:
+        - ports:
+            - port: "5055"
               protocol: TCP
 ---
 apiVersion: cilium.io/v2

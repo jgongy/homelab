@@ -1,0 +1,121 @@
+static_resources:
+  listeners:
+    - name: listener_health
+      address:
+        socket_address:
+          address: "::"
+          port_value: 8080
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: seerr_edge_health
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: health_routes
+                  virtual_hosts:
+                    - name: health
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            path: "/healthz"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: "ok\n"
+    - name: listener_https
+      address:
+        socket_address:
+          address: "::"
+          port_value: 8443
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_2
+                  tls_maximum_protocol_version: TLSv1_3
+                tls_certificates:
+                  - certificate_chain:
+                      filename: /etc/envoy/tls/tls.crt
+                    private_key:
+                      filename: /etc/envoy/tls/tls.key
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: seerr_edge_https
+                normalize_path: true
+                merge_slashes: true
+                path_with_escaped_slashes_action: REJECT_REQUEST
+                use_remote_address: false
+                xff_num_trusted_hops: 1
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: seerr_edge_routes
+                  virtual_hosts:
+                    - name: seerr_edge
+                      domains:
+                        - "seerr.apps.jackie.gg"
+                        - "seerr.apps.jackie.gg:*"
+                      routes:
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/oidc/login/authentik)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/oidc/callback/authentik)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/(?:local|jellyfin))(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api-docs|swagger)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            prefix: "/"
+                          route:
+                            cluster: seerr
+                            timeout: 60s
+                          request_headers_to_add:
+                            - header:
+                                key: "x-forwarded-proto"
+                                value: "https"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                    - name: deny
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
+  clusters:
+    - name: seerr
+      type: STRICT_DNS
+      dns_lookup_family: V6_ONLY
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: seerr
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: seerr.media.svc.cluster.local
+                      port_value: 5055

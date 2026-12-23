@@ -23,6 +23,27 @@ spec:
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
+  name: seerr-edge-tls
+  namespace: media
+spec:
+  secretName: seerr-edge-tls
+  commonName: seerr-edge.${cluster_domain}
+  dnsNames:
+    - seerr-edge.${cluster_domain}
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
   name: arr-sync-tls
   namespace: media
 spec:

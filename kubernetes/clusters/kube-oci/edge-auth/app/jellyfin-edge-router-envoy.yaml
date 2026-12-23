@@ -257,6 +257,9 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
+                        # TODO(mitigation-a): Replace syntax-only MediaBrowser/apikey regex bypass (rules 5-7) with a stateless
+                        # Envoy ext_authz token verifier on kube-oci calling ONLY GET /Users/Me (60s SHA-256 cache, negative cache,
+                        # deny Policy.IsAdministrator=true) plus a mirrored Jellyfin Admin API blocklist on jellyfin-edge.
                         # 5. Authenticated native-app API/streaming via Authorization: MediaBrowser Token="..."
                         - match:
                             prefix: "/"

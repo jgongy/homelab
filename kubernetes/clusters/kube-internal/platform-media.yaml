@@ -54,3 +54,4 @@ spec:
       cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
       jellyfin_edge_ipv6: "fd0d:5283:9200:4101:ca00::26"
       arr_sync_ipv6: "fd0d:5283:9200:4101:ca00::28"
+      seerr_edge_ipv6: "fd0d:5283:9200:4101:ca00::2a"
