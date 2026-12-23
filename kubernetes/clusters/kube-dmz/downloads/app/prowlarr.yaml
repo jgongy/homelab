@@ -131,6 +131,8 @@ spec:
               value: "*"
             - name: PROWLARR__SERVER__PORT
               value: "9696"
+            - name: PROWLARR__SERVER__TRUSTEDNETWORKS
+              value: "fd00:10:128::/48,fd0d:5283:9200:4102::/64"
             - name: PROWLARR__AUTH__REQUIRED
               value: Enabled
             - name: PROWLARR__AUTH__APIKEY

@@ -24,6 +24,13 @@ spec:
         storage.homelab/nfs-remount: "true"
     spec:
       automountServiceAccountToken: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - "127.0.0.1"
+        options:
+          - name: ndots
+            value: "1"
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -319,15 +326,13 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 24
           readinessProbe:
-            httpGet:
-              path: /health
+            tcpSocket:
               port: trawl
             periodSeconds: 10
             timeoutSeconds: 3
-            failureThreshold: 6
+            failureThreshold: 3
           livenessProbe:
-            httpGet:
-              path: /health
+            tcpSocket:
               port: trawl
             periodSeconds: 20
             timeoutSeconds: 5
