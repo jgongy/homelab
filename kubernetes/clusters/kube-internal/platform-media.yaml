@@ -39,6 +39,7 @@ spec:
     - name: platform-media-prereqs
     - name: platform-authentik-app
     - name: platform-gateway
+    - name: platform-intel-gpu-plugin
   interval: 10m
   retryInterval: 1m
   timeout: 10m

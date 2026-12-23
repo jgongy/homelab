@@ -52,6 +52,9 @@ spec:
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
+        # Match the Talos worker udev rule granting GID 107 (0660) access to /dev/dri/renderD* for Intel iGPU transcoding.
+        supplementalGroups:
+          - 107
         seccompProfile:
           type: RuntimeDefault
       initContainers:
@@ -147,6 +150,8 @@ spec:
               value: /cache
             - name: SSL_CERT_FILE
               value: /etc/ssl/custom/ca-certificates.crt
+            - name: LIBVA_DRIVER_NAME
+              value: iHD
             - name: HTTP_PROXY
               value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
             - name: HTTPS_PROXY
@@ -193,6 +198,7 @@ spec:
               memory: 384Mi
             limits:
               memory: 1536Mi
+              gpu.intel.com/i915: "1"
           volumeMounts:
             - name: jellyfin-config
               mountPath: /config
