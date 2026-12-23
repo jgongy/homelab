@@ -404,6 +404,65 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
+                        # Anonymous embedded MKV subtitle font attachments and fallback fonts (GET/HEAD only).
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Videos/[0-9a-f-]+/[0-9a-f-]+/Attachments/\d+)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 30s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_attachments_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: jellyfin_attachments_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_attachments_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:FallbackFont/Fonts/[A-Za-z0-9._-]+)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 30s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_fonts_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: jellyfin_fonts_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_fonts_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
                         # Default catch-all routed through Anubis PoW + Authentik forward-auth.
                         - match:
                             prefix: "/"

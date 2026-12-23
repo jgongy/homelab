@@ -39,8 +39,21 @@ LOGIN_DISCLAIMER = (
     "Sign in with Authentik"
     "</button>"
     "</form>"
+    '<p class="sso-mobile-hint">'
+    "Mobile &amp; TV apps: use Quick Connect (approve in your browser), "
+    "or sign in with password + TOTP (Android WebView does not support passkeys)."
+    "</p>"
 )
-CUSTOM_CSS = ".disclaimerContainer {\n  display: block;\n}\n"
+CUSTOM_CSS = (
+    ".disclaimerContainer {\n"
+    "  display: block;\n"
+    "}\n"
+    ".sso-mobile-hint {\n"
+    "  margin-top: 0.75em;\n"
+    "  font-size: 0.85em;\n"
+    "  opacity: 0.8;\n"
+    "}\n"
+)
 
 
 def atomic_write_bytes(path: Path, data: bytes, mode: int) -> None:

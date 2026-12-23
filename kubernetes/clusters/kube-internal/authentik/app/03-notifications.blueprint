@@ -37,12 +37,13 @@ entries:
         from authentik.stages.invitation.models import Invitation
 
         invite = Invitation.objects.select_related("flow").filter(pk=pk).first()
-        if not invite or not invite.flow or invite.flow.slug != "client-enrollment":
+        allowed_flows = {"client-enrollment", "media-client-enrollment"}
+        if not invite or not invite.flow or invite.flow.slug not in allowed_flows:
             return False
         recipient = (invite.fixed_data or {}).get("email")
         if not isinstance(recipient, str) or not recipient.strip():
             return False
-        url = f"https://authentik.auth.jackie.gg/if/flow/client-enrollment/?itoken={invite.pk}"
+        url = f"https://authentik.auth.jackie.gg/if/flow/{invite.flow.slug}/?itoken={invite.pk}"
         ak_send_email(
             address=recipient.strip(),
             subject="You have been invited to use Jackie's homelab",

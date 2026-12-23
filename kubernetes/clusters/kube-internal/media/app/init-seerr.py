@@ -10,6 +10,7 @@ import sqlite3
 import tempfile
 import time
 from typing import Any
+import urllib.error
 import urllib.request
 
 CONFIG_DIR = Path("/app/config")
@@ -126,15 +127,18 @@ def reconcile_jellyfin_user_ids(settings: dict[str, Any]) -> None:
     )
     payload: Any = None
     last_exc: Exception | None = None
-    for attempt in range(4):
+    for attempt in range(15):
         try:
             with opener.open(req, timeout=5) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
             break
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            break
         except Exception as exc:
             last_exc = exc
-            if attempt < 3:
-                time.sleep(3)
+            if attempt < 14:
+                time.sleep(4)
     if payload is None:
         print(f"Skipping Jellyfin user ID reconciliation (Jellyfin unavailable: {last_exc}).")
         return
