@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+import time
 from typing import Any
 import urllib.request
 
@@ -118,13 +119,24 @@ def reconcile_jellyfin_user_ids(settings: dict[str, Any]) -> None:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     req = urllib.request.Request(
         users_url,
-        headers={"X-Emby-Token": api_key, "Accept": "application/json"},
+        headers={
+            "Authorization": f'MediaBrowser Token="{api_key}"',
+            "Accept": "application/json",
+        },
     )
-    try:
-        with opener.open(req, timeout=5) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except Exception as exc:
-        print(f"Skipping Jellyfin user ID reconciliation (Jellyfin unavailable: {exc}).")
+    payload: Any = None
+    last_exc: Exception | None = None
+    for attempt in range(4):
+        try:
+            with opener.open(req, timeout=5) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            break
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 3:
+                time.sleep(3)
+    if payload is None:
+        print(f"Skipping Jellyfin user ID reconciliation (Jellyfin unavailable: {last_exc}).")
         return
 
     if not isinstance(payload, list):
