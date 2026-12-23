@@ -187,3 +187,72 @@
       ansible.builtin.service:
         name: "ssh"
         state: reloaded
+
+- name: Configure VFIO Intel HD 630 iGPU passthrough on ProDesk hosts
+  hosts: igpu_passthrough
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Bind Intel HD 630 iGPU to vfio-pci and blacklist host i915 driver
+      ansible.builtin.copy:
+        dest: "/etc/modprobe.d/vfio-igpu.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          # Bind Intel HD Graphics 630 to vfio-pci for exclusive 1:1 VM passthrough per ProDesk host.
+          softdep i915 pre: vfio-pci
+          blacklist i915
+          options vfio-pci ids={{ proxmox_igpu_pci_ids }}
+      notify: Update initramfs for VFIO
+      tags:
+        - "igpu"
+
+    - name: Load VFIO kernel modules at boot
+      ansible.builtin.copy:
+        dest: "/etc/modules-load.d/vfio.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          vfio
+          vfio_iommu_type1
+          vfio_pci
+      notify: Update initramfs for VFIO
+      tags:
+        - "igpu"
+
+    - name: Configure GRUB kernel parameters for IOMMU passthrough and headless EFIFB release
+      ansible.builtin.lineinfile:
+        path: "/etc/default/grub"
+        regexp: "^GRUB_CMDLINE_LINUX_DEFAULT="
+        line: 'GRUB_CMDLINE_LINUX_DEFAULT="quiet intel_iommu=on iommu=pt video=efifb:off"'
+      notify:
+        - Update GRUB config
+        - Refresh Proxmox boot tool
+      tags:
+        - "igpu"
+
+  handlers:
+    - name: Update initramfs for VFIO
+      ansible.builtin.command:
+        argv:
+          - "/usr/sbin/update-initramfs"
+          - "-u"
+          - "-k"
+          - "all"
+      changed_when: true
+
+    - name: Update GRUB config
+      ansible.builtin.command:
+        argv:
+          - "/usr/sbin/update-grub"
+      changed_when: true
+
+    - name: Refresh Proxmox boot tool
+      ansible.builtin.command:
+        argv:
+          - "/usr/sbin/proxmox-boot-tool"
+          - "refresh"
+      changed_when: true

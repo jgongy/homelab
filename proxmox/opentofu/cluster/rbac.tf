@@ -532,3 +532,36 @@ resource "proxmox_acl" "kubernetes_capi_template_token" {
   role_id   = proxmox_virtual_environment_role.proxmox_capi_template_reader.role_id
   propagate = true
 }
+
+resource "proxmox_virtual_environment_role" "proxmox_pci_mapping_user" {
+  role_id    = "ProxmoxPCIMappingUser"
+  privileges = ["Mapping.Use"]
+}
+
+resource "proxmox_acl" "opentofu_igpu_mapping_user" {
+  path      = "/mapping/pci/${proxmox_hardware_mapping_pci.igpu_hd630.name}"
+  user_id   = proxmox_virtual_environment_user.opentofu.user_id
+  role_id   = proxmox_virtual_environment_role.proxmox_pci_mapping_user.role_id
+  propagate = false
+}
+
+resource "proxmox_acl" "opentofu_igpu_mapping_token" {
+  path      = "/mapping/pci/${proxmox_hardware_mapping_pci.igpu_hd630.name}"
+  token_id  = "${proxmox_virtual_environment_user.opentofu.user_id}!provider"
+  role_id   = proxmox_virtual_environment_role.proxmox_pci_mapping_user.role_id
+  propagate = false
+}
+
+resource "proxmox_acl" "kubernetes_capi_igpu_mapping_user" {
+  path      = "/mapping/pci/${proxmox_hardware_mapping_pci.igpu_hd630.name}"
+  user_id   = proxmox_virtual_environment_user.kubernetes_capi.user_id
+  role_id   = proxmox_virtual_environment_role.proxmox_pci_mapping_user.role_id
+  propagate = false
+}
+
+resource "proxmox_acl" "kubernetes_capi_igpu_mapping_token" {
+  path      = "/mapping/pci/${proxmox_hardware_mapping_pci.igpu_hd630.name}"
+  token_id  = "${proxmox_virtual_environment_user.kubernetes_capi.user_id}!kube-platform"
+  role_id   = proxmox_virtual_environment_role.proxmox_pci_mapping_user.role_id
+  propagate = false
+}

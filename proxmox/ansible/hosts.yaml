@@ -49,3 +49,10 @@ media_storage:
       media_disk_device: "/dev/disk/by-id/ata-SPCC_Solid_State_Disk_AAAA0000000000001448"
     hp-prodesk-600-3:
       media_disk_device: "/dev/disk/by-id/ata-SPCC_Solid_State_Disk_AAAA0000000000003550"
+igpu_passthrough:
+  vars:
+    proxmox_igpu_pci_ids: "8086:5912"
+  hosts:
+    hp-prodesk-600-1:
+    hp-prodesk-600-2:
+    hp-prodesk-600-3:

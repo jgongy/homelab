@@ -23,5 +23,27 @@ variable "template_nodes" {
     "hp-prodesk-600-2" = 9102
     "hp-prodesk-600-3" = 9103
   }
-  description = "Map of Proxmox host name to Talos NoCloud VM template ID for local ZFS cloning."
+  description = "Map of Proxmox host name to standard Talos NoCloud VM template ID for local ZFS cloning."
+}
+
+variable "talos_igpu_schematic" {
+  type        = string
+  default     = "00d5135f908f0a68537b88b79d0cb7d3b8eba8ce50d36d7a4e7a8e34ca60b3c4"
+  description = "Talos Image Factory schematic ID including qemu-guest-agent, binfmt-misc, i915, intel-ucode, and mei."
+}
+
+variable "talos_igpu_qcow2_sha512" {
+  type        = string
+  default     = "0f372c0742054f46ee10b5a6f538d81ba7fd5b295bb5d661cc438bd5f1e094a9493f0bdce59d85bd0570a3943914f7b5685d4c1c387e9a7a346b386b2afc7909"
+  description = "SHA-512 checksum of the pinned iGPU-enabled Talos Image Factory nocloud-amd64.qcow2 artifact."
+}
+
+variable "igpu_template_nodes" {
+  type = map(number)
+  default = {
+    "hp-prodesk-600-1" = 9111
+    "hp-prodesk-600-2" = 9112
+    "hp-prodesk-600-3" = 9113
+  }
+  description = "Map of Proxmox host name to Intel HD 630 iGPU-enabled Talos NoCloud VM template ID for local ZFS cloning."
 }
