@@ -107,6 +107,8 @@ def sync_config(username: str, password: str, port: int) -> None:
         ("Session\\DisableAutoTMMByDefault", "false"),
         ("Session\\DisableAutoTMMTriggers\\CategorySavePathChanged", "false"),
         ("Session\\ResumeDataStorageType", "SQLite"),
+        ("Session\\BTProtocol", "TCP"),
+        ("Session\\HashingThreadsCount", "2"),
         ("Session\\DiskIOType", "SimplePreadPwrite"),
         ("Session\\DiskIOReadMode", "DisableOSCache"),
         ("Session\\DiskIOWriteMode", "EnableOSCache"),
