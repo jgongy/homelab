@@ -6,5 +6,6 @@ resources:
   - envoy-proxy.yaml
   - gateway.yaml
   - client-traffic-policy.yaml
+  - envoy-patch-policy.yaml
   - http-redirect.yaml
   - networkpolicy.yaml

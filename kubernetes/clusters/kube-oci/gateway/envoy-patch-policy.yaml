@@ -1,0 +1,23 @@
+---
+# TODO(envoy-gateway-quic-ja4): Remove this EnvoyPatchPolicy (and disable
+# extensionApis.enableEnvoyPatchPolicy on kube-oci) once Envoy Gateway fixes
+# internal/xds/translator/listener.go (addServerNamesMatch) to guard
+# len(fingerprints) > 0 with !isQUICListener so TCP tls_inspector is no longer
+# injected onto the UDP QUIC listener.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: public-quic-strip-tls-inspector
+  namespace: gateway-system
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: public
+  type: JSONPatch
+  jsonPatches:
+    - type: type.googleapis.com/envoy.config.listener.v3.Listener
+      name: gateway-system/public/https-quic
+      operation:
+        op: remove
+        jsonPath: "$.listener_filters[?(@.name=='envoy.filters.listener.tls_inspector')]"

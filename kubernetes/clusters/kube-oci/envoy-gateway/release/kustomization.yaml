@@ -13,3 +13,17 @@ patches:
         value:
           secretRef:
             name: kube-oci-kubeconfig
+      # TODO(envoy-gateway-quic-ja4): Remove enableEnvoyPatchPolicy once Envoy Gateway
+      # guards len(fingerprints) > 0 with !isQUICListener in
+      # internal/xds/translator/listener.go (addServerNamesMatch) and
+      # envoy-patch-policy.yaml is deleted.
+      - op: add
+        path: /spec/values
+        value:
+          deployment:
+            annotations:
+              configmap.reloader.stakater.com/reload: "envoy-gateway-config"
+          config:
+            envoyGateway:
+              extensionApis:
+                enableEnvoyPatchPolicy: true
