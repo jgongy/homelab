@@ -15,20 +15,83 @@ spec:
         - index: 0
           type: string
       selectors:
+        # Alert on shells spawned by Forgejo or any container binary other than runc,
+        # git-core helpers (git-remote-https), or the Alpine shebang interpreter
+        # (/bin/busybox, symlinked from /usr/bin/env), which is scoped below.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
               values:
                 - host_ns
-          # Forgejo git push hooks (/data/git/gitea-repositories/) use #!/usr/bin/env bash and
-          # git HTTPS mirror syncs (/usr/libexec/git-core/) invoke /bin/sh; unexpected shells from
-          # Forgejo itself, kubectl exec (/usr/bin/env), or other binaries continue alerting.
           matchBinaries:
             - operator: NotPrefix
               values:
                 - /usr/bin/runc
-                - /data/git/gitea-repositories/
                 - /usr/libexec/git-core/
+                - /bin/busybox
+                - /usr/bin/env
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: Post
+        # Alert when /bin/busybox or /usr/bin/env invokes a shell with argv[1] != "bash"
+        # (catches env sh/ash, busybox sh, env -i bash, env VAR=val bash, etc.).
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: In
+              values:
+                - /bin/busybox
+                - /usr/bin/env
+          matchCmdArgs:
+            - index: 0
+              operator: NotEqual
+              values:
+                - bash
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: Post
+        # Alert when /bin/busybox or /usr/bin/env invokes "bash" on anything other than
+        # Forgejo's generated git hooks (catches env bash -c ..., env bash /tmp/...).
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: In
+              values:
+                - /bin/busybox
+                - /usr/bin/env
+          matchCmdArgs:
+            - index: 0
+              operator: Equal
+              values:
+                - bash
+            - index: 1
+              operator: NotPrefix
+              values:
+                - hooks/
+                - ./hooks/
+                - /data/git/gitea-repositories/
           matchArgs:
             - index: 0
               operator: Postfix
