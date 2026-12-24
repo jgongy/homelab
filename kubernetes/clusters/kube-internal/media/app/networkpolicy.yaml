@@ -343,6 +343,7 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
+        - fd0d:5283:9200:ca00::12/128
       toPorts:
         - ports:
             - port: "443"

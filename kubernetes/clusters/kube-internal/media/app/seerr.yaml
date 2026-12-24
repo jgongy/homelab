@@ -18,7 +18,7 @@ metadata:
   name: seerr
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "seerr-oidc,authentik-oidc-bridge-ca"
+    secret.reloader.stakater.com/reload: "seerr-oidc,seerr-ntfy,authentik-oidc-bridge-ca"
     configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
     app.kubernetes.io/name: seerr
@@ -105,6 +105,14 @@ spec:
               value: "https://authentik.auth.jackie.gg/application/o/seerr-public/"
             - name: SEERR_JELLYFIN_EXTERNAL_HOST
               value: "https://jellyfin.apps.jackie.gg"
+            - name: SEERR_NTFY_URL
+              value: "https://ntfy-relay.platform.kube.internal.jackie.gg/"
+            - name: SEERR_NTFY_TOPIC
+              value: "homelab-media"
+            - name: SEERR_NTFY_TAGS
+              value: "clapper,seerr"
+            - name: SEERR_NTFY_PRIORITY
+              value: "3"
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -128,6 +136,9 @@ spec:
               mountPath: /app/config
             - name: seerr-oidc
               mountPath: /run/secrets/seerr-oidc
+              readOnly: true
+            - name: seerr-ntfy
+              mountPath: /run/secrets/seerr-ntfy
               readOnly: true
       containers:
         - name: seerr
@@ -225,6 +236,10 @@ spec:
         - name: seerr-oidc
           secret:
             secretName: seerr-oidc
+            defaultMode: 0440
+        - name: seerr-ntfy
+          secret:
+            secretName: seerr-ntfy
             defaultMode: 0440
         - name: seerr-config
           persistentVolumeClaim:

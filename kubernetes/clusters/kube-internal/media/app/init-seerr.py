@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Initialize Seerr config directory and declaratively sync OIDC settings."""
+"""Initialize Seerr config directory and declaratively sync OIDC and ntfy settings."""
 
 from __future__ import annotations
 
@@ -19,8 +19,32 @@ SETTINGS_PATH = CONFIG_DIR / "settings.json"
 DB_PATH = CONFIG_DIR / "db" / "db.sqlite3"
 INTERNAL_SECRET_PATH = Path("/run/secrets/seerr-oidc/client_secret")
 PUBLIC_SECRET_PATH = Path("/run/secrets/seerr-oidc/public_client_secret")
+NTFY_TOKEN_PATH = Path("/run/secrets/seerr-ntfy/token")
 PUBLIC_OIDC_PROVIDER_SLUG = "authentik-public"
 INTERNAL_OIDC_PROVIDER_SLUG = "authentik"
+
+# Seerr Notification bitmask (server/lib/notifications/index.ts):
+# request lifecycle + failures + reported issues (Created/Comment/Reopened).
+NOTIFICATION_MEDIA_PENDING = 2
+NOTIFICATION_MEDIA_APPROVED = 4
+NOTIFICATION_MEDIA_AVAILABLE = 8
+NOTIFICATION_MEDIA_FAILED = 16
+NOTIFICATION_MEDIA_DECLINED = 64
+NOTIFICATION_MEDIA_AUTO_APPROVED = 128
+NOTIFICATION_ISSUE_CREATED = 256
+NOTIFICATION_ISSUE_COMMENT = 512
+NOTIFICATION_ISSUE_REOPENED = 2048
+NTFY_NOTIFICATION_TYPES = (
+    NOTIFICATION_MEDIA_PENDING
+    | NOTIFICATION_MEDIA_APPROVED
+    | NOTIFICATION_MEDIA_AVAILABLE
+    | NOTIFICATION_MEDIA_FAILED
+    | NOTIFICATION_MEDIA_DECLINED
+    | NOTIFICATION_MEDIA_AUTO_APPROVED
+    | NOTIFICATION_ISSUE_CREATED
+    | NOTIFICATION_ISSUE_COMMENT
+    | NOTIFICATION_ISSUE_REOPENED
+)
 
 
 def atomic_write_text(path: Path, content: str, mode: int = 0o600) -> None:
@@ -90,6 +114,53 @@ def read_secret(path: Path, label: str) -> str:
     if not value:
         raise RuntimeError(f"Empty {label} at {path}")
     return value
+
+
+def configure_ntfy(data: dict[str, Any]) -> str:
+    """Declaratively sync Seerr's native ntfy notification agent configuration."""
+    ntfy_url = require_env("SEERR_NTFY_URL")
+    ntfy_topic = require_env("SEERR_NTFY_TOPIC")
+    ntfy_tags = os.environ.get("SEERR_NTFY_TAGS", "").strip()
+    priority_raw = os.environ.get("SEERR_NTFY_PRIORITY", "3").strip()
+    try:
+        ntfy_priority = int(priority_raw)
+    except ValueError as exc:
+        raise RuntimeError(f"Invalid SEERR_NTFY_PRIORITY: {priority_raw!r}") from exc
+    if not 1 <= ntfy_priority <= 5:
+        raise RuntimeError(f"SEERR_NTFY_PRIORITY must be between 1 and 5, got {ntfy_priority}")
+
+    ntfy_token = read_secret(NTFY_TOKEN_PATH, "ntfy publisher token")
+    if not ntfy_token.startswith("tk_"):
+        raise RuntimeError("Invalid ntfy publisher token format (expected 'tk_' prefix)")
+
+    notifications_cfg = ensure_dict(data, "notifications")
+    agents_cfg = ensure_dict(notifications_cfg, "agents")
+    existing_ntfy = ensure_dict(agents_cfg, "ntfy")
+    existing_opts = existing_ntfy.get("options")
+    locale = (
+        str(existing_opts.get("locale")).strip()
+        if isinstance(existing_opts, dict) and existing_opts.get("locale")
+        else "en"
+    )
+
+    agents_cfg["ntfy"] = {
+        "enabled": True,
+        "embedPoster": True,
+        "types": NTFY_NOTIFICATION_TYPES,
+        "options": {
+            "url": ntfy_url,
+            "topic": ntfy_topic,
+            "tags": ntfy_tags,
+            "authMethodUsernamePassword": False,
+            "username": "",
+            "password": "",
+            "authMethodToken": True,
+            "token": ntfy_token,
+            "priority": ntfy_priority,
+            "locale": locale,
+        },
+    }
+    return ntfy_topic
 
 
 def reconcile_jellyfin_user_ids(settings: dict[str, Any]) -> None:
@@ -273,12 +344,14 @@ def main() -> int:
         },
     ]
     oidc_cfg["providers"] = upsert_providers(existing_providers, managed_providers)
+    ntfy_topic = configure_ntfy(data)
 
     atomic_write_text(SETTINGS_PATH, json.dumps(data, indent=1) + "\n", mode=0o600)
     reconcile_jellyfin_user_ids(data)
     print(
         "Configured Seerr OIDC providers "
-        f"'{PUBLIC_OIDC_PROVIDER_SLUG}' and '{INTERNAL_OIDC_PROVIDER_SLUG}' in {SETTINGS_PATH}."
+        f"'{PUBLIC_OIDC_PROVIDER_SLUG}' and '{INTERNAL_OIDC_PROVIDER_SLUG}' "
+        f"and ntfy topic '{ntfy_topic}' in {SETTINGS_PATH}."
     )
     return 0
 
