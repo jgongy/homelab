@@ -3,7 +3,7 @@ locals {
     for pair in flatten([
       for proto_key, ports in {
         http  = { listener = 80, backend = var.apps_http_nodeport, protocol = "TCP" }
-        https = { listener = 443, backend = var.apps_https_nodeport, protocol = "TCP_UDP" }
+        https = { listener = 443, backend = var.apps_https_nodeport, protocol = "TCP_AND_UDP" }
         } : [
         for fam_key, ip_ver in { v4 = "IPV4", v6 = "IPV6" } : {
           key                       = "${proto_key}-${fam_key}"
