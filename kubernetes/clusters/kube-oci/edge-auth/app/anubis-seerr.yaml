@@ -30,6 +30,10 @@ spec:
         - name: anubis
           image: ghcr.io/techarohq/anubis:v1.29.0
           imagePullPolicy: IfNotPresent
+          # Clear default X-Real-IP JWT pinning via flag (facebookgo/flagenv skips empty env vars)
+          # so mobile dual-path/roaming clients do not trigger ClearCookie() mid-session.
+          args:
+            - --jwt-restriction-header=
           env:
             - name: BIND
               value: ":8080"

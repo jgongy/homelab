@@ -44,6 +44,9 @@ static_resources:
                 merge_slashes: true
                 path_with_escaped_slashes_action: REJECT_REQUEST
                 use_remote_address: false
+                upgrade_configs:
+                  - upgrade_type: websocket
+                    enabled: false
                 access_log:
                   - name: envoy.access_loggers.stdout
                     typed_config:
@@ -88,6 +91,18 @@ static_resources:
                               regex: '^/(?i:if/admin|api/v3/admin)(?:/.*)?$'
                           direct_response:
                             status: 403
+                        - match:
+                            path: "/ws/client/"
+                            headers:
+                              - name: ":authority"
+                                string_match:
+                                  prefix: "authentik.auth.jackie.gg"
+                          route:
+                            cluster: authentik_edge_tailscale
+                            timeout: 0s
+                            upgrade_configs:
+                              - upgrade_type: websocket
+                                enabled: true
                         - match:
                             prefix: "/"
                           route:

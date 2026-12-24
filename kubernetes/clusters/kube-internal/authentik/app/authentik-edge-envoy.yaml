@@ -56,6 +56,9 @@ static_resources:
                 path_with_escaped_slashes_action: REJECT_REQUEST
                 use_remote_address: false
                 xff_num_trusted_hops: 1
+                upgrade_configs:
+                  - upgrade_type: websocket
+                    enabled: false
                 http_filters:
                   - name: envoy.filters.http.router
                     typed_config:
@@ -72,6 +75,14 @@ static_resources:
                               regex: "^/(?i:if/admin|api/v3/admin)(?:/.*)?$"
                           direct_response:
                             status: 403
+                        - match:
+                            path: "/ws/client/"
+                          route:
+                            cluster: authentik_server
+                            timeout: 0s
+                            upgrade_configs:
+                              - upgrade_type: websocket
+                                enabled: true
                         - match:
                             prefix: "/"
                           route:
