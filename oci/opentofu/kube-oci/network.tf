@@ -221,6 +221,91 @@ resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_i
   }
 }
 
+resource "oci_core_network_security_group_security_rule" "apps_nlb_ingress_quic_ipv4" {
+  network_security_group_id = oci_core_network_security_group.apps_nlb.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "0.0.0.0/0"
+  stateless                 = false
+  description               = "Allow public IPv4 HTTP/3 (QUIC) traffic to apps-nlb on UDP 443."
+
+  udp_options {
+    destination_port_range {
+      min = 443
+      max = 443
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "apps_nlb_ingress_quic_ipv6" {
+  network_security_group_id = oci_core_network_security_group.apps_nlb.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "::/0"
+  stateless                 = false
+  description               = "Allow public IPv6 HTTP/3 (QUIC) traffic to apps-nlb on UDP 443."
+
+  udp_options {
+    destination_port_range {
+      min = 443
+      max = 443
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "apps_nlb_egress_workers_quic" {
+  network_security_group_id = oci_core_network_security_group.apps_nlb.id
+  direction                 = "EGRESS"
+  protocol                  = "17"
+  destination_type          = "NETWORK_SECURITY_GROUP"
+  destination               = oci_core_network_security_group.workers.id
+  stateless                 = false
+  description               = "Allow apps-nlb forwarded UDP ${var.apps_https_nodeport} (QUIC) traffic to workers."
+
+  udp_options {
+    destination_port_range {
+      min = var.apps_https_nodeport
+      max = var.apps_https_nodeport
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_quic_ipv4" {
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "0.0.0.0/0"
+  stateless                 = false
+  description               = "Allow IPv4 UDP ${var.apps_https_nodeport} (QUIC) to Envoy (required for apps-nlb is_preserve_source)."
+
+  udp_options {
+    destination_port_range {
+      min = var.apps_https_nodeport
+      max = var.apps_https_nodeport
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_quic_ipv6" {
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "::/0"
+  stateless                 = false
+  description               = "Allow IPv6 UDP ${var.apps_https_nodeport} (QUIC) to Envoy (required for apps-nlb is_preserve_source)."
+
+  udp_options {
+    destination_port_range {
+      min = var.apps_https_nodeport
+      max = var.apps_https_nodeport
+    }
+  }
+}
+
 # TODO(ipv4-dual-stack): Palworld UDP ingress/egress and health probe rules; remove IPv4-only game rules once IPv6 is supported.
 resource "oci_core_network_security_group_security_rule" "games_nlb_ingress_palworld_ipv4" {
   network_security_group_id = oci_core_network_security_group.games_nlb.id

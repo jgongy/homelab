@@ -69,7 +69,8 @@ spec:
           hostPath:
             path: /dev
         - name: cache
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 2Gi
         - name: mount-socket-dir
           hostPath:
             path: /var/lib/seaweedfs-mount

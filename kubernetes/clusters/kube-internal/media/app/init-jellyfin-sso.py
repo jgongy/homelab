@@ -17,6 +17,7 @@ import zipfile
 
 CA_BUNDLE = Path("/etc/ssl/custom/ca-certificates.crt")
 NETWORK_XML = Path("/config/config/network.xml")
+ENCODING_XML = Path("/config/config/encoding.xml")
 BRANDING_XML = Path("/config/config/branding.xml")
 PLUGINS_DIR = Path("/config/plugins")
 PLUGIN_VERSION = "5.1.1"
@@ -33,6 +34,24 @@ INTERNAL_SECRET_PATH = Path("/run/secrets/jellyfin-oidc/internal_client_secret")
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
 XSD_NS = "http://www.w3.org/2001/XMLSchema"
 KNOWN_PROXIES = ("fd00::/8", "fd0d:5283:9200::/48")
+HW_DECODING_CODECS = ("h264", "vc1", "hevc", "mpeg2video", "vp8", "vp9")
+ENCODING_SETTINGS = (
+    ("HardwareAccelerationType", "qsv"),
+    ("VaapiDevice", "/dev/dri/renderD128"),
+    ("QsvDevice", "/dev/dri/renderD128"),
+    ("PreferSystemNativeHwDecoder", "true"),
+    ("EnableDecodingColorDepth10Hevc", "true"),
+    ("EnableDecodingColorDepth10Vp9", "true"),
+    ("EnableTonemapping", "true"),
+    ("EnableVppTonemapping", "false"),
+    ("EnableHardwareEncoding", "true"),
+    ("AllowHevcEncoding", "true"),
+    ("AllowAv1Encoding", "false"),
+    ("EnableIntelLowPowerH264HwEncoder", "false"),
+    ("EnableIntelLowPowerHevcHwEncoder", "false"),
+    ("EnableThrottling", "true"),
+    ("EnableSegmentDeletion", "true"),
+)
 LOGIN_DISCLAIMER = (
     '<form action="/sso/login">'
     '<button class="raised block emby-button button-submit">'
@@ -379,10 +398,42 @@ def ensure_branding_xml() -> None:
     print(f"Configured Authentik SSO login button in {BRANDING_XML}.")
 
 
+def ensure_encoding_xml() -> None:
+    """Declaratively enforce Intel HD 630 QSV, OpenCL tonemapping, HEVC, and transcode throttling."""
+    ET.register_namespace("xsi", XSI_NS)
+    ET.register_namespace("xsd", XSD_NS)
+    ENCODING_XML.parent.mkdir(parents=True, exist_ok=True)
+    if ENCODING_XML.exists():
+        tree = ET.parse(ENCODING_XML)
+        root = tree.getroot()
+    else:
+        root = ET.Element("EncodingOptions", {"xmlns:xsi": XSI_NS, "xmlns:xsd": XSD_NS})
+        tree = ET.ElementTree(root)
+
+    for tag, value in ENCODING_SETTINGS:
+        set_text_child(root, tag, value)
+
+    codecs = root.find("HardwareDecodingCodecs")
+    if codecs is None:
+        codecs = ET.SubElement(root, "HardwareDecodingCodecs")
+    else:
+        codecs.clear()
+    for codec in HW_DECODING_CODECS:
+        item = ET.SubElement(codecs, "string")
+        item.text = codec
+
+    ET.indent(tree, space="  ")
+    buf = io.BytesIO()
+    tree.write(buf, encoding="utf-8", xml_declaration=True)
+    atomic_write_bytes(ENCODING_XML, buf.getvalue() + b"\n", 0o644)
+    print(f"Configured Jellyfin hardware transcoding options in {ENCODING_XML}.")
+
+
 def main() -> int:
-    """Configure Jellyfin networking, branding, SSO-Auth plugin binary, and OIDC XML."""
+    """Configure Jellyfin networking, transcoding, branding, SSO-Auth plugin binary, and OIDC XML."""
     ctx = ssl.create_default_context(cafile=str(CA_BUNDLE))
     ensure_network_xml()
+    ensure_encoding_xml()
     ensure_branding_xml()
     ensure_plugin_binary(ctx)
     ensure_sso_xml()

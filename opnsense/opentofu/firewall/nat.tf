@@ -43,6 +43,33 @@ resource "opnsense_firewall_nat" "wireguard_ipv6_outbound_nat" {
   }
 }
 
+# Preserve UDP source ports for tenant VPC IPv6 egress so Tailscale proxies on kube-dmz
+# get Endpoint-Independent NAT and establish direct IPv6 UDP WireGuard tunnels to kube-oci
+# instead of falling back to DERP TCP relays.
+resource "opnsense_firewall_nat" "kube_tenant_udp_static_port_nat" {
+  enabled     = true
+  sequence    = 105
+  interface   = local.interfaces.wan
+  ip_protocol = "inet6"
+  protocol    = "UDP"
+  static_port = true
+  log         = false
+  description = "Tenant VPC IPv6 Outbound NAT66 (Static-Port UDP for Tailscale)"
+
+  source = {
+    net = opnsense_firewall_alias.kube_tenant_vpc_ula.name
+  }
+
+  destination = {
+    invert = true
+    net    = opnsense_firewall_alias.internal_ipv6_local.name
+  }
+
+  target = {
+    ip = opnsense_firewall_alias.internal_nat66_source.name
+  }
+}
+
 resource "opnsense_firewall_nat" "ula_ipv6_outbound_nat" {
   enabled     = true
   sequence    = 110

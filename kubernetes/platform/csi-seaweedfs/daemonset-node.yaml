@@ -35,6 +35,7 @@ spec:
             - --driverName=$(DRIVER_NAME)
             - --mountEndpoint=$(MOUNT_ENDPOINT)
             - --cacheDir=/var/cache/seaweedfs
+            - --cacheCapacityMB=1024
             - --components=node
             - --kubeletPluginsDir=/var/lib/kubelet/plugins
             - --mountStateDir=/csi/mount-state

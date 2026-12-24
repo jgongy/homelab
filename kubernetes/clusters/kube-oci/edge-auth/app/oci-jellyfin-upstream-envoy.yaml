@@ -59,6 +59,19 @@ static_resources:
                         - "jellyfin.apps.jackie.gg"
                         - "jellyfin.apps.jackie.gg:*"
                       routes:
+                        # Route WebSocket upgrades over a dedicated HTTP/1.1 TLS cluster so
+                        # standard HLS/media/API traffic can multiplex over HTTP/2 across Tailscale.
+                        - match:
+                            prefix: "/"
+                            headers:
+                              - name: "upgrade"
+                                string_match:
+                                  exact: "websocket"
+                                  ignore_case: true
+                          route:
+                            cluster: jellyfin_edge_tailscale_ws
+                            timeout: 0s
+                            idle_timeout: 3600s
                         - match:
                             prefix: "/"
                           route:
@@ -76,6 +89,11 @@ static_resources:
     - name: jellyfin_edge_tailscale
       type: STATIC
       connect_timeout: 5s
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config:
+            http2_protocol_options: {}
       load_assignment:
         cluster_name: jellyfin_edge_tailscale
         endpoints:
@@ -91,6 +109,38 @@ static_resources:
           "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
           sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
           common_tls_context:
+            alpn_protocols:
+              - h2
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_2
+              tls_maximum_protocol_version: TLSv1_3
+            validation_context:
+              trusted_ca:
+                filename: /etc/envoy/ca/ca.crt
+              match_typed_subject_alt_names:
+                - san_type: DNS
+                  matcher:
+                    exact: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
+    - name: jellyfin_edge_tailscale_ws
+      type: STATIC
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: jellyfin_edge_tailscale_ws
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: "${oci_tailscale_ipv6}"
+                      port_value: 8096
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
+          common_tls_context:
+            alpn_protocols:
+              - http/1.1
             tls_params:
               tls_minimum_protocol_version: TLSv1_2
               tls_maximum_protocol_version: TLSv1_3
