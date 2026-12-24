@@ -1,6 +1,10 @@
 cluster:
   name: kube-oci
   id: 4
+# Pin pod/overlay MTU to 1500 (matching public internet MTU, well within OCI eth0's 9000 MTU)
+# so Cilium auto-detection does not clamp pods to 1280 from host tailscale0/wg-admin tunnels,
+# which caused Envoy HTTP/3 (QUIC) 1350-byte packets to fail with EMSGSIZE.
+MTU: 1500
 resources:
   requests:
     cpu: 50m
