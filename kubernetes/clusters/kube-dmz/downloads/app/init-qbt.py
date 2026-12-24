@@ -81,7 +81,7 @@ def ensure_directories_and_links() -> None:
         os.symlink(desired_target, LOG_LINK)
 
 
-def sync_config(username: str, password: str, port: int) -> None:
+def sync_config(username: str, password: str, port: int, api_key: str = "") -> None:
     """Idempotently merge managed settings into qBittorrent.conf."""
     cfg = configparser.RawConfigParser(interpolation=None, strict=False)
     cfg.optionxform = str
@@ -144,12 +144,15 @@ def sync_config(username: str, password: str, port: int) -> None:
         ("LocalHostAuth", "true"),
         ("CSRFProtection", "true"),
         ("HostHeaderValidation", "true"),
-        ("ServerDomains", SERVER_DOMAINS),
+        ("ServerDomains", f'"{SERVER_DOMAINS}"'),
         ("ReverseProxySupportEnabled", "true"),
-        ("TrustedReverseProxiesList", "fd00::/8;fd0d:5283:9200::/48"),
+        ("TrustedReverseProxiesList", '"fd00::/8;fd0d:5283:9200::/48"'),
         ("UseUPnP", "false"),
     ):
         cfg.set("WebUI", key, val)
+
+    if api_key:
+        cfg.set("WebUI", "APIKey", api_key)
 
     from io import StringIO
 
@@ -180,15 +183,20 @@ def main() -> int:
     if not password:
         raise ValueError("Empty qBittorrent WebUI password secret")
 
+    api_key_file = Path("/run/secrets/qbt-webui/api_key")
+    api_key = api_key_file.read_text(encoding="utf-8").strip() if api_key_file.exists() else ""
+    if api_key and not (api_key.startswith("qbt_") and len(api_key) == 32):
+        raise ValueError("Invalid qBittorrent WebUI API key format (expected qbt_ prefix and length 32)")
+
     raw_port = Path("/run/secrets/airvpn/forwarded_port").read_text(encoding="utf-8").strip()
     port = int(raw_port)
     if not (1 <= port <= 65535):
         raise ValueError(f"Invalid AirVPN forwarded port: {port}")
 
     ensure_directories_and_links()
-    sync_config(username, password, port)
+    sync_config(username, password, port, api_key=api_key)
     sync_categories()
-    print(f"Initialized qBittorrent config for user={username} tun0 port={port}.")
+    print(f"Initialized qBittorrent config for user={username} tun0 port={port} api_key={'set' if api_key else 'unset'}.")
     return 0
 
 
