@@ -91,7 +91,7 @@ static_resources:
                                 return deny(request_handle)
                               end
 
-                              local sid = ("; " .. cookie_hdr):match("[;%s]connect%.sid=(s%%3A[A-Za-z0-9%.%_%-%%+%/]+)")
+                              local sid = (";" .. cookie_hdr):match(";%s*connect%.sid=(s%%3A[A-Za-z0-9%.%_%-%%+%/]+)")
                               if not sid then
                                 return deny(request_handle)
                               end
@@ -225,7 +225,9 @@ static_resources:
                               regex: '^/(?i:api-docs|swagger)(?:/.*)?$'
                           direct_response:
                             status: 403
-                        # Native app pre-login server discovery (GET/HEAD only, 60/min).
+                        # Native app pre-login public endpoints (GET/HEAD only, 60/min):
+                        # /settings/public (setup), /status (v0.13+ version check; /status/appdata stays denied above),
+                        # and /backdrops (/login screen background array).
                         - match:
                             safe_regex:
                               regex: '^/(?i:api/v1/settings/public)$'
@@ -255,6 +257,64 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/status)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_status_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: seerr_status_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_status_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/backdrops)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_backdrops_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: seerr_backdrops_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_backdrops_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
                         # Authenticated Discover slider layout (must precede /api/v1/settings admin deny).
                         - match:
                             safe_regex:
@@ -267,7 +327,7 @@ static_resources:
                               - name: cookie
                                 string_match:
                                   safe_regex:
-                                    regex: '(?:^|;\s*)connect\.sid=s%3A[A-Za-z0-9._%+/\-]+(?:;|$)'
+                                    regex: '(?:.*;\s*)?connect\.sid=s%3A[A-Za-z0-9._%+/\-]+(?:;.*)?'
                           route:
                             cluster: oci_seerr_upstream
                             timeout: 30s
@@ -298,6 +358,13 @@ static_resources:
                               regex: '^/(?i:api/v1/settings)(?:/.*)?$'
                           direct_response:
                             status: 403
+                            body:
+                              inline_string: '{"status":403,"error":"Forbidden"}'
+                          response_headers_to_add:
+                            - header:
+                                key: "content-type"
+                                value: "application/json; charset=utf-8"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         # Browser UI, Authentik outpost, Anubis challenge, public OIDC, and robots.txt pass through Anubis + Authentik.
                         - match:
                             prefix: "/outpost.goauthentik.io/"
@@ -385,6 +452,8 @@ static_resources:
                               - name: ":method"
                                 string_match:
                                   exact: "POST"
+                          request_headers_to_remove:
+                            - "accept-encoding"
                           route:
                             cluster: oci_seerr_upstream
                             timeout: 15s
@@ -416,7 +485,7 @@ static_resources:
                               - name: cookie
                                 string_match:
                                   safe_regex:
-                                    regex: '(?:^|;\s*)connect\.sid=s%3A[A-Za-z0-9._%+/\-]+(?:;|$)'
+                                    regex: '(?:.*;\s*)?connect\.sid=s%3A[A-Za-z0-9._%+/\-]+(?:;.*)?'
                           route:
                             cluster: oci_seerr_upstream
                             timeout: 60s
@@ -441,6 +510,20 @@ static_resources:
                             envoy.filters.http.lua:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
                               name: session_auth.lua
+                        # Fail closed with JSON 403 for all remaining unauthenticated /api/v1/* calls
+                        # so API clients (e.g., Seerr mobile app on /api/v1/auth/me before login)
+                        # never receive an Anubis HTTP 200 HTML challenge page.
+                        - match:
+                            prefix: "/api/v1/"
+                          direct_response:
+                            status: 403
+                            body:
+                              inline_string: '{"status":403,"error":"Forbidden"}'
+                          response_headers_to_add:
+                            - header:
+                                key: "content-type"
+                                value: "application/json; charset=utf-8"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         # Native-app avatar fetches (GET/HEAD only, hex/UUID Jellyfin user ID).
                         - match:
                             safe_regex:
