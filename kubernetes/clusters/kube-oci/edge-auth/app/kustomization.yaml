@@ -14,6 +14,7 @@ resources:
   - oci-seerr-upstream.yaml
   - seerr-auth-gate.yaml
   - anubis-seerr.yaml
+  - seerr-edge-router.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: anubis-policy
@@ -52,3 +53,7 @@ configMapGenerator:
     namespace: edge-auth
     files:
       - envoy.yaml=seerr-auth-gate-envoy.yaml
+  - name: seerr-edge-router-config
+    namespace: edge-auth
+    files:
+      - envoy.yaml=seerr-edge-router-envoy.yaml

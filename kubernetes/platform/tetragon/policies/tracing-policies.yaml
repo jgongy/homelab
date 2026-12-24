@@ -212,6 +212,12 @@ spec:
         operator: NotIn
         values:
           - "true"
+      # Forgejo is monitored by namespaced policy forgejo/observe-unexpected-shells-forgejo
+      # so git hook and HTTPS mirror exemptions stay scoped strictly to Deployment/forgejo.
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - forgejo
   kprobes:
     - call: sys_execve
       syscall: true

@@ -15,4 +15,4 @@ description: >-
 
 ## Values Synchronization
 - Keep `kubernetes/platform/tetragon/release/values.yaml`, `kubernetes/clusters/kube-dmz/tetragon/release/values.yaml`, and `kubernetes/clusters/kube-oci/tetragon/release/values.yaml` in sync (`kube-platform/tetragon/release/values.yaml` merges only its `tetragonOperator.nodeSelector` override).
-- Verify all `18` Tetragon pods (`10` platform, `3` internal, `3` dmz, `2` oci) report `9` enabled policies and `0` non-enabled after any change.
+- Verify all `18` Tetragon pods report `0` non-enabled policies after any change: `10` enabled on `kube-platform` (`10` pods: `9` cluster-wide + `1` namespaced `forgejo/observe-unexpected-shells-forgejo`) and `9` enabled on `kube-internal` (`3` pods), `kube-dmz` (`3` pods), and `kube-oci` (`2` pods).

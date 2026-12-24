@@ -8,6 +8,7 @@ resources:
   - httproute.yaml
   - bootstrap-job.yaml
   - networkpolicy.yaml
+  - tracing-policy.yaml
 configMapGenerator:
   - name: forgejo-values
     namespace: flux-system

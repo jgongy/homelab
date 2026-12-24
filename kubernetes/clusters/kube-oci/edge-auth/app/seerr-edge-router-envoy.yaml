@@ -1,0 +1,513 @@
+static_resources:
+  listeners:
+    - name: listener_health
+      address:
+        socket_address:
+          address: "::"
+          ipv4_compat: true
+          port_value: 8081
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: seerr_edge_router_health
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: health_routes
+                  virtual_hosts:
+                    - name: health
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            path: "/healthz"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: "ok\n"
+    - name: listener_http
+      address:
+        socket_address:
+          address: "::"
+          ipv4_compat: true
+          port_value: 8080
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: seerr_edge_router
+                normalize_path: true
+                merge_slashes: true
+                path_with_escaped_slashes_action: REJECT_REQUEST
+                use_remote_address: false
+                http_filters:
+                  - name: envoy.filters.http.local_ratelimit
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                      stat_prefix: seerr_edge_router_ratelimit
+                  - name: envoy.filters.http.lua
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+                      default_source_code:
+                        inline_string: "-- no-op default; per-route LuaPerRoute scripts enforce Seerr auth"
+                      source_codes:
+                        session_auth.lua:
+                          inline_string: |
+                            local cache = {}
+                            local cache_size = 0
+                            local MAX_CACHE = 256
+                            local ALLOW_TTL = 60
+                            local DENY_TTL = 10
+
+                            local function deny(request_handle)
+                              request_handle:respond(
+                                {[":status"] = "403", ["content-type"] = "application/json; charset=utf-8"},
+                                '{"status":403,"error":"Forbidden"}'
+                              )
+                            end
+
+                            local function is_non_admin_user(body)
+                              if not body or #body == 0 then
+                                return false
+                              end
+                              local found = false
+                              for perm in body:gmatch('"permissions"%s*:%s*(%d+)') do
+                                found = true
+                                local n = tonumber(perm)
+                                if not n or (math.floor(n / 2) % 2 == 1) then
+                                  return false
+                                end
+                              end
+                              return found
+                            end
+
+                            function envoy_on_request(request_handle)
+                              local cookie_hdr = request_handle:headers():get("cookie")
+                              if not cookie_hdr then
+                                return deny(request_handle)
+                              end
+
+                              local sid = ("; " .. cookie_hdr):match("[;%s]connect%.sid=(s%%3A[A-Za-z0-9%.%_%-%%+%/]+)")
+                              if not sid then
+                                return deny(request_handle)
+                              end
+
+                              local path = request_handle:headers():get(":path") or ""
+                              local is_logout = path:lower():match("^/api/v1/auth/logout") ~= nil
+                              local now = os.time()
+
+                              if is_logout then
+                                if cache[sid] ~= nil then
+                                  cache[sid] = nil
+                                  cache_size = cache_size - 1
+                                end
+                              else
+                                local entry = cache[sid]
+                                if entry and entry.exp > now then
+                                  if entry.allow then
+                                    return
+                                  else
+                                    return deny(request_handle)
+                                  end
+                                end
+                              end
+
+                              local headers, body = request_handle:httpCall(
+                                "oci_seerr_upstream",
+                                {
+                                  [":method"] = "GET",
+                                  [":path"] = "/api/v1/auth/me",
+                                  [":authority"] = "seerr.apps.jackie.gg",
+                                  ["cookie"] = "connect.sid=" .. sid
+                                },
+                                "",
+                                3000
+                              )
+
+                              local allow = headers ~= nil and headers[":status"] == "200" and is_non_admin_user(body)
+
+                              if not is_logout then
+                                if cache[sid] == nil then
+                                  if cache_size >= MAX_CACHE then
+                                    cache = {}
+                                    cache_size = 0
+                                  end
+                                  cache_size = cache_size + 1
+                                end
+                                cache[sid] = {
+                                  allow = allow,
+                                  exp = now + (allow and ALLOW_TTL or DENY_TTL)
+                                }
+                              end
+
+                              if not allow then
+                                return deny(request_handle)
+                              end
+                            end
+                        qc_admin_guard.lua:
+                          inline_string: |
+                            local function has_admin_or_invalid(body)
+                              if not body or #body == 0 then
+                                return true
+                              end
+                              local found = false
+                              for perm in body:gmatch('"permissions"%s*:%s*(%d+)') do
+                                found = true
+                                local n = tonumber(perm)
+                                if not n or (math.floor(n / 2) % 2 == 1) then
+                                  return true
+                                end
+                              end
+                              return not found
+                            end
+
+                            function envoy_on_response(response_handle)
+                              if response_handle:headers():get(":status") ~= "200" then
+                                return
+                              end
+                              local body_buf = response_handle:body()
+                              local body = ""
+                              if body_buf and body_buf:length() > 0 then
+                                body = body_buf:getBytes(0, body_buf:length())
+                              end
+                              if has_admin_or_invalid(body) then
+                                local msg = '{"status":403,"error":"Admin login is not allowed on the public edge"}'
+                                response_handle:headers():remove("set-cookie")
+                                response_handle:headers():replace(":status", "403")
+                                response_handle:headers():replace("content-type", "application/json; charset=utf-8")
+                                response_handle:headers():replace("content-length", tostring(#msg))
+                                if body_buf then
+                                  body_buf:setBytes(msg)
+                                end
+                              end
+                            end
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                route_config:
+                  name: seerr_edge_routes
+                  virtual_hosts:
+                    - name: seerr_edge
+                      domains:
+                        - "seerr.apps.jackie.gg"
+                        - "seerr.apps.jackie.gg:*"
+                      request_headers_to_remove:
+                        - "x-api-key"
+                        - "x-api-user"
+                      routes:
+                        # Hard denies: internal OIDC slug, password/Plex auth, appdata metadata, and API docs.
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/oidc/(?:login|callback)/authentik)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/(?:local|plex|reset-password))(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/jellyfin)$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/status/appdata)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api-docs|swagger)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        # Native app pre-login server discovery (GET/HEAD only, 60/min).
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/settings/public)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_settings_public_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: seerr_settings_public_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_settings_public_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # Authenticated Discover slider layout (must precede /api/v1/settings admin deny).
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/settings/discover)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                              - name: cookie
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?:^|;\s*)connect\.sid=s%3A[A-Za-z0-9._%+/\-]+(?:;|$)'
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 30s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_settings_discover_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: seerr_settings_discover_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_settings_discover_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                            envoy.filters.http.lua:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
+                              name: session_auth.lua
+                        # Hard deny all remaining /api/v1/settings* admin endpoints on the public edge.
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/settings)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        # Browser UI, Authentik outpost, Anubis challenge, public OIDC, and robots.txt pass through Anubis + Authentik.
+                        - match:
+                            prefix: "/outpost.goauthentik.io/"
+                          route:
+                            cluster: anubis_seerr
+                            timeout: 60s
+                        - match:
+                            prefix: "/.within.website/"
+                          route:
+                            cluster: anubis_seerr
+                            timeout: 60s
+                        - match:
+                            path: "/robots.txt"
+                          route:
+                            cluster: anubis_seerr
+                            timeout: 15s
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/oidc)(?:/.*)?$'
+                          route:
+                            cluster: anubis_seerr
+                            timeout: 60s
+                        # Tightly rate-limited Jellyfin Quick Connect endpoints for native Seerr app login.
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/jellyfin/quickconnect/initiate)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  exact: "POST"
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_qc_init_rl
+                              token_bucket:
+                                max_tokens: 10
+                                tokens_per_fill: 10
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: seerr_qc_init_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_qc_init_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/jellyfin/quickconnect/check)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_qc_check_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 60
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: seerr_qc_check_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_qc_check_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/jellyfin/quickconnect/authenticate)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  exact: "POST"
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 15s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_qc_auth_rl
+                              token_bucket:
+                                max_tokens: 10
+                                tokens_per_fill: 10
+                                fill_interval: 60s
+                              filter_enabled:
+                                runtime_key: seerr_qc_auth_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_qc_auth_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                            envoy.filters.http.lua:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
+                              name: qc_admin_guard.lua
+                        # Authenticated /api/v1/* calls verified via GET /api/v1/auth/me (non-admin only, 60s cache).
+                        - match:
+                            prefix: "/api/v1/"
+                            headers:
+                              - name: cookie
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?:^|;\s*)connect\.sid=s%3A[A-Za-z0-9._%+/\-]+(?:;|$)'
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 60s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_api_session_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: seerr_api_session_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_api_session_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                            envoy.filters.http.lua:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.LuaPerRoute
+                              name: session_auth.lua
+                        # Native-app avatar fetches (GET/HEAD only, hex/UUID Jellyfin user ID).
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:avatarproxy/[0-9a-f-]+)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: oci_seerr_upstream
+                            timeout: 30s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: seerr_avatar_rl
+                              token_bucket:
+                                max_tokens: 300
+                                tokens_per_fill: 150
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: seerr_avatar_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: seerr_avatar_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # Default catch-all routed through Anubis PoW + Authentik forward-auth.
+                        - match:
+                            prefix: "/"
+                          route:
+                            cluster: anubis_seerr
+                            timeout: 60s
+                    - name: deny
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 403
+  clusters:
+    - name: anubis_seerr
+      type: STRICT_DNS
+      dns_lookup_family: AUTO
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: anubis_seerr
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: anubis-seerr.edge-auth.svc.cluster.local
+                      port_value: 8080
+    - name: oci_seerr_upstream
+      type: STRICT_DNS
+      dns_lookup_family: AUTO
+      connect_timeout: 5s
+      load_assignment:
+        cluster_name: oci_seerr_upstream
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: oci-seerr-upstream.edge-auth.svc.cluster.local
+                      port_value: 8080

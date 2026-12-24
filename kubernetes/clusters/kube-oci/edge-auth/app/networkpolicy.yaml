@@ -368,7 +368,7 @@ metadata:
   name: oci-seerr-upstream
   namespace: edge-auth
 spec:
-  description: Allow seerr-auth-gate to reach oci-seerr-upstream and restrict egress strictly to oci-edge Tailscale port 5055.
+  description: Allow seerr-auth-gate and seerr-edge-router to reach oci-seerr-upstream and restrict egress strictly to oci-edge Tailscale port 5055.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: oci-seerr-upstream
@@ -376,6 +376,8 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: seerr-auth-gate
+        - matchLabels:
+            app.kubernetes.io/name: seerr-edge-router
       toPorts:
         - ports:
             - port: "8080"
@@ -397,19 +399,59 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: anubis-seerr
+  name: seerr-edge-router
   namespace: edge-auth
 spec:
-  description: Allow Envoy Gateway public ingress, host health probes, and vmagent metrics scrape for anubis-seerr.
+  description: Allow Envoy Gateway public ingress and host health probes for seerr-edge-router, and restrict egress strictly to anubis-seerr and oci-seerr-upstream.
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: anubis-seerr
+      app.kubernetes.io/name: seerr-edge-router
   ingress:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
             gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: anubis-seerr
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-seerr-upstream
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: anubis-seerr
+  namespace: edge-auth
+spec:
+  description: Allow seerr-edge-router ingress, host health probes, and vmagent metrics scrape for anubis-seerr.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: anubis-seerr
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seerr-edge-router
       toPorts:
         - ports:
             - port: "8080"

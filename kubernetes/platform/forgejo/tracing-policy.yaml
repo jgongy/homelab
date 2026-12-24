@@ -1,0 +1,42 @@
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: observe-unexpected-shells-forgejo
+  namespace: forgejo
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo
+  kprobes:
+    - call: sys_execve
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          # Forgejo git push hooks (/data/git/gitea-repositories/) use #!/usr/bin/env bash and
+          # git HTTPS mirror syncs (/usr/libexec/git-core/) invoke /bin/sh; unexpected shells from
+          # Forgejo itself, kubectl exec (/usr/bin/env), or other binaries continue alerting.
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /data/git/gitea-repositories/
+                - /usr/libexec/git-core/
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: Post

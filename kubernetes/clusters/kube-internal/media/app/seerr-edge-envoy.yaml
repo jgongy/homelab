@@ -67,6 +67,9 @@ static_resources:
                       domains:
                         - "seerr.apps.jackie.gg"
                         - "seerr.apps.jackie.gg:*"
+                      request_headers_to_remove:
+                        - "x-api-key"
+                        - "x-api-user"
                       routes:
                         - match:
                             safe_regex:
@@ -80,12 +83,43 @@ static_resources:
                             status: 403
                         - match:
                             safe_regex:
-                              regex: '^/(?i:api/v1/auth/(?:local|jellyfin))(?:/.*)?$'
+                              regex: '^/(?i:api/v1/auth/(?:local|plex|reset-password))(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/auth/jellyfin)$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/status/appdata)(?:/.*)?$'
                           direct_response:
                             status: 403
                         - match:
                             safe_regex:
                               regex: '^/(?i:api-docs|swagger)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/settings/(?:public|discover))$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                          route:
+                            cluster: seerr
+                            timeout: 60s
+                          request_headers_to_add:
+                            - header:
+                                key: "x-forwarded-proto"
+                                value: "https"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:api/v1/settings)(?:/.*)?$'
                           direct_response:
                             status: 403
                         - match:
