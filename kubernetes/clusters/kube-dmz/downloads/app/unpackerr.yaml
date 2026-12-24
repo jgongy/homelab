@@ -43,7 +43,7 @@ spec:
             - -c
             - |
               from pathlib import Path
-              for d in ("movies", "tv", "misc"):
+              for d in ("movies", "tv", "misc", "Radarr", "Sonarr"):
                   (Path("/torrents/complete") / d).mkdir(parents=True, exist_ok=True)
           securityContext:
             runAsNonRoot: true
@@ -135,6 +135,34 @@ spec:
             - name: UN_FOLDER_2_MOVE_BACK
               value: "true"
             - name: UN_FOLDER_2_EXTRACT_ISOS
+              value: "false"
+            - name: UN_FOLDER_3_PATH
+              value: /torrents/complete/Radarr
+            - name: UN_FOLDER_3_INTERVAL
+              value: 30s
+            - name: UN_FOLDER_3_DELETE_ORIGINAL
+              value: "false"
+            - name: UN_FOLDER_3_DELETE_FILES
+              value: "true"
+            - name: UN_FOLDER_3_DELETE_AFTER
+              value: 24h
+            - name: UN_FOLDER_3_MOVE_BACK
+              value: "true"
+            - name: UN_FOLDER_3_EXTRACT_ISOS
+              value: "false"
+            - name: UN_FOLDER_4_PATH
+              value: /torrents/complete/Sonarr
+            - name: UN_FOLDER_4_INTERVAL
+              value: 30s
+            - name: UN_FOLDER_4_DELETE_ORIGINAL
+              value: "false"
+            - name: UN_FOLDER_4_DELETE_FILES
+              value: "true"
+            - name: UN_FOLDER_4_DELETE_AFTER
+              value: 24h
+            - name: UN_FOLDER_4_MOVE_BACK
+              value: "true"
+            - name: UN_FOLDER_4_EXTRACT_ISOS
               value: "false"
           ports:
             - name: metrics

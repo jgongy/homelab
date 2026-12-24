@@ -30,6 +30,15 @@ REQUIRED_CATEGORIES = {
     "movies": {"save_path": "/torrents/complete/movies"},
     "tv": {"save_path": "/torrents/complete/tv"},
     "misc": {"save_path": "/torrents/complete/misc"},
+    "imported": {
+        "download_path": None,
+        "inactive_seeding_time_limit": -1,
+        "ratio_limit": -1,
+        "save_path": "/torrents/complete/imported",
+        "seeding_time_limit": -1,
+        "share_limit_action": "Default",
+        "share_limits_mode": "Default",
+    },
 }
 
 
@@ -65,6 +74,9 @@ def ensure_directories_and_links() -> None:
         Path("/torrents/complete/movies"),
         Path("/torrents/complete/tv"),
         Path("/torrents/complete/misc"),
+        Path("/torrents/complete/Radarr"),
+        Path("/torrents/complete/Sonarr"),
+        Path("/torrents/complete/imported"),
         CONFIG_DIR / "logs",
     ):
         directory.mkdir(parents=True, exist_ok=True)

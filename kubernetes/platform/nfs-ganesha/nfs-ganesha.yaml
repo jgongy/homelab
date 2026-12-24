@@ -108,7 +108,7 @@ spec:
               exec tini -g -- /usr/bin/ganesha.nfsd -F -L /dev/stdout -f /etc/ganesha/custom.conf
           env:
             - name: MALLOC_CONF
-              value: "background_thread:true"
+              value: "background_thread:true,dirty_decay_ms:5000,muzzy_decay_ms:5000,narenas:4"
           ports:
             - name: nfs
               containerPort: 2049
@@ -139,9 +139,9 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 48Mi
+              memory: 128Mi
             limits:
-              memory: 512Mi
+              memory: 768Mi
           volumeMounts:
             - name: config
               mountPath: /etc/ganesha/custom.conf
