@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Seed and sync Bazarr config.yaml API key, OIDC, and trusted proxy settings."""
+"""Seed and sync Bazarr config.yaml API key, OIDC, trusted proxy, embedded subtitles, and Jellyfin settings."""
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
 import tempfile
+import time
+import urllib.error
+import urllib.request
 
 CONFIG_PATH = Path("/config/config/config.yaml")
 API_KEY_PATH = Path("/run/secrets/bazarr-api/api_key")
+JELLYFIN_API_KEY_PATH = Path("/run/secrets/jellyfin-api/api_key")
+EMBEDDED_SUBTITLES_PROVIDER = "embeddedsubtitles"
 
 DEFAULT_CONFIG = """analytics:
   enabled: false
@@ -121,12 +127,193 @@ def sync_section(raw: str, section: str, updates: dict[str, str | list[str]]) ->
     return "".join(out)
 
 
+def read_yaml_list(raw: str, section: str, key: str) -> list[str] | None:
+    """Read a simple YAML string list under a top-level section without external YAML libraries."""
+    lines = raw.splitlines()
+    in_section = False
+    collecting = False
+    key_indent = 0
+    items: list[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        is_top = bool(line) and not line[0].isspace() and stripped and not stripped.startswith("#")
+        if is_top:
+            if collecting:
+                return items
+            in_section = bool(re.match(rf"^{re.escape(section)}\s*:", line))
+            continue
+
+        if not in_section or not stripped or stripped.startswith("#"):
+            continue
+
+        cur_indent = len(line) - len(line.lstrip(" \t"))
+        if collecting:
+            if cur_indent > key_indent or (cur_indent == key_indent and stripped.startswith("-")):
+                if stripped.startswith("-"):
+                    item = stripped[1:].strip()
+                    if len(item) >= 2 and item[0] == item[-1] and item[0] in ("'", '"'):
+                        item = item[1:-1]
+                    if item:
+                        items.append(item)
+                continue
+            return items
+
+        m = re.match(rf"^([ \t]+){re.escape(key)}\s*:(.*)$", line)
+        if m:
+            key_indent = len(m.group(1))
+            rest = m.group(2).strip()
+            if rest.startswith("[") and rest.endswith("]"):
+                inner = rest[1:-1].strip()
+                if not inner:
+                    return []
+                parsed: list[str] = []
+                for part in inner.split(","):
+                    val = part.strip()
+                    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                        val = val[1:-1]
+                    if val:
+                        parsed.append(val)
+                return parsed
+            if not rest or rest.startswith("#"):
+                collecting = True
+            else:
+                return [rest]
+
+    if collecting:
+        return items
+    return None
+
+
+def ensure_list_item(raw: str, section: str, key: str, item: str) -> str:
+    """Ensure item is present in a YAML list under section.key while preserving existing entries."""
+    existing = read_yaml_list(raw, section, key)
+    if existing is not None and item in existing:
+        return raw
+    merged = [*(existing or []), item]
+    return sync_section(raw, section, {key: merged})
+
+
+def discover_jellyfin_libraries(
+    url: str,
+    api_key: str,
+    *,
+    retries: int = 1,
+    delay_seconds: float = 5.0,
+) -> tuple[list[str], list[str], list[str], list[str]] | None:
+    """Query Jellyfin /Library/VirtualFolders directly (bypassing proxies) to resolve library names and IDs."""
+    endpoint = f"{url.rstrip('/')}/Library/VirtualFolders"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    headers = {
+        "Authorization": (
+            'MediaBrowser Client="BazarrInit", Device="BazarrInit", '
+            f'DeviceId="bazarr-init", Version="1.0", Token="{api_key}"'
+        ),
+        "Accept": "application/json",
+    }
+    last_error: Exception | None = None
+    attempts = max(1, retries)
+    for attempt in range(1, attempts + 1):
+        try:
+            req = urllib.request.Request(endpoint, headers=headers)
+            with opener.open(req, timeout=5) as resp:
+                folders = json.loads(resp.read().decode("utf-8"))
+            if not isinstance(folders, list):
+                raise ValueError(f"Unexpected VirtualFolders payload type: {type(folders).__name__}")
+
+            movie_names: list[str] = []
+            movie_ids: list[str] = []
+            series_names: list[str] = []
+            series_ids: list[str] = []
+            for folder in folders:
+                if not isinstance(folder, dict):
+                    continue
+                ctype = str(folder.get("CollectionType") or "").lower()
+                name = str(folder.get("Name") or "").strip()
+                item_id = str(folder.get("ItemId") or "").strip()
+                if not (name and item_id):
+                    continue
+                if ctype == "movies":
+                    movie_names.append(name)
+                    movie_ids.append(item_id)
+                elif ctype == "tvshows":
+                    series_names.append(name)
+                    series_ids.append(item_id)
+            return movie_names, movie_ids, series_names, series_ids
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, ValueError) as exc:
+            last_error = exc
+            if attempt < attempts:
+                time.sleep(delay_seconds)
+
+    print(f"Warning: could not discover Jellyfin libraries from {endpoint} ({last_error}); preserving existing IDs.")
+    return None
+
+
 def _split_csv(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
+def sync_config(
+    raw: str,
+    *,
+    auth_updates: dict[str, str | list[str]],
+    trusted_proxies: list[str],
+    jellyfin_url: str,
+    jellyfin_api_key: str,
+) -> str:
+    """Apply all declarative Bazarr auth, proxy, embedded-subtitle, and Jellyfin updates."""
+    general_updates: dict[str, str | list[str]] = {
+        "use_embedded_subs": "false",
+        "movie_default_enabled": "true",
+        "movie_default_profile": "1",
+        "serie_default_enabled": "true",
+        "serie_default_profile": "1",
+    }
+    if trusted_proxies:
+        general_updates["trusted_proxy"] = trusted_proxies
+    if jellyfin_url and jellyfin_api_key:
+        general_updates["use_jellyfin"] = "true"
+
+    updated = sync_section(raw, "auth", auth_updates)
+    updated = sync_section(updated, "general", general_updates)
+    updated = ensure_list_item(updated, "general", "enabled_providers", EMBEDDED_SUBTITLES_PROVIDER)
+    updated = sync_section(
+        updated,
+        "embeddedsubtitles",
+        {
+            "prefer_embedded": "true",
+            "hi_fallback": "true",
+            "timeout": "3600",
+        },
+    )
+
+    if jellyfin_url and jellyfin_api_key:
+        jellyfin_updates: dict[str, str | list[str]] = {
+            "url": jellyfin_url,
+            "apikey": jellyfin_api_key,
+            "update_movie_library": "true",
+            "update_series_library": "true",
+            "refresh_method": "immediate",
+        }
+        existing_movie_ids = read_yaml_list(updated, "jellyfin", "movie_library_ids") or []
+        existing_series_ids = read_yaml_list(updated, "jellyfin", "series_library_ids") or []
+        retries = 6 if not (existing_movie_ids and existing_series_ids) else 1
+        discovered = discover_jellyfin_libraries(jellyfin_url, jellyfin_api_key, retries=retries)
+        if discovered is not None:
+            movie_names, movie_ids, series_names, series_ids = discovered
+            if movie_ids:
+                jellyfin_updates["movie_library"] = movie_names
+                jellyfin_updates["movie_library_ids"] = movie_ids
+            if series_ids:
+                jellyfin_updates["series_library"] = series_names
+                jellyfin_updates["series_library_ids"] = series_ids
+        updated = sync_section(updated, "jellyfin", jellyfin_updates)
+
+    return updated
+
+
 def main() -> int:
-    """Create initial Bazarr config or synchronize auth and trusted proxy settings."""
+    """Create initial Bazarr config or synchronize auth, proxy, embedded-subtitle, and Jellyfin settings."""
     apikey = API_KEY_PATH.read_text(encoding="utf-8").strip()
     if not apikey:
         raise RuntimeError(f"Empty Bazarr API key at {API_KEY_PATH}")
@@ -152,20 +339,33 @@ def main() -> int:
         )
 
     trusted_proxies = _split_csv(os.environ.get("BAZARR_TRUSTED_PROXY", ""))
+    jellyfin_url = os.environ.get("BAZARR_JELLYFIN_URL", "").strip()
+    jellyfin_api_key = ""
+    if jellyfin_url and JELLYFIN_API_KEY_PATH.is_file():
+        jellyfin_api_key = JELLYFIN_API_KEY_PATH.read_text(encoding="utf-8").strip()
+        if not jellyfin_api_key:
+            raise RuntimeError(f"Empty Jellyfin API key at {JELLYFIN_API_KEY_PATH}")
 
     if not CONFIG_PATH.exists():
-        content = DEFAULT_CONFIG.format(apikey=apikey)
-        content = sync_section(content, "auth", auth_updates)
-        if trusted_proxies:
-            content = sync_section(content, "general", {"trusted_proxy": trusted_proxies})
+        content = sync_config(
+            DEFAULT_CONFIG.format(apikey=apikey),
+            auth_updates=auth_updates,
+            trusted_proxies=trusted_proxies,
+            jellyfin_url=jellyfin_url,
+            jellyfin_api_key=jellyfin_api_key,
+        )
         atomic_write(CONFIG_PATH, content, mode=0o600)
         print(f"Initialized Bazarr configuration at {CONFIG_PATH}.")
         return 0
 
     existing = CONFIG_PATH.read_text(encoding="utf-8")
-    updated = sync_section(existing, "auth", auth_updates)
-    if trusted_proxies:
-        updated = sync_section(updated, "general", {"trusted_proxy": trusted_proxies})
+    updated = sync_config(
+        existing,
+        auth_updates=auth_updates,
+        trusted_proxies=trusted_proxies,
+        jellyfin_url=jellyfin_url,
+        jellyfin_api_key=jellyfin_api_key,
+    )
 
     if updated != existing:
         atomic_write(CONFIG_PATH, updated, mode=0o600)

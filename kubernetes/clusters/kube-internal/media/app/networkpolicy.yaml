@@ -22,6 +22,12 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: seerr
         - matchLabels:
+            app.kubernetes.io/name: radarr
+        - matchLabels:
+            app.kubernetes.io/name: sonarr
+        - matchLabels:
+            app.kubernetes.io/name: bazarr
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
       toPorts:
@@ -101,6 +107,13 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
+            app.kubernetes.io/name: jellyfin
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             app.kubernetes.io/name: qui
       toPorts:
         - ports:
@@ -171,6 +184,13 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
+            app.kubernetes.io/name: jellyfin
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             app.kubernetes.io/name: qui
       toPorts:
         - ports:
@@ -231,6 +251,13 @@ spec:
             - port: "6767"
               protocol: TCP
   egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: jellyfin
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: radarr

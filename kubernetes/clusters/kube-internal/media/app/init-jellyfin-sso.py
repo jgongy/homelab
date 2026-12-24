@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import shutil
+import sqlite3
 import ssl
 import tempfile
 import urllib.request
@@ -19,6 +21,7 @@ CA_BUNDLE = Path("/etc/ssl/custom/ca-certificates.crt")
 NETWORK_XML = Path("/config/config/network.xml")
 ENCODING_XML = Path("/config/config/encoding.xml")
 BRANDING_XML = Path("/config/config/branding.xml")
+JELLYFIN_DB = Path("/config/data/jellyfin.db")
 PLUGINS_DIR = Path("/config/plugins")
 PLUGIN_VERSION = "5.1.1"
 PLUGIN_DIR = PLUGINS_DIR / "SSO-Auth_5.1.1.0"
@@ -30,6 +33,8 @@ HARBOR_REPO = "charts/jellyfin-plugin-sso"
 SSO_CONFIG_XML = PLUGINS_DIR / "configurations" / "SSO-Auth.xml"
 PUBLIC_SECRET_PATH = Path("/run/secrets/jellyfin-oidc/public_client_secret")
 INTERNAL_SECRET_PATH = Path("/run/secrets/jellyfin-oidc/internal_client_secret")
+JELLYFIN_API_KEY_PATH = Path("/run/secrets/jellyfin-api/api_key")
+MANAGED_API_KEY_NAME = "homelab-media-sync"
 
 XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
 XSD_NS = "http://www.w3.org/2001/XMLSchema"
@@ -51,6 +56,7 @@ ENCODING_SETTINGS = (
     ("EnableIntelLowPowerHevcHwEncoder", "false"),
     ("EnableThrottling", "true"),
     ("EnableSegmentDeletion", "true"),
+    ("EnableSubtitleExtraction", "false"),
 )
 LOGIN_DISCLAIMER = (
     '<form action="/sso/login">'
@@ -429,12 +435,74 @@ def ensure_encoding_xml() -> None:
     print(f"Configured Jellyfin hardware transcoding options in {ENCODING_XML}.")
 
 
+def ensure_api_key() -> None:
+    """Declaratively sync the OpenBao-managed media-sync API key into Jellyfin's SQLite ApiKeys table."""
+    if not JELLYFIN_API_KEY_PATH.is_file():
+        return
+    api_key = JELLYFIN_API_KEY_PATH.read_text(encoding="utf-8").strip()
+    if not api_key:
+        raise RuntimeError(f"Empty Jellyfin API key at {JELLYFIN_API_KEY_PATH}")
+    if not JELLYFIN_DB.is_file():
+        print(f"Jellyfin database not initialized at {JELLYFIN_DB}; skipping API key sync.")
+        return
+
+    with sqlite3.connect(str(JELLYFIN_DB), timeout=30.0) as conn:
+        table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ApiKeys'"
+        ).fetchone()
+        if table is None:
+            print(f"ApiKeys table not present in {JELLYFIN_DB}; skipping API key sync.")
+            return
+
+        by_name = conn.execute(
+            "SELECT Id, AccessToken FROM ApiKeys WHERE Name = ?",
+            (MANAGED_API_KEY_NAME,),
+        ).fetchone()
+        by_token = conn.execute(
+            "SELECT Id, Name FROM ApiKeys WHERE AccessToken = ?",
+            (api_key,),
+        ).fetchone()
+
+        if by_name is not None:
+            row_id, existing_token = by_name
+            if existing_token == api_key:
+                print(f"Managed Jellyfin API key ({MANAGED_API_KEY_NAME}) already up to date.")
+                return
+            if by_token is not None and by_token[0] != row_id:
+                conn.execute("DELETE FROM ApiKeys WHERE Id = ?", (by_token[0],))
+            conn.execute(
+                "UPDATE ApiKeys SET AccessToken = ? WHERE Id = ?",
+                (api_key, row_id),
+            )
+            conn.commit()
+            print(f"Updated managed Jellyfin API key ({MANAGED_API_KEY_NAME}) in {JELLYFIN_DB}.")
+            return
+
+        if by_token is not None:
+            conn.execute(
+                "UPDATE ApiKeys SET Name = ? WHERE Id = ?",
+                (MANAGED_API_KEY_NAME, by_token[0]),
+            )
+            conn.commit()
+            print(f"Adopted existing Jellyfin API key row as {MANAGED_API_KEY_NAME} in {JELLYFIN_DB}.")
+            return
+
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f0")
+        conn.execute(
+            "INSERT INTO ApiKeys (AccessToken, DateCreated, DateLastActivity, Name) VALUES (?, ?, ?, ?)",
+            (api_key, now, now, MANAGED_API_KEY_NAME),
+        )
+        conn.commit()
+        print(f"Seeded managed Jellyfin API key ({MANAGED_API_KEY_NAME}) in {JELLYFIN_DB}.")
+
+
 def main() -> int:
-    """Configure Jellyfin networking, transcoding, branding, SSO-Auth plugin binary, and OIDC XML."""
+    """Configure Jellyfin networking, transcoding, branding, API key, SSO-Auth plugin binary, and OIDC XML."""
     ctx = ssl.create_default_context(cafile=str(CA_BUNDLE))
     ensure_network_xml()
     ensure_encoding_xml()
     ensure_branding_xml()
+    ensure_api_key()
     ensure_plugin_binary(ctx)
     ensure_sso_xml()
     return 0

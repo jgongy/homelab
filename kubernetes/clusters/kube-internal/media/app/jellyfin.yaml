@@ -18,7 +18,7 @@ metadata:
   name: jellyfin
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "jellyfin-oidc,authentik-oidc-bridge-ca"
+    secret.reloader.stakater.com/reload: "jellyfin-oidc,jellyfin-api,authentik-oidc-bridge-ca"
     configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
     app.kubernetes.io/name: jellyfin
@@ -123,6 +123,9 @@ spec:
               mountPath: /config
             - name: jellyfin-oidc
               mountPath: /run/secrets/jellyfin-oidc
+              readOnly: true
+            - name: jellyfin-api
+              mountPath: /run/secrets/jellyfin-api
               readOnly: true
             - name: custom-ca
               mountPath: /etc/ssl/custom
@@ -265,6 +268,10 @@ spec:
         - name: jellyfin-oidc
           secret:
             secretName: jellyfin-oidc
+            defaultMode: 0440
+        - name: jellyfin-api
+          secret:
+            secretName: jellyfin-api
             defaultMode: 0440
         - name: jellyfin-config
           persistentVolumeClaim:
