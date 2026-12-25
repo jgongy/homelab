@@ -20,7 +20,7 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
   description   = "Declarative Talos ${var.talos_version} NoCloud template for Cluster API (CAPMOX)."
   template      = true
   started       = false
-  on_boot       = false
+  on_boot       = true
   migrate       = false
   tablet_device = false
   pool_id       = "templates"
@@ -110,7 +110,7 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud_igpu" {
   description   = "Declarative Talos ${var.talos_version} NoCloud iGPU template for Cluster API (CAPMOX)."
   template      = true
   started       = false
-  on_boot       = false
+  on_boot       = true
   migrate       = false
   tablet_device = false
   pool_id       = "templates"
