@@ -1,3 +1,10 @@
+# TODO: Revisit RE2 max_program_size limits and restore Envoy's default (100) once ext_authz replaces regex-based query allowlisting.
+layered_runtime:
+  layers:
+    - name: static_layer_0
+      static_layer:
+        re2.max_program_size.error_level: 500
+        re2.max_program_size.warn_level: 500
 static_resources:
   listeners:
     - name: listener_health
@@ -471,7 +478,7 @@ static_resources:
                         # playSessionId.
                         - match:
                             safe_regex:
-                              regex: '^/(?i:Videos/(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/stream(?:\.[A-Za-z0-9]{2,5})?)$'
+                              regex: '^/(?i:Videos/[0-9a-f-]{32,36}/stream(?:\.[A-Za-z0-9]{2,5})?)$'
                             headers:
                               - name: ":method"
                                 string_match:
@@ -480,11 +487,20 @@ static_resources:
                               - name: ":path"
                                 string_match:
                                   safe_regex:
-                                    regex: '^/(?i:Videos/(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/stream(?:\.[A-Za-z0-9]{2,5})?)\?(?:(?i:tag|playSessionId|mediaSourceId|deviceId|streamOptions|enableAudioVbrEncoding|subtitleStreamIndex|audioStreamIndex|startTimeTicks)=[A-Za-z0-9._~%-]*&)*(?i:static=true)(?:&(?i:tag|playSessionId|mediaSourceId|deviceId|streamOptions|enableAudioVbrEncoding|subtitleStreamIndex|audioStreamIndex|startTimeTicks)=[A-Za-z0-9._~%-]*)*$'
+                                    regex: '(?i)^[^?]*\?(?:.*&)?static=true(?:&.*)?$'
+                              - name: ":path"
+                                invert_match: true
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?i)^[^?]*\?(?:.*&)?static=[^&]*&(?:.*&)?static=.*$'
                               - name: ":path"
                                 string_match:
                                   safe_regex:
-                                    regex: '(?i)^[^?]*\?(?:.*&)?mediaSourceId=(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&.*)?$'
+                                    regex: '(?i)^[^?]*\?(?:(?:tag|playSessionId|mediaSourceId|deviceId|streamOptions|enableAudioVbrEncoding|subtitleStreamIndex|audioStreamIndex|startTimeTicks|static)=[A-Za-z0-9._~%-]*(?:&|$))+$'
+                              - name: ":path"
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?i)^[^?]*\?(?:.*&)?mediaSourceId=[0-9a-f-]{32,36}(?:&.*)?$'
                               - name: ":path"
                                 string_match:
                                   safe_regex:
