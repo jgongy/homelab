@@ -282,9 +282,10 @@ static_resources:
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
-                        # TODO(mitigation-a): Replace syntax-only MediaBrowser/apikey regex bypass (token/image routes below) with a stateless
-                        # Envoy ext_authz token verifier on kube-oci calling ONLY GET /Users/Me (60s SHA-256 cache, negative cache,
-                        # deny Policy.IsAdministrator=true) plus a mirrored Jellyfin Admin API blocklist on jellyfin-edge.
+                        # TODO: Replace syntax-only MediaBrowser/apikey regex bypass (token/image/directplay routes below) with a
+                        # stateless Envoy ext_authz token verifier on kube-oci calling ONLY GET /Users/Me (60s SHA-256 cache, negative cache,
+                        # deny Policy.IsAdministrator=true) plus active playSessionId/session binding for anonymous static=true DirectPlay streams
+                        # and a mirrored Jellyfin Admin API blocklist on jellyfin-edge.
                         # Authenticated native-app API/streaming via Authorization: MediaBrowser Token="..."
                         - match:
                             prefix: "/"
@@ -460,6 +461,53 @@ static_resources:
                                   denominator: HUNDRED
                               filter_enforced:
                                 runtime_key: jellyfin_fonts_rl_enforced
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                        # Native-app DirectPlay static video streams (e.g. Wholphin / jellyfin-sdk-kotlin ExoPlayer,
+                        # which omit Authorization/api_key on /Videos/{id}/stream?static=true). Strictly require
+                        # GET/HEAD, a 32-hex/UUID item ID, single-occurrence static=true with a non-transcoding query
+                        # allowlist (preventing static=false&static=true parameter pollution), mediaSourceId, and
+                        # playSessionId.
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Videos/(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/stream(?:\.[A-Za-z0-9]{2,5})?)$'
+                            headers:
+                              - name: ":method"
+                                string_match:
+                                  safe_regex:
+                                    regex: "^(?:GET|HEAD)$"
+                              - name: ":path"
+                                string_match:
+                                  safe_regex:
+                                    regex: '^/(?i:Videos/(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/stream(?:\.[A-Za-z0-9]{2,5})?)\?(?:(?i:tag|playSessionId|mediaSourceId|deviceId|streamOptions|enableAudioVbrEncoding|subtitleStreamIndex|audioStreamIndex|startTimeTicks)=[A-Za-z0-9._~%-]*&)*(?i:static=true)(?:&(?i:tag|playSessionId|mediaSourceId|deviceId|streamOptions|enableAudioVbrEncoding|subtitleStreamIndex|audioStreamIndex|startTimeTicks)=[A-Za-z0-9._~%-]*)*$'
+                              - name: ":path"
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?i)^[^?]*\?(?:.*&)?mediaSourceId=(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&.*)?$'
+                              - name: ":path"
+                                string_match:
+                                  safe_regex:
+                                    regex: '(?i)^[^?]*\?(?:.*&)?playSessionId=[A-Za-z0-9_-]{16,64}(?:&.*)?$'
+                          route:
+                            cluster: oci_jellyfin_upstream
+                            timeout: 0s
+                            idle_timeout: 3600s
+                          typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: jellyfin_directplay_rl
+                              token_bucket:
+                                max_tokens: 60
+                                tokens_per_fill: 15
+                                fill_interval: 1s
+                              filter_enabled:
+                                runtime_key: jellyfin_directplay_rl_enabled
+                                default_value:
+                                  numerator: 100
+                                  denominator: HUNDRED
+                              filter_enforced:
+                                runtime_key: jellyfin_directplay_rl_enforced
                                 default_value:
                                   numerator: 100
                                   denominator: HUNDRED
