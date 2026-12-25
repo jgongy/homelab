@@ -101,9 +101,15 @@ sops openbao/secrets.sops.yaml
 
 ### Post-Reboot Recovery (Operator + Cluster)
 
-Because `operator-00` uses Shamir sealing (one unseal key encrypted with SOPS PQ `age` in `openbao/secrets/operator-00_unseal.sops.yaml`), re-running `openbao/ansible/openbao/bootstrap.yaml` after a power outage or reboot will:
-1. Unseal `operator-00` using SOPS (`sops-age-key`).
-2. Check whether `secrets/openbao/cluster_autounseal.sops.yaml` is still valid via AppRole, and mint a fresh `720h` SOPS-encrypted token if expired (updating `nodes.hcl.j2` and restarting the cluster nodes if needed).
+Because `operator-00` uses Shamir sealing (one unseal key encrypted with SOPS PQ `age` in `openbao/secrets/operator-00_unseal.sops.yaml`), run the dedicated unseal task after a power outage or reboot:
+
+```bash
+task openbao:operator:unseal
+```
+
+This decrypts the operator unseal key via SOPS (`sops-age-key`), unseals `operator-00` over HTTPS without exposing the key on process command lines, verifies `operator.openbao.internal.jackie.gg`, and waits for `node-00..02` to auto-unseal via Transit and return healthy behind HAProxy.
+
+If the `720h` periodic Transit autounseal token expired during an extended (>30-day) outage, re-run `task openbao:bootstrap` (or `openbao/ansible/openbao/bootstrap.yaml`) to mint a fresh SOPS-encrypted token via AppRole and restart the cluster nodes.
 
 ---
 

@@ -15,6 +15,11 @@ tasks:
     cmds:
       - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
 
+  operator:unseal:
+    desc: Unseal the OpenBao operator node via SOPS and verify cluster auto-unseal
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml openbao/unseal.yaml {{.CLI_ARGS}}
+
   test:
     desc: Run Podman Molecule integration test suite for OpenBao Ansible
     cmds:

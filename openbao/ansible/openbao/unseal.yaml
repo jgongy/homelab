@@ -1,0 +1,178 @@
+---
+- name: Unseal OpenBao operator node
+  hosts: operators
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Derive rootless Podman environment for OpenBao operator
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-user-env.yaml
+      vars:
+        podman_user: "{{ openbao_user }}"
+
+    - name: Check whether OpenBao operator service is active
+      become: true
+      become_user: "{{ openbao_user }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - openbao.service
+      environment: "{{ podman_user_env }}"
+      register: operator_service_active
+      changed_when: false
+      failed_when: false
+
+    - name: Start OpenBao operator service when inactive
+      become: true
+      become_user: "{{ openbao_user }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        name: openbao.service
+        state: started
+      environment: "{{ podman_user_env }}"
+      when: operator_service_active.rc != 0
+
+    - name: Wait for OpenBao operator port to listen
+      ansible.builtin.wait_for:
+        host: "{{ operator_node_fqdn }}"
+        port: 8200
+        timeout: 60
+
+    - name: Query OpenBao operator seal status
+      ansible.builtin.uri:
+        url: "{{ operator_url }}/v1/sys/seal-status"
+        method: GET
+        return_content: true
+        status_code: 200
+      register: operator_seal_status
+
+    - name: Ensure OpenBao operator is initialized
+      ansible.builtin.assert:
+        that:
+          - operator_seal_status.json.initialized | bool
+        fail_msg: >-
+          OpenBao operator is not initialized; run 'task openbao:bootstrap' instead.
+
+    - name: Decrypt operator unseal key via SOPS
+      ansible.builtin.set_fact:
+        decrypted_unseal_key: >-
+          {{
+            lookup(
+              'community.sops.sops',
+              secrets_dir ~ '/' ~ inventory_hostname ~ '_unseal.sops.yaml',
+              extract='["unseal_key"]',
+            ) | trim
+          }}
+      when: operator_seal_status.json.sealed | bool
+      no_log: true
+
+    - name: Unseal OpenBao operator via HTTPS API
+      ansible.builtin.uri:
+        url: "{{ operator_url }}/v1/sys/unseal"
+        method: POST
+        body_format: json
+        body:
+          key: "{{ decrypted_unseal_key }}"
+        return_content: true
+        status_code: 200
+      register: operator_unseal_result
+      when: operator_seal_status.json.sealed | bool
+      changed_when: true
+      no_log: true
+
+    - name: Verify OpenBao operator is unsealed
+      ansible.builtin.assert:
+        that:
+          - not (operator_unseal_result.json.sealed | bool)
+        fail_msg: >-
+          OpenBao operator remains sealed after submitting unseal key
+          (progress={{ operator_unseal_result.json.progress | default('unknown') }}/{{ operator_unseal_result.json.t | default('unknown') }}).
+      when: operator_seal_status.json.sealed | bool
+
+    - name: Wait for OpenBao operator endpoint to become healthy via HAProxy
+      delegate_to: "{{ cluster_health_delegate }}"
+      ansible.builtin.uri:
+        url: "https://{{ operator_fqdn }}/v1/sys/health?standbyok=true"
+        method: GET
+        status_code: 200
+      register: operator_health
+      until: operator_health.status == 200
+      retries: 20
+      delay: 3
+
+- name: Verify OpenBao cluster auto-unseal
+  hosts: nodes
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Derive rootless Podman environment for OpenBao cluster node
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-user-env.yaml
+      vars:
+        podman_user: "{{ openbao_user }}"
+
+    - name: Check whether OpenBao cluster service is active
+      become: true
+      become_user: "{{ openbao_user }}"
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - is-active
+          - openbao.service
+      environment: "{{ podman_user_env }}"
+      register: cluster_service_active
+      changed_when: false
+      failed_when: false
+
+    - name: Start OpenBao cluster service when inactive
+      become: true
+      become_user: "{{ openbao_user }}"
+      ansible.builtin.systemd_service:
+        scope: user
+        name: openbao.service
+        state: started
+      environment: "{{ podman_user_env }}"
+      when: cluster_service_active.rc != 0
+
+    - name: Wait for OpenBao cluster node to auto-unseal via Transit
+      block:
+        - name: Poll cluster node seal status until unsealed
+          ansible.builtin.uri:
+            url: "https://{{ node_fqdn }}:8200/v1/sys/seal-status"
+            method: GET
+            return_content: true
+            status_code: 200
+          register: cluster_seal_status
+          until:
+            - cluster_seal_status.status == 200
+            - cluster_seal_status.json is defined
+            - not (cluster_seal_status.json.sealed | bool)
+          retries: 30
+          delay: 3
+      rescue:
+        - name: Report cluster auto-unseal timeout
+          ansible.builtin.fail:
+            msg: >-
+              OpenBao cluster node {{ inventory_hostname }} did not auto-unseal within 90s.
+              If the 720h Transit autounseal token expired during an extended outage, run 'task openbao:bootstrap'.
+
+    - name: Wait for OpenBao cluster endpoint to become healthy via HAProxy
+      delegate_to: "{{ cluster_health_delegate }}"
+      ansible.builtin.uri:
+        url: "{{ cluster_url }}/v1/sys/health?standbyok=true"
+        method: GET
+        status_code: 200
+      register: cluster_health
+      until: cluster_health.status == 200
+      retries: 20
+      delay: 3
+      when: inventory_hostname == groups['nodes'][0]
