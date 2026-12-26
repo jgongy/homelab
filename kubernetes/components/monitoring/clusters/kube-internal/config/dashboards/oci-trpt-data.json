@@ -28,16 +28,21 @@
       {
         "name": "ua_class",
         "label": "UA Class",
-        "type": "custom",
-        "query": ".*,browser,headless,bot,other",
-        "current": { "text": "All (.*)", "value": ".*" },
-        "options": [
-          { "selected": true, "text": "All (.*)", "value": ".*" },
-          { "selected": false, "text": "browser", "value": "browser" },
-          { "selected": false, "text": "headless", "value": "headless" },
-          { "selected": false, "text": "bot", "value": "bot" },
-          { "selected": false, "text": "other", "value": "other" }
-        ]
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+        "definition": "label_values(ua_class)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(ua_class)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "options": []
       },
       {
         "name": "client_ip",
@@ -595,6 +600,226 @@
           "refId": "A",
           "expr": "sum by (container) (kube_pod_container_status_restarts_total{namespace=\"trpt\",container=~\"trpt|anubis\"})",
           "legendFormat": "{{container}}"
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "type": "row",
+      "title": "Document Routes & Pacing",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 76 }
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Route Request Rate by Type",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 77 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (route) (rate(app_routes_served_total{namespace=\"trpt\",ua_class=~\"$ua_class\"}[$__rate_interval]))",
+          "legendFormat": "{{route}}"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "Active Response Holds by Kind",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 77 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind) (app_stream_holds_active{namespace=\"trpt\"})",
+          "legendFormat": "{{kind}}"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Response Hold Outcomes Rate",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 84 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind, outcome) (rate(app_stream_holds_total{namespace=\"trpt\",ua_class=~\"$ua_class\"}[$__rate_interval]))",
+          "legendFormat": "{{kind}} - {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Response Hold Duration",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 84 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (le, kind) (rate(app_stream_hold_duration_seconds_bucket{namespace=\"trpt\"}[$__rate_interval])))",
+          "legendFormat": "p50 {{kind}}"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(app_stream_hold_duration_seconds_bucket{namespace=\"trpt\"}[$__rate_interval])))",
+          "legendFormat": "p95 {{kind}}"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "type": "row",
+      "title": "Client Lifecycle & Hardware Telemetry",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 91 }
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Worker Scaling Stages",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 92 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stage) (rate(app_worker_scale_total{namespace=\"trpt\"}[$__rate_interval]))",
+          "legendFormat": "{{stage}}"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "Client Lifecycle Events",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 92 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (event) (rate(app_client_events_total{namespace=\"trpt\",ua_class=~\"$ua_class\"}[$__rate_interval]))",
+          "legendFormat": "{{event}}"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "type": "bargauge",
+      "title": "CPU Cores",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 99 },
+      "options": { "displayMode": "basic", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (bucket) (app_client_specs_total{namespace=\"trpt\",dimension=\"cores\"})",
+          "legendFormat": "{{bucket}}"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "type": "bargauge",
+      "title": "Memory GB",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 99 },
+      "options": { "displayMode": "basic", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (bucket) (app_client_specs_total{namespace=\"trpt\",dimension=\"memory_gb\"})",
+          "legendFormat": "{{bucket}}"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "type": "bargauge",
+      "title": "GPU Renderer",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 99 },
+      "options": { "displayMode": "basic", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (bucket) (app_client_specs_total{namespace=\"trpt\",dimension=\"gpu\"})",
+          "legendFormat": "{{bucket}}"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "type": "bargauge",
+      "title": "Platform",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 105 },
+      "options": { "displayMode": "basic", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (bucket) (app_client_specs_total{namespace=\"trpt\",dimension=\"platform\"})",
+          "legendFormat": "{{bucket}}"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "type": "bargauge",
+      "title": "Timezone",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 105 },
+      "options": { "displayMode": "basic", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (bucket) (app_client_specs_total{namespace=\"trpt\",dimension=\"tz\"})",
+          "legendFormat": "{{bucket}}"
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "type": "bargauge",
+      "title": "Runtime Profile",
+      "datasource": { "type": "prometheus", "uid": "VictoriaMetrics-OCI" },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 105 },
+      "options": { "displayMode": "basic", "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (bucket) (app_client_specs_total{namespace=\"trpt\",dimension=\"profile\"})",
+          "legendFormat": "{{bucket}}"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "type": "logs",
+      "title": "Recent Client Telemetry Logs",
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 111 },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant",
+          "maxLines": 500,
+          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"client_telemetry\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\""
         }
       ]
     }

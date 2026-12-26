@@ -14,5 +14,14 @@ data:
   # Valid values: "mntrx", "p2b", or "mntrx,p2b" (reloaded live without pod restart).
   active_algos: "mntrx"
   # Delay range in milliseconds between streamed text chunks (50..60000).
-  drip_min_delay_ms: "300"
-  drip_max_delay_ms: "1200"
+  drip_min_delay_ms: "200"
+  drip_max_delay_ms: "450"
+  # Reader pacing, route distribution, worker scaling, and client metrics reloaded live.
+  reader_enhancements: "true"
+  asset_pacing_ms: "15000"
+  sync_pacing_ms: "8000"
+  chunk_pacing_ms: "3500"
+  route_redirect_pct: "5"
+  worker_gradual_scale: "true"
+  worker_max_threads: "32"
+  client_metrics_enabled: "true"
