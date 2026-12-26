@@ -16,6 +16,7 @@ spec:
     - kustomize-controller
     - helm-controller
     - notification-controller
+    - source-watcher
   cluster:
     type: kubernetes
     domain: cluster.local
@@ -26,7 +27,7 @@ spec:
     patches:
       - target:
           kind: Deployment
-          name: "(source-controller|kustomize-controller|helm-controller|notification-controller)"
+          name: "(source-controller|kustomize-controller|helm-controller|notification-controller|source-watcher)"
         patch: |
           apiVersion: apps/v1
           kind: Deployment
@@ -49,7 +50,7 @@ spec:
                     effect: NoSchedule
       - target:
           kind: Deployment
-          name: "(source-controller|kustomize-controller|helm-controller|notification-controller)"
+          name: "(source-controller|kustomize-controller|helm-controller|notification-controller|source-watcher)"
         patch: |
           - op: remove
             path: /spec/template/spec/containers/0/resources/limits/cpu
