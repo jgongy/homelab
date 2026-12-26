@@ -29,6 +29,12 @@ resource "oci_core_internet_gateway" "this" {
   display_name   = "kube-oci-igw"
 }
 
+resource "oci_core_nat_gateway" "this" {
+  compartment_id = local.compartment_ocid
+  vcn_id         = oci_core_vcn.kube_oci.id
+  display_name   = "kube-oci-natgw"
+}
+
 # Strip OCI's default VCN security list rules (notably TCP/22 from 0.0.0.0/0);
 # all packet filtering is enforced explicitly via NSGs.
 resource "oci_core_default_security_list" "default" {
@@ -52,7 +58,7 @@ resource "oci_core_route_table" "public" {
     destination       = "0.0.0.0/0"
     destination_type  = "CIDR_BLOCK"
     network_entity_id = oci_core_internet_gateway.this.id
-    description       = "Default IPv4 egress via Internet Gateway (required for Always Free without paid NAT GW)."
+    description       = "Default IPv4 egress via Internet Gateway for public NLB subnet."
   }
 
   route_rules {
@@ -63,6 +69,39 @@ resource "oci_core_route_table" "public" {
   }
 }
 
+resource "oci_core_route_table" "workers" {
+  compartment_id = local.compartment_ocid
+  vcn_id         = oci_core_vcn.kube_oci.id
+  display_name   = "kube-oci-workers-rt"
+
+  route_rules {
+    destination       = "0.0.0.0/0"
+    destination_type  = "CIDR_BLOCK"
+    network_entity_id = oci_core_nat_gateway.this.id
+    description       = "Default IPv4 egress via NAT Gateway (workers carry no public IPv4)."
+  }
+
+  route_rules {
+    destination       = "::/0"
+    destination_type  = "CIDR_BLOCK"
+    network_entity_id = oci_core_internet_gateway.this.id
+    description       = "Default IPv6 egress/ingress via Internet Gateway."
+  }
+}
+
+resource "oci_core_subnet" "nlb" {
+  compartment_id             = local.compartment_ocid
+  vcn_id                     = oci_core_vcn.kube_oci.id
+  cidr_block                 = var.nlb_subnet_cidr
+  ipv6cidr_block             = cidrsubnet(oci_core_vcn.kube_oci.ipv6cidr_blocks[0], 8, 0)
+  display_name               = "kube-oci-nlb"
+  dns_label                  = "nlb"
+  route_table_id             = oci_core_route_table.public.id
+  security_list_ids          = [oci_core_security_list.empty.id]
+  prohibit_public_ip_on_vnic = false
+  prohibit_internet_ingress  = false
+}
+
 resource "oci_core_subnet" "workers" {
   compartment_id             = local.compartment_ocid
   vcn_id                     = oci_core_vcn.kube_oci.id
@@ -70,7 +109,7 @@ resource "oci_core_subnet" "workers" {
   ipv6cidr_block             = cidrsubnet(oci_core_vcn.kube_oci.ipv6cidr_blocks[0], 8, 1)
   display_name               = "kube-oci-workers"
   dns_label                  = "workers"
-  route_table_id             = oci_core_route_table.public.id
+  route_table_id             = oci_core_route_table.workers.id
   security_list_ids          = [oci_core_security_list.empty.id]
   prohibit_public_ip_on_vnic = false
   prohibit_internet_ingress  = false

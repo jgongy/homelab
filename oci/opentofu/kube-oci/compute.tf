@@ -36,7 +36,7 @@ resource "oci_core_instance" "workers" {
     subnet_id        = oci_core_subnet.workers.id
     display_name     = "kube-oci-worker-${each.key}-vnic"
     hostname_label   = "worker${each.key}"
-    assign_public_ip = true
+    assign_public_ip = false
     assign_ipv6ip    = true
     nsg_ids          = [oci_core_network_security_group.workers.id]
   }
@@ -62,8 +62,10 @@ resource "oci_core_instance" "workers" {
   ]
 
   lifecycle {
-    # Prevent Ephemeral 1h Tailscale key refreshes and Talos image rebuilds from recreating live workers.
+    # Prevent Ephemeral 1h Tailscale key refreshes, Talos image rebuilds, and out-of-band
+    # ephemeral public IPv4 detachment from triggering ForceNew replacement of live workers.
     ignore_changes = [
+      create_vnic_details[0].assign_public_ip,
       metadata["user_data"],
       source_details[0].source_id,
     ]

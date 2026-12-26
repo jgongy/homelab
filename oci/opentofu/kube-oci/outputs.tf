@@ -3,6 +3,11 @@ output "vcn_id" {
   value       = oci_core_vcn.kube_oci.id
 }
 
+output "nlb_subnet_id" {
+  description = "OCID of the kube-oci public NLB subnet."
+  value       = oci_core_subnet.nlb.id
+}
+
 output "workers_subnet_id" {
   description = "OCID of the kube-oci workers subnet."
   value       = oci_core_subnet.workers.id
@@ -41,7 +46,7 @@ output "workers" {
       display_name        = inst.display_name
       availability_domain = inst.availability_domain
       private_ip          = inst.private_ip
-      public_ip           = inst.public_ip
+      public_ip           = inst.public_ip != "" ? inst.public_ip : null
       public_ipv6         = try(data.oci_core_ipv6s.workers[key].ipv6s[0].ip_address, null)
     }
   }

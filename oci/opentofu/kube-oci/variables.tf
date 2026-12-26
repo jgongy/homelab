@@ -22,6 +22,12 @@ variable "workers_subnet_cidr" {
   default     = "10.42.1.0/24"
 }
 
+variable "nlb_subnet_cidr" {
+  description = "IPv4 CIDR block for the dedicated public NLB subnet."
+  type        = string
+  default     = "10.42.0.0/24"
+}
+
 variable "talos_version" {
   description = "Talos Linux release tag."
   type        = string

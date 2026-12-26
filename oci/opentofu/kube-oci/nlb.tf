@@ -65,7 +65,7 @@ resource "oci_network_load_balancer_network_load_balancer" "apps" {
   display_name               = "kube-oci-apps-nlb"
   is_private                 = false
   nlb_ip_version             = "IPV4_AND_IPV6"
-  subnet_id                  = oci_core_subnet.workers.id
+  subnet_id                  = oci_core_subnet.nlb.id
   network_security_group_ids = [oci_core_network_security_group.apps_nlb.id]
 
   reserved_ips {
@@ -117,7 +117,7 @@ resource "oci_network_load_balancer_network_load_balancer" "games" {
   display_name               = "kube-oci-games-nlb"
   is_private                 = false
   nlb_ip_version             = "IPV4_AND_IPV6"
-  subnet_id                  = oci_core_subnet.workers.id
+  subnet_id                  = oci_core_subnet.nlb.id
   network_security_group_ids = [oci_core_network_security_group.games_nlb.id]
 
   reserved_ips {
