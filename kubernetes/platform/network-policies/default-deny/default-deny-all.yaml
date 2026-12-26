@@ -3,8 +3,6 @@ apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: default-deny-all
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   endpointSelector: {}
   enableDefaultDeny:
