@@ -8,6 +8,7 @@ metadata:
 rules:
   - apiGroups:
       - source.toolkit.fluxcd.io
+      - source.extensions.fluxcd.io
       - kustomize.toolkit.fluxcd.io
       - helm.toolkit.fluxcd.io
       - fluxcd.controlplane.io
