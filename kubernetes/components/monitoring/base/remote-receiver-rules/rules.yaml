@@ -76,23 +76,39 @@ spec:
           annotations:
             summary: "{{ $externalLabels.cluster }} container {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) OOMKilled"
             description: "Last termination reason for {{ $externalLabels.cluster }} container {{ $labels.container }} was OOMKilled."
+        - alert: RemoteStaleFailedPod
+          expr: max by (namespace, pod) (kube_pod_status_phase{phase="Failed"}) == 1
+          for: 24h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $externalLabels.cluster }} pod {{ $labels.namespace }}/{{ $labels.pod }} has been Failed for >24h"
+            description: "Pod on {{ $externalLabels.cluster }} has remained in Failed phase for more than 24 hours; inspect logs and clean up if obsolete."
     - name: remote.certmanager
       rules:
         - alert: RemoteCertExpiringSoon
-          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 5 * 86400
           for: 1h
           labels:
             severity: warning
           annotations:
-            summary: "{{ $externalLabels.cluster }} certificate {{ $labels.namespace }}/{{ $labels.name }} expiring soon"
-            description: "{{ $externalLabels.cluster }} TLS certificate expires in less than 14 days."
+            summary: "{{ $externalLabels.cluster }} certificate {{ if $labels.exported_namespace }}{{ $labels.exported_namespace }}{{ else }}{{ $labels.namespace }}{{ end }}/{{ $labels.name }} expiring soon"
+            description: "{{ $externalLabels.cluster }} TLS certificate expires in less than 5 days."
+        - alert: RemoteCertExpiringCritical
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 2 * 86400
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $externalLabels.cluster }} certificate {{ if $labels.exported_namespace }}{{ $labels.exported_namespace }}{{ else }}{{ $labels.namespace }}{{ end }}/{{ $labels.name }} expiring critically soon"
+            description: "{{ $externalLabels.cluster }} TLS certificate expires in less than 2 days."
         - alert: RemoteCertNotReady
           expr: certmanager_certificate_ready_status{condition="False"} == 1
           for: 10m
           labels:
             severity: critical
           annotations:
-            summary: "{{ $externalLabels.cluster }} certificate {{ $labels.namespace }}/{{ $labels.name }} not ready"
+            summary: "{{ $externalLabels.cluster }} certificate {{ if $labels.exported_namespace }}{{ $labels.exported_namespace }}{{ else }}{{ $labels.namespace }}{{ end }}/{{ $labels.name }} not ready"
             description: "{{ $externalLabels.cluster }} cert-manager reports Certificate Ready condition is False."
     - name: remote.logs
       rules:

@@ -12,3 +12,18 @@ proxmox_base_packages:
   - "networkd-dispatcher"
   - "smartmontools"
 proxmox_operator_ssh_pubkey_file: "~/.ssh/id_rsa.pub"
+proxmox_vm_cpuunits_rules:
+  - prefix: "opnsense-"
+    units: 500
+  - prefix: "kube-platform-control-planes-"
+    units: 400
+  - prefix: "kube-platform-worker-"
+    units: 400
+  - prefix: "kube-platform-hosted-control-plane-"
+    units: 400
+  - prefix: "kube-platform-gateway-"
+    units: 400
+  - prefix: "kube-internal-worker-"
+    units: 50
+  - prefix: "kube-dmz-worker-"
+    units: 50

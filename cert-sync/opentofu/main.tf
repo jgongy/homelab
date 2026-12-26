@@ -14,10 +14,11 @@ module "debian" {
 
   nodes = {
     "cert-sync-00" = {
-      host_node   = "hp-prodesk-600-3"
+      host_node   = "hp-envy"
       description = "Automated TLS Certificate Sync"
       datastore   = "local-zfs"
       vm_id       = 14025
+      migrate     = true
 
       cpu_cores = 1
       cpu_type  = "x86-64-v2-AES"

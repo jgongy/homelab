@@ -6,7 +6,7 @@ resources:
   - ntfy-alerts.yaml
   - palworld-alerts.yaml
 components:
-  - ../../../../../base/remote-receiver
+  - ../../../../../base/remote-metrics-receiver
 patches:
   - target:
       group: cilium.io
@@ -34,7 +34,6 @@ patches:
             - "/select/logsql/.*"
           url_prefix:
             - http://vlsingle-vl-oci-a.monitoring.svc.cluster.local:9428
-            - http://vlsingle-vl-oci-b.monitoring.svc.cluster.local:9428
           load_balancing_policy: first_available
           retry_status_codes:
             - 500

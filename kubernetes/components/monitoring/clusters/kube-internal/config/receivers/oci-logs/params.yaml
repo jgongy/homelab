@@ -14,12 +14,10 @@ data:
   vipName: oci-logs-vip
   vipIp: "fd0d:5283:9200:4101:ca00::24"
   externalTrafficPolicy: Cluster
+  # TODO: Consider dropping the -a suffix (via PV rebind or history reset) since only one replica is deployed.
   singleA: vl-oci-a
-  singleB: vl-oci-b
   singleAUrl: http://vlsingle-vl-oci-a.monitoring.svc.cluster.local:9428
-  singleBUrl: http://vlsingle-vl-oci-b.monitoring.svc.cluster.local:9428
   pathA: /vl-oci-a/insert/native
-  pathB: /vl-oci-b/insert/native
   extraFieldsHeader: "VL-Extra-Fields: cluster=kube-oci"
   partOf: vlsingle-oci-ha
   writerName: oci-logs-writer

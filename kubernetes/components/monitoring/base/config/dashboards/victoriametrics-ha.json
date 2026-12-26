@@ -1,6 +1,6 @@
 {
   "uid": "homelab-victoriametrics-ha",
-  "title": "Homelab / VictoriaMetrics HA",
+  "title": "Homelab / VictoriaMetrics",
   "tags": ["homelab", "victoriametrics"],
   "timezone": "browser",
   "schemaVersion": 39,
@@ -21,7 +21,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "VMSingle Replicas Up",
+      "title": "VMSingle Up",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
       "targets": [
@@ -31,7 +31,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "VMAgent Replicas Up",
+      "title": "VMAgent Up",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
       "targets": [
@@ -41,7 +41,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Active Series (max across VMSingle)",
+      "title": "Active Series",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
       "targets": [

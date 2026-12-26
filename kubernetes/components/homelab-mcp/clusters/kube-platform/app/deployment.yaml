@@ -6,6 +6,8 @@ metadata:
   namespace: homelab-mcp
   labels:
     app.kubernetes.io/name: homelab-mcp
+  annotations:
+    secret.reloader.stakater.com/reload: "kube-internal-agent-readonly-tls,kube-dmz-agent-readonly-tls,kube-oci-agent-readonly-tls"
 spec:
   replicas: 1
   selector:

@@ -74,6 +74,14 @@ spec:
           annotations:
             summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} replicas mismatch"
             description: "Deployment has fewer available replicas than desired for more than 10 minutes."
+        - alert: StaleFailedPod
+          expr: max by (namespace, pod) (kube_pod_status_phase{phase="Failed"}) == 1
+          for: 24h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has been Failed for >24h"
+            description: "Pod has remained in Failed phase for more than 24 hours; inspect logs and clean up if obsolete."
     - name: storage.health
       rules:
         - alert: PVCFillingUp
@@ -87,20 +95,28 @@ spec:
     - name: certmanager.health
       rules:
         - alert: CertManagerCertExpiringSoon
-          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 5 * 86400
           for: 1h
           labels:
             severity: warning
           annotations:
-            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} expiring soon"
-            description: "TLS certificate expires in less than 14 days."
+            summary: "Certificate {{ if $labels.exported_namespace }}{{ $labels.exported_namespace }}{{ else }}{{ $labels.namespace }}{{ end }}/{{ $labels.name }} expiring soon"
+            description: "TLS certificate expires in less than 5 days."
+        - alert: CertManagerCertExpiringCritical
+          expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 2 * 86400
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Certificate {{ if $labels.exported_namespace }}{{ $labels.exported_namespace }}{{ else }}{{ $labels.namespace }}{{ end }}/{{ $labels.name }} expiring critically soon"
+            description: "TLS certificate expires in less than 2 days."
         - alert: CertManagerCertNotReady
           expr: certmanager_certificate_ready_status{condition="False"} == 1
           for: 10m
           labels:
             severity: critical
           annotations:
-            summary: "Certificate {{ $labels.namespace }}/{{ $labels.name }} not ready"
+            summary: "Certificate {{ if $labels.exported_namespace }}{{ $labels.exported_namespace }}{{ else }}{{ $labels.namespace }}{{ end }}/{{ $labels.name }} not ready"
             description: "cert-manager reports Certificate Ready condition is False."
     - name: victoriametrics.ha
       rules:
@@ -111,7 +127,7 @@ spec:
             severity: critical
           annotations:
             summary: "VMSingle instance {{ $labels.instance }} is down"
-            description: "A VictoriaMetrics HA VMSingle replica is unreachable."
+            description: "A VictoriaMetrics VMSingle instance is unreachable."
         - alert: VMAgentQueueGrowing
           expr: vm_persistentqueue_bytes_pending{job=~"vmagent-.*"} > 64 * 1024 * 1024
           for: 10m
@@ -163,7 +179,7 @@ spec:
             severity: critical
           annotations:
             summary: "VLSingle instance {{ $labels.instance }} is down"
-            description: "A VictoriaLogs HA VLSingle replica is unreachable."
+            description: "A VictoriaLogs VLSingle instance is unreachable."
         - alert: VLAgentErrors
           expr: rate(vlagent_remotewrite_errors_total[5m]) > 0
           for: 5m

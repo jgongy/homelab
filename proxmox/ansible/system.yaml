@@ -101,6 +101,118 @@
       tags:
         - "zfs"
 
+    - name: Install systemd service for weekly rate-limited ZFS TRIM on rpool
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/zfs-trim-rpool.service"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Weekly rate-limited ZFS TRIM on rpool
+          After=zfs.target
+
+          [Service]
+          Type=oneshot
+          IOSchedulingClass=idle
+          ExecStart=/usr/sbin/zpool trim -r 64M rpool
+      tags:
+        - "zfs"
+
+    - name: Install systemd timer for weekly rate-limited ZFS TRIM on rpool
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/zfs-trim-rpool.timer"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Weekly rate-limited ZFS TRIM timer for rpool
+
+          [Timer]
+          OnCalendar=Sun *-*-* 03:00:00
+          RandomizedDelaySec=45m
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+      register: proxmox_zfs_trim_timer_unit
+      tags:
+        - "zfs"
+
+    - name: Enable and start weekly rate-limited ZFS TRIM timer
+      ansible.builtin.systemd_service:
+        name: "zfs-trim-rpool.timer"
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: not (ansible_check_mode and (proxmox_zfs_trim_timer_unit is changed))
+      tags:
+        - "zfs"
+
+    - name: Discover local Proxmox VM configuration files
+      ansible.builtin.find:
+        paths: "/etc/pve/local/qemu-server"
+        patterns: "*.conf"
+        file_type: "file"
+      register: proxmox_local_vm_confs
+      check_mode: false
+      tags:
+        - "cpuunits"
+
+    - name: Read local Proxmox VM configuration files
+      ansible.builtin.slurp:
+        src: "{{ item.path }}"
+      loop: "{{ proxmox_local_vm_confs.files | sort(attribute='path') }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+      register: proxmox_local_vm_conf_contents
+      check_mode: false
+      tags:
+        - "cpuunits"
+
+    - name: Compute Proxmox cgroup v2 CPU weight updates for local VMs
+      ansible.builtin.set_fact:
+        proxmox_vm_cpuunits_updates: >-
+          {%- set ns = namespace(updates=[]) -%}
+          {%- for res in proxmox_local_vm_conf_contents.results -%}
+          {%-   set cfg = (res.content | b64decode).split('\n[')[0] -%}
+          {%-   if not (cfg | regex_findall('(?m)^template:\\s*1\\b')) -%}
+          {%-     set vmid = (res.source | basename | splitext)[0] -%}
+          {%-     set vm_name = (cfg | regex_findall('(?m)^name:\\s*(\\S+)')) | first | default('') -%}
+          {%-     set cur_raw = (cfg | regex_findall('(?m)^cpuunits:\\s*(\\d+)')) | first | default('') -%}
+          {%-     set cur = (cur_raw | int) if cur_raw != '' else 100 -%}
+          {%-     set target_ns = namespace(units=100) -%}
+          {%-     for rule in proxmox_vm_cpuunits_rules -%}
+          {%-       if target_ns.units == 100 and vm_name.startswith(rule.prefix) -%}
+          {%-         set target_ns.units = rule.units | int -%}
+          {%-       endif -%}
+          {%-     endfor -%}
+          {%-     if vm_name != '' and not (target_ns.units == 100 and cur_raw == '') and cur != target_ns.units -%}
+          {%-       set ns.updates = ns.updates + [{'vmid': vmid, 'name': vm_name, 'current': cur, 'target': target_ns.units}] -%}
+          {%-     endif -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ ns.updates }}
+      check_mode: false
+      tags:
+        - "cpuunits"
+
+    - name: Apply Proxmox cgroup v2 CPU weights (cpuunits) to local VMs
+      ansible.builtin.command:
+        argv:
+          - "/usr/sbin/qm"
+          - "set"
+          - "{{ item.vmid }}"
+          - "--cpuunits"
+          - "{{ item.target }}"
+      loop: "{{ proxmox_vm_cpuunits_updates }}"
+      loop_control:
+        label: "{{ item.vmid }} ({{ item.name }}): {{ item.current }} -> {{ item.target }}"
+      changed_when: true
+      tags:
+        - "cpuunits"
+
     - name: Configure chrony NTP server preference
       ansible.builtin.copy:
         dest: "/etc/chrony/conf.d/homelab.conf"

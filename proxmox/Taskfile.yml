@@ -29,6 +29,11 @@ tasks:
       - bash -n autoinstaller/build.sh
       - python3 -m json.tool autoinstaller/ventoy/ventoy.json > /dev/null
 
+  audit:orphans:
+    desc: Read-only audit for orphaned VM/CT ZFS zvols across all Proxmox nodes
+    cmds:
+      - python3 scripts/audit-orphan-zvols.py
+
   autoinstaller:validate:
     desc: Validate Proxmox autoinstaller container tooling, first-boot hook, and answer profiles
     cmds:

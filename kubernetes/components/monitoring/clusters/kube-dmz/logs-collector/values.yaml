@@ -10,10 +10,6 @@ remoteWrite:
     tlsCAFile: /etc/vl-tls/ca.crt
     tlsServerName: dmz-logs.internal.tenants.platform.kube.internal.jackie.gg
     bearerTokenFile: /etc/vl-auth/token
-  - url: https://[fd0d:5283:9200:4101:ca00::23]/vl-dmz-b/insert/native
-    tlsCAFile: /etc/vl-tls/ca.crt
-    tlsServerName: dmz-logs.internal.tenants.platform.kube.internal.jackie.gg
-    bearerTokenFile: /etc/vl-auth/token
 
 env:
   - name: GOMEMLIMIT

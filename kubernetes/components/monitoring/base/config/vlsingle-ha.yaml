@@ -2,6 +2,7 @@
 apiVersion: operator.victoriametrics.com/v1
 kind: VLSingle
 metadata:
+  # TODO: Consider dropping the -a suffix (via PV rebind or history reset) since only one replica is deployed.
   name: vl-a
   namespace: monitoring
 spec:
@@ -30,63 +31,6 @@ spec:
       memory: 288Mi
     limits:
       memory: 640Mi
-  affinity:
-    podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        - labelSelector:
-            matchLabels:
-              app.kubernetes.io/part-of: vlsingle-ha
-          topologyKey: topology.kubernetes.io/zone
----
-apiVersion: operator.victoriametrics.com/v1
-kind: VLSingle
-metadata:
-  name: vl-b
-  namespace: monitoring
-spec:
-  retentionPeriod: "14d"
-  retentionMaxDiskSpaceUsageBytes: "4GiB"
-  useStrictSecurity: true
-  useDefaultResources: false
-  extraArgs:
-    memory.allowedPercent: "30"
-  extraEnvs:
-    - name: GOMEMLIMIT
-      value: 480MiB
-  podMetadata:
-    labels:
-      app.kubernetes.io/part-of: vlsingle-ha
-  storage:
-    storageClassName: proxmox-zfs
-    accessModes:
-      - ReadWriteOnce
-    resources:
-      requests:
-        storage: 5Gi
-  resources:
-    requests:
-      cpu: 25m
-      memory: 288Mi
-    limits:
-      memory: 640Mi
-  affinity:
-    podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        - labelSelector:
-            matchLabels:
-              app.kubernetes.io/part-of: vlsingle-ha
-          topologyKey: topology.kubernetes.io/zone
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  name: vlsingle-ha
-  namespace: monitoring
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/part-of: vlsingle-ha
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMAuth
@@ -94,20 +38,10 @@ metadata:
   name: vl-query
   namespace: monitoring
 spec:
-  replicaCount: 2
+  replicaCount: 1
   selectAllByDefault: false
   useStrictSecurity: true
   useDefaultResources: false
-  podDisruptionBudget:
-    minAvailable: 1
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: topology.kubernetes.io/zone
-      whenUnsatisfiable: DoNotSchedule
-      labelSelector:
-        matchLabels:
-          app.kubernetes.io/name: vmauth
-          app.kubernetes.io/instance: vl-query
   resources:
     requests:
       cpu: 10m
@@ -126,7 +60,6 @@ spec:
           - ".*"
         url_prefix:
           - http://vlsingle-vl-a.monitoring.svc.cluster.local:9428
-          - http://vlsingle-vl-b.monitoring.svc.cluster.local:9428
         load_balancing_policy: first_available
         retry_status_codes:
           - 500

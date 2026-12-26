@@ -9,8 +9,8 @@ spec:
   commonName: jellyfin-edge.${cluster_domain}
   dnsNames:
     - jellyfin-edge.${cluster_domain}
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384
@@ -30,8 +30,8 @@ spec:
   commonName: seerr-edge.${cluster_domain}
   dnsNames:
     - seerr-edge.${cluster_domain}
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384
@@ -52,8 +52,8 @@ spec:
   dnsNames:
     - radarr-sync.${cluster_domain}
     - sonarr-sync.${cluster_domain}
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384
@@ -115,8 +115,8 @@ spec:
   usages:
     - server auth
     - digital signature
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384

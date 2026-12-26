@@ -21,8 +21,8 @@ spec:
       - readonly-admin-oci
   usages:
     - client auth
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 256

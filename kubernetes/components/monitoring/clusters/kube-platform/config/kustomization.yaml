@@ -35,17 +35,6 @@ patches:
   - target:
       group: operator.victoriametrics.com
       version: v1beta1
-      kind: VMSingle
-      name: vm-b
-      namespace: monitoring
-    patch: |
-      - op: add
-        path: /spec/nodeSelector
-        value:
-          role.homelab/pool: platform
-  - target:
-      group: operator.victoriametrics.com
-      version: v1beta1
       kind: VMAuth
       name: vm-query
       namespace: monitoring
@@ -59,17 +48,6 @@ patches:
       version: v1
       kind: VLSingle
       name: vl-a
-      namespace: monitoring
-    patch: |
-      - op: add
-        path: /spec/nodeSelector
-        value:
-          role.homelab/pool: platform
-  - target:
-      group: operator.victoriametrics.com
-      version: v1
-      kind: VLSingle
-      name: vl-b
       namespace: monitoring
     patch: |
       - op: add

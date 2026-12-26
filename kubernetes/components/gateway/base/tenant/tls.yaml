@@ -6,8 +6,8 @@ metadata:
   namespace: gateway-system
 spec:
   secretName: ${cluster_name}-wildcard-tls
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384

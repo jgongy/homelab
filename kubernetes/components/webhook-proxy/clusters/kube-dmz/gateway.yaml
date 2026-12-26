@@ -6,8 +6,8 @@ metadata:
   namespace: gateway-system
 spec:
   secretName: webhooks-tls
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384
@@ -27,8 +27,8 @@ metadata:
   namespace: webhook-proxy
 spec:
   secretName: webhook-proxy-upstream-ca
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384

@@ -14,17 +14,18 @@ module "debian" {
 
   nodes = {
     "omni-00" = {
-      host_node   = "hp-prodesk-600-3"
+      host_node   = "hp-prodesk-600-2"
       description = "Sidero Omni Talos and Kubernetes Control Plane"
       datastore   = "local-zfs"
       vm_id       = 14080
+      migrate     = true
 
       cpu_cores = 2
       cpu_type  = "x86-64-v2-AES"
 
       ram = {
-        dedicated = 2560
-        floating  = 2560
+        dedicated = 2048
+        floating  = 2048
       }
 
       ipv6_address        = "fd0d:5283:9200:a000::80"

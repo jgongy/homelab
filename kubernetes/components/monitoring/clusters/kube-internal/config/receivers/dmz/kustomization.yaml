@@ -4,7 +4,7 @@ kind: Kustomization
 resources:
   - params.yaml
 components:
-  - ../../../../../base/remote-receiver
+  - ../../../../../base/remote-metrics-receiver
 patches:
   - target:
       group: cilium.io

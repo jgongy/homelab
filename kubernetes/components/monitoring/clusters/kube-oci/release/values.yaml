@@ -114,7 +114,7 @@ victoria-metrics-operator:
 vmagent:
   enabled: true
   spec:
-    replicaCount: 2
+    replicaCount: 1
     scrapeInterval: 60s
     selectAllByDefault: true
     useStrictSecurity: true
@@ -131,15 +131,6 @@ vmagent:
           resources:
             requests:
               storage: 2Gi
-    podDisruptionBudget:
-      minAvailable: 1
-    topologySpreadConstraints:
-      - maxSkew: 1
-        topologyKey: kubernetes.io/hostname
-        whenUnsatisfiable: DoNotSchedule
-        labelSelector:
-          matchLabels:
-            app.kubernetes.io/name: vmagent
     resources:
       requests:
         cpu: 25m

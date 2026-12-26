@@ -9,8 +9,8 @@ spec:
   commonName: events-webhook.internal.tenants.platform.kube.internal.jackie.gg
   dnsNames:
     - events-webhook.internal.tenants.platform.kube.internal.jackie.gg
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384

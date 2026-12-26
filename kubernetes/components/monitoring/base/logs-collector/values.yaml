@@ -7,7 +7,6 @@ collector:
 
 remoteWrite:
   - url: http://vlsingle-vl-a.monitoring.svc.cluster.local:9428
-  - url: http://vlsingle-vl-b.monitoring.svc.cluster.local:9428
 
 env:
   - name: GOMEMLIMIT

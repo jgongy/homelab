@@ -9,8 +9,8 @@ spec:
   commonName: flux-webhook.${cluster_domain}
   dnsNames:
     - flux-webhook.${cluster_domain}
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384

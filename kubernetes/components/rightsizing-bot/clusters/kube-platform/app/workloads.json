@@ -1015,38 +1015,6 @@
       ]
     },
     {
-      "id": "shared-vmsingle-b",
-      "paths": [
-        "kubernetes/components/monitoring/base/config/vmsingle-ha.yaml"
-      ],
-      "anchor": {
-        "doc_match": {
-          "kind": "VMSingle",
-          "name": "vm-b"
-        },
-        "path": [
-          "spec",
-          "resources",
-          "requests",
-          "memory"
-        ]
-      },
-      "targets": [
-        {
-          "cluster": "kube-platform",
-          "namespace": "monitoring",
-          "workload": "vmsingle-vm-b",
-          "container": "vmsingle"
-        },
-        {
-          "cluster": "kube-internal",
-          "namespace": "monitoring",
-          "workload": "vmsingle-vm-b",
-          "container": "vmsingle"
-        }
-      ]
-    },
-    {
       "id": "shared-vlsingle-a",
       "paths": [
         "kubernetes/components/monitoring/base/config/vlsingle-ha.yaml"
@@ -1079,41 +1047,9 @@
       ]
     },
     {
-      "id": "shared-vlsingle-b",
-      "paths": [
-        "kubernetes/components/monitoring/base/config/vlsingle-ha.yaml"
-      ],
-      "anchor": {
-        "doc_match": {
-          "kind": "VLSingle",
-          "name": "vl-b"
-        },
-        "path": [
-          "spec",
-          "resources",
-          "requests",
-          "memory"
-        ]
-      },
-      "targets": [
-        {
-          "cluster": "kube-platform",
-          "namespace": "monitoring",
-          "workload": "vlsingle-vl-b",
-          "container": "vlsingle"
-        },
-        {
-          "cluster": "kube-internal",
-          "namespace": "monitoring",
-          "workload": "vlsingle-vl-b",
-          "container": "vlsingle"
-        }
-      ]
-    },
-    {
       "id": "internal-remote-receiver-a",
       "paths": [
-        "kubernetes/components/monitoring/base/remote-receiver/receiver.yaml"
+        "kubernetes/components/monitoring/base/remote-metrics-receiver/receiver.yaml"
       ],
       "anchor": {
         "doc_match": {
@@ -1138,38 +1074,6 @@
           "cluster": "kube-internal",
           "namespace": "monitoring",
           "workload": "vmsingle-oci-a",
-          "container": "vmsingle"
-        }
-      ]
-    },
-    {
-      "id": "internal-remote-receiver-b",
-      "paths": [
-        "kubernetes/components/monitoring/base/remote-receiver/receiver.yaml"
-      ],
-      "anchor": {
-        "doc_match": {
-          "kind": "VMSingle",
-          "name": "receiver-b"
-        },
-        "path": [
-          "spec",
-          "resources",
-          "requests",
-          "memory"
-        ]
-      },
-      "targets": [
-        {
-          "cluster": "kube-internal",
-          "namespace": "monitoring",
-          "workload": "vmsingle-dmz-b",
-          "container": "vmsingle"
-        },
-        {
-          "cluster": "kube-internal",
-          "namespace": "monitoring",
-          "workload": "vmsingle-oci-b",
           "container": "vmsingle"
         }
       ]

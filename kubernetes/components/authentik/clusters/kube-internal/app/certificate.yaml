@@ -9,8 +9,8 @@ spec:
   commonName: authentik-edge.${cluster_domain}
   dnsNames:
     - authentik-edge.${cluster_domain}
-  duration: 720h
-  renewBefore: 240h
+  duration: 336h
+  renewBefore: 168h
   privateKey:
     algorithm: ECDSA
     size: 384
