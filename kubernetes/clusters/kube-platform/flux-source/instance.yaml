@@ -69,6 +69,8 @@ spec:
                     resources:
                       requests:
                         memory: 128Mi
+                      limits:
+                        memory: 1Gi
       - target:
           kind: Deployment
           name: helm-controller
@@ -85,6 +87,8 @@ spec:
                     resources:
                       requests:
                         memory: 96Mi
+                      limits:
+                        memory: 1Gi
       - target:
           kind: Namespace
           name: flux-system
@@ -101,7 +105,27 @@ spec:
         patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
+            value: --requeue-dependency=2s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=12
+      - target:
+          kind: Deployment
+          name: helm-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
             value: --requeue-dependency=5s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=8
+      - target:
+          kind: Deployment
+          name: source-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=6
       - target:
           kind: GitRepository
           name: flux-system
