@@ -9,15 +9,10 @@ spec:
   releaseName: unbound
   targetNamespace: unbound
   storageNamespace: unbound
-  chart:
-    spec:
-      chart: ./kubernetes/charts/unbound
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: ChartVersion
-      interval: 10m
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-unbound
+    namespace: flux-system
   install:
     remediation:
       retries: 3

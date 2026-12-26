@@ -17,8 +17,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/network-policies/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-network-policies
     namespace: flux-system
   postBuild:
     substitute:
@@ -49,6 +49,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/network-policies/base/default-deny
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-network-policies
     namespace: flux-system

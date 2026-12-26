@@ -17,6 +17,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/agent-rbac/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-agent-rbac
     namespace: flux-system

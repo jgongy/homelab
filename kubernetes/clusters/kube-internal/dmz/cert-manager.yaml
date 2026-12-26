@@ -15,8 +15,8 @@ spec:
   prune: true
   path: ./kubernetes/components/cert-manager/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-cert-manager
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -37,8 +37,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/cert-manager/base/tenant-config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-cert-manager
     namespace: flux-system
   postBuild:
     substitute:

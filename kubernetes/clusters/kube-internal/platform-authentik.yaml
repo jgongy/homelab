@@ -17,8 +17,8 @@ spec:
   prune: true
   path: ./kubernetes/components/authentik/clusters/kube-internal/db
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-authentik
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -42,8 +42,8 @@ spec:
   prune: true
   path: ./kubernetes/components/authentik/clusters/kube-internal/app
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-authentik
   postBuild:
     substitute:
       cluster_name: kube-internal

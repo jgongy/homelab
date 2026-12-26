@@ -15,5 +15,5 @@ spec:
   prune: false
   path: ./kubernetes/components/multus/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-multus

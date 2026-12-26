@@ -21,8 +21,8 @@ spec:
   prune: true
   path: ./kubernetes/components/homelab-mcp/clusters/kube-platform/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-homelab-mcp
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -43,8 +43,8 @@ spec:
   prune: true
   path: ./kubernetes/components/homelab-mcp/clusters/kube-platform/app
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-homelab-mcp
   postBuild:
     substitute:
       cluster_name: kube-platform

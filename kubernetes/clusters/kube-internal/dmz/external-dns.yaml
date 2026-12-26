@@ -18,8 +18,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/external-dns/base/tenant/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-external-dns
     namespace: flux-system
   postBuild:
     substitute:
@@ -42,6 +42,6 @@ spec:
   prune: true
   path: ./kubernetes/components/external-dns/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-external-dns
     namespace: flux-system

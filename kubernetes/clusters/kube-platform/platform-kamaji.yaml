@@ -16,5 +16,5 @@ spec:
   prune: true
   path: ./kubernetes/components/kamaji/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-kamaji

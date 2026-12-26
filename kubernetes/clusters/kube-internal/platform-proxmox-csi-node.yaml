@@ -14,8 +14,8 @@ spec:
   prune: true
   path: ./kubernetes/components/proxmox-csi-node/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-proxmox-csi-node
   postBuild:
     substitute:
       proxmox_zfs_storage: zfs-kube-internal

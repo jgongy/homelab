@@ -17,8 +17,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-internal/db
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-monitoring
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -44,8 +44,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-internal/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-monitoring
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -67,8 +67,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-internal/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-monitoring
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -89,5 +89,5 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-internal/logs-collector
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-monitoring

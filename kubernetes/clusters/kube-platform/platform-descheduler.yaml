@@ -15,5 +15,5 @@ spec:
   prune: true
   path: ./kubernetes/components/descheduler/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-descheduler

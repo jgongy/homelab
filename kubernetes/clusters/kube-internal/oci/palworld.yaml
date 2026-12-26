@@ -20,8 +20,8 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/palworld/clusters/kube-oci/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-palworld
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -40,6 +40,6 @@ spec:
   prune: true
   path: ./kubernetes/components/palworld/clusters/kube-oci/secrets-push
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-palworld
     namespace: flux-system

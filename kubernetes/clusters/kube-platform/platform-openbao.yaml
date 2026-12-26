@@ -15,8 +15,8 @@ spec:
   prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-openbao
   postBuild:
     substitute:
       cluster_name: kube-platform
@@ -37,8 +37,8 @@ spec:
   prune: true
   path: ./kubernetes/components/vault-config-operator/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-vault-config-operator
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -56,8 +56,8 @@ spec:
   prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-openbao
   postBuild:
     substitute:
       cluster_name: kube-platform
@@ -80,8 +80,8 @@ spec:
   prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-openbao
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -100,8 +100,8 @@ spec:
   prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-openbao
   postBuild:
     substitute:
       cluster_domain: platform.kube.internal.jackie.gg

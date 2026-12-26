@@ -13,8 +13,8 @@ spec:
   prune: false
   path: ./kubernetes/components/vpa/base/crds
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-vpa
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -35,5 +35,5 @@ spec:
   prune: true
   path: ./kubernetes/components/vpa/clusters/kube-internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-vpa

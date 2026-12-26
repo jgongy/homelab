@@ -17,8 +17,8 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/network-policies/clusters/kube-oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-network-policies
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -41,6 +41,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/network-policies/base/default-deny
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-network-policies
     namespace: flux-system

@@ -16,5 +16,5 @@ spec:
   prune: true
   path: ./kubernetes/components/harbor/clusters/kube-platform/db
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-harbor

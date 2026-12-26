@@ -20,8 +20,8 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/reloader/base/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-reloader
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -39,6 +39,6 @@ spec:
   prune: true
   path: ./kubernetes/components/reloader/clusters/kube-oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-reloader
     namespace: flux-system

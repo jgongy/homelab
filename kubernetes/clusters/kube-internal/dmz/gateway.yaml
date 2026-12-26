@@ -18,8 +18,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/gateway/base/tenant
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-gateway
     namespace: flux-system
   postBuild:
     substitute:

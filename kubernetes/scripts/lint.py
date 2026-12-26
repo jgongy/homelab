@@ -28,7 +28,9 @@ KUBERNETES_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = KUBERNETES_ROOT.parent
 SCAN_ROOTS = ("components", "tenants", "clusters")
 FLUX_KS_PREFIX = "kustomize.toolkit.fluxcd.io/"
+FLUX_AG_PREFIX = "source.extensions.fluxcd.io/"
 VAR_PATTERN = re.compile(r"\$\{([A-Za-z0-9_]+)(?::-(.*?))?\}")
+PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_-]+)\}")
 WORKLOAD_KINDS = frozenset({"Deployment", "DaemonSet", "StatefulSet"})
 # Reserve ~174 KiB headroom below Kubernetes's 1,048,576-byte Secret cap for release metadata/fields.
 MAX_HELM_SECRET_BYTES = 850 * 1024
@@ -71,6 +73,19 @@ class HelmReleaseSpec:
     def label(self) -> str:
         """Human-readable identifier for lint error output."""
         return f"{self.cluster}/{self.kustomization}/{self.name}"
+
+
+@dataclass
+class ClusterFluxState:
+    """Collected Flux DAG, ArtifactGenerators, Kustomizations, and HelmReleases for one cluster."""
+
+    name: str
+    dag_nodes: dict[tuple[str, str], list[tuple[str, str]]]
+    kustomizations: list[tuple[Path, dict]]
+    artifact_dirs: dict[tuple[str, str], list[Path]]
+    ag_count: int
+    releases: list[HelmReleaseSpec]
+    errors: list[str]
 
 
 def run_cmd(args: list[str], cwd: Path = KUBERNETES_ROOT) -> str:
@@ -156,44 +171,148 @@ def _record_helm_repository(doc: dict, repos: dict[tuple[str, str], RepoSpec]) -
     repos[(ns, str(meta["name"]))] = RepoSpec(str(spec.get("type") or "http"), str(spec["url"]))
 
 
+def _parse_alias_ref(ref: str, valid_aliases: set[str], label: str) -> tuple[str, str]:
+    """Parse an '@<alias>/<subpath>' reference used by ArtifactGenerator."""
+    m = re.match(r"^@([a-z0-9](?:[a-z0-9_-]*[a-z0-9])?)/(.*)$", ref)
+    if not m or m.group(1) not in valid_aliases:
+        raise ValueError(f"{label}: invalid or unknown source reference {ref!r}")
+    return m.group(1), m.group(2)
+
+
+def _sub_caps(text: str, caps: dict[str, str], label: str) -> str:
+    """Substitute '{capture}' placeholders and reject unresolved captures."""
+    out = PLACEHOLDER_RE.sub(lambda m: caps.get(m.group(1), m.group(0)), text)
+    if unresolved := PLACEHOLDER_RE.findall(out):
+        raise ValueError(f"{label}: unresolved placeholder(s): {', '.join(unresolved)}")
+    return out
+
+
+def _expand_path_pattern(path_pattern: str, aliases: set[str], label: str) -> list[dict[str, str]]:
+    """Expand '@<alias>/<dir-pattern>' captures against matching directories under REPO_ROOT."""
+    _, raw_pat = _parse_alias_ref(path_pattern.strip(), aliases, label)
+    segs = [s for s in raw_pat.strip("/").split("/") if s]
+    if not segs:
+        raise ValueError(f"{label}: empty pathPattern {path_pattern!r}")
+    glob_pat = "/".join("*" if PLACEHOLDER_RE.fullmatch(s) else s for s in segs)
+    matches = []
+    for d in sorted(REPO_ROOT.glob(glob_pat)):
+        if not d.is_dir():
+            continue
+        parts = d.resolve().relative_to(REPO_ROOT).parts
+        if len(parts) == len(segs) and not any(p.startswith(".") for p in parts):
+            matches.append({m.group(1): act for pat, act in zip(segs, parts) if (m := PLACEHOLDER_RE.fullmatch(pat))})
+    if not matches:
+        raise ValueError(f"{label}: pathPattern {path_pattern!r} matched 0 directories")
+    return sorted(matches, key=lambda d: sorted(d.items()))
+
+
+def _expand_artifact_generators(
+    cluster: str, ag_docs: list[dict], errors: list[str]
+) -> tuple[dict[tuple[str, str], list[Path]], dict[tuple[str, str], Path]]:
+    """Expand ArtifactGenerators into source directory allowlists and local chart directories."""
+    artifact_dirs: dict[tuple[str, str], list[Path]] = {}
+    chart_dirs: dict[tuple[str, str], Path] = {}
+    for doc in ag_docs:
+        meta, spec = doc.get("metadata") or {}, doc.get("spec") or {}
+        ag_ns = str(meta.get("namespace") or "flux-system")
+        ag_label = f"ArtifactGenerator {cluster} {ag_ns}/{meta['name']}"
+        sources = spec.get("sources") or []
+        aliases = {str(s.get("alias") or "") for s in sources if s.get("kind") == "GitRepository"}
+        if len(aliases) != len(sources):
+            errors.append(f"{ag_label}: duplicate or non-GitRepository source alias")
+            continue
+        pp = spec.get("pathPattern")
+        try:
+            capture_sets = _expand_path_pattern(str(pp), aliases, ag_label) if pp else [{}]
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+
+        for caps in capture_sets:
+            for tmpl in spec.get("artifacts") or []:
+                if tmpl.get("revision") is not None or tmpl.get("originRevision") is not None:
+                    errors.append(f"{ag_label}: omit revision/originRevision so digests remain content-addressed")
+                    continue
+                try:
+                    sub = (lambda v: _sub_caps(str(v), caps, ag_label)) if pp else str
+                    key = (sub(tmpl.get("namespace") or ag_ns), sub(tmpl["name"]))
+                    if key in artifact_dirs:
+                        raise ValueError(f"{ag_label}: duplicate ExternalArtifact {key[0]}/{key[1]}")
+                    included: list[Path] = []
+                    for op in tmpl.get("copy") or []:
+                        raw_from, raw_to = sub(op["from"]), sub(op["to"])
+                        _, rel_from = _parse_alias_ref(raw_from, aliases, f"{ag_label} ({key[0]}/{key[1]})")
+                        if not raw_to.startswith("@artifact/") or any(p in (".", "..") for p in raw_to.split("/")):
+                            raise ValueError(f"{ag_label} ({key[0]}/{key[1]}): invalid copy[].to {raw_to!r}")
+                        if not rel_from.endswith("/**"):
+                            raise ValueError(f"{ag_label} ({key[0]}/{key[1]}): expected '/**', got {raw_from!r}")
+                        dir_rel = rel_from.removesuffix("/**").strip("/")
+                        src_dir = (REPO_ROOT / dir_rel).resolve()
+                        if not src_dir.is_dir() or not any(p.is_file() for p in src_dir.rglob("*")):
+                            if not op.get("optional"):
+                                raise ValueError(f"{ag_label} ({key[0]}/{key[1]}): required {raw_from!r} empty")
+                            continue
+                        included.append(src_dir)
+                        if (src_dir / "Chart.yaml").is_file():
+                            chart_dirs[key] = src_dir
+                        elif raw_to.removeprefix("@artifact/").strip("/") != dir_rel:
+                            raise ValueError(f"{ag_label} ({key[0]}/{key[1]}): {raw_to!r} must preserve {dir_rel!r}")
+                    if not included:
+                        raise ValueError(f"{ag_label} ({key[0]}/{key[1]}): produced empty artifact")
+                    artifact_dirs[key] = included
+                except ValueError as exc:
+                    errors.append(str(exc))
+    return artifact_dirs, chart_dirs
+
+
 def _resolve_helm_release(
-    cluster: str, ks_name: str, hr_doc: dict, cms: dict[tuple[str, str], ConfigMapEntry], repos: dict[tuple[str, str], RepoSpec]
+    cluster: str,
+    ks_name: str,
+    hr_doc: dict,
+    cms: dict[tuple[str, str], ConfigMapEntry],
+    repos: dict[tuple[str, str], RepoSpec],
+    chart_artifacts: dict[tuple[str, str], Path],
 ) -> HelmReleaseSpec:
     """Resolve chart source, repository URL, and substituted values for one HelmRelease."""
     meta, spec = hr_doc.get("metadata", {}), hr_doc.get("spec", {})
-    hr_name = str(meta["name"])
-    hr_ns = str(meta.get("namespace") or "default")
-    target_ns = str(spec.get("targetNamespace") or hr_ns)
-    release_name = str(spec.get("releaseName") or hr_name)
-    chart_spec = spec["chart"]["spec"]
-    chart = str(chart_spec["chart"])
-    version = str(chart_spec["version"]) if chart_spec.get("version") is not None else None
-    src_ref = chart_spec["sourceRef"]
-    src_kind, src_name = str(src_ref["kind"]), str(src_ref["name"])
-    src_ns = str(src_ref.get("namespace") or hr_ns)
+    hr_name, hr_ns = str(meta["name"]), str(meta.get("namespace") or "default")
+    target_ns, release_name = str(spec.get("targetNamespace") or hr_ns), str(spec.get("releaseName") or hr_name)
+    chart_block, chart_ref = spec.get("chart"), spec.get("chartRef")
+    if (chart_block is None) == (chart_ref is None):
+        raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: set exactly one of spec.chart or spec.chartRef")
 
     repo: RepoSpec | None = None
-    if src_kind == "HelmRepository":
-        repo = repos.get((src_ns, src_name))
-        if repo is None:
-            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: missing HelmRepository {src_ns}/{src_name}")
-    elif src_kind != "GitRepository":
-        raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: unsupported sourceRef kind {src_kind}")
+    version: str | None = None
+    if chart_ref is not None:
+        src_kind, src_name, src_ns = str(chart_ref["kind"]), str(chart_ref["name"]), str(chart_ref.get("namespace") or hr_ns)
+        if src_kind != "ExternalArtifact":
+            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: unsupported chartRef kind {src_kind}")
+        if (src_ns, src_name) not in chart_artifacts:
+            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: missing chart ExternalArtifact {src_ns}/{src_name}")
+        chart = str(chart_artifacts[(src_ns, src_name)])
+    else:
+        chart_spec = chart_block["spec"]
+        chart = str(chart_spec["chart"])
+        version = str(chart_spec["version"]) if chart_spec.get("version") is not None else None
+        src_ref = chart_spec["sourceRef"]
+        src_kind, src_name, src_ns = str(src_ref["kind"]), str(src_ref["name"]), str(src_ref.get("namespace") or hr_ns)
+        if src_kind == "HelmRepository":
+            if (repo := repos.get((src_ns, src_name))) is None:
+                raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: missing HelmRepository {src_ns}/{src_name}")
+        elif src_kind != "GitRepository":
+            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: unsupported sourceRef kind {src_kind}")
 
     values_yamls: list[str] = []
     for vf in spec.get("valuesFrom") or []:
-        kind = vf.get("kind")
-        if kind == "Secret":
+        if vf.get("kind") == "Secret":
             # Runtime Secrets (for example Tailscale credentials) live in OpenBao/ESO, not Git.
             continue
-        if kind != "ConfigMap":
-            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: unsupported valuesFrom kind {kind}")
+        if vf.get("kind") != "ConfigMap":
+            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: unsupported valuesFrom kind {vf.get('kind')}")
         cm_name, cm_key = str(vf["name"]), str(vf.get("valuesKey") or "values.yaml")
         cm_entry = cms.get((hr_ns, cm_name)) or cms.get((target_ns, cm_name))
-        if cm_entry is None:
-            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: missing valuesFrom ConfigMap {cm_name}")
-        if cm_key not in cm_entry.data:
-            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: key {cm_key!r} missing in ConfigMap {cm_name}")
+        if cm_entry is None or cm_key not in cm_entry.data:
+            raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: missing ConfigMap {cm_name}[{cm_key!r}]")
         values_yamls.append(substitute_vars(cm_entry.data[cm_key], cm_entry.subs, cm_entry.substitute_enabled))
 
     if spec.get("values"):
@@ -202,110 +321,134 @@ def _resolve_helm_release(
     return HelmReleaseSpec(cluster, ks_name, hr_name, hr_ns, release_name, target_ns, src_kind, chart, version, repo, tuple(values_yamls))
 
 
-def _scan_flux_root(
-    cluster: str, root_dir: Path, inherited_repos: dict[tuple[str, str], RepoSpec], cache: dict[Path, str], visited: set[Path]
-) -> list[HelmReleaseSpec]:
-    """Recursively collect HelmReleases and ConfigMaps from a Flux Kustomization tree."""
-    resolved = root_dir.resolve()
-    if resolved in visited:
-        return []
-    visited.add(resolved)
-
-    repos = dict(inherited_repos)
-    flux_ks = []
-    for doc in yaml.safe_load_all(kustomize_build(resolved, cache)):
-        if not isinstance(doc, dict):
-            continue
-        if doc.get("kind") == "HelmRepository":
-            _record_helm_repository(doc, repos)
-        elif doc.get("kind") == "Kustomization" and str(doc.get("apiVersion", "")).startswith(FLUX_KS_PREFIX):
-            flux_ks.append(doc)
-
-    cms: dict[tuple[str, str], ConfigMapEntry] = {}
-    pending_hrs: list[tuple[str, dict]] = []
-    releases: list[HelmReleaseSpec] = []
-
-    for ks in flux_ks:
-        ks_name = str(ks["metadata"]["name"])
-        ks_dir = resolve_ks_dir(ks["spec"]["path"])
-        subs = {str(k): str(v) for k, v in (ks.get("spec", {}).get("postBuild", {}).get("substitute") or {}).items()}
-        docs = [d for d in yaml.safe_load_all(kustomize_build(ks_dir, cache)) if isinstance(d, dict)]
-
-        if any(d.get("kind") == "Kustomization" and str(d.get("apiVersion", "")).startswith(FLUX_KS_PREFIX) for d in docs):
-            releases.extend(_scan_flux_root(f"{cluster}/{ks_name}", ks_dir, repos, cache, visited))
-            continue
-
-        for doc in docs:
-            kind, meta = doc.get("kind"), doc.get("metadata", {})
-            ns = str(meta.get("namespace") or "default")
-            if kind == "HelmRepository":
-                _record_helm_repository(doc, repos)
-            elif kind == "ConfigMap":
-                ann = meta.get("annotations") or {}
-                sub_enabled = ann.get("kustomize.toolkit.fluxcd.io/substitute") != "disabled"
-                data = {str(k): str(v) for k, v in (doc.get("data") or {}).items()}
-                cms[(ns, str(meta["name"]))] = ConfigMapEntry(data, subs, sub_enabled)
-            elif kind == "HelmRelease":
-                pending_hrs.append((ks_name, doc))
-
-    return releases + [_resolve_helm_release(cluster, ks_name, hr, cms, repos) for ks_name, hr in pending_hrs]
-
-
-def discover_flux_releases(root: Path, cache: dict[Path, str]) -> list[HelmReleaseSpec]:
-    """Discover all Flux HelmReleases across top-level cluster overlays."""
-    releases: list[HelmReleaseSpec] = []
-    visited: set[Path] = set()
-    for entry in sorted((root / "clusters").iterdir()):
-        if entry.is_dir() and (entry / "kustomization.yaml").exists():
-            releases.extend(_scan_flux_root(entry.name, entry, {}, cache, visited))
-    return releases
-
-
-def _collect_flux_dag_dir(
-    cluster: str,
+def _walk_flux_dir(
+    scope: str,
     dir_path: Path,
-    nodes: dict[tuple[str, str], list[tuple[str, str]]],
+    state: ClusterFluxState,
+    inherited_repos: dict[tuple[str, str], RepoSpec],
+    inherited_charts: dict[tuple[str, str], Path],
     cache: dict[Path, str],
-    visited_dirs: set[Path],
-    active_dirs: set[Path],
-    errors: list[str],
+    visited: set[Path],
+    active: set[Path],
 ) -> None:
-    """Recursively collect Flux Kustomizations and their dependsOn edges for one cluster."""
+    """Single-pass recursive loader collecting DAG nodes, ArtifactGenerators, and HelmReleases."""
     resolved = dir_path.resolve()
-    if resolved in visited_dirs:
+    if resolved in visited:
         return
-    if resolved in active_dirs:
-        errors.append(f"Flux DAG {cluster}: directory recursion loop at {resolved}")
+    if resolved in active:
+        state.errors.append(f"Flux DAG {state.name}: directory recursion loop at {resolved}")
         return
 
-    active_dirs.add(resolved)
+    active.add(resolved)
+    repos, charts = dict(inherited_repos), dict(inherited_charts)
+    flux_ks, ag_docs = [], []
     try:
         for doc in yaml.safe_load_all(kustomize_build(resolved, cache)):
-            if not (isinstance(doc, dict) and doc.get("kind") == "Kustomization" and str(doc.get("apiVersion", "")).startswith(FLUX_KS_PREFIX)):
+            if not isinstance(doc, dict):
                 continue
-            meta = doc.get("metadata") or {}
-            spec = doc.get("spec") or {}
-            ns = str(meta.get("namespace") or "flux-system")
-            name = str(meta["name"])
-            key = (ns, name)
-            deps = [(str(dep.get("namespace") or ns), str(dep["name"])) for dep in (spec.get("dependsOn") or []) if isinstance(dep, dict) and dep.get("name")]
-            if key in nodes:
-                errors.append(f"Flux DAG {cluster}: duplicate Kustomization {ns}/{name}")
-            else:
-                nodes[key] = deps
+            api_ver, kind = str(doc.get("apiVersion", "")), doc.get("kind")
+            if kind == "HelmRepository":
+                _record_helm_repository(doc, repos)
+            elif kind == "ArtifactGenerator" and api_ver.startswith(FLUX_AG_PREFIX):
+                ag_docs.append(doc)
+            elif kind == "Kustomization" and api_ver.startswith(FLUX_KS_PREFIX):
+                flux_ks.append(doc)
 
-            raw_path = spec.get("path")
-            if not raw_path:
-                errors.append(f"Flux DAG {cluster}: {ns}/{name} is missing spec.path")
+        if ag_docs:
+            state.ag_count += len(ag_docs)
+            root_arts, root_charts = _expand_artifact_generators(state.name, ag_docs, state.errors)
+            state.artifact_dirs.update(root_arts)
+            charts.update(root_charts)
+
+        cms: dict[tuple[str, str], ConfigMapEntry] = {}
+        pending_hrs: list[tuple[str, dict]] = []
+        for ks in flux_ks:
+            meta, spec = ks.get("metadata") or {}, ks.get("spec") or {}
+            ns, ks_name = str(meta.get("namespace") or "flux-system"), str(meta["name"])
+            deps = [(str(d.get("namespace") or ns), str(d["name"])) for d in (spec.get("dependsOn") or []) if isinstance(d, dict) and d.get("name")]
+            if (ns, ks_name) in state.dag_nodes:
+                state.errors.append(f"Flux DAG {state.name}: duplicate Kustomization {ns}/{ks_name}")
+            else:
+                state.dag_nodes[(ns, ks_name)] = deps
+            if not (raw_path := spec.get("path")):
+                state.errors.append(f"Flux DAG {state.name}: {ns}/{ks_name} is missing spec.path")
                 continue
             ks_dir = resolve_ks_dir(str(raw_path))
             if not (ks_dir.is_dir() and (ks_dir / "kustomization.yaml").is_file()):
-                errors.append(f"Flux DAG {cluster}: {ns}/{name} path missing kustomization.yaml: {raw_path}")
+                state.errors.append(f"Flux DAG {state.name}: {ns}/{ks_name} path missing kustomization.yaml: {raw_path}")
                 continue
-            _collect_flux_dag_dir(cluster, ks_dir, nodes, cache, visited_dirs, active_dirs, errors)
+            state.kustomizations.append((ks_dir, ks))
+
+            subs = {str(k): str(v) for k, v in (spec.get("postBuild", {}).get("substitute") or {}).items()}
+            docs = [d for d in yaml.safe_load_all(kustomize_build(ks_dir, cache)) if isinstance(d, dict)]
+            if any(d.get("kind") == "Kustomization" and str(d.get("apiVersion", "")).startswith(FLUX_KS_PREFIX) for d in docs):
+                _walk_flux_dir(f"{scope}/{ks_name}", ks_dir, state, repos, charts, cache, visited, active)
+                continue
+            if ks_dir in visited:
+                continue
+            visited.add(ks_dir)
+
+            for doc in docs:
+                kind, dm = doc.get("kind"), doc.get("metadata") or {}
+                if kind == "HelmRepository":
+                    _record_helm_repository(doc, repos)
+                elif kind == "ConfigMap":
+                    sub_on = (dm.get("annotations") or {}).get("kustomize.toolkit.fluxcd.io/substitute") != "disabled"
+                    cms[(str(dm.get("namespace") or "default"), str(dm["name"]))] = ConfigMapEntry({str(k): str(v) for k, v in (doc.get("data") or {}).items()}, subs, sub_on)
+                elif kind == "HelmRelease":
+                    pending_hrs.append((ks_name, doc))
+
+        state.releases.extend(_resolve_helm_release(scope, ks_name, hr, cms, repos, charts) for ks_name, hr in pending_hrs)
     finally:
-        active_dirs.remove(resolved)
-        visited_dirs.add(resolved)
+        active.remove(resolved)
+        visited.add(resolved)
+
+
+def load_flux_clusters(root: Path, cache: dict[Path, str]) -> list[ClusterFluxState]:
+    """Load Flux DAG, ArtifactGenerators, Kustomizations, and HelmReleases once per cluster."""
+    states: list[ClusterFluxState] = []
+    for entry in sorted((root / "clusters").iterdir()):
+        if entry.is_dir() and (entry / "kustomization.yaml").exists():
+            state = ClusterFluxState(entry.name, {}, [], {}, 0, [], [])
+            _walk_flux_dir(entry.name, entry, state, {}, {}, cache, set(), set())
+            states.append(state)
+    return states
+
+
+def _collect_kustomize_closure(ks_dir: Path, visited: set[Path] | None = None) -> set[Path]:
+    """Recursively collect resolved local files referenced by a Kustomize directory."""
+    visited = visited if visited is not None else set()
+    resolved = ks_dir.resolve()
+    kfile = next((resolved / n for n in ("kustomization.yaml", "kustomization.yml", "Kustomization") if (resolved / n).is_file()), None)
+    if resolved in visited or kfile is None:
+        return set()
+    visited.add(resolved)
+    files, doc = {kfile}, (yaml.safe_load(kfile.read_text(encoding="utf-8")) or {})
+
+    def _add(ref: str) -> None:
+        if ref and "://" not in ref:
+            target = (resolved / ref).resolve()
+            files.update(_collect_kustomize_closure(target, visited) if target.is_dir() else ({target} if target.is_file() else set()))
+
+    for key in ("resources", "bases", "components", "crds", "configurations", "generators", "transformers", "validators", "patches", "patchesJson6902", "patchesStrategicMerge", "replacements"):
+        for item in doc.get(key) or []:
+            _add(item["path"] if isinstance(item, dict) and isinstance(item.get("path"), str) else item if isinstance(item, str) else "")
+            if isinstance(item, dict) and isinstance(src := item.get("source"), dict) and isinstance(src.get("path"), str):
+                _add(src["path"])
+    for item in (doc.get("configMapGenerator") or []) + (doc.get("secretGenerator") or []):
+        if isinstance(item, dict):
+            for e in (item.get("files") or []):
+                if isinstance(e, str):
+                    _add(e.split("=", 1)[-1])
+            for e in (item.get("envs") or []) + ([item["env"]] if isinstance(item.get("env"), str) else []):
+                if isinstance(e, str):
+                    _add(e)
+    for hc in doc.get("helmCharts") or []:
+        if isinstance(hc, dict):
+            for vf in ([hc["valuesFile"]] if isinstance(hc.get("valuesFile"), str) else []) + list(hc.get("additionalValuesFiles") or []):
+                if isinstance(vf, str):
+                    _add(vf)
+    return files
 
 
 def _find_dag_cycles(cluster: str, nodes: dict[tuple[str, str], list[tuple[str, str]]]) -> list[str]:
@@ -329,8 +472,7 @@ def _find_dag_cycles(cluster: str, nodes: dict[tuple[str, str], list[tuple[str, 
                 sig = tuple(core[min_idx:] + core[:min_idx])
                 if sig not in seen_cycles:
                     seen_cycles.add(sig)
-                    chain = " -> ".join(f"{n}/{k}" for n, k in cycle)
-                    errors.append(f"Flux DAG {cluster}: dependency cycle {chain}")
+                    errors.append(f"Flux DAG {cluster}: dependency cycle {' -> '.join(f'{n}/{k}' for n, k in cycle)}")
             elif dep_state == 0:
                 _visit(dep)
         stack.pop()
@@ -342,24 +484,41 @@ def _find_dag_cycles(cluster: str, nodes: dict[tuple[str, str], list[tuple[str, 
     return errors
 
 
-def validate_flux_dag(root: Path, cache: dict[Path, str]) -> list[str]:
-    """Verify Flux Kustomization paths, references, uniqueness, and acyclicity per cluster."""
+def validate_flux_clusters(states: list[ClusterFluxState]) -> list[str]:
+    """Verify Flux dependsOn DAGs, ExternalArtifact references, and Kustomize file closures."""
     errors: list[str] = []
-    cluster_count = 0
-    total_ks = 0
-    for entry in sorted((root / "clusters").iterdir()):
-        if not (entry.is_dir() and (entry / "kustomization.yaml").exists()):
-            continue
-        cluster_count += 1
-        nodes: dict[tuple[str, str], list[tuple[str, str]]] = {}
-        _collect_flux_dag_dir(entry.name, entry, nodes, cache, set(), set(), errors)
-        total_ks += len(nodes)
-        for (ns, name), deps in sorted(nodes.items()):
+    total_ks = total_ags = total_artifacts = total_closures = 0
+    for st in states:
+        errors.extend(st.errors)
+        total_ks += len(st.dag_nodes)
+        total_ags += st.ag_count
+        total_artifacts += len(st.artifact_dirs)
+        for (ns, name), deps in sorted(st.dag_nodes.items()):
             for dep_ns, dep_name in deps:
-                if (dep_ns, dep_name) not in nodes:
-                    errors.append(f"Flux DAG {entry.name}: {ns}/{name} dependsOn missing Kustomization {dep_ns}/{dep_name}")
-        errors.extend(_find_dag_cycles(entry.name, nodes))
-    print(f"Verified Flux dependsOn DAG ({total_ks} Kustomizations across {cluster_count} clusters)")
+                if (dep_ns, dep_name) not in st.dag_nodes:
+                    errors.append(f"Flux DAG {st.name}: {ns}/{name} dependsOn missing Kustomization {dep_ns}/{dep_name}")
+        errors.extend(_find_dag_cycles(st.name, st.dag_nodes))
+
+        for ks_dir, ks in st.kustomizations:
+            meta, spec = ks.get("metadata") or {}, ks.get("spec") or {}
+            ks_ns, ks_name = str(meta.get("namespace") or "flux-system"), str(meta["name"])
+            sref = spec.get("sourceRef") or {}
+            if sref.get("kind") != "ExternalArtifact":
+                errors.append(f"Flux KS {st.name}/{ks_ns}/{ks_name}: expected ExternalArtifact sourceRef, got {sref.get('kind')!r}")
+                continue
+            src_ns, src_name = str(sref.get("namespace") or ks_ns), str(sref.get("name") or "")
+            if (allowed := st.artifact_dirs.get((src_ns, src_name))) is None:
+                errors.append(f"Flux KS {st.name}/{ks_ns}/{ks_name}: missing ExternalArtifact {src_ns}/{src_name}")
+                continue
+            closure = _collect_kustomize_closure(ks_dir)
+            outside = sorted(str(f) for f in closure if not any(f.is_relative_to(d) for d in allowed))
+            if not closure or outside:
+                errors.append(f"Flux KS {st.name}/{ks_ns}/{ks_name}: closure outside {src_ns}/{src_name}: {', '.join(outside[:3]) or 'empty'}")
+            else:
+                total_closures += 1
+
+    print(f"Verified Flux dependsOn DAG ({total_ks} Kustomizations across {len(states)} clusters)")
+    print(f"Verified ArtifactGenerators ({total_ags} generators, {total_artifacts} ExternalArtifacts, {total_closures} Kustomization closures)")
     return errors
 
 
@@ -496,7 +655,9 @@ def render_helm_release(hr: HelmReleaseSpec, chart_ref: Path) -> str:
         return out
 
 
-def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
+def lint_static(
+    root: Path, cache: dict[Path, str], jobs: int, flux_states: list[ClusterFluxState] | None = None
+) -> list[str]:
     """Run offline YAML, JSON, Python, Kustomize, local chart, and CNI JSON checks."""
     errors: list[str] = []
     checks = [
@@ -544,11 +705,14 @@ def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
     print(f"Linted local Helm charts ({len(chart_dirs)} charts)")
 
     if not kust_errors:
-        errors.extend(validate_flux_dag(root, cache))
-        local_hrs = [hr for hr in discover_flux_releases(root, cache) if hr.source_kind == "GitRepository"]
+        states = load_flux_clusters(root, cache) if flux_states is None or not flux_states else flux_states
+        if flux_states is not None and not flux_states:
+            flux_states.extend(states)
+        errors.extend(validate_flux_clusters(states))
+        local_hrs = [hr for st in states for hr in st.releases if hr.source_kind in ("GitRepository", "ExternalArtifact")]
 
         def _check_local(hr: HelmReleaseSpec) -> None:
-            chart_path = (REPO_ROOT / hr.chart.lstrip("./")).resolve()
+            chart_path = Path(hr.chart).resolve() if hr.source_kind == "ExternalArtifact" else (REPO_ROOT / hr.chart.lstrip("./")).resolve()
             if not (chart_path / "Chart.yaml").is_file():
                 raise FileNotFoundError(f"Local chart not found: {chart_path}")
             rendered = render_helm_release(hr, chart_path)
@@ -569,10 +733,13 @@ def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
     return errors
 
 
-def lint_helm(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
+def lint_helm(
+    root: Path, cache: dict[Path, str], jobs: int, flux_states: list[ClusterFluxState] | None = None
+) -> list[str]:
     """Pull unique remote/OCI charts once and render every Flux HelmRepository release."""
     errors: list[str] = []
-    remote_hrs = [hr for hr in discover_flux_releases(root, cache) if hr.source_kind == "HelmRepository"]
+    states = flux_states or load_flux_clusters(root, cache)
+    remote_hrs = [hr for st in states for hr in st.releases if hr.source_kind == "HelmRepository"]
 
     unique_charts: dict[tuple[str, str, str, str], RepoSpec] = {}
     for hr in remote_hrs:
@@ -635,10 +802,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     cache: dict[Path, str] = {}
     errors: list[str] = []
+    states: list[ClusterFluxState] = []
     if args.mode in ("static", "all"):
-        errors.extend(lint_static(KUBERNETES_ROOT, cache, args.jobs))
+        errors.extend(lint_static(KUBERNETES_ROOT, cache, args.jobs, states))
     if args.mode in ("helm", "all"):
-        errors.extend(lint_helm(KUBERNETES_ROOT, cache, args.jobs))
+        errors.extend(lint_helm(KUBERNETES_ROOT, cache, args.jobs, states or None))
     if errors:
         print(f"\nFAILED ({len(errors)} error(s)):", file=sys.stderr)
         for err in errors:

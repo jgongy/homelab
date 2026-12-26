@@ -15,6 +15,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/coredns/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-coredns
     namespace: flux-system

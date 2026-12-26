@@ -14,8 +14,8 @@ spec:
   prune: true
   path: ./kubernetes/components/proxmox-media/clusters/kube-internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-proxmox-media
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -35,8 +35,8 @@ spec:
   prune: true
   path: ./kubernetes/components/seaweedfs/clusters/kube-internal/db
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-seaweedfs
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -58,8 +58,8 @@ spec:
   prune: true
   path: ./kubernetes/components/seaweedfs/clusters/kube-internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-seaweedfs
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -76,8 +76,8 @@ spec:
   prune: true
   path: ./kubernetes/components/csi-seaweedfs/clusters/kube-internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-csi-seaweedfs
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -98,8 +98,8 @@ spec:
   prune: true
   path: ./kubernetes/components/nfs-ganesha/clusters/kube-internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-nfs-ganesha
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -120,5 +120,5 @@ spec:
   prune: true
   path: ./kubernetes/components/nfs-remount-controller/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-nfs-remount-controller

@@ -21,8 +21,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/downloads/clusters/kube-dmz/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-downloads
     namespace: flux-system
   postBuild:
     substitute:
@@ -50,8 +50,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/downloads/clusters/kube-dmz/app
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-downloads
     namespace: flux-system
   postBuild:
     substitute:

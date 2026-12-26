@@ -20,8 +20,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/oci-tailscale-proxy/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-oci-tailscale-proxy
     namespace: flux-system
   postBuild:
     substitute:

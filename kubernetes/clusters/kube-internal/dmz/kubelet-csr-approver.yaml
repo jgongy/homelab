@@ -14,8 +14,8 @@ spec:
   prune: true
   path: ./kubernetes/components/kubelet-csr-approver/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-kubelet-csr-approver
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -36,6 +36,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/kubelet-csr-approver/base/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-kubelet-csr-approver
     namespace: flux-system

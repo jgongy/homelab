@@ -15,5 +15,5 @@ spec:
   prune: true
   path: ./kubernetes/components/cluster-api/clusters/kube-platform/operator
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-cluster-api

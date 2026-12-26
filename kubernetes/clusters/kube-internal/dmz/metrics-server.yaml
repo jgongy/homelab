@@ -19,6 +19,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/metrics-server/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-metrics-server
     namespace: flux-system

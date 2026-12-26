@@ -16,8 +16,8 @@ spec:
   prune: true
   path: ./kubernetes/components/pulp/clusters/kube-platform/db
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-pulp
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -36,8 +36,8 @@ spec:
   prune: true
   path: ./kubernetes/components/pulp/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-pulp
   postBuild:
     substitute:
       cluster_name: kube-platform

@@ -14,5 +14,5 @@ spec:
   prune: true
   path: ./kubernetes/components/agent-rbac/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-agent-rbac

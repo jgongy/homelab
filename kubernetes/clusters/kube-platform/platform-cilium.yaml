@@ -16,8 +16,8 @@ spec:
   prune: true
   path: ./kubernetes/components/cilium/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-cilium
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -34,5 +34,5 @@ spec:
   prune: true
   path: ./kubernetes/components/cilium/clusters/kube-platform/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-cilium

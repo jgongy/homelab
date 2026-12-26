@@ -14,8 +14,8 @@ spec:
   prune: true
   path: ./kubernetes/components/proxmox-ccm/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-proxmox-ccm
   postBuild:
     substitute:
       cluster_name: kube-platform

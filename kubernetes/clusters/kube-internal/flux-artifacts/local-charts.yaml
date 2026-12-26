@@ -1,0 +1,17 @@
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: local-charts
+  namespace: flux-system
+spec:
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+  pathPattern: "@repo/kubernetes/charts/{chart}"
+  artifacts:
+    - name: "chart-{chart}"
+      copy:
+        - from: "@repo/kubernetes/charts/{chart}/**"
+          to: "@artifact/{chart}/"

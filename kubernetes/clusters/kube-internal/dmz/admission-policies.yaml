@@ -17,6 +17,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/admission-policies/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-admission-policies
     namespace: flux-system

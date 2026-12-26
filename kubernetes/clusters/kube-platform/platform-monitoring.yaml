@@ -16,8 +16,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-platform/db
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-monitoring
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -39,8 +39,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-platform/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-monitoring
   postBuild:
     substitute:
       cluster_name: kube-platform
@@ -62,8 +62,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-platform/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-monitoring
   postBuild:
     substitute:
       cluster_name: kube-platform
@@ -84,5 +84,5 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-platform/logs-collector
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-monitoring

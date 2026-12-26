@@ -14,5 +14,5 @@ spec:
   prune: true
   path: ./kubernetes/components/admission-policies/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-admission-policies

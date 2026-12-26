@@ -15,5 +15,5 @@ spec:
   prune: true
   path: ./kubernetes/components/apps/clusters/kube-internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-apps

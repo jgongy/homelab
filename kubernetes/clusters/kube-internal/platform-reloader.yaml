@@ -17,8 +17,8 @@ spec:
   prune: true
   path: ./kubernetes/components/reloader/base/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-reloader
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -35,5 +35,5 @@ spec:
   prune: true
   path: ./kubernetes/components/reloader/base/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-reloader

@@ -18,6 +18,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/argocd-agent/clusters/kube-oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-argocd-agent
     namespace: flux-system

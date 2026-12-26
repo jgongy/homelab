@@ -18,6 +18,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/local-path-provisioner/clusters/kube-oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-local-path-provisioner
     namespace: flux-system

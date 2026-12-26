@@ -18,8 +18,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/vpn-egress/clusters/kube-dmz/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-vpn-egress
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -38,8 +38,8 @@ spec:
   prune: true
   path: ./kubernetes/components/vpn-egress/clusters/kube-dmz/secrets-push
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-vpn-egress
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -61,6 +61,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/vpn-egress/clusters/kube-dmz/app
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-vpn-egress
     namespace: flux-system

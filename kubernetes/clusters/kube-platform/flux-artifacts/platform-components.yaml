@@ -1,0 +1,20 @@
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: platform-components
+  namespace: flux-system
+spec:
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+  pathPattern: "@repo/kubernetes/components/{component}/clusters/kube-platform"
+  artifacts:
+    - name: "kube-platform-{component}"
+      copy:
+        - from: "@repo/kubernetes/components/{component}/base/**"
+          to: "@artifact/kubernetes/components/{component}/base/"
+          optional: true
+        - from: "@repo/kubernetes/components/{component}/clusters/kube-platform/**"
+          to: "@artifact/kubernetes/components/{component}/clusters/kube-platform/"

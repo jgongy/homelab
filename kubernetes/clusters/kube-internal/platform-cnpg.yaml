@@ -14,5 +14,5 @@ spec:
   prune: true
   path: ./kubernetes/components/cnpg/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-cnpg

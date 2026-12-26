@@ -14,8 +14,8 @@ spec:
   prune: true
   path: ./kubernetes/components/network-policies/clusters/kube-internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-network-policies
   postBuild:
     substitute:
       hcp_api_ipv6: "fd0d:5283:9200:ca01::10"
@@ -42,5 +42,5 @@ spec:
   prune: true
   path: ./kubernetes/components/network-policies/base/default-deny
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-network-policies

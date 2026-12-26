@@ -17,5 +17,5 @@ spec:
   prune: true
   path: ./kubernetes/clusters/kube-internal/dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: dmz-cluster-defs

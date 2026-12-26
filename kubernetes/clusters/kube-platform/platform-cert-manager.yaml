@@ -15,8 +15,8 @@ spec:
   prune: true
   path: ./kubernetes/components/cert-manager/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-cert-manager
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -34,5 +34,5 @@ spec:
   prune: true
   path: ./kubernetes/components/cert-manager/base/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-cert-manager

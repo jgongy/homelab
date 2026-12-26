@@ -19,8 +19,8 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/tetragon/base/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-tetragon
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -38,8 +38,8 @@ spec:
   prune: true
   path: ./kubernetes/components/tetragon/clusters/kube-oci/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-tetragon
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -61,6 +61,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/tetragon/base/policies
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-tetragon
     namespace: flux-system

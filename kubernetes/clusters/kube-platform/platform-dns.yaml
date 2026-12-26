@@ -16,8 +16,8 @@ spec:
   prune: true
   path: ./kubernetes/components/technitium/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-technitium
   postBuild:
     substitute:
       cluster_name: kube-platform
@@ -39,5 +39,5 @@ spec:
   prune: true
   path: ./kubernetes/components/external-dns/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-external-dns

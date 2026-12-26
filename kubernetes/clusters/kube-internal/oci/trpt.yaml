@@ -20,8 +20,8 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/trpt/clusters/kube-oci/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-trpt
     namespace: flux-system
   postBuild:
     substituteFrom:
@@ -43,8 +43,8 @@ spec:
   prune: true
   path: ./kubernetes/components/trpt/clusters/kube-oci/anubis-secrets-push
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-trpt
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -62,8 +62,8 @@ spec:
   prune: true
   path: ./kubernetes/components/trpt/clusters/kube-oci/config-push
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-trpt
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -87,6 +87,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/trpt/clusters/kube-oci/anubis
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-trpt
     namespace: flux-system

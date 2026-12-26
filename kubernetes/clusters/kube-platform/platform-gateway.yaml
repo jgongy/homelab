@@ -15,8 +15,8 @@ spec:
   prune: true
   path: ./kubernetes/components/gateway/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-gateway
   postBuild:
     substitute:
       cluster_name: kube-platform

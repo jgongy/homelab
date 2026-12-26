@@ -20,6 +20,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/nfs-remount-controller/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-nfs-remount-controller
     namespace: flux-system

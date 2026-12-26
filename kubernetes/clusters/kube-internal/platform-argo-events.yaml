@@ -17,8 +17,8 @@ spec:
   prune: true
   path: ./kubernetes/components/argo-events/clusters/kube-internal/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-argo-events
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -36,8 +36,8 @@ spec:
   prune: true
   path: ./kubernetes/components/argo-events/clusters/kube-internal/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-argo-events
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -55,5 +55,5 @@ spec:
   prune: true
   path: ./kubernetes/components/argo-events/clusters/kube-internal/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-argo-events

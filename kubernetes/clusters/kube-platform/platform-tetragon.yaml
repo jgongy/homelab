@@ -16,8 +16,8 @@ spec:
   prune: true
   path: ./kubernetes/components/tetragon/base/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-tetragon
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -34,8 +34,8 @@ spec:
   prune: true
   path: ./kubernetes/components/tetragon/clusters/kube-platform/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-tetragon
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -53,5 +53,5 @@ spec:
   prune: true
   path: ./kubernetes/components/tetragon/base/policies
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-tetragon

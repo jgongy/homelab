@@ -15,6 +15,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/gateway-api-crds/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-gateway-api-crds
     namespace: flux-system

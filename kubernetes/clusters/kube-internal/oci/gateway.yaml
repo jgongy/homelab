@@ -19,6 +19,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/gateway/clusters/kube-oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-gateway
     namespace: flux-system

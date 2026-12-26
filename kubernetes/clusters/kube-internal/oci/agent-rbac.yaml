@@ -17,6 +17,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/agent-rbac/clusters/kube-oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-agent-rbac
     namespace: flux-system

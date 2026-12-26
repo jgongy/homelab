@@ -1,0 +1,17 @@
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: platform-tenants
+  namespace: flux-system
+spec:
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+  pathPattern: "@repo/kubernetes/tenants/{tenant}"
+  artifacts:
+    - name: "tenant-{tenant}"
+      copy:
+        - from: "@repo/kubernetes/tenants/{tenant}/**"
+          to: "@artifact/kubernetes/tenants/{tenant}/"

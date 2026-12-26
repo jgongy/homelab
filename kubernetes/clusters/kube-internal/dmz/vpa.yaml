@@ -16,8 +16,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/vpa/base/crds
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-vpa
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -42,6 +42,6 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/vpa/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-vpa
     namespace: flux-system

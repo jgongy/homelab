@@ -19,6 +19,6 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/descheduler/clusters/kube-oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-descheduler
     namespace: flux-system

@@ -15,8 +15,8 @@ spec:
   prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-namespace
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-openbao
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -45,8 +45,8 @@ spec:
   prune: true
   path: ./kubernetes/tenants/internal
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: tenant-internal
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -63,8 +63,8 @@ spec:
   prune: true
   path: ./kubernetes/tenants/internal-workers
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: tenant-internal-workers
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -82,8 +82,8 @@ spec:
   prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-namespace
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-openbao
   postBuild:
     substitute:
       cluster_name: kube-dmz
@@ -112,8 +112,8 @@ spec:
   prune: true
   path: ./kubernetes/tenants/dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: tenant-dmz
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -131,8 +131,8 @@ spec:
   prune: true
   path: ./kubernetes/tenants/dmz-workers
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: tenant-dmz-workers
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -149,8 +149,8 @@ spec:
   prune: true
   path: ./kubernetes/tenants/oci-tailnet
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: tenant-oci-tailnet
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -173,5 +173,5 @@ spec:
   prune: true
   path: ./kubernetes/tenants/oci
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: tenant-oci

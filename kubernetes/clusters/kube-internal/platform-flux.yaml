@@ -14,8 +14,8 @@ spec:
   prune: true
   path: ./kubernetes/components/flux/clusters/kube-internal/flux-system
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-flux
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -35,8 +35,8 @@ spec:
   prune: true
   path: ./kubernetes/components/flux/clusters/kube-internal/flux-web
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-flux
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -62,8 +62,8 @@ spec:
   prune: true
   path: ./kubernetes/components/flux/clusters/kube-internal/flux-webhook
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-flux
   postBuild:
     substitute:
       cluster_name: kube-internal

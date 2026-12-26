@@ -21,8 +21,8 @@ spec:
   prune: true
   path: ./kubernetes/components/media/clusters/kube-internal/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-media
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -47,8 +47,8 @@ spec:
   prune: true
   path: ./kubernetes/components/media/clusters/kube-internal/app
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-media
   postBuild:
     substitute:
       cluster_name: kube-internal

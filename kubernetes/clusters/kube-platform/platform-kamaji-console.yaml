@@ -18,8 +18,8 @@ spec:
   prune: true
   path: ./kubernetes/components/kamaji-console/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-kamaji-console
   postBuild:
     substitute:
       cluster_domain: platform.kube.internal.jackie.gg

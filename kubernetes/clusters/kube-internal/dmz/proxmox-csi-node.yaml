@@ -17,8 +17,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/proxmox-csi-node/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-proxmox-csi-node
     namespace: flux-system
   postBuild:
     substitute:

@@ -17,8 +17,8 @@ spec:
   prune: true
   path: ./kubernetes/components/argo-workflows/clusters/kube-internal/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-argo-workflows
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -42,8 +42,8 @@ spec:
   prune: true
   path: ./kubernetes/components/argo-workflows/clusters/kube-internal/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-argo-workflows
   postBuild:
     substitute:
       cluster_name: kube-internal
@@ -66,8 +66,8 @@ spec:
   prune: true
   path: ./kubernetes/components/argo-workflows/clusters/kube-internal/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-internal-argo-workflows
   postBuild:
     substitute:
       cluster_domain: internal.tenants.platform.kube.internal.jackie.gg

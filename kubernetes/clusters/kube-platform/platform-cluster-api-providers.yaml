@@ -16,8 +16,8 @@ spec:
   prune: true
   path: ./kubernetes/components/cluster-api/clusters/kube-platform/providers
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-cluster-api
   postBuild:
     substitute:
       cluster_name: kube-platform

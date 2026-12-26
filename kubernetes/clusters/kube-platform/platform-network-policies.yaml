@@ -14,8 +14,8 @@ spec:
   prune: true
   path: ./kubernetes/components/network-policies/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-network-policies
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -43,5 +43,5 @@ spec:
   prune: true
   path: ./kubernetes/components/network-policies/base/default-deny
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-network-policies

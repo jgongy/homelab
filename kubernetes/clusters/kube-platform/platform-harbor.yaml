@@ -17,8 +17,8 @@ spec:
   prune: true
   path: ./kubernetes/components/harbor/clusters/kube-platform
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-harbor
   postBuild:
     substitute:
       cluster_name: kube-platform
@@ -44,8 +44,8 @@ spec:
   prune: true
   path: ./kubernetes/components/harbor/clusters/kube-platform/zot-replication
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-harbor
   postBuild:
     substitute:
       cluster_domain: platform.kube.internal.jackie.gg

@@ -18,8 +18,8 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/monitoring/clusters/kube-oci/prereqs
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-monitoring
     namespace: flux-system
   postBuild:
     substituteFrom:
@@ -41,8 +41,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-oci/secrets-push
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-monitoring
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -62,8 +62,8 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-oci/release
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-monitoring
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -84,8 +84,8 @@ spec:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/monitoring/clusters/kube-oci/config
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-monitoring
     namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -104,6 +104,6 @@ spec:
   prune: true
   path: ./kubernetes/components/monitoring/clusters/kube-oci/logs-collector
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-oci-monitoring
     namespace: flux-system

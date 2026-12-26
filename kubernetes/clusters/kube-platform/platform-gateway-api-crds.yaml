@@ -13,5 +13,5 @@ spec:
   prune: false
   path: ./kubernetes/components/gateway-api-crds/base
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-platform-gateway-api-crds

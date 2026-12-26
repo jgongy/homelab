@@ -19,8 +19,8 @@ spec:
       name: kube-dmz-kubeconfig
   path: ./kubernetes/components/webhook-proxy/clusters/kube-dmz
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: ExternalArtifact
+    name: kube-dmz-webhook-proxy
     namespace: flux-system
   postBuild:
     substitute:
