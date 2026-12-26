@@ -9,15 +9,10 @@ spec:
   releaseName: vpc-internal-gateway
   targetNamespace: vpc-gateways
   storageNamespace: vpc-gateways
-  chart:
-    spec:
-      chart: ./kubernetes/charts/vpc-gateway
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: ChartVersion
-      interval: 10m
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-vpc-gateway
+    namespace: flux-system
   install:
     remediation:
       retries: 3

@@ -10,15 +10,10 @@ spec:
   releaseName: kube-dmz-control-plane
   targetNamespace: tenant-dmz
   storageNamespace: tenant-dmz
-  chart:
-    spec:
-      chart: ./kubernetes/charts/tenant-cluster
-      sourceRef:
-        kind: GitRepository
-        name: flux-system
-        namespace: flux-system
-      reconcileStrategy: ChartVersion
-      interval: 10m
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-tenant-cluster
+    namespace: flux-system
   install:
     remediation:
       retries: 3
