@@ -14,7 +14,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-platform/monitoring/db
+  path: ./kubernetes/components/monitoring/clusters/kube-platform/db
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -37,7 +37,7 @@ spec:
   timeout: 15m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-platform/monitoring/release
+  path: ./kubernetes/components/monitoring/clusters/kube-platform/release
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -60,7 +60,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-platform/monitoring/config
+  path: ./kubernetes/components/monitoring/clusters/kube-platform/config
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -82,7 +82,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-platform/monitoring/logs-collector
+  path: ./kubernetes/components/monitoring/clusters/kube-platform/logs-collector
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -18,7 +18,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/zot
+  path: ./kubernetes/components/zot/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system

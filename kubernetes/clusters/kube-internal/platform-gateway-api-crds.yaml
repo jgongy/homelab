@@ -11,7 +11,7 @@ spec:
   wait: true
   # Never prune CRDs automatically to prevent cascade deletion of Gateways and Routes.
   prune: false
-  path: ./kubernetes/platform/gateway-api-crds
+  path: ./kubernetes/components/gateway-api-crds/base
   sourceRef:
     kind: GitRepository
     name: flux-system

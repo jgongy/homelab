@@ -15,7 +15,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/harbor
+  path: ./kubernetes/components/harbor/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -42,7 +42,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/harbor/zot-replication
+  path: ./kubernetes/components/harbor/clusters/kube-platform/zot-replication
   sourceRef:
     kind: GitRepository
     name: flux-system

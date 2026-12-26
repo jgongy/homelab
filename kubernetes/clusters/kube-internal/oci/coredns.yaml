@@ -15,7 +15,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/coredns
+  path: ./kubernetes/components/coredns/base
   sourceRef:
     kind: GitRepository
     name: flux-system

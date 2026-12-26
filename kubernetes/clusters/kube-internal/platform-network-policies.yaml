@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/network-policies
+  path: ./kubernetes/components/network-policies/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -40,7 +40,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/network-policies/default-deny
+  path: ./kubernetes/components/network-policies/base/default-deny
   sourceRef:
     kind: GitRepository
     name: flux-system

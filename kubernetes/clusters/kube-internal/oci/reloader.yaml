@@ -18,7 +18,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/reloader/prereqs
+  path: ./kubernetes/components/reloader/base/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -37,7 +37,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-oci/reloader
+  path: ./kubernetes/components/reloader/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system

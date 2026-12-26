@@ -15,7 +15,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/argo-events/prereqs
+  path: ./kubernetes/components/argo-events/clusters/kube-internal/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -34,7 +34,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/argo-events/release
+  path: ./kubernetes/components/argo-events/clusters/kube-internal/release
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -53,7 +53,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/argo-events/config
+  path: ./kubernetes/components/argo-events/clusters/kube-internal/config
   sourceRef:
     kind: GitRepository
     name: flux-system

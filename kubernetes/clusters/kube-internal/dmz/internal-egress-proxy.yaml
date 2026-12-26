@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/internal-egress-proxy
+  path: ./kubernetes/components/internal-egress-proxy/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system

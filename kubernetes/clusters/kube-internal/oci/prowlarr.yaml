@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/clusters/kube-oci/prowlarr/prereqs
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -38,7 +38,7 @@ spec:
   # AirVPN credentials and migrated API key are populated manually in OpenBao; do not block platform-oci.
   wait: false
   prune: true
-  path: ./kubernetes/clusters/kube-internal/oci/prowlarr-secrets-push
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/secrets-push
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -62,7 +62,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/clusters/kube-oci/prowlarr/app
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/app
   sourceRef:
     kind: GitRepository
     name: flux-system

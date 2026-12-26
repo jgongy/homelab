@@ -15,7 +15,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/argocd/prereqs
+  path: ./kubernetes/components/argocd/clusters/kube-internal/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -40,7 +40,7 @@ spec:
   timeout: 15m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/argocd/release
+  path: ./kubernetes/components/argocd/clusters/kube-internal/release
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -63,7 +63,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/argocd/config
+  path: ./kubernetes/components/argocd/clusters/kube-internal/config
   sourceRef:
     kind: GitRepository
     name: flux-system

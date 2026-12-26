@@ -17,7 +17,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/metrics-server
+  path: ./kubernetes/components/metrics-server/base
   sourceRef:
     kind: GitRepository
     name: flux-system

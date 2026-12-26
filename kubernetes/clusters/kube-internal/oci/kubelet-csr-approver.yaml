@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-oci/kubelet-csr-approver
+  path: ./kubernetes/components/kubelet-csr-approver/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -34,7 +34,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/kubelet-csr-approver/config
+  path: ./kubernetes/components/kubelet-csr-approver/base/config
   sourceRef:
     kind: GitRepository
     name: flux-system

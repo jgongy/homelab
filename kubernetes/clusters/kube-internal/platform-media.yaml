@@ -19,7 +19,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/media/prereqs
+  path: ./kubernetes/components/media/clusters/kube-internal/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -45,7 +45,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/media/app
+  path: ./kubernetes/components/media/clusters/kube-internal/app
   sourceRef:
     kind: GitRepository
     name: flux-system

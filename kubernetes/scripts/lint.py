@@ -26,7 +26,7 @@ except ModuleNotFoundError as exc:
 
 KUBERNETES_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = KUBERNETES_ROOT.parent
-SCAN_ROOTS = ("platform", "tenants", "clusters")
+SCAN_ROOTS = ("components", "tenants", "clusters")
 FLUX_KS_PREFIX = "kustomize.toolkit.fluxcd.io/"
 VAR_PATTERN = re.compile(r"\$\{([A-Za-z0-9_]+)(?::-(.*?))?\}")
 WORKLOAD_KINDS = frozenset({"Deployment", "DaemonSet", "StatefulSet"})
@@ -520,6 +520,15 @@ def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
             errors.append(f"CA drift {ca_copy.relative_to(root)}: differs from ca-cert/root/ca.crt")
     print(f"Verified Homelab Root CA copies ({len(ca_copies)} files)")
 
+    workloads_json = root / "components" / "rightsizing-bot" / "clusters" / "kube-platform" / "app" / "workloads.json"
+    if workloads_json.is_file():
+        w_cfg = json.loads(workloads_json.read_text(encoding="utf-8"))
+        w_paths = sorted({p for w in (w_cfg.get("workloads") or []) for p in (w.get("paths") or [])})
+        for rel_p in w_paths:
+            if not (REPO_ROOT / rel_p).is_file():
+                errors.append(f"workloads.json missing referenced file: {rel_p}")
+        print(f"Verified rightsizing-bot workloads.json paths ({len(w_paths)} files)")
+
     kust_dirs = find_kustomization_dirs(root)
     kust_errors = run_parallel(
         kust_dirs,
@@ -530,7 +539,7 @@ def lint_static(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
     errors.extend(kust_errors)
     print(f"Rendered Kustomize overlays ({len(kust_dirs)} directories)")
 
-    chart_dirs = sorted(p.parent for p in (root / "platform").rglob("Chart.yaml"))
+    chart_dirs = sorted(p.parent for p in (root / "charts").rglob("Chart.yaml"))
     errors.extend(run_parallel(chart_dirs, lambda d: run_cmd(["helm", "lint", str(d)]) and None, lambda d: f"helm lint {d.relative_to(root)}", jobs))
     print(f"Linted local Helm charts ({len(chart_dirs)} charts)")
 

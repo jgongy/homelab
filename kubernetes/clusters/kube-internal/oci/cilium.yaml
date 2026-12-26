@@ -14,7 +14,7 @@ spec:
   timeout: 15m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-oci/cilium
+  path: ./kubernetes/components/cilium/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -36,7 +36,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/clusters/kube-oci/cilium/config
+  path: ./kubernetes/components/cilium/clusters/kube-oci/config
   sourceRef:
     kind: GitRepository
     name: flux-system

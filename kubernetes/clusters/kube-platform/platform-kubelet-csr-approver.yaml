@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-platform/kubelet-csr-approver
+  path: ./kubernetes/components/kubelet-csr-approver/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system

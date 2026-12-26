@@ -15,7 +15,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/clusters/kube-oci/network-policies
+  path: ./kubernetes/components/network-policies/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -39,7 +39,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/network-policies/default-deny
+  path: ./kubernetes/components/network-policies/base/default-deny
   sourceRef:
     kind: GitRepository
     name: flux-system

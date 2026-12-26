@@ -14,7 +14,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/pulp/db
+  path: ./kubernetes/components/pulp/clusters/kube-platform/db
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -34,7 +34,7 @@ spec:
   timeout: 15m
   wait: true
   prune: true
-  path: ./kubernetes/platform/pulp
+  path: ./kubernetes/components/pulp/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system

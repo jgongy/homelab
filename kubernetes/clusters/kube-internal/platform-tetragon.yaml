@@ -14,7 +14,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/tetragon/prereqs
+  path: ./kubernetes/components/tetragon/base/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -32,7 +32,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/tetragon/release
+  path: ./kubernetes/components/tetragon/base/release
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -51,7 +51,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/tetragon/policies
+  path: ./kubernetes/components/tetragon/base/policies
   sourceRef:
     kind: GitRepository
     name: flux-system

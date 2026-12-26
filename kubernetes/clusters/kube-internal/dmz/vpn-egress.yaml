@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/vpn-egress/prereqs
+  path: ./kubernetes/components/vpn-egress/clusters/kube-dmz/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -36,7 +36,7 @@ spec:
   # AirVPN and upstream secrets are entered manually in OpenBao; do not block Flux waiting for user input.
   wait: false
   prune: true
-  path: ./kubernetes/clusters/kube-internal/dmz/vpn-egress-secrets-push
+  path: ./kubernetes/components/vpn-egress/clusters/kube-dmz/secrets-push
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -59,7 +59,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/vpn-egress/app
+  path: ./kubernetes/components/vpn-egress/clusters/kube-dmz/app
   sourceRef:
     kind: GitRepository
     name: flux-system

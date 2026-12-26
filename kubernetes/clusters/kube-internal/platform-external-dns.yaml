@@ -13,7 +13,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/external-dns
+  path: ./kubernetes/components/external-dns/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system

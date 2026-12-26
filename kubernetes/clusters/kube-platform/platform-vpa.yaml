@@ -11,7 +11,7 @@ spec:
   wait: true
   # Never prune CRDs automatically to prevent cascade deletion of VerticalPodAutoscalers.
   prune: false
-  path: ./kubernetes/platform/vpa/crds
+  path: ./kubernetes/components/vpa/base/crds
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -33,7 +33,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-platform/vpa
+  path: ./kubernetes/components/vpa/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system

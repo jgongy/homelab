@@ -14,7 +14,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/vpa/crds
+  path: ./kubernetes/components/vpa/base/crds
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -40,7 +40,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/clusters/kube-dmz/vpa
+  path: ./kubernetes/components/vpa/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system

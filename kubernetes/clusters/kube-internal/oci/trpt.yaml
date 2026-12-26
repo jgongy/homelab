@@ -18,7 +18,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/apps/trpt/oci-prereqs
+  path: ./kubernetes/components/trpt/clusters/kube-oci/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -41,7 +41,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/oci/trpt-anubis-secrets-push
+  path: ./kubernetes/components/trpt/clusters/kube-oci/anubis-secrets-push
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -60,7 +60,7 @@ spec:
   timeout: 5m
   wait: false
   prune: true
-  path: ./kubernetes/clusters/kube-internal/oci/trpt-config-push
+  path: ./kubernetes/components/trpt/clusters/kube-oci/config-push
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -85,7 +85,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/apps/trpt/oci-anubis
+  path: ./kubernetes/components/trpt/clusters/kube-oci/anubis
   sourceRef:
     kind: GitRepository
     name: flux-system

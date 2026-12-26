@@ -16,7 +16,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/kamaji-console
+  path: ./kubernetes/components/kamaji-console/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system

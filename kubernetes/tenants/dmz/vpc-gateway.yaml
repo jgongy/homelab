@@ -11,7 +11,7 @@ spec:
   storageNamespace: vpc-gateways
   chart:
     spec:
-      chart: ./kubernetes/platform/vpc-gateway/chart
+      chart: ./kubernetes/charts/vpc-gateway
       sourceRef:
         kind: GitRepository
         name: flux-system

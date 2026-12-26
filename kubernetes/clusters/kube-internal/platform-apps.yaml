@@ -13,7 +13,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/apps
+  path: ./kubernetes/components/apps/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system

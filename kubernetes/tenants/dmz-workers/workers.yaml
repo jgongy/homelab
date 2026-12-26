@@ -11,7 +11,7 @@ spec:
   storageNamespace: tenant-dmz
   chart:
     spec:
-      chart: ./kubernetes/platform/tenant-cluster/chart
+      chart: ./kubernetes/charts/tenant-cluster
       sourceRef:
         kind: GitRepository
         name: flux-system

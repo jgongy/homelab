@@ -14,7 +14,7 @@ spec:
   timeout: 15m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-dmz/cilium
+  path: ./kubernetes/components/cilium/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -36,7 +36,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/clusters/kube-dmz/cilium/config
+  path: ./kubernetes/components/cilium/clusters/kube-dmz/config
   sourceRef:
     kind: GitRepository
     name: flux-system

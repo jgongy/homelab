@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/cnpg
+  path: ./kubernetes/components/cnpg/base
   sourceRef:
     kind: GitRepository
     name: flux-system

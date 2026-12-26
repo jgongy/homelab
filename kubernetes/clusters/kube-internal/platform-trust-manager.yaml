@@ -13,7 +13,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/trust-manager
+  path: ./kubernetes/components/trust-manager/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -31,7 +31,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/trust-manager/config
+  path: ./kubernetes/components/trust-manager/clusters/kube-internal/config
   sourceRef:
     kind: GitRepository
     name: flux-system

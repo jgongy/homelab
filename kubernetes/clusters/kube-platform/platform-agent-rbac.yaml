@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/agent-rbac/platform
+  path: ./kubernetes/components/agent-rbac/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system

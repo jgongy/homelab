@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/external-dns/tenant/config
+  path: ./kubernetes/components/external-dns/base/tenant/config
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -40,7 +40,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-dmz/external-dns
+  path: ./kubernetes/components/external-dns/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system

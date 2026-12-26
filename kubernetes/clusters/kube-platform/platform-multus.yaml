@@ -13,7 +13,7 @@ spec:
   wait: true
   # Never prune the NetworkAttachmentDefinition CRD automatically.
   prune: false
-  path: ./kubernetes/platform/multus
+  path: ./kubernetes/components/multus/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system

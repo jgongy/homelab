@@ -14,7 +14,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/vpa/crds
+  path: ./kubernetes/components/vpa/base/crds
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -40,7 +40,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/vpa/recommender
+  path: ./kubernetes/components/vpa/base/recommender
   sourceRef:
     kind: GitRepository
     name: flux-system

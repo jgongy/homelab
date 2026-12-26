@@ -13,7 +13,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/cert-manager
+  path: ./kubernetes/components/cert-manager/base
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -32,7 +32,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/cert-manager/config
+  path: ./kubernetes/components/cert-manager/base/config
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/descheduler
+  path: ./kubernetes/components/descheduler/base
   sourceRef:
     kind: GitRepository
     name: flux-system

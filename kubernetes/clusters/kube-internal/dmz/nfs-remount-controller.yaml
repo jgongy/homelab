@@ -18,7 +18,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/nfs-remount-controller
+  path: ./kubernetes/components/nfs-remount-controller/base
   sourceRef:
     kind: GitRepository
     name: flux-system

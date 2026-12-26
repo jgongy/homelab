@@ -15,7 +15,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/proxmox-csi-node
+  path: ./kubernetes/components/proxmox-csi-node/base
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -17,7 +17,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/rightsizing-bot/prereqs
+  path: ./kubernetes/components/rightsizing-bot/clusters/kube-platform/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -38,7 +38,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/rightsizing-bot/app
+  path: ./kubernetes/components/rightsizing-bot/clusters/kube-platform/app
   sourceRef:
     kind: GitRepository
     name: flux-system

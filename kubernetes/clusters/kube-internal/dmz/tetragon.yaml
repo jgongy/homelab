@@ -17,7 +17,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/tetragon/prereqs
+  path: ./kubernetes/components/tetragon/base/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -36,7 +36,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-dmz/tetragon/release
+  path: ./kubernetes/components/tetragon/clusters/kube-dmz/release
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -59,7 +59,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/tetragon/policies
+  path: ./kubernetes/components/tetragon/base/policies
   sourceRef:
     kind: GitRepository
     name: flux-system

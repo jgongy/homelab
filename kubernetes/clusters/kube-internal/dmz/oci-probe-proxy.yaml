@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/oci-probe-proxy
+  path: ./kubernetes/components/oci-probe-proxy/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system

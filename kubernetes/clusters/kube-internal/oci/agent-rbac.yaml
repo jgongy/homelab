@@ -15,7 +15,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/agent-rbac/oci
+  path: ./kubernetes/components/agent-rbac/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system

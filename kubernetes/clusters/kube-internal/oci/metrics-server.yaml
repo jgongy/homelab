@@ -18,7 +18,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/clusters/kube-oci/metrics-server
+  path: ./kubernetes/components/metrics-server/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system

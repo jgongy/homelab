@@ -13,7 +13,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/gateway-api-crds
+  path: ./kubernetes/components/gateway-api-crds/base
   sourceRef:
     kind: GitRepository
     name: flux-system

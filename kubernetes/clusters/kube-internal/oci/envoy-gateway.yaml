@@ -17,7 +17,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/envoy-gateway/prereqs
+  path: ./kubernetes/components/envoy-gateway/base/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -40,7 +40,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/envoy-gateway/crds
+  path: ./kubernetes/components/envoy-gateway/base/crds
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -60,7 +60,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-oci/envoy-gateway/release
+  path: ./kubernetes/components/envoy-gateway/clusters/kube-oci/release
   sourceRef:
     kind: GitRepository
     name: flux-system

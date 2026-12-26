@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/clusters/kube-oci/local-path-provisioner
+  path: ./kubernetes/components/local-path-provisioner/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system

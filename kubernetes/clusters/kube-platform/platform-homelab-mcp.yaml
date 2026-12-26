@@ -19,7 +19,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/homelab-mcp/prereqs
+  path: ./kubernetes/components/homelab-mcp/clusters/kube-platform/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -41,7 +41,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/homelab-mcp/app
+  path: ./kubernetes/components/homelab-mcp/clusters/kube-platform/app
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -18,7 +18,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/apps/palworld/oci-prereqs
+  path: ./kubernetes/components/palworld/clusters/kube-oci/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -38,7 +38,7 @@ spec:
   # apps/palworld/server is entered manually in OpenBao; do not block platform-oci while waiting for user input.
   wait: false
   prune: true
-  path: ./kubernetes/clusters/kube-internal/oci/palworld-secrets-push
+  path: ./kubernetes/components/palworld/clusters/kube-oci/secrets-push
   sourceRef:
     kind: GitRepository
     name: flux-system

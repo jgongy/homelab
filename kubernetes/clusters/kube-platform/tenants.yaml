@@ -13,7 +13,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/openbao-tenants/tenant-namespace
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-namespace
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -80,7 +80,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/openbao-tenants/tenant-namespace
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-namespace
   sourceRef:
     kind: GitRepository
     name: flux-system

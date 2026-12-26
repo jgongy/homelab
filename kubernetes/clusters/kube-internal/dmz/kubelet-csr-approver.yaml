@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-dmz/kubelet-csr-approver
+  path: ./kubernetes/components/kubelet-csr-approver/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -34,7 +34,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/kubelet-csr-approver/config
+  path: ./kubernetes/components/kubelet-csr-approver/base/config
   sourceRef:
     kind: GitRepository
     name: flux-system

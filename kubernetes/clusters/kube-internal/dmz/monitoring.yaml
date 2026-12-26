@@ -17,7 +17,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/clusters/kube-dmz/monitoring/prereqs
+  path: ./kubernetes/components/monitoring/clusters/kube-dmz/prereqs
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -42,7 +42,7 @@ spec:
   timeout: 15m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-dmz/monitoring/release
+  path: ./kubernetes/components/monitoring/clusters/kube-dmz/release
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -64,7 +64,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/clusters/kube-dmz/monitoring/config
+  path: ./kubernetes/components/monitoring/clusters/kube-dmz/config
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -84,7 +84,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-dmz/monitoring/logs-collector
+  path: ./kubernetes/components/monitoring/clusters/kube-dmz/logs-collector
   sourceRef:
     kind: GitRepository
     name: flux-system

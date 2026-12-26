@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/proxmox-csi-node
+  path: ./kubernetes/components/proxmox-csi-node/base
   sourceRef:
     kind: GitRepository
     name: flux-system

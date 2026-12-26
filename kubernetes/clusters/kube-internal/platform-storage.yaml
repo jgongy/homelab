@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/proxmox-media
+  path: ./kubernetes/components/proxmox-media/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -33,7 +33,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/seaweedfs/db
+  path: ./kubernetes/components/seaweedfs/clusters/kube-internal/db
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -56,7 +56,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/seaweedfs
+  path: ./kubernetes/components/seaweedfs/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -74,7 +74,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/csi-seaweedfs
+  path: ./kubernetes/components/csi-seaweedfs/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -96,7 +96,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/nfs-ganesha
+  path: ./kubernetes/components/nfs-ganesha/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -118,7 +118,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/nfs-remount-controller
+  path: ./kubernetes/components/nfs-remount-controller/base
   sourceRef:
     kind: GitRepository
     name: flux-system

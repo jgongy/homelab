@@ -13,7 +13,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/openbao
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -35,7 +35,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/vault-config-operator
+  path: ./kubernetes/components/vault-config-operator/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -54,7 +54,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/openbao/config
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao/config
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -78,7 +78,7 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/platform/openbao-tenants
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -98,7 +98,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/openbao-tenants/config
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/config
   sourceRef:
     kind: GitRepository
     name: flux-system

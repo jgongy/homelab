@@ -13,7 +13,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/gateway
+  path: ./kubernetes/components/gateway/base
   sourceRef:
     kind: GitRepository
     name: flux-system

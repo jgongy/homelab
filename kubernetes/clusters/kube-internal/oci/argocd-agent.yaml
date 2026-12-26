@@ -16,7 +16,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/clusters/kube-oci/argocd-agent
+  path: ./kubernetes/components/argocd-agent/clusters/kube-oci
   sourceRef:
     kind: GitRepository
     name: flux-system

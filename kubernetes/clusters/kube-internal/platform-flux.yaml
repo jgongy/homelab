@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/flux-system
+  path: ./kubernetes/components/flux/clusters/kube-internal/flux-system
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -33,7 +33,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/flux-web
+  path: ./kubernetes/components/flux/clusters/kube-internal/flux-web
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -60,7 +60,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/flux-webhook
+  path: ./kubernetes/components/flux/clusters/kube-internal/flux-webhook
   sourceRef:
     kind: GitRepository
     name: flux-system

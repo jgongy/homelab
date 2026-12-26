@@ -12,7 +12,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-internal/intel-gpu-plugin
+  path: ./kubernetes/components/intel-gpu-plugin/clusters/kube-internal
   sourceRef:
     kind: GitRepository
     name: flux-system

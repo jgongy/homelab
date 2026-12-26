@@ -1,0 +1,2652 @@
+{
+  "workloads": [
+    {
+      "id": "shared-cilium-agent",
+      "paths": [
+        "kubernetes/components/cilium/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "cilium",
+          "container": "cilium-agent"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "kube-system",
+          "workload": "cilium",
+          "container": "cilium-agent"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "kube-system",
+          "workload": "cilium",
+          "container": "cilium-agent"
+        }
+      ]
+    },
+    {
+      "id": "oci-cilium-agent",
+      "paths": [
+        "kubernetes/components/cilium/clusters/kube-oci/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "kube-system",
+          "workload": "cilium",
+          "container": "cilium-agent"
+        }
+      ]
+    },
+    {
+      "id": "shared-cilium-operator",
+      "paths": [
+        "kubernetes/components/cilium/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "operator",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "cilium-operator",
+          "container": "cilium-operator"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "kube-system",
+          "workload": "cilium-operator",
+          "container": "cilium-operator"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "kube-system",
+          "workload": "cilium-operator",
+          "container": "cilium-operator"
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "kube-system",
+          "workload": "cilium-operator",
+          "container": "cilium-operator"
+        }
+      ]
+    },
+    {
+      "id": "shared-cilium-envoy",
+      "paths": [
+        "kubernetes/components/cilium/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "envoy",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "cilium-envoy",
+          "container": "cilium-envoy"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "kube-system",
+          "workload": "cilium-envoy",
+          "container": "cilium-envoy"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "kube-system",
+          "workload": "cilium-envoy",
+          "container": "cilium-envoy"
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "kube-system",
+          "workload": "cilium-envoy",
+          "container": "cilium-envoy"
+        }
+      ]
+    },
+    {
+      "id": "platform-hubble-relay",
+      "paths": [
+        "kubernetes/components/cilium/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "hubble",
+          "relay",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "hubble-relay",
+          "container": "hubble-relay"
+        }
+      ]
+    },
+    {
+      "id": "platform-hubble-ui-backend",
+      "paths": [
+        "kubernetes/components/cilium/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "hubble",
+          "ui",
+          "backend",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "hubble-ui",
+          "container": "backend"
+        }
+      ]
+    },
+    {
+      "id": "platform-hubble-ui-frontend",
+      "paths": [
+        "kubernetes/components/cilium/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "hubble",
+          "ui",
+          "frontend",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "hubble-ui",
+          "container": "frontend"
+        }
+      ]
+    },
+    {
+      "id": "shared-metrics-server",
+      "paths": [
+        "kubernetes/components/metrics-server/base/metrics-server.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "metrics-server"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "metrics-server"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "metrics-server",
+          "container": "metrics-server"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "kube-system",
+          "workload": "metrics-server",
+          "container": "metrics-server"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "kube-system",
+          "workload": "metrics-server",
+          "container": "metrics-server"
+        }
+      ]
+    },
+    {
+      "id": "oci-metrics-server",
+      "paths": [
+        "kubernetes/components/metrics-server/clusters/kube-oci/kustomization.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "patches",
+          {
+            "target": {
+              "name": "metrics-server"
+            }
+          },
+          "|patch",
+          {
+            "op": "replace",
+            "path": "/spec/template/spec/containers/0/resources/requests/memory"
+          },
+          "value"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "kube-system",
+          "workload": "metrics-server",
+          "container": "metrics-server"
+        }
+      ]
+    },
+    {
+      "id": "shared-descheduler",
+      "paths": [
+        "kubernetes/components/descheduler/base/descheduler.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "descheduler"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "descheduler"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "descheduler",
+          "container": "descheduler"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "kube-system",
+          "workload": "descheduler",
+          "container": "descheduler"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "kube-system",
+          "workload": "descheduler",
+          "container": "descheduler"
+        }
+      ]
+    },
+    {
+      "id": "oci-descheduler",
+      "paths": [
+        "kubernetes/components/descheduler/clusters/kube-oci/kustomization.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "patches",
+          {
+            "target": {
+              "name": "descheduler"
+            }
+          },
+          "|patch",
+          {
+            "op": "replace",
+            "path": "/spec/template/spec/containers/0/resources/requests/memory"
+          },
+          "value"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "kube-system",
+          "workload": "descheduler",
+          "container": "descheduler"
+        }
+      ]
+    },
+    {
+      "id": "shared-vpa-recommender",
+      "paths": [
+        "kubernetes/components/vpa/base/recommender/deployment.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "vpa-recommender"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "recommender"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "vpa",
+          "workload": "vpa-recommender",
+          "container": "recommender"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "vpa",
+          "workload": "vpa-recommender",
+          "container": "recommender"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "vpa",
+          "workload": "vpa-recommender",
+          "container": "recommender"
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "vpa",
+          "workload": "vpa-recommender",
+          "container": "recommender"
+        }
+      ]
+    },
+    {
+      "id": "shared-goldilocks-controller",
+      "paths": [
+        "kubernetes/components/vpa/base/recommender/goldilocks.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "goldilocks-controller"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "goldilocks"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "vpa",
+          "workload": "goldilocks-controller",
+          "container": "goldilocks"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "vpa",
+          "workload": "goldilocks-controller",
+          "container": "goldilocks"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "vpa",
+          "workload": "goldilocks-controller",
+          "container": "goldilocks"
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "vpa",
+          "workload": "goldilocks-controller",
+          "container": "goldilocks"
+        }
+      ]
+    },
+    {
+      "id": "synced-tetragon-daemonset",
+      "paths": [
+        "kubernetes/components/tetragon/base/release/values.yaml",
+        "kubernetes/components/tetragon/clusters/kube-dmz/release/values.yaml",
+        "kubernetes/components/tetragon/clusters/kube-oci/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "tetragon",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "tetragon"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "tetragon"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "tetragon"
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "tetragon"
+        }
+      ]
+    },
+    {
+      "id": "synced-tetragon-export",
+      "paths": [
+        "kubernetes/components/tetragon/base/release/values.yaml",
+        "kubernetes/components/tetragon/clusters/kube-dmz/release/values.yaml",
+        "kubernetes/components/tetragon/clusters/kube-oci/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "export",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "export-stdout"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "export-stdout"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "export-stdout"
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "tetragon",
+          "workload": "tetragon",
+          "container": "export-stdout"
+        }
+      ]
+    },
+    {
+      "id": "synced-tetragon-operator",
+      "paths": [
+        "kubernetes/components/tetragon/base/release/values.yaml",
+        "kubernetes/components/tetragon/clusters/kube-dmz/release/values.yaml",
+        "kubernetes/components/tetragon/clusters/kube-oci/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "tetragonOperator",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tetragon",
+          "workload": "tetragon-operator",
+          "container": "tetragon-operator"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "tetragon",
+          "workload": "tetragon-operator",
+          "container": "tetragon-operator"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "tetragon",
+          "workload": "tetragon-operator",
+          "container": "tetragon-operator"
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "tetragon",
+          "workload": "tetragon-operator",
+          "container": "tetragon-operator"
+        }
+      ]
+    },
+    {
+      "id": "synced-logs-collector",
+      "paths": [
+        "kubernetes/components/monitoring/base/logs-collector/values.yaml",
+        "kubernetes/components/monitoring/clusters/kube-dmz/logs-collector/values.yaml",
+        "kubernetes/components/monitoring/clusters/kube-oci/logs-collector/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring-logs",
+          "workload": "vlagent-collector-vl-collector",
+          "container": "vlagent",
+          "match_prefix": true
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring-logs",
+          "workload": "vlagent-collector-vl-collector",
+          "container": "vlagent",
+          "match_prefix": true
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "monitoring-logs",
+          "workload": "vlagent-collector-vl-collector",
+          "container": "vlagent",
+          "match_prefix": true
+        },
+        {
+          "cluster": "kube-oci",
+          "namespace": "monitoring-logs",
+          "workload": "vlagent-collector-vl-collector",
+          "container": "vlagent",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "shared-monitoring-vm-operator",
+      "paths": [
+        "kubernetes/components/monitoring/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "victoria-metrics-operator",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vm-operator",
+          "container": "operator"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vm-operator",
+          "container": "operator"
+        }
+      ]
+    },
+    {
+      "id": "shared-monitoring-vmagent",
+      "paths": [
+        "kubernetes/components/monitoring/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "vmagent",
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vmagent-vm",
+          "container": "vmagent",
+          "match_prefix": true
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmagent-vm",
+          "container": "vmagent",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "shared-monitoring-vmalert",
+      "paths": [
+        "kubernetes/components/monitoring/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "vmalert",
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vmalert-vm",
+          "container": "vmalert",
+          "match_prefix": true
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmalert-vm",
+          "container": "vmalert",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "shared-monitoring-alertmanager",
+      "paths": [
+        "kubernetes/components/monitoring/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "alertmanager",
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vmalertmanager-vm",
+          "container": "alertmanager",
+          "match_prefix": true
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmalertmanager-vm",
+          "container": "alertmanager",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "shared-monitoring-ksm",
+      "paths": [
+        "kubernetes/components/monitoring/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "kube-state-metrics",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vm-kube-state-metrics",
+          "container": "kube-state-metrics"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vm-kube-state-metrics",
+          "container": "kube-state-metrics"
+        }
+      ]
+    },
+    {
+      "id": "shared-monitoring-grafana",
+      "paths": [
+        "kubernetes/components/monitoring/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "grafana",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vm-grafana",
+          "container": "grafana"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vm-grafana",
+          "container": "grafana"
+        }
+      ]
+    },
+    {
+      "id": "shared-monitoring-grafana-sidecar",
+      "paths": [
+        "kubernetes/components/monitoring/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "grafana",
+          "sidecar",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vm-grafana",
+          "container": "grafana-sc-dashboard"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vm-grafana",
+          "container": "grafana-sc-dashboard"
+        }
+      ]
+    },
+    {
+      "id": "dmz-monitoring-vm-operator",
+      "paths": [
+        "kubernetes/components/monitoring/clusters/kube-dmz/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "victoria-metrics-operator",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "monitoring",
+          "workload": "vm-operator",
+          "container": "operator"
+        }
+      ]
+    },
+    {
+      "id": "dmz-monitoring-vmagent",
+      "paths": [
+        "kubernetes/components/monitoring/clusters/kube-dmz/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "vmagent",
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "monitoring",
+          "workload": "vmagent-vm",
+          "container": "vmagent",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "dmz-monitoring-ksm",
+      "paths": [
+        "kubernetes/components/monitoring/clusters/kube-dmz/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "kube-state-metrics",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "monitoring",
+          "workload": "vm-kube-state-metrics",
+          "container": "kube-state-metrics"
+        }
+      ]
+    },
+    {
+      "id": "oci-monitoring-vm-operator",
+      "paths": [
+        "kubernetes/components/monitoring/clusters/kube-oci/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "victoria-metrics-operator",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "monitoring",
+          "workload": "vm-operator",
+          "container": "operator"
+        }
+      ]
+    },
+    {
+      "id": "oci-monitoring-vmagent",
+      "paths": [
+        "kubernetes/components/monitoring/clusters/kube-oci/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "vmagent",
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "monitoring",
+          "workload": "vmagent-vm",
+          "container": "vmagent",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "oci-monitoring-ksm",
+      "paths": [
+        "kubernetes/components/monitoring/clusters/kube-oci/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "kube-state-metrics",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "monitoring",
+          "workload": "vm-kube-state-metrics",
+          "container": "kube-state-metrics"
+        }
+      ]
+    },
+    {
+      "id": "shared-vmsingle-a",
+      "paths": [
+        "kubernetes/components/monitoring/base/config/vmsingle-ha.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "VMSingle",
+          "name": "vm-a"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vmsingle-vm-a",
+          "container": "vmsingle"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmsingle-vm-a",
+          "container": "vmsingle"
+        }
+      ]
+    },
+    {
+      "id": "shared-vmsingle-b",
+      "paths": [
+        "kubernetes/components/monitoring/base/config/vmsingle-ha.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "VMSingle",
+          "name": "vm-b"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vmsingle-vm-b",
+          "container": "vmsingle"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmsingle-vm-b",
+          "container": "vmsingle"
+        }
+      ]
+    },
+    {
+      "id": "shared-vlsingle-a",
+      "paths": [
+        "kubernetes/components/monitoring/base/config/vlsingle-ha.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "VLSingle",
+          "name": "vl-a"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vlsingle-vl-a",
+          "container": "vlsingle"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vlsingle-vl-a",
+          "container": "vlsingle"
+        }
+      ]
+    },
+    {
+      "id": "shared-vlsingle-b",
+      "paths": [
+        "kubernetes/components/monitoring/base/config/vlsingle-ha.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "VLSingle",
+          "name": "vl-b"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "monitoring",
+          "workload": "vlsingle-vl-b",
+          "container": "vlsingle"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vlsingle-vl-b",
+          "container": "vlsingle"
+        }
+      ]
+    },
+    {
+      "id": "internal-remote-receiver-a",
+      "paths": [
+        "kubernetes/components/monitoring/base/remote-receiver/receiver.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "VMSingle",
+          "name": "receiver-a"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmsingle-dmz-a",
+          "container": "vmsingle"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmsingle-oci-a",
+          "container": "vmsingle"
+        }
+      ]
+    },
+    {
+      "id": "internal-remote-receiver-b",
+      "paths": [
+        "kubernetes/components/monitoring/base/remote-receiver/receiver.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "VMSingle",
+          "name": "receiver-b"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmsingle-dmz-b",
+          "container": "vmsingle"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "monitoring",
+          "workload": "vmsingle-oci-b",
+          "container": "vmsingle"
+        }
+      ]
+    },
+    {
+      "id": "shared-external-secrets",
+      "paths": [
+        "kubernetes/components/external-secrets/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "external-secrets",
+          "workload": "external-secrets",
+          "container": "external-secrets"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "external-secrets",
+          "workload": "external-secrets",
+          "container": "external-secrets"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "external-secrets",
+          "workload": "external-secrets",
+          "container": "external-secrets"
+        }
+      ]
+    },
+    {
+      "id": "shared-external-secrets-cert-controller",
+      "paths": [
+        "kubernetes/components/external-secrets/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "certController",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "external-secrets",
+          "workload": "external-secrets-cert-controller",
+          "container": "cert-controller"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "external-secrets",
+          "workload": "external-secrets-cert-controller",
+          "container": "cert-controller"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "external-secrets",
+          "workload": "external-secrets-cert-controller",
+          "container": "cert-controller"
+        }
+      ]
+    },
+    {
+      "id": "shared-external-secrets-webhook",
+      "paths": [
+        "kubernetes/components/external-secrets/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "webhook",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "external-secrets",
+          "workload": "external-secrets-webhook",
+          "container": "webhook"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "external-secrets",
+          "workload": "external-secrets-webhook",
+          "container": "webhook"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "external-secrets",
+          "workload": "external-secrets-webhook",
+          "container": "webhook"
+        }
+      ]
+    },
+    {
+      "id": "shared-cert-manager-cainjector",
+      "paths": [
+        "kubernetes/components/cert-manager/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "cainjector",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "cert-manager",
+          "workload": "cert-manager-cainjector",
+          "container": "cert-manager-cainjector"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "cert-manager",
+          "workload": "cert-manager-cainjector",
+          "container": "cert-manager-cainjector"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "cert-manager",
+          "workload": "cert-manager-cainjector",
+          "container": "cert-manager-cainjector"
+        }
+      ]
+    },
+    {
+      "id": "shared-cert-manager-controller",
+      "paths": [
+        "kubernetes/components/cert-manager/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "cert-manager",
+          "workload": "cert-manager",
+          "container": "cert-manager-controller"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "cert-manager",
+          "workload": "cert-manager",
+          "container": "cert-manager-controller"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "cert-manager",
+          "workload": "cert-manager",
+          "container": "cert-manager-controller"
+        }
+      ]
+    },
+    {
+      "id": "shared-cert-manager-webhook",
+      "paths": [
+        "kubernetes/components/cert-manager/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "webhook",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "cert-manager",
+          "workload": "cert-manager-webhook",
+          "container": "cert-manager-webhook"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "cert-manager",
+          "workload": "cert-manager-webhook",
+          "container": "cert-manager-webhook"
+        },
+        {
+          "cluster": "kube-dmz",
+          "namespace": "cert-manager",
+          "workload": "cert-manager-webhook",
+          "container": "cert-manager-webhook"
+        }
+      ]
+    },
+    {
+      "id": "shared-cnpg-controller",
+      "paths": [
+        "kubernetes/components/cnpg/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "cnpg-system",
+          "workload": "cnpg-cloudnative-pg",
+          "container": "manager"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "cnpg-system",
+          "workload": "cnpg-cloudnative-pg",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "shared-flux-operator",
+      "paths": [
+        "kubernetes/components/flux/base/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "flux-system",
+          "workload": "flux-operator",
+          "container": "manager"
+        },
+        {
+          "cluster": "kube-internal",
+          "namespace": "flux-system",
+          "workload": "flux-operator",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "shared-envoy-gateway",
+      "paths": [
+        "kubernetes/components/envoy-gateway/base/release/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "deployment",
+          "envoyGateway",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "envoy-gateway-system",
+          "workload": "envoy-gateway",
+          "container": "envoy-gateway"
+        }
+      ]
+    },
+    {
+      "id": "platform-flux-kustomize-controller",
+      "paths": [
+        "kubernetes/components/flux/clusters/kube-platform/flux-source/instance.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "FluxInstance",
+          "name": "flux"
+        },
+        "path": [
+          "spec",
+          "kustomize",
+          "patches",
+          {
+            "target": {
+              "name": "kustomize-controller"
+            }
+          },
+          "|patch",
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "manager"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "flux-system",
+          "workload": "kustomize-controller",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "platform-flux-helm-controller",
+      "paths": [
+        "kubernetes/components/flux/clusters/kube-platform/flux-source/instance.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "FluxInstance",
+          "name": "flux"
+        },
+        "path": [
+          "spec",
+          "kustomize",
+          "patches",
+          {
+            "target": {
+              "name": "helm-controller"
+            }
+          },
+          "|patch",
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "manager"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "flux-system",
+          "workload": "helm-controller",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "internal-flux-kustomize-controller",
+      "paths": [
+        "kubernetes/components/flux/clusters/kube-internal/flux-system/instance.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "FluxInstance",
+          "name": "flux"
+        },
+        "path": [
+          "spec",
+          "kustomize",
+          "patches",
+          {
+            "target": {
+              "name": "kustomize-controller"
+            }
+          },
+          "|patch",
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "manager"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "flux-system",
+          "workload": "kustomize-controller",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "internal-flux-helm-controller",
+      "paths": [
+        "kubernetes/components/flux/clusters/kube-internal/flux-system/instance.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "FluxInstance",
+          "name": "flux"
+        },
+        "path": [
+          "spec",
+          "kustomize",
+          "patches",
+          {
+            "target": {
+              "name": "helm-controller"
+            }
+          },
+          "|patch",
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "manager"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "flux-system",
+          "workload": "helm-controller",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-controller",
+      "paths": [
+        "kubernetes/components/kamaji/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kamaji-system",
+          "workload": "kamaji",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-etcd",
+      "paths": [
+        "kubernetes/components/kamaji/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "kamaji-etcd",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kamaji-system",
+          "workload": "kamaji-etcd",
+          "container": "etcd"
+        }
+      ]
+    },
+    {
+      "id": "platform-proxmox-ccm",
+      "paths": [
+        "kubernetes/components/proxmox-ccm/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "kube-system",
+          "workload": "proxmox-ccm-proxmox-cloud-controller-manager",
+          "container": "proxmox-cloud-controller-manager",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "platform-vault-config-operator",
+      "paths": [
+        "kubernetes/components/vault-config-operator/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "openbao",
+          "workload": "vault-config-operator",
+          "container": "vault-config-operator",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "platform-capi-cabpt",
+      "paths": [
+        "kubernetes/components/cluster-api/clusters/kube-platform/providers/providers.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "BootstrapProvider",
+          "name": "talos"
+        },
+        "path": [
+          "spec",
+          "patches",
+          {
+            "target": {
+              "name": "cabpt-controller-manager"
+            }
+          },
+          "|patch",
+          {
+            "op": "replace",
+            "path": "/spec/template/spec/containers/0/resources/requests/memory"
+          },
+          "value"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "cabpt-system",
+          "workload": "cabpt-controller-manager",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "platform-capi-ipam",
+      "paths": [
+        "kubernetes/components/cluster-api/clusters/kube-platform/providers/providers.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "IPAMProvider",
+          "name": "in-cluster"
+        },
+        "path": [
+          "spec",
+          "patches",
+          {
+            "target": {
+              "name": "capi-ipam-in-cluster-controller-manager"
+            }
+          },
+          "|patch",
+          {
+            "op": "replace",
+            "path": "/spec/template/spec/containers/0/resources/requests/memory"
+          },
+          "value"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "capi-ipam-in-cluster-system",
+          "workload": "capi-ipam-in-cluster-controller-manager",
+          "container": "manager"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-nginx",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "nginx",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-nginx",
+          "container": "nginx"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-portal",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "portal",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-portal",
+          "container": "portal"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-core",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "core",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-core",
+          "container": "core"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-jobservice",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "jobservice",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-jobservice",
+          "container": "jobservice"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-registry",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "registry",
+          "registry",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-registry",
+          "container": "registry"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-trivy",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "trivy",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-trivy",
+          "container": "trivy"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-redis",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "redis",
+          "internal",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-redis",
+          "container": "redis"
+        }
+      ]
+    },
+    {
+      "id": "platform-harbor-db",
+      "paths": [
+        "kubernetes/components/harbor/clusters/kube-platform/db/cluster.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Cluster",
+          "name": "harbor-db"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "harbor",
+          "workload": "harbor-db",
+          "container": "postgres"
+        }
+      ]
+    },
+    {
+      "id": "platform-forgejo",
+      "paths": [
+        "kubernetes/components/forgejo/clusters/kube-platform/values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "forgejo",
+          "workload": "forgejo",
+          "container": "forgejo"
+        }
+      ]
+    },
+    {
+      "id": "platform-forgejo-db",
+      "paths": [
+        "kubernetes/components/forgejo/clusters/kube-platform/db/cluster.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Cluster",
+          "name": "forgejo-db"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "forgejo",
+          "workload": "forgejo-db",
+          "container": "postgres"
+        }
+      ]
+    },
+    {
+      "id": "platform-pulp-api",
+      "paths": [
+        "kubernetes/components/pulp/clusters/kube-platform/deployment.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "pulp"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "pulp-api"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "pulp",
+          "workload": "pulp",
+          "container": "pulp-api"
+        }
+      ]
+    },
+    {
+      "id": "platform-pulp-content",
+      "paths": [
+        "kubernetes/components/pulp/clusters/kube-platform/deployment.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "pulp"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "pulp-content"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "pulp",
+          "workload": "pulp",
+          "container": "pulp-content"
+        }
+      ]
+    },
+    {
+      "id": "platform-pulp-worker",
+      "paths": [
+        "kubernetes/components/pulp/clusters/kube-platform/deployment.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "pulp"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "pulp-worker"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "pulp",
+          "workload": "pulp",
+          "container": "pulp-worker"
+        }
+      ]
+    },
+    {
+      "id": "platform-technitium",
+      "paths": [
+        "kubernetes/components/technitium/clusters/kube-platform/deployment.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "technitium"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "technitium"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "dns",
+          "workload": "technitium",
+          "container": "technitium"
+        }
+      ]
+    },
+    {
+      "id": "platform-authentik-server",
+      "paths": [
+        "kubernetes/components/authentik/clusters/kube-platform/app/deployment-server.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "authentik-server"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "server"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "authentik",
+          "workload": "authentik-server",
+          "container": "server"
+        }
+      ]
+    },
+    {
+      "id": "platform-authentik-worker",
+      "paths": [
+        "kubernetes/components/authentik/clusters/kube-platform/app/deployment-worker.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "authentik-worker"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "worker"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "authentik",
+          "workload": "authentik-worker",
+          "container": "worker"
+        }
+      ]
+    },
+    {
+      "id": "platform-authentik-db",
+      "paths": [
+        "kubernetes/components/authentik/clusters/kube-platform/db/cluster.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Cluster",
+          "name": "authentik-db"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "authentik",
+          "workload": "authentik-db",
+          "container": "postgres"
+        }
+      ]
+    },
+    {
+      "id": "internal-authentik-server",
+      "paths": [
+        "kubernetes/components/authentik/clusters/kube-internal/app/deployment-server.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "authentik-server"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "server"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "authentik",
+          "workload": "authentik-server",
+          "container": "server"
+        }
+      ]
+    },
+    {
+      "id": "internal-authentik-worker",
+      "paths": [
+        "kubernetes/components/authentik/clusters/kube-internal/app/deployment-worker.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "authentik-worker"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "worker"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "authentik",
+          "workload": "authentik-worker",
+          "container": "worker"
+        }
+      ]
+    },
+    {
+      "id": "internal-authentik-db",
+      "paths": [
+        "kubernetes/components/authentik/clusters/kube-internal/db/cluster.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Cluster",
+          "name": "authentik-db"
+        },
+        "path": [
+          "spec",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "authentik",
+          "workload": "authentik-db",
+          "container": "postgres"
+        }
+      ]
+    },
+    {
+      "id": "internal-argocd-redis",
+      "paths": [
+        "kubernetes/components/argocd/clusters/kube-internal/release/helmrelease.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "HelmRelease",
+          "name": "argocd"
+        },
+        "path": [
+          "spec",
+          "values",
+          "redis",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "argocd",
+          "workload": "argocd-redis",
+          "container": "redis"
+        }
+      ]
+    },
+    {
+      "id": "internal-argocd-controller",
+      "paths": [
+        "kubernetes/components/argocd/clusters/kube-internal/release/helmrelease.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "HelmRelease",
+          "name": "argocd"
+        },
+        "path": [
+          "spec",
+          "values",
+          "controller",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "argocd",
+          "workload": "argocd-application-controller",
+          "container": "application-controller"
+        }
+      ]
+    },
+    {
+      "id": "internal-argocd-server",
+      "paths": [
+        "kubernetes/components/argocd/clusters/kube-internal/release/helmrelease.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "HelmRelease",
+          "name": "argocd"
+        },
+        "path": [
+          "spec",
+          "values",
+          "server",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "argocd",
+          "workload": "argocd-server",
+          "container": "server"
+        }
+      ]
+    },
+    {
+      "id": "internal-argocd-reposerver",
+      "paths": [
+        "kubernetes/components/argocd/clusters/kube-internal/release/helmrelease.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "HelmRelease",
+          "name": "argocd"
+        },
+        "path": [
+          "spec",
+          "values",
+          "repoServer",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-internal",
+          "namespace": "argocd",
+          "workload": "argocd-repo-server",
+          "container": "repo-server"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-internal-apiserver",
+      "paths": [
+        "kubernetes/tenants/internal/control-plane-values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "controlPlane",
+          "resources",
+          "apiServer",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tenant-internal",
+          "workload": "kube-internal",
+          "container": "kube-apiserver"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-internal-cm",
+      "paths": [
+        "kubernetes/tenants/internal/control-plane-values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "controlPlane",
+          "resources",
+          "controllerManager",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tenant-internal",
+          "workload": "kube-internal",
+          "container": "kube-controller-manager"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-internal-scheduler",
+      "paths": [
+        "kubernetes/tenants/internal/control-plane-values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "controlPlane",
+          "resources",
+          "scheduler",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tenant-internal",
+          "workload": "kube-internal",
+          "container": "kube-scheduler"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-dmz-cm",
+      "paths": [
+        "kubernetes/tenants/dmz/control-plane-values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "controlPlane",
+          "resources",
+          "controllerManager",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tenant-dmz",
+          "workload": "kube-dmz",
+          "container": "kube-controller-manager"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-oci-konnectivity",
+      "paths": [
+        "kubernetes/tenants/oci/control-plane-values.yaml"
+      ],
+      "anchor": {
+        "path": [
+          "controlPlane",
+          "konnectivityServerResources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tenant-oci",
+          "workload": "kube-oci",
+          "container": "konnectivity-server"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-oci-tailscale",
+      "paths": [
+        "kubernetes/tenants/oci/tailscale-proxy.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "kamaji-tailscale-proxy"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "tailscale"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tenant-oci",
+          "workload": "kamaji-tailscale-proxy",
+          "container": "tailscale"
+        }
+      ]
+    },
+    {
+      "id": "platform-kamaji-oci-tcp-forwarder",
+      "paths": [
+        "kubernetes/tenants/oci/tailscale-proxy.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "kamaji-tailscale-proxy"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "tcp-forwarder"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "tenant-oci",
+          "workload": "kamaji-tailscale-proxy",
+          "container": "tcp-forwarder"
+        }
+      ]
+    },
+    {
+      "id": "oci-gateway-envoy",
+      "paths": [
+        "kubernetes/components/gateway/clusters/kube-oci/envoy-proxy.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "EnvoyProxy",
+          "name": "public"
+        },
+        "path": [
+          "spec",
+          "provider",
+          "kubernetes",
+          "envoyDaemonSet",
+          "container",
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "envoy-gateway-system",
+          "workload": "envoy-envoy-gateway-system-public",
+          "container": "envoy",
+          "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "shared-vpc-gateway-frr",
+      "paths": [
+        "kubernetes/charts/vpc-gateway/templates/deployments.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "frr"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-platform",
+          "namespace": "vpc-gateway",
+          "workload": "vpc-gateway",
+          "container": "frr",
+          "match_prefix": true
+        }
+      ]
+    }
+  ]
+}

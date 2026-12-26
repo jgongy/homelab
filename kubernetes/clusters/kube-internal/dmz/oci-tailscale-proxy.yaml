@@ -18,7 +18,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/platform/oci-tailscale-proxy
+  path: ./kubernetes/components/oci-tailscale-proxy/clusters/kube-dmz
   sourceRef:
     kind: GitRepository
     name: flux-system

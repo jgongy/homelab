@@ -15,7 +15,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
-  path: ./kubernetes/platform/admission-policies
+  path: ./kubernetes/components/admission-policies/base
   sourceRef:
     kind: GitRepository
     name: flux-system

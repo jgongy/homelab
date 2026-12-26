@@ -14,7 +14,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/platform/technitium
+  path: ./kubernetes/components/technitium/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -37,7 +37,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/clusters/kube-platform/external-dns
+  path: ./kubernetes/components/external-dns/clusters/kube-platform
   sourceRef:
     kind: GitRepository
     name: flux-system
