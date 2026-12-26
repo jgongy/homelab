@@ -121,7 +121,15 @@ spec:
             app.kubernetes.io/name: vmagent
       toPorts:
         - ports:
+            - port: "8426"
+              protocol: TCP
             - port: "8435"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8426"
               protocol: TCP
   egress:
     - toEndpoints:

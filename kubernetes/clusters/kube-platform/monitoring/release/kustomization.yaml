@@ -5,6 +5,7 @@ resources:
   - ../../../../platform/monitoring/release
   - grafana-platform-networkpolicy.yaml
   - vmalertmanager-platform-networkpolicy.yaml
+  - vmagent-platform-networkpolicy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

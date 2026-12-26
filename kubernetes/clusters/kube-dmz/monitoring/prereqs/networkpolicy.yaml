@@ -215,6 +215,14 @@ spec:
               protocol: TCP
             - port: "10250"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: oci-tailscale-proxy
+            app.kubernetes.io/component: oci-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "9002"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

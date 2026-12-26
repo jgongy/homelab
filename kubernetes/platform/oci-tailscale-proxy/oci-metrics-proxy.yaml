@@ -162,6 +162,8 @@ spec:
               value: "/config/serve.json"
             - name: TS_ENABLE_HEALTH_CHECK
               value: "true"
+            - name: TS_ENABLE_METRICS
+              value: "true"
             - name: TS_LOCAL_ADDR_PORT
               value: "[::]:9002"
             - name: HOME
@@ -264,6 +266,14 @@ spec:
   ingress:
     - fromEntities:
         - host
+      toPorts:
+        - ports:
+            - port: "9002"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
       toPorts:
         - ports:
             - port: "9002"

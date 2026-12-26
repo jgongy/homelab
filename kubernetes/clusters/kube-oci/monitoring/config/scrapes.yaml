@@ -13,3 +13,19 @@ spec:
       app.kubernetes.io/name: cilium-operator
   podMetricsEndpoints:
     - port: prometheus
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: prowlarr-tailscale-proxy
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - prowlarr
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prowlarr-tailscale-proxy
+  podMetricsEndpoints:
+    - port: health
+      path: /metrics

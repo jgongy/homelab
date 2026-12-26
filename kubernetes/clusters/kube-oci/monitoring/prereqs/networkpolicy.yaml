@@ -215,6 +215,14 @@ spec:
             - port: "19001"
               protocol: TCP
             - port: "2112"
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: prowlarr
+            app.kubernetes.io/name: prowlarr-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "9002"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

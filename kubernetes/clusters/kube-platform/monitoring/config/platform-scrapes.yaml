@@ -31,3 +31,19 @@ spec:
       app.kubernetes.io/component: metrics
   endpoints:
     - port: metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: kamaji-tailscale-proxy
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - tenant-oci
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kamaji-tailscale-proxy
+  podMetricsEndpoints:
+    - port: health
+      path: /metrics

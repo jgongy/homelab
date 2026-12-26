@@ -128,6 +128,14 @@ spec:
           annotations:
             summary: "VMAlert rule evaluation errors on {{ $labels.pod }}"
             description: "VMAlert is experiencing rule evaluation or remote-read errors."
+        - alert: MetricsEndpointUnreachable
+          expr: up{job!~"vmsingle-.*|vlsingle-.*"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Metrics unreachable for {{ $labels.job }} ({{ if $labels.pod }}{{ $labels.namespace }}/{{ $labels.pod }}{{ else }}{{ $labels.instance }}{{ end }}{{ if $labels.metrics_path }} {{ $labels.metrics_path }}{{ end }})"
+            description: "vmagent could not reach the metrics endpoint for {{ $labels.job }} ({{ if $labels.pod }}{{ $labels.namespace }}/{{ $labels.pod }} at {{ end }}{{ $labels.instance }}{{ if $labels.metrics_path }} {{ $labels.metrics_path }}{{ end }}) for more than 15 minutes. Alerts that depend on this workload's metrics may not fire."
     - name: cnpg.health
       rules:
         - alert: CNPGClusterNotHealthy

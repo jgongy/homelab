@@ -232,6 +232,22 @@ alertmanager:
           - namespace
           - workload
           - binary
+      - source_matchers:
+          - alertname=~"PodCrashLooping|RemotePodCrashLooping"
+        target_matchers:
+          - alertname=~"MetricsEndpointUnreachable|RemoteMetricsEndpointUnreachable"
+        equal:
+          - cluster
+          - namespace
+          - pod
+      - source_matchers:
+          - alertname=~"NodeNotReady|RemoteNodeNotReady"
+        target_matchers:
+          - alertname=~"MetricsEndpointUnreachable|RemoteMetricsEndpointUnreachable"
+          - job="kubelet"
+        equal:
+          - cluster
+          - node
 
 kube-state-metrics:
   enabled: true

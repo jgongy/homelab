@@ -1,0 +1,38 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: homelab-platform-tailscale-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: tailscale.network
+      rules:
+        - alert: TailscaleTrafficUsingDERP
+          expr: |
+            (
+              100
+              * sum by (namespace, pod) (
+                  rate({__name__=~"tailscaled_(in|out)bound_bytes_total", path="derp"}[5m])
+                )
+              / clamp_min(
+                  sum by (namespace, pod) (
+                    rate({__name__=~"tailscaled_(in|out)bound_bytes_total"}[5m])
+                  ),
+                  1
+                )
+              > 20
+            )
+            and
+            (
+              sum by (namespace, pod) (
+                rate({__name__=~"tailscaled_(in|out)bound_bytes_total", path="derp"}[5m])
+              )
+              > 1024
+            )
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "kube-platform Tailscale proxy {{ $labels.namespace }}/{{ $labels.pod }} is routing traffic via DERP"
+            description: "Tailscale proxy {{ $labels.namespace }}/{{ $labels.pod }} on kube-platform has routed {{ printf \"%.1f\" $value }}% of its peer traffic (>1 KiB/s) over a DERP relay for more than 5 minutes. Check UDP/41641 reachability, NAT/firewall rules, and tailscale status on the pod."

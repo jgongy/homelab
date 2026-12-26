@@ -1,0 +1,20 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vmagent-platform
+  namespace: monitoring
+spec:
+  description: Allow kube-platform vmagent to scrape kamaji-tailscale-proxy metrics on TCP/9002
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: vmagent
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tenant-oci
+            app.kubernetes.io/name: kamaji-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "9002"
+              protocol: TCP
