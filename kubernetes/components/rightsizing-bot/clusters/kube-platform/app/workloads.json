@@ -1,4 +1,20 @@
 {
+  "namespace_profiles": {
+    "palworld": {
+      "window": "30d",
+      "metric": "working_set",
+      "stat": "max",
+      "use_vpa": true,
+      "min_downsize_days": 21
+    },
+    "downloads": {
+      "window": "30d",
+      "metric": "rss",
+      "stat": "max",
+      "use_vpa": false,
+      "min_downsize_days": 21
+    }
+  },
   "workloads": [
     {
       "id": "shared-cilium-agent",
@@ -2645,6 +2661,198 @@
           "workload": "vpc-gateway",
           "container": "frr",
           "match_prefix": true
+        }
+      ]
+    },
+    {
+      "id": "oci-palworld",
+      "paths": [
+        "kubernetes/components/palworld/clusters/kube-oci/app/statefulset.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "StatefulSet",
+          "name": "palworld"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "palworld"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-oci",
+          "namespace": "palworld",
+          "workload": "palworld",
+          "container": "palworld"
+        }
+      ]
+    },
+    {
+      "id": "dmz-downloads-qbittorrent",
+      "paths": [
+        "kubernetes/components/downloads/clusters/kube-dmz/app/qbittorrent.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "qbittorrent"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "qbittorrent"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "downloads",
+          "workload": "qbittorrent",
+          "container": "qbittorrent"
+        }
+      ]
+    },
+    {
+      "id": "dmz-downloads-gluetun",
+      "paths": [
+        "kubernetes/components/downloads/clusters/kube-dmz/app/qbittorrent.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "qbittorrent"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "initContainers",
+          {
+            "name": "gluetun"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "downloads",
+          "workload": "qbittorrent",
+          "container": "gluetun"
+        }
+      ]
+    },
+    {
+      "id": "dmz-downloads-qbittorrent-nfs-watch",
+      "paths": [
+        "kubernetes/components/downloads/clusters/kube-dmz/app/qbittorrent.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "qbittorrent"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "nfs-watch"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "downloads",
+          "workload": "qbittorrent",
+          "container": "nfs-watch"
+        }
+      ]
+    },
+    {
+      "id": "dmz-downloads-unpackerr",
+      "paths": [
+        "kubernetes/components/downloads/clusters/kube-dmz/app/unpackerr.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "unpackerr"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "unpackerr"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "downloads",
+          "workload": "unpackerr",
+          "container": "unpackerr"
+        }
+      ]
+    },
+    {
+      "id": "dmz-downloads-unpackerr-nfs-watch",
+      "paths": [
+        "kubernetes/components/downloads/clusters/kube-dmz/app/unpackerr.yaml"
+      ],
+      "anchor": {
+        "doc_match": {
+          "kind": "Deployment",
+          "name": "unpackerr"
+        },
+        "path": [
+          "spec",
+          "template",
+          "spec",
+          "containers",
+          {
+            "name": "nfs-watch"
+          },
+          "resources",
+          "requests",
+          "memory"
+        ]
+      },
+      "targets": [
+        {
+          "cluster": "kube-dmz",
+          "namespace": "downloads",
+          "workload": "unpackerr",
+          "container": "nfs-watch"
         }
       ]
     }

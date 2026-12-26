@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 import sys
+from typing import Any
 import unittest
 
 APP_DIR = Path(__file__).resolve().parent
@@ -31,6 +33,7 @@ def make_sample(
     limit_mib: int = 0,
     oom_14d: bool = False,
     instances: tuple[tuple[str, str, int], ...] = (),
+    observed_days: int = 0,
 ) -> rb.WorkloadSample:
     """Create a WorkloadSample fixture with sensible defaults."""
     return rb.WorkloadSample(
@@ -47,6 +50,7 @@ def make_sample(
         limit_mib=limit_mib,
         oom_14d=oom_14d,
         instances=instances,
+        observed_days=observed_days,
     )
 
 
@@ -386,6 +390,507 @@ class YamlAnchorAndRepoRegistryTests(unittest.TestCase):
                     self.assertEqual(old_scalar, scalar)
                     _idx3, verify_scalar = rb.resolve_yaml_anchor(patched, anchor)
                     self.assertEqual(verify_scalar, new_scalar)
+
+
+class CustomProfileTests(unittest.TestCase):
+    """Verify per-namespace 30d evaluation profiles, RSS/no-VPA mode, and 21d downsize warmup gate."""
+
+    def test_parse_namespace_profiles_and_labels(self) -> None:
+        profiles = rb.parse_namespace_profiles(
+            {
+                "palworld": {
+                    "window": "30d",
+                    "metric": "working_set",
+                    "stat": "max",
+                    "use_vpa": True,
+                    "min_downsize_days": 21,
+                },
+                "downloads": {
+                    "window": "30d",
+                    "metric": "rss",
+                    "stat": "max",
+                    "use_vpa": False,
+                    "min_downsize_days": 21,
+                },
+            }
+        )
+        self.assertEqual(rb.profile_label(rb.DEFAULT_PROFILE), "")
+        self.assertEqual(rb.profile_label(profiles["palworld"]), "30d-max-ws")
+        self.assertEqual(rb.profile_label(profiles["downloads"]), "30d-max-rss")
+        self.assertFalse(profiles["downloads"].use_vpa)
+        self.assertEqual(profiles["palworld"].min_downsize_days, 21)
+
+        with self.assertRaises(ValueError):
+            rb.parse_namespace_profiles({"bad": {"metric": "cache"}})
+        with self.assertRaises(ValueError):
+            rb.parse_namespace_profiles({"bad": {"stat": "p95"}})
+        with self.assertRaises(ValueError):
+            rb.parse_namespace_profiles({"bad": {"window": "forever"}})
+
+    def test_downloads_profile_ignores_vpa_and_gates_downsize_until_21d(self) -> None:
+        profile = rb.EvalProfile(window="30d", metric="rss", stat="max", use_vpa=False, min_downsize_days=21)
+        early = make_sample(
+            cluster="kube-dmz",
+            namespace="downloads",
+            workload="qbittorrent",
+            container="qbittorrent",
+            current_mib=256,
+            p99_ws_mib=120.0,
+            vpa_target_mib=1024.0,
+            vpa_days=14,
+            observed_days=5,
+        )
+        rec_early = rb.compute_recommendation(early, profile=profile)
+        self.assertFalse(rec_early.vpa_used)
+        self.assertTrue(rec_early.downsize_warmup)
+        self.assertFalse(rec_early.drifted)
+        self.assertEqual(rec_early.proposed_mib, 256)
+        self.assertEqual(rec_early.profile_tag, "30d-max-rss")
+
+        mature = make_sample(
+            cluster="kube-dmz",
+            namespace="downloads",
+            workload="qbittorrent",
+            container="qbittorrent",
+            current_mib=256,
+            p99_ws_mib=120.0,
+            vpa_target_mib=1024.0,
+            vpa_days=14,
+            observed_days=21,
+        )
+        rec_mature = rb.compute_recommendation(mature, profile=profile)
+        self.assertFalse(rec_mature.vpa_used)
+        self.assertFalse(rec_mature.downsize_warmup)
+        self.assertTrue(rec_mature.drifted)
+        self.assertLess(rec_mature.proposed_mib, 256)
+
+    def test_palworld_profile_upsizes_immediately_despite_short_window(self) -> None:
+        profile = rb.EvalProfile(window="30d", metric="working_set", stat="max", use_vpa=True, min_downsize_days=21)
+        upsize = make_sample(
+            cluster="kube-oci",
+            namespace="palworld",
+            workload="palworld",
+            container="palworld",
+            current_mib=256,
+            p99_ws_mib=400.0,
+            observed_days=5,
+        )
+        rec_up = rb.compute_recommendation(upsize, profile=profile)
+        self.assertFalse(rec_up.downsize_warmup)
+        self.assertTrue(rec_up.drifted)
+        self.assertGreater(rec_up.proposed_mib, 256)
+        self.assertEqual(rec_up.profile_tag, "30d-max-ws")
+
+        downsize_early = make_sample(
+            cluster="kube-oci",
+            namespace="palworld",
+            workload="palworld",
+            container="palworld",
+            current_mib=4096,
+            p99_ws_mib=1384.0,
+            vpa_target_mib=1500.0,
+            vpa_days=14,
+            observed_days=5,
+        )
+        rec_hold = rb.compute_recommendation(downsize_early, profile=profile)
+        self.assertTrue(rec_hold.downsize_warmup)
+        self.assertFalse(rec_hold.drifted)
+        self.assertEqual(rec_hold.proposed_mib, 4096)
+
+
+class _FakeForgejo:
+    """In-memory Forgejo REST client mock for PullRequestLifecycleTests."""
+
+    def __init__(self, *, main_sha: str, main_files: dict[str, str]) -> None:
+        self.main_sha = main_sha
+        self.branch_shas: dict[str, str] = {"main": main_sha}
+        self.files: dict[tuple[str, str], tuple[str, str]] = {
+            ("main", p): (txt, f"main-sha-{i}") for i, (p, txt) in enumerate(sorted(main_files.items()), start=1)
+        }
+        self.open_prs: list[dict[str, Any]] = []
+        self.closed_prs: list[dict[str, Any]] = []
+        self.comments: list[tuple[int, str]] = []
+        self.pr_files: dict[int, list[str]] = {}
+        self.rebase_error: rb.ForgejoHTTPError | None = None
+        self.rebased_prs: list[int] = []
+        self.deleted_branches: list[str] = []
+        self.notifications: list[tuple[str, str, str | None, bool]] = []
+        self._next_pr_num = 1
+        self._commit_seq = 1
+
+    def notify(self, title: str, msg: str, url: str | None, warn: bool) -> None:
+        self.notifications.append((title, msg, url, warn))
+
+    def get_branch_head_sha(self, owner: str, repo: str, branch: str) -> str:
+        return self.branch_shas.get(branch, "")
+
+    def get_file(self, owner: str, repo: str, path: str, ref: str, *, allow_404: bool = False) -> tuple[str, str] | None:
+        if (ref, path) in self.files:
+            return self.files[(ref, path)]
+        if allow_404:
+            return None
+        raise rb.ForgejoHTTPError(404, f"missing {ref}:{path}")
+
+    def list_pr_files(self, owner: str, repo: str, pr_number: int) -> list[str]:
+        return list(self.pr_files.get(pr_number, []))
+
+    def update_pr_rebase(self, owner: str, repo: str, pr_number: int) -> None:
+        if self.rebase_error is not None:
+            raise self.rebase_error
+        self.rebased_prs.append(pr_number)
+        for pr in self.open_prs:
+            if int(pr["number"]) == pr_number:
+                pr["base"]["sha"] = self.main_sha
+                pr["mergeable"] = True
+
+    def comment_issue(self, owner: str, repo: str, pr_number: int, body: str) -> None:
+        self.comments.append((pr_number, body))
+
+    def close_pr(self, owner: str, repo: str, pr_number: int, *, body: str | None = None) -> None:
+        for i, pr in enumerate(self.open_prs):
+            if int(pr["number"]) == pr_number:
+                closed = dict(pr)
+                closed["state"] = "closed"
+                if body is not None:
+                    closed["body"] = body
+                self.open_prs.pop(i)
+                self.closed_prs.insert(0, closed)
+                return
+
+    def delete_branch(self, owner: str, repo: str, branch: str) -> None:
+        self.deleted_branches.append(branch)
+        self.branch_shas.pop(branch, None)
+        for ref, path in [k for k in self.files if k[0] == branch]:
+            del self.files[(ref, path)]
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        allow_404: bool = False,
+    ) -> Any:
+        if method == "GET" and "/pulls?state=open" in path:
+            return list(self.open_prs)
+        if method == "GET" and "/pulls?state=closed" in path:
+            return list(self.closed_prs)
+        if method == "POST" and path.endswith("/contents"):
+            assert payload is not None
+            new_branch = payload.get("new_branch")
+            target_branch = str(new_branch or payload["branch"])
+            if new_branch:
+                base_branch = str(payload["branch"])
+                self.branch_shas[target_branch] = f"branch-head-{self._commit_seq}"
+                for (ref, fpath), entry in list(self.files.items()):
+                    if ref == base_branch:
+                        self.files[(target_branch, fpath)] = entry
+            for op in payload["files"]:
+                fpath = op["path"]
+                action = op["operation"]
+                if action == "delete":
+                    self.files.pop((target_branch, fpath), None)
+                else:
+                    content = base64.b64decode(op["content"]).decode("utf-8")
+                    self._commit_seq += 1
+                    self.files[(target_branch, fpath)] = (content, f"sha-{self._commit_seq}")
+            return {"commit": {"sha": f"commit-{self._commit_seq}"}}
+        if method == "PATCH" and "/pulls/" in path:
+            assert payload is not None
+            pr_num = int(path.rsplit("/", 1)[-1])
+            for pr in self.open_prs:
+                if int(pr["number"]) == pr_num:
+                    pr["title"] = payload.get("title", pr.get("title"))
+                    pr["body"] = payload.get("body", pr.get("body"))
+                    return pr
+        if method == "POST" and path.endswith("/pulls"):
+            assert payload is not None
+            num = self._next_pr_num
+            self._next_pr_num += 1
+            pr = {
+                "number": num,
+                "state": "open",
+                "merged": False,
+                "mergeable": True,
+                "title": payload["title"],
+                "body": payload["body"],
+                "head": {"ref": payload["head"]},
+                "base": {"ref": payload["base"], "sha": self.main_sha},
+                "html_url": f"https://forgejo.example/homelab/homelab/pulls/{num}",
+            }
+            self.open_prs.append(pr)
+            return pr
+        raise AssertionError(f"Unexpected Forgejo request: {method} {path}")
+
+
+class PullRequestLifecycleTests(unittest.TestCase):
+    """Verify sync_pull_request rebase, conflict recreation, stale file revert, and smart-close behavior."""
+
+    @staticmethod
+    def _yaml_doc(mem: str) -> str:
+        return f"resources:\n  requests:\n    memory: {mem}\n"
+
+    @staticmethod
+    def _make_edit(path: str, cur_mib: int, prop_mib: int) -> rb.PlannedFileEdit:
+        return rb.PlannedFileEdit(
+            entry_id=f"id-{path}",
+            path=path,
+            anchor={"path": ["resources", "requests", "memory"]},
+            current_file_mib=cur_mib,
+            proposed_mib=prop_mib,
+            rel_drift=abs(prop_mib - cur_mib) / float(cur_mib),
+            summary_clusters="kube-platform",
+            namespace="apps",
+            workload="app",
+            container="app",
+            p99_ws_mib=float(prop_mib) / 1.25,
+            vpa_target_mib=0.0,
+            oom_14d=False,
+            limit_tight=False,
+        )
+
+    @staticmethod
+    def _body(fp: str, state: dict[str, Any]) -> str:
+        return (
+            f"summary\n\n"
+            f"<!-- rightsizing-fingerprint: {fp} -->\n"
+            f"<!-- rightsizing-state: {json.dumps(state, sort_keys=True, separators=(',', ':'))} -->\n"
+        )
+
+    def test_unchanged_open_pr_skips_update(self) -> None:
+        main_files = {"apps/a.yaml": self._yaml_doc("128Mi")}
+        fj = _FakeForgejo(main_sha="sha-main-1", main_files=main_files)
+        state = {"id-apps/a.yaml": {"proposed_mib": 256, "oom": False}}
+        body = self._body("sha256:1111", state)
+        fj.open_prs.append(
+            {
+                "number": 1,
+                "state": "open",
+                "merged": False,
+                "mergeable": True,
+                "head": {"ref": "rightsizing/weekly"},
+                "base": {"ref": "main", "sha": "sha-main-1"},
+                "body": body,
+            }
+        )
+        res = rb.sync_pull_request(
+            forgejo=fj,
+            owner="homelab",
+            repo="homelab",
+            base_branch="main",
+            pr_branch="rightsizing/weekly",
+            forgejo_email="bot@example.com",
+            run_date="2026-12-26",
+            planned_edits=[self._make_edit("apps/a.yaml", 128, 256)],
+            main_cache={k: (v, "main-sha-1") for k, v in main_files.items()},
+            state=state,
+            fingerprint="sha256:1111",
+            pr_body=body,
+            over_budget=[],
+            drift_threshold=0.15,
+            unmapped_count=0,
+            notify_fn=fj.notify,
+        )
+        self.assertEqual(res, "unchanged")
+        self.assertEqual(fj.notifications, [])
+        self.assertEqual(fj.rebased_prs, [])
+
+    def test_rebased_and_updated_reverts_stale_file(self) -> None:
+        main_files = {
+            "apps/a.yaml": self._yaml_doc("128Mi"),
+            "apps/stale.yaml": self._yaml_doc("128Mi"),
+        }
+        fj = _FakeForgejo(main_sha="sha-main-2", main_files=main_files)
+        fj.files[("rightsizing/weekly", "apps/a.yaml")] = (self._yaml_doc("192Mi"), "br-sha-1")
+        fj.files[("rightsizing/weekly", "apps/stale.yaml")] = (self._yaml_doc("256Mi"), "br-sha-2")
+        fj.branch_shas["rightsizing/weekly"] = "br-head-1"
+        fj.pr_files[1] = ["apps/a.yaml", "apps/stale.yaml"]
+        fj.open_prs.append(
+            {
+                "number": 1,
+                "state": "open",
+                "merged": False,
+                "mergeable": True,
+                "head": {"ref": "rightsizing/weekly"},
+                "base": {"ref": "main", "sha": "sha-main-1"},
+                "body": self._body("sha256:1111", {"id-apps/a.yaml": {"proposed_mib": 192, "oom": False}}),
+                "html_url": "https://forgejo.example/homelab/homelab/pulls/1",
+            }
+        )
+        state2 = {"id-apps/a.yaml": {"proposed_mib": 256, "oom": False}}
+        res = rb.sync_pull_request(
+            forgejo=fj,
+            owner="homelab",
+            repo="homelab",
+            base_branch="main",
+            pr_branch="rightsizing/weekly",
+            forgejo_email="bot@example.com",
+            run_date="2026-12-26",
+            planned_edits=[self._make_edit("apps/a.yaml", 128, 256)],
+            main_cache={p: fj.files[("main", p)] for p in main_files},
+            state=state2,
+            fingerprint="sha256:2222",
+            pr_body=self._body("sha256:2222", state2),
+            over_budget=[],
+            drift_threshold=0.15,
+            unmapped_count=0,
+            notify_fn=fj.notify,
+        )
+        self.assertEqual(res, "rebased_and_updated")
+        self.assertEqual(fj.rebased_prs, [1])
+        self.assertEqual(fj.files[("rightsizing/weekly", "apps/stale.yaml")][0], self._yaml_doc("128Mi"))
+        self.assertEqual(fj.files[("rightsizing/weekly", "apps/a.yaml")][0], self._yaml_doc("256Mi"))
+        self.assertEqual(len(fj.notifications), 1)
+        self.assertIn("Rebased and updated", fj.notifications[0][0])
+
+    def test_rebase_conflict_closes_superseded_and_recreates_pr(self) -> None:
+        main_files = {"apps/a.yaml": self._yaml_doc("128Mi")}
+        fj = _FakeForgejo(main_sha="sha-main-2", main_files=main_files)
+        fj.rebase_error = rb.ForgejoHTTPError(409, "conflict")
+        fj._next_pr_num = 2
+        fj.open_prs.append(
+            {
+                "number": 1,
+                "state": "open",
+                "merged": False,
+                "mergeable": False,
+                "head": {"ref": "rightsizing/weekly"},
+                "base": {"ref": "main", "sha": "sha-main-1"},
+                "body": self._body("sha256:1111", {"id-apps/a.yaml": {"proposed_mib": 192, "oom": False}}),
+            }
+        )
+        state2 = {"id-apps/a.yaml": {"proposed_mib": 256, "oom": False}}
+        res = rb.sync_pull_request(
+            forgejo=fj,
+            owner="homelab",
+            repo="homelab",
+            base_branch="main",
+            pr_branch="rightsizing/weekly",
+            forgejo_email="bot@example.com",
+            run_date="2026-12-26",
+            planned_edits=[self._make_edit("apps/a.yaml", 128, 256)],
+            main_cache={p: fj.files[("main", p)] for p in main_files},
+            state=state2,
+            fingerprint="sha256:2222",
+            pr_body=self._body("sha256:2222", state2),
+            over_budget=[],
+            drift_threshold=0.15,
+            unmapped_count=0,
+            notify_fn=fj.notify,
+        )
+        self.assertEqual(res, "recreated")
+        self.assertIn("rightsizing/weekly", fj.deleted_branches)
+        self.assertEqual(len(fj.closed_prs), 1)
+        self.assertEqual(fj.closed_prs[0]["number"], 1)
+        self.assertIn(rb.SUPERSEDED_MARKER, fj.closed_prs[0]["body"])
+        self.assertEqual(len(fj.open_prs), 1)
+        self.assertEqual(fj.open_prs[0]["number"], 2)
+        self.assertIn("Recreated", fj.notifications[0][0])
+
+    def test_smart_close_ignores_superseded_pr_and_suppresses_human_closed_pr(self) -> None:
+        main_files = {"apps/a.yaml": self._yaml_doc("128Mi")}
+        state = {"id-apps/a.yaml": {"proposed_mib": 256, "oom": False}}
+        body = self._body("sha256:1111", state)
+
+        # Superseded PRs closed by failed rebase must not suppress opening a new PR.
+        fj_sup = _FakeForgejo(main_sha="sha-main-2", main_files=main_files)
+        fj_sup.closed_prs.append(
+            {
+                "number": 1,
+                "state": "closed",
+                "merged": False,
+                "head": {"ref": "rightsizing/weekly"},
+                "body": f"{body}{rb.SUPERSEDED_MARKER}\n",
+            }
+        )
+        res_open = rb.sync_pull_request(
+            forgejo=fj_sup,
+            owner="homelab",
+            repo="homelab",
+            base_branch="main",
+            pr_branch="rightsizing/weekly",
+            forgejo_email="bot@example.com",
+            run_date="2026-12-26",
+            planned_edits=[self._make_edit("apps/a.yaml", 128, 256)],
+            main_cache={p: fj_sup.files[("main", p)] for p in main_files},
+            state=state,
+            fingerprint="sha256:1111",
+            pr_body=body,
+            over_budget=[],
+            drift_threshold=0.15,
+            unmapped_count=0,
+            notify_fn=fj_sup.notify,
+        )
+        self.assertEqual(res_open, "opened")
+
+        # Human-closed PR (no SUPERSEDED_MARKER) still suppresses within <=15% drift.
+        fj_human = _FakeForgejo(main_sha="sha-main-2", main_files=main_files)
+        fj_human.closed_prs.append(
+            {
+                "number": 2,
+                "state": "closed",
+                "merged": False,
+                "head": {"ref": "rightsizing/weekly"},
+                "body": body,
+            }
+        )
+        res_suppressed = rb.sync_pull_request(
+            forgejo=fj_human,
+            owner="homelab",
+            repo="homelab",
+            base_branch="main",
+            pr_branch="rightsizing/weekly",
+            forgejo_email="bot@example.com",
+            run_date="2026-12-26",
+            planned_edits=[self._make_edit("apps/a.yaml", 128, 256)],
+            main_cache={p: fj_human.files[("main", p)] for p in main_files},
+            state=state,
+            fingerprint="sha256:1111",
+            pr_body=body,
+            over_budget=[],
+            drift_threshold=0.15,
+            unmapped_count=0,
+            notify_fn=fj_human.notify,
+        )
+        self.assertEqual(res_suppressed, "smart_close_suppressed")
+        self.assertEqual(fj_human.open_prs, [])
+
+    def test_empty_plan_closes_obsolete_open_pr_and_deletes_branch(self) -> None:
+        main_files = {"apps/a.yaml": self._yaml_doc("128Mi")}
+        fj = _FakeForgejo(main_sha="sha-main-1", main_files=main_files)
+        fj.open_prs.append(
+            {
+                "number": 3,
+                "state": "open",
+                "merged": False,
+                "mergeable": True,
+                "head": {"ref": "rightsizing/weekly"},
+                "base": {"ref": "main", "sha": "sha-main-1"},
+                "body": self._body("sha256:1111", {}),
+            }
+        )
+        res = rb.sync_pull_request(
+            forgejo=fj,
+            owner="homelab",
+            repo="homelab",
+            base_branch="main",
+            pr_branch="rightsizing/weekly",
+            forgejo_email="bot@example.com",
+            run_date="2026-12-26",
+            planned_edits=[],
+            main_cache={p: fj.files[("main", p)] for p in main_files},
+            state={},
+            fingerprint="sha256:0000",
+            pr_body="",
+            over_budget=[],
+            drift_threshold=0.15,
+            unmapped_count=0,
+            notify_fn=fj.notify,
+        )
+        self.assertEqual(res, "closed_obsolete")
+        self.assertIn("rightsizing/weekly", fj.deleted_branches)
+        self.assertEqual(len(fj.closed_prs), 1)
+        self.assertIn(rb.SUPERSEDED_MARKER, fj.closed_prs[0]["body"])
 
 
 if __name__ == "__main__":

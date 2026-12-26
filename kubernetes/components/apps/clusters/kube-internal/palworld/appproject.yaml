@@ -7,7 +7,7 @@ metadata:
 spec:
   description: Hardened ARM64 Palworld Dedicated Server on kube-oci
   sourceRepos:
-    - https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
+    - https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
   destinations:
     - namespace: palworld
       name: kube-oci

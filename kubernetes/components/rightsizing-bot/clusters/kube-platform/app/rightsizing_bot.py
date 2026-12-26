@@ -27,6 +27,21 @@ LINE_KV_RE = re.compile(r"^(\s*)([A-Za-z0-9_.\"-]+)\s*:\s*(.*)$")
 DOC_SEP_RE = re.compile(r"^---\s*(?:#.*)?$")
 META_RE = re.compile(r"^<!--\s*rightsizing-fingerprint:\s*(sha256:[0-9a-f]+)\s*-->$", re.MULTILINE)
 STATE_RE = re.compile(r"^<!--\s*rightsizing-state:\s*(\{.*\})\s*-->$", re.MULTILINE)
+SUPERSEDED_MARKER = "<!-- rightsizing-superseded -->"
+
+
+@dataclass(frozen=True)
+class EvalProfile:
+    """Per-namespace memory telemetry evaluation policy."""
+
+    window: str = "14d"
+    metric: str = "working_set"
+    stat: str = "p99"
+    use_vpa: bool = True
+    min_downsize_days: int = 0
+
+
+DEFAULT_PROFILE = EvalProfile()
 
 
 @dataclass(frozen=True)
@@ -40,7 +55,7 @@ class ClusterEndpoint:
 
 @dataclass(frozen=True)
 class WorkloadSample:
-    """Aggregated 14d usage, requests, limits, VPA, and OOM state for one container."""
+    """Aggregated usage, requests, limits, VPA, and OOM state for one container."""
 
     cluster: str
     namespace: str
@@ -55,6 +70,7 @@ class WorkloadSample:
     limit_mib: int
     oom_14d: bool
     instances: tuple[tuple[str, str, int], ...]  # (pod, node, current_bytes)
+    observed_days: int = 0
 
 
 @dataclass(frozen=True)
@@ -75,6 +91,8 @@ class Recommendation:
     raw_drifted: bool = False
     raw_direction: str = "same"
     quantization_effect: str = "none"
+    downsize_warmup: bool = False
+    profile_tag: str = ""
 
 
 SKIPPED_EFFECT_LABELS = {
@@ -105,6 +123,7 @@ class QuantizationImpact:
     promoted_unmapped_count: int
     skipped_items: tuple[tuple[bool, Recommendation], ...]
     promoted_items: tuple[tuple[bool, Recommendation], ...]
+    downsize_warmup_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -125,6 +144,7 @@ class PlannedFileEdit:
     vpa_target_mib: float
     oom_14d: bool
     limit_tight: bool
+    profile_tag: str = ""
 
 
 @dataclass(frozen=True)
@@ -224,17 +244,52 @@ def quantize_down_mib(raw_mib: float) -> int:
     return max(16, int(math.floor(raw_mib / step) * step))
 
 
+def parse_namespace_profiles(raw: dict[str, Any] | None) -> dict[str, EvalProfile]:
+    """Parse per-namespace evaluation profile overrides from workloads config."""
+    profiles: dict[str, EvalProfile] = {}
+    for ns, cfg in (raw or {}).items():
+        if not isinstance(cfg, dict):
+            continue
+        metric = str(cfg.get("metric") or "working_set").strip().lower()
+        stat = str(cfg.get("stat") or "p99").strip().lower()
+        window = str(cfg.get("window") or "14d").strip()
+        if metric not in ("working_set", "rss"):
+            raise ValueError(f"Unsupported metric {metric!r} in namespace profile {ns!r}")
+        if stat not in ("p99", "max"):
+            raise ValueError(f"Unsupported stat {stat!r} in namespace profile {ns!r}")
+        if not re.fullmatch(r"[0-9]+[dhwm]", window):
+            raise ValueError(f"Invalid window {window!r} in namespace profile {ns!r}")
+        profiles[str(ns)] = EvalProfile(
+            window=window,
+            metric=metric,
+            stat=stat,
+            use_vpa=bool(cfg.get("use_vpa", True)),
+            min_downsize_days=int(cfg.get("min_downsize_days") or 0),
+        )
+    return profiles
+
+
+def profile_label(profile: EvalProfile) -> str:
+    """Return concise profile label for non-default evaluation policies."""
+    if profile.window == "14d" and profile.metric == "working_set" and profile.stat == "p99" and profile.use_vpa:
+        return ""
+    metric_short = "rss" if profile.metric == "rss" else "ws"
+    return f"{profile.window}-{profile.stat}-{metric_short}"
+
+
 def compute_recommendation(
     sample: WorkloadSample,
     *,
     drift_threshold: float = 0.15,
     vpa_min_days: int = 7,
+    profile: EvalProfile = DEFAULT_PROFILE,
 ) -> Recommendation:
     """Compute steady-state memory recommendation and measure raw-vs-quantized drift impact."""
-    vpa_used = sample.vpa_target_mib > 0 and sample.vpa_days >= vpa_min_days
+    prof_tag = profile_label(profile)
+    vpa_used = profile.use_vpa and sample.vpa_target_mib > 0 and sample.vpa_days >= vpa_min_days
     base_raw = max(sample.p99_ws_mib * 1.25, sample.vpa_target_mib if vpa_used else 0.0)
 
-    # Zero-telemetry guard: avoid shrinking containers that have neither 14d working-set nor mature VPA data.
+    # Zero-telemetry guard: avoid shrinking containers that have neither working-set/RSS nor mature VPA data.
     if base_raw <= 0.0 and not sample.oom_14d:
         return Recommendation(
             sample=sample,
@@ -251,6 +306,8 @@ def compute_recommendation(
             raw_drifted=False,
             raw_direction="same",
             quantization_effect="none",
+            downsize_warmup=False,
+            profile_tag=prof_tag,
         )
 
     oom_frozen = False
@@ -268,6 +325,27 @@ def compute_recommendation(
             raw_target_mib = float(sample.current_mib)
         else:
             raw_target_mib = raw_capped
+
+    # Downsize warmup gate for long-window profiles: allow upsizes immediately, hold downsizes until window matures.
+    if profile.min_downsize_days > 0 and sample.observed_days < profile.min_downsize_days and raw_target_mib < sample.current_mib:
+        return Recommendation(
+            sample=sample,
+            desired_raw_mib=float(sample.current_mib),
+            proposed_mib=sample.current_mib,
+            rel_drift=0.0,
+            drifted=False,
+            oom_frozen=oom_frozen,
+            limit_tight=raw_limit_tight,
+            vpa_used=vpa_used,
+            has_telemetry=True,
+            raw_target_mib=float(raw_target_mib),
+            raw_rel_drift=0.0,
+            raw_drifted=False,
+            raw_direction="same",
+            quantization_effect="none",
+            downsize_warmup=True,
+            profile_tag=prof_tag,
+        )
 
     if sample.current_mib > 0:
         raw_rel_drift = abs(raw_target_mib - sample.current_mib) / float(sample.current_mib)
@@ -340,6 +418,8 @@ def compute_recommendation(
         raw_drifted=raw_drifted,
         raw_direction=raw_direction,
         quantization_effect=quantization_effect,
+        downsize_warmup=False,
+        profile_tag=prof_tag,
     )
 
 
@@ -352,6 +432,7 @@ def summarize_quantization_impact(
     no_telemetry_count = 0
     raw_drifted_count = 0
     quantized_drifted_count = 0
+    downsize_warmup_count = 0
     skipped_by_kind = {k: 0 for k in SKIPPED_EFFECT_LABELS}
     skipped_by_direction = {"downsize": 0, "upsize": 0}
     skipped_by_bracket = {b: 0 for b in BRACKET_ORDER}
@@ -367,6 +448,8 @@ def summarize_quantization_impact(
             no_telemetry_count += 1
             continue
         evaluated_count += 1
+        if rec.downsize_warmup:
+            downsize_warmup_count += 1
         if rec.raw_drifted:
             raw_drifted_count += 1
         if rec.drifted:
@@ -416,12 +499,14 @@ def summarize_quantization_impact(
         promoted_unmapped_count=promoted_unmapped_count,
         skipped_items=tuple(skipped_list),
         promoted_items=tuple(promoted_list),
+        downsize_warmup_count=downsize_warmup_count,
     )
 
 
 def format_quantization_log_line(impact: QuantizationImpact) -> str:
     """Render concise single-line summary of quantization impact for CronJob logs."""
     skipped_total = impact.skipped_mapped_count + impact.skipped_unmapped_count
+    warmup_suffix = f" downsize_warmup={impact.downsize_warmup_count}" if impact.downsize_warmup_count > 0 else ""
     return (
         f"Quantization impact: evaluated={impact.evaluated_count} no_telemetry={impact.no_telemetry_count} "
         f"raw_drifted={impact.raw_drifted_count} quantized_drifted={impact.quantized_drifted_count} "
@@ -432,6 +517,7 @@ def format_quantization_log_line(impact: QuantizationImpact) -> str:
         f"limit_step_down={impact.skipped_by_kind['skipped_limit_step_down']}; "
         f"downsize={impact.skipped_by_direction['downsize']} upsize={impact.skipped_by_direction['upsize']}) "
         f"promoted={impact.promoted_count} (mapped={impact.promoted_mapped_count} unmapped={impact.promoted_unmapped_count})"
+        f"{warmup_suffix}"
     )
 
 
@@ -761,6 +847,7 @@ def collect_cluster_metrics(
     client: VMClient,
     cluster: str,
     ignored_namespaces: set[str],
+    namespace_profiles: dict[str, EvalProfile] | None = None,
 ) -> tuple[dict[str, int], dict[str, str], list[WorkloadSample]]:
     """Query VictoriaMetrics for one cluster and aggregate container & node metrics."""
     node_alloc: dict[str, int] = {}
@@ -819,6 +906,26 @@ def collect_cluster_metrics(
         m = row.get("metric") or {}
         ns, pod, cont = str(m.get("namespace") or ""), str(m.get("pod") or ""), str(m.get("container") or "")
         if (ns, pod) in active_pods and cont:
+            pod_lim[(ns, pod, cont)] = int(float(row["value"][1]))
+
+    # Include running Kubernetes native sidecar initContainers (restartPolicy: Always) without counting one-shot init steps.
+    running_init_containers: set[tuple[str, str, str]] = set()
+    for row in client.query("kube_pod_init_container_status_running == 1"):
+        m = row.get("metric") or {}
+        ns, pod, cont = str(m.get("namespace") or ""), str(m.get("pod") or ""), str(m.get("container") or "")
+        if (ns, pod) in active_pods and cont:
+            running_init_containers.add((ns, pod, cont))
+
+    for row in client.query('kube_pod_init_container_resource_requests{resource="memory",unit="byte"}'):
+        m = row.get("metric") or {}
+        ns, pod, cont = str(m.get("namespace") or ""), str(m.get("pod") or ""), str(m.get("container") or "")
+        if (ns, pod, cont) in running_init_containers:
+            pod_req[(ns, pod, cont)] = int(float(row["value"][1]))
+
+    for row in client.query('kube_pod_init_container_resource_limits{resource="memory",unit="byte"}'):
+        m = row.get("metric") or {}
+        ns, pod, cont = str(m.get("namespace") or ""), str(m.get("pod") or ""), str(m.get("container") or "")
+        if (ns, pod, cont) in running_init_containers:
             pod_lim[(ns, pod, cont)] = int(float(row["value"][1]))
 
     ws_p99: dict[tuple[str, str, str], float] = {}
@@ -894,11 +1001,52 @@ def collect_cluster_metrics(
         if node:
             bucket["instances"].append((pod, node, req_bytes))
 
+    active_namespaces = {ns for ns, _wl, _cont in grouped}
+    custom_eval_bytes: dict[tuple[str, str, str], float] = {}
+    custom_eval_days: dict[tuple[str, str, str], int] = {}
+    for ns, prof in sorted((namespace_profiles or {}).items()):
+        if ns not in active_namespaces:
+            continue
+        metric_expr = "container_memory_rss" if prof.metric == "rss" else "container_memory_working_set_bytes"
+        agg_expr = (
+            f'max by (namespace, wl, container) (label_replace({metric_expr}'
+            f'{{namespace="{ns}",container!="",container!="POD"}}, "wl", "$1", "pod", '
+            f'"^(.+?)(?:-[a-z0-9]{{6,10}}-[a-z0-9]{{5}}|-[0-9]+)$"))'
+        )
+        if prof.stat == "max":
+            val_query = f"max_over_time(({agg_expr})[{prof.window}:5m])"
+        else:
+            val_query = f"quantile_over_time(0.99, ({agg_expr})[{prof.window}:5m])"
+        days_query = f"count_over_time(({agg_expr})[{prof.window}:1d])"
+
+        for row in client.query(val_query):
+            m = row.get("metric") or {}
+            wl, cont = str(m.get("wl") or ""), str(m.get("container") or "")
+            if wl and cont:
+                custom_eval_bytes[(ns, wl, cont)] = float(row["value"][1])
+
+        for row in client.query(days_query):
+            m = row.get("metric") or {}
+            wl, cont = str(m.get("wl") or ""), str(m.get("container") or "")
+            if wl and cont:
+                custom_eval_days[(ns, wl, cont)] = int(float(row["value"][1]))
+
     samples: list[WorkloadSample] = []
     for (ns, workload, cont), b in sorted(grouped.items()):
         cur_mib = int(round(max(b["req_bytes"]) / MIB))
         lim_mib = int(round(min(b["lim_bytes"]) / MIB)) if b["lim_bytes"] else 0
         v_key = (ns, workload, cont)
+        if ns in (namespace_profiles or {}):
+            prof = (namespace_profiles or {})[ns]
+            eval_bytes = custom_eval_bytes.get(v_key, 0.0)
+            if eval_bytes <= 0.0 and prof.metric == "working_set":
+                eval_bytes = b["max_ws"] if prof.stat == "max" else b["p99_ws"]
+            obs_days = custom_eval_days.get(v_key, 0)
+            max_bytes = max(b["max_ws"], eval_bytes)
+        else:
+            eval_bytes = b["p99_ws"]
+            obs_days = 0
+            max_bytes = b["max_ws"]
         samples.append(
             WorkloadSample(
                 cluster=cluster,
@@ -906,17 +1054,27 @@ def collect_cluster_metrics(
                 workload=workload,
                 container=cont,
                 current_mib=cur_mib,
-                p99_ws_mib=b["p99_ws"] / MIB,
-                max_ws_mib=b["max_ws"] / MIB,
+                p99_ws_mib=eval_bytes / MIB,
+                max_ws_mib=max_bytes / MIB,
                 vpa_target_mib=vpa_target.get(v_key, 0.0) / MIB,
                 vpa_upper_mib=vpa_upper.get(v_key, 0.0) / MIB,
                 vpa_days=vpa_days.get(v_key, 0),
                 limit_mib=lim_mib,
                 oom_14d=bool(b["oom"]),
                 instances=tuple(b["instances"]),
+                observed_days=obs_days,
             )
         )
     return node_alloc, node_pool, samples
+
+
+class ForgejoHTTPError(RuntimeError):
+    """Structured HTTP error raised by ForgejoClient with status code."""
+
+    def __init__(self, status_code: int, message: str, detail: str = "") -> None:
+        self.status_code = status_code
+        self.detail = detail
+        super().__init__(message)
 
 
 class ForgejoClient:
@@ -955,17 +1113,61 @@ class ForgejoClient:
             if allow_404 and exc.code == 404:
                 return None
             detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Forgejo {method} {path} failed ({exc.code}): {detail}") from exc
+            raise ForgejoHTTPError(exc.code, f"Forgejo {method} {path} failed ({exc.code}): {detail}", detail=detail) from exc
 
-    def get_file(self, owner: str, repo: str, path: str, ref: str) -> tuple[str, str]:
-        """Fetch decoded file text and git blob SHA at ref."""
+    def get_file(self, owner: str, repo: str, path: str, ref: str, *, allow_404: bool = False) -> tuple[str, str] | None:
+        """Fetch decoded file text and git blob SHA at ref (or None if allow_404=True and missing)."""
         qref = urllib.parse.quote(ref, safe="")
         qpath = urllib.parse.quote(path.lstrip("/"), safe="/")
-        obj = self.request("GET", f"/api/v1/repos/{owner}/{repo}/contents/{qpath}?ref={qref}")
+        obj = self.request("GET", f"/api/v1/repos/{owner}/{repo}/contents/{qpath}?ref={qref}", allow_404=allow_404)
+        if obj is None and allow_404:
+            return None
         if not isinstance(obj, dict) or "content" not in obj or "sha" not in obj:
             raise RuntimeError(f"Unexpected Forgejo contents response for {path}@{ref}")
         raw = base64.b64decode(obj["content"]).decode("utf-8")
         return raw, str(obj["sha"])
+
+    def get_branch_head_sha(self, owner: str, repo: str, branch: str) -> str:
+        """Return tip commit SHA for branch."""
+        qbranch = urllib.parse.quote(branch, safe="")
+        obj = self.request("GET", f"/api/v1/repos/{owner}/{repo}/branches/{qbranch}")
+        return str(((obj or {}).get("commit") or {}).get("id") or "")
+
+    def list_pr_files(self, owner: str, repo: str, pr_number: int) -> list[str]:
+        """List all file paths modified in an open pull request."""
+        files: list[str] = []
+        page = 1
+        while True:
+            rows = self.request("GET", f"/api/v1/repos/{owner}/{repo}/pulls/{pr_number}/files?limit=100&page={page}") or []
+            if not rows:
+                break
+            for item in rows:
+                if isinstance(item, dict) and item.get("filename"):
+                    files.append(str(item["filename"]))
+            if len(rows) < 100:
+                break
+            page += 1
+        return files
+
+    def update_pr_rebase(self, owner: str, repo: str, pr_number: int) -> None:
+        """Ask Forgejo to rebase pull request head onto base branch."""
+        self.request("POST", f"/api/v1/repos/{owner}/{repo}/pulls/{pr_number}/update?style=rebase")
+
+    def comment_issue(self, owner: str, repo: str, pr_number: int, body: str) -> None:
+        """Post a comment on a pull request / issue."""
+        self.request("POST", f"/api/v1/repos/{owner}/{repo}/issues/{pr_number}/comments", {"body": body})
+
+    def close_pr(self, owner: str, repo: str, pr_number: int, *, body: str | None = None) -> None:
+        """Close a pull request without merging and optionally update its body."""
+        payload: dict[str, Any] = {"state": "closed"}
+        if body is not None:
+            payload["body"] = body
+        self.request("PATCH", f"/api/v1/repos/{owner}/{repo}/pulls/{pr_number}", payload)
+
+    def delete_branch(self, owner: str, repo: str, branch: str) -> None:
+        """Delete a branch if it exists (idempotent on 404)."""
+        qbranch = urllib.parse.quote(branch, safe="")
+        self.request("DELETE", f"/api/v1/repos/{owner}/{repo}/branches/{qbranch}", allow_404=True)
 
 
 def match_target_sample(
@@ -1145,10 +1347,12 @@ def format_pr_body(
     lines.append("")
     lines.append("### Proposed Request Changes")
     lines.append("")
-    lines.append("| Clusters | Namespace / Workload | Container | File | Current | Proposed | Drift | 14d P99 | VPA Target | Flags |")
+    lines.append("| Clusters | Namespace / Workload | Container | File | Current | Proposed | Drift | Eval Usage | VPA Target | Flags |")
     lines.append("| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |")
     for e in sorted(edits, key=lambda x: (-x.rel_drift, x.path, x.entry_id)):
         flags: list[str] = []
+        if e.profile_tag:
+            flags.append(e.profile_tag)
         if e.oom_14d:
             flags.append("OOM-14d")
         if e.limit_tight:
@@ -1175,11 +1379,13 @@ def format_pr_body(
         lines.append("")
         lines.append("### Unmapped Drifted Workloads (>15% drift, read-only report)")
         lines.append("")
-        lines.append("| Cluster | Namespace / Workload | Container | Current | Suggested | Drift | 14d P99 | Flags |")
+        lines.append("| Cluster | Namespace / Workload | Container | Current | Suggested | Drift | Eval Usage | Flags |")
         lines.append("| --- | --- | --- | ---: | ---: | ---: | ---: | --- |")
         for r in sorted(unmapped_drifted, key=lambda x: (-x.rel_drift, x.sample.cluster, x.sample.namespace, x.sample.workload)):
             s = r.sample
             flags = []
+            if r.profile_tag:
+                flags.append(r.profile_tag)
             if r.oom_frozen or s.oom_14d:
                 flags.append("OOM-14d")
             if r.limit_tight:
@@ -1193,8 +1399,13 @@ def format_pr_body(
         qi = quantization_impact
         skipped_total = qi.skipped_mapped_count + qi.skipped_unmapped_count
         no_tel_note = (
-            f" ({qi.no_telemetry_count} without 14d/VPA telemetry ignored)"
+            f" ({qi.no_telemetry_count} without telemetry ignored)"
             if qi.no_telemetry_count > 0
+            else ""
+        )
+        warmup_note = (
+            f" ({qi.downsize_warmup_count} held in long-window downsize warmup)"
+            if qi.downsize_warmup_count > 0
             else ""
         )
         kind_summary = ", ".join(
@@ -1208,7 +1419,7 @@ def format_pr_body(
         lines.append("")
         lines.append("### Quantization Impact (vs Raw >15% Drift)")
         lines.append("")
-        lines.append(f"- **Containers evaluated:** {qi.evaluated_count} with telemetry{no_tel_note}")
+        lines.append(f"- **Containers evaluated:** {qi.evaluated_count} with telemetry{no_tel_note}{warmup_note}")
         lines.append(
             f"- **Raw >15% vs Quantized >15%:** {qi.raw_drifted_count} raw candidates -> {qi.quantized_drifted_count} quantized candidates"
         )
@@ -1286,6 +1497,217 @@ def build_internal_ssl_context(tls_dir: Path) -> ssl.SSLContext:
     return ctx
 
 
+def sync_pull_request(
+    *,
+    forgejo: Any,
+    owner: str,
+    repo: str,
+    base_branch: str,
+    pr_branch: str,
+    forgejo_email: str,
+    run_date: str,
+    planned_edits: list[PlannedFileEdit],
+    main_cache: dict[str, tuple[str, str]],
+    state: dict[str, Any],
+    fingerprint: str,
+    pr_body: str,
+    over_budget: list[CapacityEntry],
+    drift_threshold: float,
+    unmapped_count: int,
+    notify_fn: Any,
+) -> str:
+    """Create, update/rebase, close-and-recreate, or smart-close-skip the Forgejo right-sizing PR."""
+    open_pulls = forgejo.request("GET", f"/api/v1/repos/{owner}/{repo}/pulls?state=open&limit=50") or []
+    open_pr = next(
+        (p for p in open_pulls if isinstance(p, dict) and ((p.get("head") or {}).get("ref") == pr_branch)),
+        None,
+    )
+
+    if not planned_edits:
+        if open_pr is not None:
+            pr_num = int(open_pr["number"])
+            old_body = str(open_pr.get("body") or "")
+            new_body = old_body if SUPERSEDED_MARKER in old_body else (f"{old_body.rstrip()}\n{SUPERSEDED_MARKER}\n" if old_body else f"{SUPERSEDED_MARKER}\n")
+            forgejo.comment_issue(owner, repo, pr_num, "All mapped workloads are now within <=15% drift; closing obsolete PR.")
+            forgejo.close_pr(owner, repo, pr_num, body=new_body)
+            forgejo.delete_branch(owner, repo, pr_branch)
+            print(f"Closed obsolete PR #{pr_num} and deleted {pr_branch} (all mapped workloads within <=15% drift).", flush=True)
+            return "closed_obsolete"
+        print(
+            f"No mapped files exceed {drift_threshold * 100:.0f}% drift (unmapped_drifted={unmapped_count}); exiting silently.",
+            flush=True,
+        )
+        return "noop"
+
+    recreated = False
+    rebased = False
+    if open_pr is not None:
+        pr_num = int(open_pr["number"])
+        prev_body = str(open_pr.get("body") or "")
+        prev_fp_m = META_RE.search(prev_body)
+        same_fp = bool(prev_fp_m and prev_fp_m.group(1) == fingerprint)
+
+        main_head_sha = forgejo.get_branch_head_sha(owner, repo, base_branch)
+        pr_base_sha = str((open_pr.get("base") or {}).get("sha") or "")
+        needs_rebase = bool(main_head_sha and pr_base_sha != main_head_sha) or (open_pr.get("mergeable") is False)
+
+        if same_fp and not needs_rebase:
+            print(f"Open PR #{pr_num} already up-to-date with {base_branch} and matches {fingerprint}; skipping.", flush=True)
+            return "unchanged"
+
+        if needs_rebase:
+            try:
+                forgejo.update_pr_rebase(owner, repo, pr_num)
+                rebased = True
+                print(f"Rebased open PR #{pr_num} onto {base_branch} ({main_head_sha[:12]}).", flush=True)
+            except ForgejoHTTPError as exc:
+                print(
+                    f"Rebase of open PR #{pr_num} onto {base_branch} failed ({exc.status_code}); closing and recreating a fresh PR.",
+                    flush=True,
+                )
+                superseded_body = (
+                    prev_body
+                    if SUPERSEDED_MARKER in prev_body
+                    else (f"{prev_body.rstrip()}\n{SUPERSEDED_MARKER}\n" if prev_body else f"{SUPERSEDED_MARKER}\n")
+                )
+                forgejo.comment_issue(
+                    owner,
+                    repo,
+                    pr_num,
+                    f"Automated rebase onto `{base_branch}` failed (HTTP {exc.status_code}); closing and recreating a fresh PR from `{base_branch}`.",
+                )
+                forgejo.close_pr(owner, repo, pr_num, body=superseded_body)
+                forgejo.delete_branch(owner, repo, pr_branch)
+                open_pr = None
+                recreated = True
+
+    if open_pr is None and not recreated:
+        closed_pulls = forgejo.request(
+            "GET", f"/api/v1/repos/{owner}/{repo}/pulls?state=closed&sort=recentupdate&limit=20"
+        ) or []
+        last_closed = next(
+            (
+                p
+                for p in closed_pulls
+                if isinstance(p, dict)
+                and not p.get("merged")
+                and ((p.get("head") or {}).get("ref") == pr_branch)
+                and SUPERSEDED_MARKER not in str(p.get("body") or "")
+            ),
+            None,
+        )
+        if last_closed is not None:
+            reopen, reason = should_reopen_after_close(state, str(last_closed.get("body") or ""), drift_threshold=drift_threshold)
+            if not reopen:
+                print(f"Smart-close suppression after closed PR #{last_closed['number']}: {reason}", flush=True)
+                return "smart_close_suppressed"
+            print(f"Re-opening after closed PR #{last_closed['number']}: {reason}", flush=True)
+
+    # Always patch from clean base branch contents.
+    staged_content: dict[str, str] = {}
+    for edit in planned_edits:
+        if edit.path not in staged_content:
+            staged_content[edit.path] = main_cache[edit.path][0]
+        new_text, _line_idx, _old_scalar = patch_yaml_anchor(
+            staged_content[edit.path], edit.anchor, format_mib(edit.proposed_mib)
+        )
+        staged_content[edit.path] = new_text
+
+    if open_pr is None:
+        forgejo.delete_branch(owner, repo, pr_branch)
+
+    commit_files: list[dict[str, str]] = []
+    if open_pr is not None:
+        pr_num = int(open_pr["number"])
+        prev_pr_files = forgejo.list_pr_files(owner, repo, pr_num)
+        desired_files = dict(staged_content)
+        # Revert any stale file touched by an earlier run of this PR that is no longer drifted.
+        for stale_path in prev_pr_files:
+            if stale_path in desired_files:
+                continue
+            main_entry = main_cache.get(stale_path) or forgejo.get_file(owner, repo, stale_path, base_branch, allow_404=True)
+            if main_entry is not None:
+                desired_files[stale_path] = main_entry[0]
+            else:
+                branch_entry = forgejo.get_file(owner, repo, stale_path, pr_branch, allow_404=True)
+                if branch_entry is not None:
+                    commit_files.append({"operation": "delete", "path": stale_path, "sha": branch_entry[1]})
+
+        for path, new_text in sorted(desired_files.items()):
+            branch_entry = forgejo.get_file(owner, repo, path, pr_branch, allow_404=True)
+            if branch_entry is None:
+                commit_files.append(
+                    {
+                        "operation": "create",
+                        "path": path,
+                        "content": base64.b64encode(new_text.encode("utf-8")).decode("ascii"),
+                    }
+                )
+            else:
+                cur_txt, target_sha = branch_entry
+                if cur_txt != new_text:
+                    commit_files.append(
+                        {
+                            "operation": "update",
+                            "path": path,
+                            "content": base64.b64encode(new_text.encode("utf-8")).decode("ascii"),
+                            "sha": target_sha,
+                        }
+                    )
+    else:
+        for path, new_text in sorted(staged_content.items()):
+            commit_files.append(
+                {
+                    "operation": "update",
+                    "path": path,
+                    "content": base64.b64encode(new_text.encode("utf-8")).decode("ascii"),
+                    "sha": main_cache[path][1],
+                }
+            )
+
+    if commit_files:
+        commit_payload: dict[str, Any] = {
+            "files": commit_files,
+            "message": f"Align container memory requests ({run_date}).",
+            "branch": pr_branch if open_pr is not None else base_branch,
+            "author": {"name": "Rightsizing Bot", "email": forgejo_email},
+            "committer": {"name": "Rightsizing Bot", "email": forgejo_email},
+        }
+        if open_pr is None:
+            commit_payload["new_branch"] = pr_branch
+        forgejo.request("POST", f"/api/v1/repos/{owner}/{repo}/contents", commit_payload)
+
+    pr_title = f"[rightsizing] Weekly memory request alignment ({run_date})"
+    if open_pr is not None:
+        pr_obj = forgejo.request(
+            "PATCH",
+            f"/api/v1/repos/{owner}/{repo}/pulls/{open_pr['number']}",
+            {"title": pr_title, "body": pr_body},
+        )
+        action = "Rebased and updated" if rebased else "Updated"
+    else:
+        pr_obj = forgejo.request(
+            "POST",
+            f"/api/v1/repos/{owner}/{repo}/pulls",
+            {"title": pr_title, "body": pr_body, "head": pr_branch, "base": base_branch},
+        )
+        action = "Recreated" if recreated else "Opened"
+
+    pr_url = str((pr_obj or {}).get("html_url") or "")
+    warn_tag = " [RAM >85% warning]" if over_budget else ""
+    ntfy_title = f"{action} weekly memory right-sizing PR{warn_tag}"
+    ntfy_msg = f"Updated {len(staged_content)} file(s) from VPA/telemetry."
+    if over_budget:
+        over_names = ", ".join(f"{c.cluster}/{c.name} ({c.projected_pct:.0f}%)" for c in over_budget[:4])
+        ntfy_msg += f" Exceeds 85%: {over_names}."
+    if pr_url:
+        ntfy_msg += f" {pr_url}"
+
+    notify_fn(ntfy_title, ntfy_msg, pr_url or None, bool(over_budget))
+    print(f"{action} PR {pr_url} and notified ntfy ({len(commit_files)} file ops).", flush=True)
+    return action.lower().replace(" ", "_")
+
+
 def main() -> int:
     """Execute weekly memory right-sizing evaluation and optional Forgejo PR sync."""
     dry_run = os.environ.get("DRY_RUN", "false").strip().lower() in ("1", "true", "yes")
@@ -1293,7 +1715,8 @@ def main() -> int:
     vpa_min_days = int(require_env("VPA_MIN_DAYS", "7"))
     warn_pct = float(require_env("RAM_WARNING_PCT", "85.0"))
     target_pct = float(require_env("RAM_TARGET_PCT", "75.0"))
-    ignored_ns = {s.strip() for s in require_env("IGNORED_NAMESPACES", "palworld,downloads").split(",") if s.strip()}
+    raw_ignored = os.environ.get("IGNORED_NAMESPACES", "")
+    ignored_ns = {s.strip() for s in raw_ignored.split(",") if s.strip()}
 
     owner = require_env("FORGEJO_OWNER", "homelab")
     repo = require_env("FORGEJO_REPO", "homelab")
@@ -1308,6 +1731,7 @@ def main() -> int:
     ntfy_token = read_secret_file(require_env("NTFY_TOKEN_PATH", "/run/secrets/ntfy/token"))
 
     workloads_cfg = json.loads(Path(require_env("WORKLOADS_PATH", "/opt/config/workloads.json")).read_text(encoding="utf-8"))
+    namespace_profiles = parse_namespace_profiles(workloads_cfg.get("namespace_profiles"))
     registry_entries = workloads_cfg["workloads"]
 
     platform_vm = require_env("PLATFORM_VM_URL", "http://vmauth-vm-query.monitoring.svc.cluster.local:8427")
@@ -1327,7 +1751,7 @@ def main() -> int:
 
     for ep in endpoints:
         vm = VMClient(ep, ssl_ctx=internal_tls if ep.mtls else None)
-        n_alloc, n_pool, samples = collect_cluster_metrics(vm, ep.name, ignored_ns)
+        n_alloc, n_pool, samples = collect_cluster_metrics(vm, ep.name, ignored_ns, namespace_profiles)
         for node, val in n_alloc.items():
             all_node_alloc[(ep.name, node)] = val
         for node, pool in n_pool.items():
@@ -1337,7 +1761,12 @@ def main() -> int:
 
     samples_by_key = {(s.cluster, s.namespace, s.workload, s.container): s for s in all_samples}
     recs_by_key = {
-        k: compute_recommendation(s, drift_threshold=drift_threshold, vpa_min_days=vpa_min_days)
+        k: compute_recommendation(
+            s,
+            drift_threshold=drift_threshold,
+            vpa_min_days=vpa_min_days,
+            profile=namespace_profiles.get(s.namespace, DEFAULT_PROFILE),
+        )
         for k, s in samples_by_key.items()
     }
 
@@ -1366,6 +1795,7 @@ def main() -> int:
         any_tight = any(r.limit_tight for r in matched_recs)
         max_p99 = max(r.sample.p99_ws_mib for r in matched_recs)
         max_vpa = max(r.sample.vpa_target_mib for r in matched_recs)
+        profile_tag = ", ".join(sorted({r.profile_tag for r in matched_recs if r.profile_tag}))
         if any_oom:
             max_cur = max(r.sample.current_mib for r in matched_recs)
             if agg_proposed < max_cur:
@@ -1378,7 +1808,9 @@ def main() -> int:
         entry_changed_any_file = False
         for rel_path in entry["paths"]:
             if rel_path not in main_cache:
-                main_cache[rel_path] = forgejo.get_file(owner, repo, rel_path, base_branch)
+                cached = forgejo.get_file(owner, repo, rel_path, base_branch)
+                assert cached is not None
+                main_cache[rel_path] = cached
             content, _sha = main_cache[rel_path]
             _line_idx, raw_scalar = resolve_yaml_anchor(content, anchor)
             file_cur_mib = int(round(parse_k8s_memory_bytes(raw_scalar) / MIB))
@@ -1401,6 +1833,7 @@ def main() -> int:
                         vpa_target_mib=max_vpa,
                         oom_14d=any_oom,
                         limit_tight=any_tight,
+                        profile_tag=profile_tag,
                     )
                 )
 
@@ -1447,125 +1880,31 @@ def main() -> int:
         print(pr_body, flush=True)
         return 0
 
-    if not planned_edits:
-        print(
-            f"No mapped files exceed {drift_threshold * 100:.0f}% drift (unmapped_drifted={len(unmapped_drifted)}); exiting silently.",
-            flush=True,
-        )
-        return 0
-
-    open_pulls = forgejo.request("GET", f"/api/v1/repos/{owner}/{repo}/pulls?state=open&limit=50") or []
-    open_pr = next(
-        (p for p in open_pulls if isinstance(p, dict) and ((p.get("head") or {}).get("ref") == pr_branch)),
-        None,
+    sync_pull_request(
+        forgejo=forgejo,
+        owner=owner,
+        repo=repo,
+        base_branch=base_branch,
+        pr_branch=pr_branch,
+        forgejo_email=forgejo_email,
+        run_date=run_date,
+        planned_edits=planned_edits,
+        main_cache=main_cache,
+        state=state,
+        fingerprint=fingerprint,
+        pr_body=pr_body,
+        over_budget=over_budget,
+        drift_threshold=drift_threshold,
+        unmapped_count=len(unmapped_drifted),
+        notify_fn=lambda title, msg, click_url, has_warn: send_ntfy(
+            ntfy_url,
+            ntfy_token,
+            title=title,
+            body=msg,
+            click_url=click_url,
+            has_capacity_warning=has_warn,
+        ),
     )
-
-    if open_pr is not None:
-        prev_fp_m = META_RE.search(str(open_pr.get("body") or ""))
-        if prev_fp_m and prev_fp_m.group(1) == fingerprint:
-            print(f"Open PR #{open_pr['number']} already matches {fingerprint}; skipping.", flush=True)
-            return 0
-    else:
-        closed_pulls = forgejo.request(
-            "GET", f"/api/v1/repos/{owner}/{repo}/pulls?state=closed&sort=recentupdate&limit=20"
-        ) or []
-        last_closed = next(
-            (
-                p
-                for p in closed_pulls
-                if isinstance(p, dict)
-                and not p.get("merged")
-                and ((p.get("head") or {}).get("ref") == pr_branch)
-            ),
-            None,
-        )
-        if last_closed is not None:
-            reopen, reason = should_reopen_after_close(state, str(last_closed.get("body") or ""), drift_threshold=drift_threshold)
-            if not reopen:
-                print(f"Smart-close suppression after closed PR #{last_closed['number']}: {reason}", flush=True)
-                return 0
-            print(f"Re-opening after closed PR #{last_closed['number']}: {reason}", flush=True)
-
-    # Always patch from clean main contents; if updating an open PR branch, fetch blob SHAs on pr_branch so Forgejo accepts update.
-    staged_content: dict[str, str] = {}
-    for edit in planned_edits:
-        if edit.path not in staged_content:
-            staged_content[edit.path] = main_cache[edit.path][0]
-        new_text, _line_idx, _old_scalar = patch_yaml_anchor(
-            staged_content[edit.path], edit.anchor, format_mib(edit.proposed_mib)
-        )
-        staged_content[edit.path] = new_text
-
-    if open_pr is None:
-        qbranch = urllib.parse.quote(pr_branch, safe="")
-        existing_branch = forgejo.request("GET", f"/api/v1/repos/{owner}/{repo}/branches/{qbranch}", allow_404=True)
-        if existing_branch is not None:
-            forgejo.request("DELETE", f"/api/v1/repos/{owner}/{repo}/branches/{qbranch}")
-
-    commit_files: list[dict[str, str]] = []
-    for path, new_text in sorted(staged_content.items()):
-        if open_pr is not None:
-            _cur_txt, target_sha = forgejo.get_file(owner, repo, path, pr_branch)
-            if _cur_txt == new_text:
-                continue
-        else:
-            target_sha = main_cache[path][1]
-        commit_files.append(
-            {
-                "operation": "update",
-                "path": path,
-                "content": base64.b64encode(new_text.encode("utf-8")).decode("ascii"),
-                "sha": target_sha,
-            }
-        )
-
-    if commit_files:
-        commit_payload: dict[str, Any] = {
-            "files": commit_files,
-            "message": f"Align container memory requests ({run_date}).",
-            "branch": pr_branch if open_pr is not None else base_branch,
-            "author": {"name": "Rightsizing Bot", "email": forgejo_email},
-            "committer": {"name": "Rightsizing Bot", "email": forgejo_email},
-        }
-        if open_pr is None:
-            commit_payload["new_branch"] = pr_branch
-        forgejo.request("POST", f"/api/v1/repos/{owner}/{repo}/contents", commit_payload)
-
-    pr_title = f"[rightsizing] Weekly memory request alignment ({run_date})"
-    if open_pr is not None:
-        pr_obj = forgejo.request(
-            "PATCH",
-            f"/api/v1/repos/{owner}/{repo}/pulls/{open_pr['number']}",
-            {"title": pr_title, "body": pr_body},
-        )
-        action = "Updated"
-    else:
-        pr_obj = forgejo.request(
-            "POST",
-            f"/api/v1/repos/{owner}/{repo}/pulls",
-            {"title": pr_title, "body": pr_body, "head": pr_branch, "base": base_branch},
-        )
-        action = "Opened"
-
-    pr_url = str((pr_obj or {}).get("html_url") or "")
-    warn_tag = " [RAM >85% warning]" if over_budget else ""
-    ntfy_title = f"{action} weekly memory right-sizing PR{warn_tag}"
-    ntfy_msg = f"Updated {len(staged_content)} file(s) from VPA/14d P99 telemetry."
-    if over_budget:
-        over_names = ", ".join(f"{c.cluster}/{c.name} ({c.projected_pct:.0f}%)" for c in over_budget[:4])
-        ntfy_msg += f" Exceeds 85%: {over_names}."
-    if pr_url:
-        ntfy_msg += f" {pr_url}"
-
-    send_ntfy(
-        ntfy_url,
-        ntfy_token,
-        title=ntfy_title,
-        body=ntfy_msg,
-        click_url=pr_url or None,
-        has_capacity_warning=bool(over_budget),
-    )
-    print(f"{action} PR {pr_url} and notified ntfy ({len(staged_content)} files committed).", flush=True)
     return 0
 
 

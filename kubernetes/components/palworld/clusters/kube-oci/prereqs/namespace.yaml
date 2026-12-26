@@ -5,5 +5,3 @@ metadata:
   name: palworld
   labels:
     pod-security.kubernetes.io/enforce: restricted
-    goldilocks.fairwinds.com/enabled: "false"
-    rightsizing.homelab/ignore: "true"

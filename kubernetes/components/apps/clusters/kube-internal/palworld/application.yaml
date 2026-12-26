@@ -7,9 +7,9 @@ metadata:
 spec:
   project: palworld
   source:
-    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
+    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
     targetRevision: main
-    path: palworld/deploy
+    path: kubernetes/components/palworld/clusters/kube-oci/app
   destination:
     name: kube-oci
     namespace: palworld

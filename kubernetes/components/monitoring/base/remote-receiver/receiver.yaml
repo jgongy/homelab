@@ -27,7 +27,7 @@ metadata:
   name: receiver-a
   namespace: monitoring
 spec:
-  retentionPeriod: "14d"
+  retentionPeriod: "30d"
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:
@@ -73,7 +73,7 @@ metadata:
   name: receiver-b
   namespace: monitoring
 spec:
-  retentionPeriod: "14d"
+  retentionPeriod: "30d"
   useStrictSecurity: true
   useDefaultResources: false
   extraArgs:

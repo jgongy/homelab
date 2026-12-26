@@ -51,7 +51,7 @@ spec:
                 - name: RAM_TARGET_PCT
                   value: "75.0"
                 - name: IGNORED_NAMESPACES
-                  value: "palworld,downloads"
+                  value: ""
                 - name: WORKLOADS_PATH
                   value: "/opt/config/workloads.json"
                 - name: FORGEJO_API_BASE

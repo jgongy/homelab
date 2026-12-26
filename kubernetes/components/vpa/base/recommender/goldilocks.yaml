@@ -37,7 +37,6 @@ spec:
             - controller
             - -v2
             - --on-by-default=true
-            - --exclude-namespaces=palworld,downloads
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

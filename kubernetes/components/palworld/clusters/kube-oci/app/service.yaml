@@ -1,0 +1,45 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: palworld-games
+  namespace: palworld
+  labels:
+    app.kubernetes.io/component: games
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv4
+  selector:
+    app.kubernetes.io/name: palworld
+  ports:
+    - name: game
+      port: 8211
+      targetPort: game
+      nodePort: 30211
+      protocol: UDP
+    - name: rest-api
+      port: 8212
+      targetPort: rest-api
+      nodePort: 30212
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: palworld
+  namespace: palworld
+  labels:
+    app.kubernetes.io/name: palworld
+spec:
+  type: ClusterIP
+  ipFamilyPolicy: PreferDualStack
+  selector:
+    app.kubernetes.io/name: palworld
+  ports:
+    - name: metrics
+      port: 9090
+      targetPort: metrics
+      protocol: TCP

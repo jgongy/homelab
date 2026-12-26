@@ -5,8 +5,6 @@ metadata:
   name: downloads
   labels:
     gateway.homelab/expose: "true"
-    goldilocks.fairwinds.com/enabled: "false"
-    rightsizing.homelab/ignore: "true"
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: privileged
     pod-security.kubernetes.io/warn: privileged
