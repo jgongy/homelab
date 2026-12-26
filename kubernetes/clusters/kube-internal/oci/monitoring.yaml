@@ -54,6 +54,7 @@ spec:
   dependsOn:
     - name: oci-monitoring-secrets-push
     - name: oci-local-path-provisioner
+    - name: oci-vpa-crds
   interval: 10m
   retryInterval: 1m
   timeout: 15m

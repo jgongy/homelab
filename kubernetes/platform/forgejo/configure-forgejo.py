@@ -38,6 +38,11 @@ class Config:
     ci_username: str
     ci_password: str
     ci_email: str
+    rightsizing_bot_username: str
+    rightsizing_bot_password: str
+    rightsizing_bot_email: str
+    homelab_protected_branch: str
+    homelab_push_whitelist_teams: tuple[str, ...]
     artifacts_webhook_url: str
     artifacts_webhook_secret: str
     flux_receiver_name: str
@@ -88,6 +93,13 @@ def load_config() -> Config:
         ci_username=read_secret(require_env("CI_USERNAME_PATH")),
         ci_password=read_secret(require_env("CI_PASSWORD_PATH")),
         ci_email=require_env("CI_EMAIL"),
+        rightsizing_bot_username=read_secret(require_env("RIGHTSIZING_BOT_USERNAME_PATH")),
+        rightsizing_bot_password=read_secret(require_env("RIGHTSIZING_BOT_PASSWORD_PATH")),
+        rightsizing_bot_email=require_env("RIGHTSIZING_BOT_EMAIL"),
+        homelab_protected_branch=require_env("HOMELAB_PROTECTED_BRANCH"),
+        homelab_push_whitelist_teams=tuple(
+            part.strip() for part in require_env("HOMELAB_PUSH_WHITELIST_TEAMS").split(",") if part.strip()
+        ),
         artifacts_webhook_url=require_env("ARTIFACTS_WEBHOOK_URL"),
         artifacts_webhook_secret=read_secret(require_env("ARTIFACTS_WEBHOOK_SECRET_PATH")),
         flux_receiver_name=require_env("FLUX_RECEIVER_NAME"),
@@ -224,35 +236,43 @@ def ensure_primary_repo(
         print(f"Primary repository {org_name}/{repo_name} already exists", flush=True)
 
 
-def ensure_ci_user_and_collaborator(client: ForgejoClient, cfg: Config) -> None:
-    """Ensure the scoped non-admin CI bot user exists with write access only to artifacts."""
-    existing = client.request("GET", f"/api/v1/users/{cfg.ci_username}", allow_404=True)
+def ensure_scoped_bot_user(
+    client: ForgejoClient,
+    org_name: str,
+    repo_name: str,
+    username: str,
+    password: str,
+    email: str,
+    full_name: str,
+) -> None:
+    """Ensure a scoped non-admin bot user exists with write collaborator access on one repo."""
+    existing = client.request("GET", f"/api/v1/users/{username}", allow_404=True)
     if existing is None:
         client.request(
             "POST",
             "/api/v1/admin/users",
             {
-                "username": cfg.ci_username,
-                "email": cfg.ci_email,
-                "full_name": "Artifacts CI Bot",
-                "password": cfg.ci_password,
+                "username": username,
+                "email": email,
+                "full_name": full_name,
+                "password": password,
                 "must_change_password": False,
                 "restricted": True,
                 "send_notify": False,
                 "visibility": "limited",
             },
         )
-        print(f"Created restricted Forgejo user {cfg.ci_username}", flush=True)
+        print(f"Created restricted Forgejo user {username}", flush=True)
 
     client.request(
         "PATCH",
-        f"/api/v1/admin/users/{cfg.ci_username}",
+        f"/api/v1/admin/users/{username}",
         {
-            "login_name": cfg.ci_username,
+            "login_name": username,
             "source_id": 0,
-            "email": cfg.ci_email,
-            "full_name": "Artifacts CI Bot",
-            "password": cfg.ci_password,
+            "email": email,
+            "full_name": full_name,
+            "password": password,
             "must_change_password": False,
             "active": True,
             "admin": False,
@@ -263,14 +283,54 @@ def ensure_ci_user_and_collaborator(client: ForgejoClient, cfg: Config) -> None:
             "visibility": "limited",
         },
     )
-    print(f"Synchronized Forgejo user {cfg.ci_username} settings and credentials", flush=True)
+    print(f"Synchronized Forgejo user {username} settings and credentials", flush=True)
 
     client.request(
         "PUT",
-        f"/api/v1/repos/{cfg.org_name}/{cfg.artifacts_repo_name}/collaborators/{cfg.ci_username}",
+        f"/api/v1/repos/{org_name}/{repo_name}/collaborators/{username}",
         {"permission": "write"},
     )
-    print(f"Granted write collaborator access for {cfg.ci_username} on {cfg.org_name}/{cfg.artifacts_repo_name}", flush=True)
+    print(f"Granted write collaborator access for {username} on {org_name}/{repo_name}", flush=True)
+
+
+def ensure_branch_protection(
+    client: ForgejoClient,
+    org_name: str,
+    repo_name: str,
+    branch_name: str,
+    whitelist_teams: tuple[str, ...],
+    whitelist_usernames: tuple[str, ...],
+) -> None:
+    """Ensure direct pushes to the protected branch are restricted to authorized admins/owners."""
+    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
+    existing = client.request("GET", f"{repo_path}/branch_protections") or []
+    match = next(
+        (
+            rule
+            for rule in existing
+            if isinstance(rule, dict) and (rule.get("rule_name") == branch_name or rule.get("branch_name") == branch_name)
+        ),
+        None,
+    )
+    payload = {
+        "branch_name": branch_name,
+        "rule_name": branch_name,
+        "enable_push": True,
+        "enable_push_whitelist": True,
+        "push_whitelist_teams": list(whitelist_teams),
+        "push_whitelist_usernames": list(whitelist_usernames),
+        "push_whitelist_deploy_keys": False,
+        "enable_merge_whitelist": False,
+        "enable_force_push": False,
+    }
+    if match is None:
+        client.request("POST", f"{repo_path}/branch_protections", payload)
+        print(f"Created branch protection on {org_name}/{repo_name}:{branch_name}", flush=True)
+        return
+
+    rule_name = urllib.parse.quote(str(match.get("rule_name") or branch_name), safe="")
+    client.request("PATCH", f"{repo_path}/branch_protections/{rule_name}", payload)
+    print(f"Reconciled branch protection on {org_name}/{repo_name}:{branch_name}", flush=True)
 
 
 def _find_push_mirror(client: ForgejoClient, repo_path: str, remote_address: str) -> dict | None:
@@ -428,7 +488,32 @@ def main() -> int:
         cfg.artifacts_push_mirror_username,
         cfg.artifacts_push_mirror_token,
     )
-    ensure_ci_user_and_collaborator(client, cfg)
+    ensure_scoped_bot_user(
+        client,
+        cfg.org_name,
+        cfg.artifacts_repo_name,
+        cfg.ci_username,
+        cfg.ci_password,
+        cfg.ci_email,
+        "Artifacts CI Bot",
+    )
+    ensure_scoped_bot_user(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.rightsizing_bot_username,
+        cfg.rightsizing_bot_password,
+        cfg.rightsizing_bot_email,
+        "Rightsizing PR Bot",
+    )
+    ensure_branch_protection(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.homelab_protected_branch,
+        cfg.homelab_push_whitelist_teams,
+        (cfg.admin_username,),
+    )
     ensure_push_mirror(
         client,
         cfg.org_name,

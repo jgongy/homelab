@@ -255,6 +255,63 @@ kube-state-metrics:
     capabilities:
       drop:
         - ALL
+  rbac:
+    extraRules:
+      - apiGroups: ["autoscaling.k8s.io"]
+        resources: ["verticalpodautoscalers"]
+        verbs: ["list", "watch"]
+  customResourceState:
+    enabled: true
+    config:
+      kind: CustomResourceStateMetrics
+      spec:
+        resources:
+          - groupVersionKind:
+              group: autoscaling.k8s.io
+              version: v1
+              kind: VerticalPodAutoscaler
+            labelsFromPath:
+              namespace: [metadata, namespace]
+              vpa: [metadata, name]
+              target_kind: [spec, targetRef, kind]
+              target_name: [spec, targetRef, name]
+            metrics:
+              - name: vpa_container_recommendation_target_memory_bytes
+                help: "VPA recommended target memory request in bytes."
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath:
+                      container: [containerName]
+                    valueFrom: [target, memory]
+              - name: vpa_container_recommendation_lower_bound_memory_bytes
+                help: "VPA recommended lower bound memory in bytes."
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath:
+                      container: [containerName]
+                    valueFrom: [lowerBound, memory]
+              - name: vpa_container_recommendation_upper_bound_memory_bytes
+                help: "VPA recommended upper bound memory in bytes."
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath:
+                      container: [containerName]
+                    valueFrom: [upperBound, memory]
+              - name: vpa_container_recommendation_uncapped_target_memory_bytes
+                help: "VPA uncapped target memory in bytes."
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [status, recommendation, containerRecommendations]
+                    labelsFromPath:
+                      container: [containerName]
+                    valueFrom: [uncappedTarget, memory]
 
 grafana:
   enabled: true

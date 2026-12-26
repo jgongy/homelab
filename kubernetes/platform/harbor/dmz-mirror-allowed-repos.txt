@@ -30,6 +30,7 @@ proxy-quay/jetstack/cert-manager-controller
 proxy-quay/jetstack/cert-manager-startupapicheck
 proxy-quay/jetstack/cert-manager-webhook
 proxy-quay/prometheus/node-exporter
+proxy-registry-k8s/autoscaling/vpa-recommender
 proxy-registry-k8s/coredns/coredns
 proxy-registry-k8s/descheduler/descheduler
 proxy-registry-k8s/external-dns/external-dns
@@ -39,3 +40,4 @@ proxy-registry-k8s/metrics-server/metrics-server
 proxy-registry-k8s/pause
 proxy-registry-k8s/sig-storage/csi-node-driver-registrar
 proxy-registry-k8s/sig-storage/livenessprobe
+proxy-us-docker-pkg-dev/fairwinds-ops/oss/goldilocks

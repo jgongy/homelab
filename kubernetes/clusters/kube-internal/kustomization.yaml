@@ -18,6 +18,7 @@ resources:
   - platform-network-policies.yaml
   - platform-metrics-server.yaml
   - platform-descheduler.yaml
+  - platform-vpa.yaml
   - platform-reloader.yaml
   - platform-admission-policies.yaml
   - platform-agent-rbac.yaml

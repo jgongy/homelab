@@ -20,6 +20,7 @@ resources:
   - platform-authentik.yaml
   - platform-homelab-mcp.yaml
   - platform-forgejo.yaml
+  - platform-rightsizing-bot.yaml
   - platform-pulp.yaml
   - platform-dns.yaml
   - platform-monitoring.yaml
@@ -31,6 +32,7 @@ resources:
   - platform-network-policies.yaml
   - platform-metrics-server.yaml
   - platform-descheduler.yaml
+  - platform-vpa.yaml
   - platform-admission-policies.yaml
   - platform-agent-rbac.yaml
   - platform-tetragon.yaml

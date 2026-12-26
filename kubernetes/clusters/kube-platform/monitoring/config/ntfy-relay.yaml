@@ -158,6 +158,9 @@ spec:
             app.kubernetes.io/name: vmalertmanager
         - matchLabels:
             app.kubernetes.io/name: gatus
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: rightsizing-bot
+            app.kubernetes.io/name: rightsizing-bot
       toPorts:
         - ports:
             - port: "8080"

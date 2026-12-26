@@ -1,0 +1,32 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: external-secrets-rightsizing-bot-cert-pusher
+  namespace: rightsizing-bot
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - kube-internal-rightsizing-bot-tls
+    verbs: ["get", "list", "watch", "update", "patch", "delete"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["selfsubjectrulesreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: external-secrets-rightsizing-bot-cert-pusher
+  namespace: rightsizing-bot
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: external-secrets-rightsizing-bot-cert-pusher
+subjects:
+  - kind: ServiceAccount
+    name: external-secrets-rightsizing-bot-pusher
+    namespace: tenant-internal

@@ -36,6 +36,7 @@ spec:
     - name: platform-trust-manager-config
     - name: platform-gateway
     - name: platform-network-policies
+    - name: platform-vpa-crds
   interval: 10m
   retryInterval: 1m
   timeout: 15m

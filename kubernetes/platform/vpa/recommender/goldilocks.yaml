@@ -1,0 +1,52 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goldilocks-controller
+  namespace: vpa
+  labels:
+    app.kubernetes.io/name: goldilocks-controller
+    app.kubernetes.io/part-of: vpa
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: goldilocks-controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: goldilocks-controller
+        app.kubernetes.io/part-of: vpa
+    spec:
+      serviceAccountName: goldilocks-controller
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10324
+        runAsGroup: 10324
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: goldilocks
+          image: us-docker.pkg.dev/fairwinds-ops/oss/goldilocks:v4.16.6
+          imagePullPolicy: IfNotPresent
+          command:
+            - /goldilocks
+            - controller
+            - -v2
+            - --on-by-default=true
+            - --exclude-namespaces=palworld,downloads
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 192Mi

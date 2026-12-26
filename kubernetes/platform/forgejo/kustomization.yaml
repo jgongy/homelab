@@ -45,6 +45,11 @@ configMapGenerator:
       - CI_USERNAME_PATH=/run/secrets/forgejo-artifacts-ci/username
       - CI_PASSWORD_PATH=/run/secrets/forgejo-artifacts-ci/password
       - CI_EMAIL=artifacts-ci@platform.kube.internal.jackie.gg
+      - RIGHTSIZING_BOT_USERNAME_PATH=/run/secrets/forgejo-rightsizing-bot/username
+      - RIGHTSIZING_BOT_PASSWORD_PATH=/run/secrets/forgejo-rightsizing-bot/password
+      - RIGHTSIZING_BOT_EMAIL=rightsizing-bot@platform.kube.internal.jackie.gg
+      - HOMELAB_PROTECTED_BRANCH=main
+      - HOMELAB_PUSH_WHITELIST_TEAMS=Owners
       - ARTIFACTS_WEBHOOK_URL=https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg/forgejo/artifacts
       - ARTIFACTS_WEBHOOK_SECRET_PATH=/run/secrets/forgejo-artifacts-webhook/secret
       - FLUX_RECEIVER_NAME=forgejo-homelab

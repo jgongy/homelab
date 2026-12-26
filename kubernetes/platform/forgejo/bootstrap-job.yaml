@@ -55,6 +55,9 @@ spec:
             - name: artifacts-ci
               mountPath: /run/secrets/forgejo-artifacts-ci
               readOnly: true
+            - name: rightsizing-bot
+              mountPath: /run/secrets/forgejo-rightsizing-bot
+              readOnly: true
             - name: github-artifacts-push
               mountPath: /run/secrets/forgejo-github-artifacts-push
               readOnly: true
@@ -81,6 +84,9 @@ spec:
         - name: artifacts-ci
           secret:
             secretName: forgejo-artifacts-ci
+        - name: rightsizing-bot
+          secret:
+            secretName: forgejo-rightsizing-bot
         - name: github-artifacts-push
           secret:
             secretName: forgejo-github-artifacts-push

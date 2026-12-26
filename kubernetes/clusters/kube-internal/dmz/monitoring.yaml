@@ -36,6 +36,7 @@ spec:
   dependsOn:
     - name: dmz-monitoring-prereqs
     - name: dmz-proxmox-csi-node
+    - name: dmz-vpa-crds
   interval: 10m
   retryInterval: 1m
   timeout: 15m

@@ -1,0 +1,333 @@
+{
+  "uid": "homelab-rightsizing",
+  "title": "Homelab / Memory Right-Sizing",
+  "tags": ["homelab", "vpa", "rightsizing", "memory"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": { "text": "VictoriaMetrics", "value": "VictoriaMetrics" }
+      },
+      {
+        "name": "namespace",
+        "label": "Namespace",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "definition": "label_values(kube_namespace_labels, namespace)",
+        "query": "label_values(kube_namespace_labels, namespace)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "refresh": 2,
+        "sort": 1,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active VPA Objects",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "none", "decimals": 0 } },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(count by (namespace, vpa) (kube_customresource_vpa_container_recommendation_target_memory_bytes{namespace=~\"$namespace\"})) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Reclaimable Request Memory (MiB)",
+      "description": "Sum of (Current Request - 14d P99 Working Set * 1.25) across over-provisioned containers.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "mebibytes",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "blue", "value": 256 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(clamp_min((avg by (namespace, container) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\",namespace=~\"$namespace\"} * on(namespace,pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1))) - ((max by (namespace, container) (quantile_over_time(0.99, container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\"}[14d]))) * 1.25), 0)) / 1048576 or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Under-Provisioned Gap (MiB)",
+      "description": "Sum of (14d P99 Working Set * 1.25 - Current Request) across under-provisioned containers.",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "mebibytes",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 64 },
+              { "color": "red", "value": 256 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(clamp_min(((max by (namespace, container) (quantile_over_time(0.99, container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\"}[14d]))) * 1.25) - (avg by (namespace, container) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\",namespace=~\"$namespace\"} * on(namespace,pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1))), 0)) / 1048576 or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "OOMKilled Containers (14d)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(max_over_time(kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\",namespace=~\"$namespace\"}[14d]) > 0) or vector(0)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Node Requested Memory vs 85% Warning Threshold (%)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 75 },
+              { "color": "red", "value": 85 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\"} * on(namespace,pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"}) * 100",
+          "legendFormat": "{{node}} req%"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Node Actual Working Set vs Allocatable (%)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 75 },
+              { "color": "red", "value": 85 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (node) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}) / kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"}) * 100",
+          "legendFormat": "{{node}} ws%"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Container Right-Sizing Matrix (MiB)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 12 },
+      "options": {
+        "sortBy": [{ "displayName": "Drift %", "desc": true }],
+        "filterable": true
+      },
+      "targets": [
+        {
+          "refId": "CurrentReq",
+          "format": "table",
+          "instant": true,
+          "expr": "max by (namespace, container) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\",namespace=~\"$namespace\"} * on(namespace,pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / 1048576"
+        },
+        {
+          "refId": "P99WS",
+          "format": "table",
+          "instant": true,
+          "expr": "max by (namespace, container) (quantile_over_time(0.99, container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\"}[14d])) / 1048576"
+        },
+        {
+          "refId": "MaxWS",
+          "format": "table",
+          "instant": true,
+          "expr": "max by (namespace, container) (max_over_time(container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\"}[14d])) / 1048576"
+        },
+        {
+          "refId": "VPATarget",
+          "format": "table",
+          "instant": true,
+          "expr": "max by (namespace, container) (kube_customresource_vpa_container_recommendation_target_memory_bytes{namespace=~\"$namespace\"}) / 1048576"
+        },
+        {
+          "refId": "VPAUpper",
+          "format": "table",
+          "instant": true,
+          "expr": "max by (namespace, container) (kube_customresource_vpa_container_recommendation_upper_bound_memory_bytes{namespace=~\"$namespace\"}) / 1048576"
+        },
+        {
+          "refId": "DriftPct",
+          "format": "table",
+          "instant": true,
+          "expr": "((max by (namespace, container) (kube_customresource_vpa_container_recommendation_target_memory_bytes{namespace=~\"$namespace\"})) - (max by (namespace, container) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\",namespace=~\"$namespace\"} * on(namespace,pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)))) / clamp_min(max by (namespace, container) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\",namespace=~\"$namespace\"} * on(namespace,pod) group_left() (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)), 1) * 100"
+        }
+      ],
+      "transformations": [
+        { "id": "merge", "options": {} },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true },
+            "renameByName": {
+              "namespace": "Namespace",
+              "container": "Container",
+              "Value #CurrentReq": "Current Req (MiB)",
+              "Value #P99WS": "14d P99 WS (MiB)",
+              "Value #MaxWS": "14d Max WS (MiB)",
+              "Value #VPATarget": "VPA Target (MiB)",
+              "Value #VPAUpper": "VPA Upper (MiB)",
+              "Value #DriftPct": "Drift %"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "decimals": 1 },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Drift %" },
+            "properties": [
+              { "id": "unit", "value": "percent" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "blue", "value": null },
+                    { "color": "green", "value": -15 },
+                    { "color": "orange", "value": 15 },
+                    { "color": "red", "value": 50 }
+                  ]
+                }
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Memory Pressure (>85% of Limit) & 14d OOMKills",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 22 },
+      "targets": [
+        {
+          "refId": "LimitPct",
+          "format": "table",
+          "instant": true,
+          "expr": "(max by (namespace, pod, container) (max_over_time(container_memory_working_set_bytes{container!=\"\",container!=\"POD\",namespace=~\"$namespace\"}[14d])) / max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\",unit=\"byte\",namespace=~\"$namespace\"} > 0)) * 100 > 85"
+        },
+        {
+          "refId": "OOMs",
+          "format": "table",
+          "instant": true,
+          "expr": "max by (namespace, pod, container) (max_over_time(kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\",namespace=~\"$namespace\"}[14d]) > 0)"
+        }
+      ],
+      "transformations": [
+        { "id": "merge", "options": {} },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true },
+            "renameByName": {
+              "namespace": "Namespace",
+              "pod": "Pod",
+              "container": "Container",
+              "Value #LimitPct": "14d Max % of Limit",
+              "Value #OOMs": "OOMKilled (14d)"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "decimals": 1 },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "14d Max % of Limit" },
+            "properties": [{ "id": "unit", "value": "percent" }]
+          }
+        ]
+      }
+    }
+  ]
+}

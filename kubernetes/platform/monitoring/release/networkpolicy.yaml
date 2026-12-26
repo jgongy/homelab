@@ -289,6 +289,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: homelab-mcp
             app.kubernetes.io/name: homelab-mcp
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: rightsizing-bot
+            app.kubernetes.io/name: rightsizing-bot
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
             k8s:k8s-app: konnectivity-agent
       toPorts:

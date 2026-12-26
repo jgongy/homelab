@@ -43,6 +43,7 @@ UPSTREAMS = (
     UpstreamSpec("gcr", "docker-registry", "https://gcr.io", "proxy-gcr"),
     UpstreamSpec("mcr", "docker-registry", "https://mcr.microsoft.com", "proxy-mcr"),
     UpstreamSpec("factory-talos", "docker-registry", "https://factory.talos.dev", "proxy-factory-talos"),
+    UpstreamSpec("us-docker-pkg-dev", "docker-registry", "https://us-docker.pkg.dev", "proxy-us-docker-pkg-dev"),
 )
 
 LOCAL_PROJECTS = (
@@ -59,6 +60,7 @@ DMZ_PULL_PROJECTS = (
     "proxy-ghcr",
     "proxy-quay",
     "proxy-registry-k8s",
+    "proxy-us-docker-pkg-dev",
 )
 ARTIFACTS_CI_ROBOT_NAME = "artifacts-ci"
 ARTIFACTS_PULL_ROBOT_NAME = "artifacts-pull"

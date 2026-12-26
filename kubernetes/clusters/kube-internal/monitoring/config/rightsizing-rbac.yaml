@@ -1,0 +1,31 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rightsizing-bot-vm-reader
+  namespace: monitoring
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames:
+      - "vmauth-vm-query"
+      - "vmauth-dmz-query"
+      - "vmauth-oci-query"
+      - "http:vmauth-vm-query:8427"
+      - "http:vmauth-dmz-query:8427"
+      - "http:vmauth-oci-query:8427"
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rightsizing-bot-vm-reader
+  namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: rightsizing-bot-vm-reader
+subjects:
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: rightsizing-bot-vm-reader
