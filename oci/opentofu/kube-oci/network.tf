@@ -408,3 +408,20 @@ resource "oci_core_network_security_group_security_rule" "workers_ingress_wiregu
     }
   }
 }
+
+resource "oci_core_network_security_group_security_rule" "workers_ingress_tailscale_ipv6" {
+  network_security_group_id = oci_core_network_security_group.workers.id
+  direction                 = "INGRESS"
+  protocol                  = "17"
+  source_type               = "CIDR_BLOCK"
+  source                    = "::/0"
+  stateless                 = false
+  description               = "Allow IPv6 Tailscale WireGuard UDP 41641 for direct P2P tunnels with home proxies."
+
+  udp_options {
+    destination_port_range {
+      min = 41641
+      max = 41641
+    }
+  }
+}

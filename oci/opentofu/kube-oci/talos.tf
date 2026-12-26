@@ -188,6 +188,7 @@ locals {
             "TS_HOSTNAME=kube-oci-worker-${key}",
             "TS_ACCEPT_DNS=false",
             "TS_EXTRA_ARGS=--advertise-tags=tag:kube-oci --snat-subnet-routes=false",
+            "TS_TAILSCALED_EXTRA_ARGS=--port=41641",
           ]
         },
         {
