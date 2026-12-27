@@ -30,6 +30,20 @@ static_resources:
                         - "version.goauthentik.io"
                         - "api.pwnedpasswords.com:443"
                         - "api.pwnedpasswords.com"
+                        - "accounts.google.com:443"
+                        - "accounts.google.com"
+                        - "oauth2.googleapis.com:443"
+                        - "oauth2.googleapis.com"
+                        - "antigravity.google:443"
+                        - "antigravity.google"
+                        - "daily-cloudcode-pa.googleapis.com:443"
+                        - "daily-cloudcode-pa.googleapis.com"
+                        - "cloudcode-pa.googleapis.com:443"
+                        - "cloudcode-pa.googleapis.com"
+                        - "aicode.googleapis.com:443"
+                        - "aicode.googleapis.com"
+                        - "www.googleapis.com:443"
+                        - "www.googleapis.com"
                       routes:
                         - match: { connect_matcher: {} }
                           route:

@@ -30,6 +30,7 @@ resources:
   - platform-monitoring.yaml
   - platform-authentik.yaml
   - platform-media.yaml
+  - platform-agy-usage.yaml
   - platform-argo-events.yaml
   - platform-argo-workflows.yaml
   - platform-argocd-agent.yaml

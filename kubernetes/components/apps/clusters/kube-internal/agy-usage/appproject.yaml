@@ -1,0 +1,17 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: agy-usage
+  namespace: argocd
+spec:
+  description: Antigravity CLI Gemini weekly quota notifier on kube-internal
+  sourceRepos:
+    - https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+  destinations:
+    - namespace: agy-usage
+      name: kube-internal
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: batch
+      kind: CronJob

@@ -17,6 +17,7 @@ resources:
   - openbao-prowlarr-secrets.yaml
   - openbao-trpt-secrets.yaml
   - openbao-edge-auth-secrets.yaml
+  - openbao-agy-usage-secrets.yaml
   - control-plane.yaml
 generatorOptions:
   disableNameSuffixHash: true
