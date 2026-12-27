@@ -44,6 +44,7 @@ includes:
   kubernetes:
     taskfile: ./kubernetes/Taskfile.yml
     dir: ./kubernetes
+    aliases: [kube]
 
 tasks:
   lint:tofu:

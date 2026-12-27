@@ -15,6 +15,42 @@ spec:
     template:
       engineVersion: v2
       data:
+        15-mcp-revoker.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Platform MCP Session Revoker
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
+            - model: authentik_core.user
+              id: mcp_revoker_user
+              state: present
+              identifiers:
+                username: mcp-revoker
+              attrs:
+                name: "Homelab MCP Session Revoker"
+                type: service_account
+                path: goauthentik.io/service-accounts
+                is_active: true
+                groups:
+                  - !Find [authentik_core.group, [name, admin]]
+            - model: authentik_core.token
+              id: mcp_revoker_api_token
+              state: present
+              identifiers:
+                identifier: mcp-revoker-api
+              attrs:
+                user: !KeyOf mcp_revoker_user
+                intent: api
+                expiring: false
+                key: "{{ .mcp_revoker_token }}"
+                description: "homelab-mcp central session/token revocation CLI"
+
         20-oidc-flux-web.yaml: |
           version: 1
           metadata:
@@ -295,3 +331,7 @@ spec:
       remoteRef:
         key: authentik/oidc-gatus
         property: client_secret
+    - secretKey: mcp_revoker_token
+      remoteRef:
+        key: authentik/mcp-revoker-token
+        property: token

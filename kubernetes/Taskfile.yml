@@ -34,6 +34,16 @@ tasks:
     cmds:
       - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 2m -- {{.ANSIBLE_VENV}}/python3 ./scripts/harbor-login.py
 
+  mcp:sessions:
+    desc: List active homelab-mcp OAuth sessions and tokens in Authentik
+    cmds:
+      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 1m -- {{.ANSIBLE_VENV}}/python3 ./scripts/mcp-sessions.py sessions {{.CLI_ARGS}}
+
+  mcp:revoke:
+    desc: Revoke homelab-mcp refresh and access tokens in Authentik (pass -- --id/--session/--user/--all)
+    cmds:
+      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 1m -- {{.ANSIBLE_VENV}}/python3 ./scripts/mcp-sessions.py revoke {{.CLI_ARGS}}
+
   test:
     desc: Run Python unit tests for Kubernetes lint and chart helpers
     cmds:

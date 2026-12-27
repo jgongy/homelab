@@ -17,17 +17,18 @@ containers:
   mcp:
     image:
       repository: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-mcp
-      tag: v1.4.0
+      tag: v1.5.0
     env:
       MCP_AUDIENCE: homelab-mcp
       MCP_AUTHENTIK_HOST: "authentik.${cluster_domain}"
       MCP_AUTHENTIK_USERINFO_URL: "http://authentik-server.authentik.svc.cluster.local:9000/application/o/userinfo/"
       MCP_ISSUER: "https://authentik.${cluster_domain}/application/o/homelab-mcp/"
-      MCP_MAX_TOKEN_TTL_SECONDS: "36000"
+      MCP_MAX_TOKEN_TTL_SECONDS: "900"
       MCP_MAX_WAIT_SECONDS: "900"
       MCP_PLATFORM_VLOGS_URL: "http://vmauth-vl-query.monitoring.svc.cluster.local:8427"
       MCP_PUBLIC_URL: "https://mcp.${cluster_domain}/mcp"
       MCP_QUERY_TIMEOUT_SECONDS: "25"
+      MCP_USERINFO_CACHE_SECONDS: "10"
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
     ports:
