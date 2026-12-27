@@ -500,6 +500,34 @@ spec:
         - index: 1
           type: uint32
       selectors:
+        # Allow CoreCLR W^X double-mapped JIT and diagnostic IPC memfds with MFD_CLOEXEC
+        # from homelab .NET binaries; any other memfd name, flag, or execveat still alerts.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/dotnet
+                - /usr/share/dotnet/dotnet
+                - /app/bin/Sonarr
+                - /app/bin/Radarr
+                - /app/bin/Prowlarr
+                - /jellyfin/jellyfin
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values:
+                - doublemapper
+                - dotnet_ipc_created
+            - index: 1
+              operator: Equal
+              values:
+                - "1"
+          matchActions:
+            - action: NoPost
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
@@ -511,8 +539,6 @@ spec:
             - operator: NotIn
               values:
                 - /usr/bin/runc
-                - /usr/bin/dotnet
-                - /usr/share/dotnet/dotnet
                 - /usr/sbin/keepalived
                 - /usr/bin/FEX
                 - /opt/camoufox/camoufox
