@@ -100,6 +100,8 @@ spec:
         - matchName: github.com
         - matchName: codeload.github.com
         - matchName: files.pythonhosted.org
+        - matchName: release-assets.githubusercontent.com
+        - matchName: objects.githubusercontent.com
       toPorts:
         - ports:
             - port: "443"
