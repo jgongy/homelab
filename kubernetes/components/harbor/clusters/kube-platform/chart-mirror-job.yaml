@@ -15,10 +15,6 @@ rules:
     resources: ["helmcharts"]
     resourceNames: ["flux-system-vault-config-operator"]
     verbs: ["get"]
-  - apiGroups: ["source.extensions.fluxcd.io"]
-    resources: ["externalartifacts"]
-    resourceNames: ["chart-app"]
-    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

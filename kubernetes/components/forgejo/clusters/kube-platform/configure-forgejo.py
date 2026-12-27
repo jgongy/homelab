@@ -23,19 +23,12 @@ class Config:
     admin_username: str
     admin_password: str
     org_name: str
-    legacy_homelab_repo_name: str
-    platform_repo_name: str
-    platform_seed_clone_addr: str
-    platform_push_mirror_url: str
-    platform_push_mirror_username: str
-    platform_push_mirror_token: str
-    platform_push_mirror_interval: str
-    tenants_repo_name: str
-    tenants_seed_clone_addr: str
-    tenants_push_mirror_url: str
-    tenants_push_mirror_username: str
-    tenants_push_mirror_token: str
-    tenants_push_mirror_interval: str
+    homelab_repo_name: str
+    homelab_seed_clone_addr: str
+    homelab_push_mirror_url: str
+    homelab_push_mirror_username: str
+    homelab_push_mirror_token: str
+    homelab_push_mirror_interval: str
     artifacts_repo_name: str
     artifacts_seed_clone_addr: str
     artifacts_push_mirror_url: str
@@ -48,13 +41,11 @@ class Config:
     rightsizing_bot_username: str
     rightsizing_bot_password: str
     rightsizing_bot_email: str
-    protected_branch: str
-    push_whitelist_teams: tuple[str, ...]
+    homelab_protected_branch: str
+    homelab_push_whitelist_teams: tuple[str, ...]
     artifacts_webhook_url: str
     artifacts_webhook_secret: str
-    flux_legacy_receiver_name: str
-    flux_platform_receiver_name: str
-    flux_tenants_receiver_name: str
+    flux_receiver_name: str
     flux_receiver_namespace: str
     flux_platform_webhook_base: str
     flux_platform_webhook_secret: str
@@ -89,19 +80,12 @@ def load_config() -> Config:
         admin_username=read_secret(require_env("ADMIN_USERNAME_PATH")),
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
         org_name=require_env("ORG_NAME"),
-        legacy_homelab_repo_name=os.environ.get("LEGACY_HOMELAB_REPO_NAME", "").strip(),
-        platform_repo_name=require_env("PLATFORM_REPO_NAME"),
-        platform_seed_clone_addr=require_env("PLATFORM_SEED_CLONE_ADDR"),
-        platform_push_mirror_url=require_env("PLATFORM_PUSH_MIRROR_URL"),
-        platform_push_mirror_username=require_env("PLATFORM_PUSH_MIRROR_USERNAME"),
-        platform_push_mirror_token=read_secret(require_env("PLATFORM_PUSH_MIRROR_TOKEN_PATH")),
-        platform_push_mirror_interval=require_env("PLATFORM_PUSH_MIRROR_INTERVAL"),
-        tenants_repo_name=require_env("TENANTS_REPO_NAME"),
-        tenants_seed_clone_addr=require_env("TENANTS_SEED_CLONE_ADDR"),
-        tenants_push_mirror_url=require_env("TENANTS_PUSH_MIRROR_URL"),
-        tenants_push_mirror_username=require_env("TENANTS_PUSH_MIRROR_USERNAME"),
-        tenants_push_mirror_token=read_secret(require_env("TENANTS_PUSH_MIRROR_TOKEN_PATH")),
-        tenants_push_mirror_interval=require_env("TENANTS_PUSH_MIRROR_INTERVAL"),
+        homelab_repo_name=require_env("HOMELAB_REPO_NAME"),
+        homelab_seed_clone_addr=require_env("HOMELAB_SEED_CLONE_ADDR"),
+        homelab_push_mirror_url=require_env("HOMELAB_PUSH_MIRROR_URL"),
+        homelab_push_mirror_username=require_env("HOMELAB_PUSH_MIRROR_USERNAME"),
+        homelab_push_mirror_token=read_secret(require_env("HOMELAB_PUSH_MIRROR_TOKEN_PATH")),
+        homelab_push_mirror_interval=require_env("HOMELAB_PUSH_MIRROR_INTERVAL"),
         artifacts_repo_name=require_env("ARTIFACTS_REPO_NAME"),
         artifacts_seed_clone_addr=require_env("ARTIFACTS_SEED_CLONE_ADDR"),
         artifacts_push_mirror_url=require_env("ARTIFACTS_PUSH_MIRROR_URL"),
@@ -114,15 +98,13 @@ def load_config() -> Config:
         rightsizing_bot_username=read_secret(require_env("RIGHTSIZING_BOT_USERNAME_PATH")),
         rightsizing_bot_password=read_secret(require_env("RIGHTSIZING_BOT_PASSWORD_PATH")),
         rightsizing_bot_email=require_env("RIGHTSIZING_BOT_EMAIL"),
-        protected_branch=require_env("PROTECTED_BRANCH"),
-        push_whitelist_teams=tuple(
-            part.strip() for part in require_env("PUSH_WHITELIST_TEAMS").split(",") if part.strip()
+        homelab_protected_branch=require_env("HOMELAB_PROTECTED_BRANCH"),
+        homelab_push_whitelist_teams=tuple(
+            part.strip() for part in require_env("HOMELAB_PUSH_WHITELIST_TEAMS").split(",") if part.strip()
         ),
         artifacts_webhook_url=require_env("ARTIFACTS_WEBHOOK_URL"),
         artifacts_webhook_secret=read_secret(require_env("ARTIFACTS_WEBHOOK_SECRET_PATH")),
-        flux_legacy_receiver_name=os.environ.get("FLUX_LEGACY_RECEIVER_NAME", "").strip(),
-        flux_platform_receiver_name=require_env("FLUX_PLATFORM_RECEIVER_NAME"),
-        flux_tenants_receiver_name=require_env("FLUX_TENANTS_RECEIVER_NAME"),
+        flux_receiver_name=require_env("FLUX_RECEIVER_NAME"),
         flux_receiver_namespace=require_env("FLUX_RECEIVER_NAMESPACE"),
         flux_platform_webhook_base=require_env("FLUX_PLATFORM_WEBHOOK_BASE"),
         flux_platform_webhook_secret=read_secret(require_env("FLUX_PLATFORM_WEBHOOK_SECRET_PATH")),
@@ -214,19 +196,12 @@ def ensure_primary_repo(
     auth_password: str,
     *,
     convert_pull_mirror: bool = False,
-    allow_empty: bool = False,
-) -> bool:
-    """Ensure a primary writable repository exists, returning True when still empty."""
+    private: bool = False,
+) -> None:
+    """Ensure a primary writable repository exists, seeding from upstream when absent."""
     repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
     existing = client.request("GET", repo_path, allow_404=True)
     if isinstance(existing, dict) and existing.get("empty") is True:
-        if allow_empty:
-            if existing.get("private") is True:
-                client.request("PATCH", repo_path, {"private": False})
-                print(f"Updated visibility to public on empty {org_name}/{repo_name}", flush=True)
-            else:
-                print(f"Repository {org_name}/{repo_name} exists and is still empty", flush=True)
-            return True
         client.request("DELETE", repo_path)
         print(f"Deleted empty orphaned repository {org_name}/{repo_name}", flush=True)
         existing = None
@@ -239,63 +214,32 @@ def ensure_primary_repo(
         existing = None
 
     if existing is None:
-        try:
-            created = client.request(
-                "POST",
-                "/api/v1/repos/migrate",
-                {
-                    "auth_username": auth_username,
-                    "auth_password": auth_password,
-                    "clone_addr": seed_clone_addr,
-                    "mirror": False,
-                    "private": False,
-                    "repo_owner": org_name,
-                    "repo_name": repo_name,
-                    "service": "git",
-                },
-            )
-            print(f"Seeded primary repository {org_name}/{repo_name} from {seed_clone_addr}", flush=True)
-            return bool(isinstance(created, dict) and created.get("empty") is True)
-        except RuntimeError as exc:
-            if not allow_empty:
-                raise
-            print(
-                f"Seed clone {seed_clone_addr} unavailable/empty ({exc}); creating empty {org_name}/{repo_name}",
-                flush=True,
-            )
-            client.request(
-                "POST",
-                f"/api/v1/orgs/{org_name}/repos",
-                {
-                    "name": repo_name,
-                    "private": False,
-                    "auto_init": False,
-                    "default_branch": "main",
-                },
-            )
-            print(f"Created empty public repository {org_name}/{repo_name}", flush=True)
-            return True
+        client.request(
+            "POST",
+            "/api/v1/repos/migrate",
+            {
+                "auth_username": auth_username,
+                "auth_password": auth_password,
+                "clone_addr": seed_clone_addr,
+                "mirror": False,
+                "private": private,
+                "repo_owner": org_name,
+                "repo_name": repo_name,
+                "service": "git",
+            },
+        )
+        print(f"Seeded primary repository {org_name}/{repo_name} from {seed_clone_addr}", flush=True)
+        return
 
     if not isinstance(existing, dict) or existing.get("mirror") is not False:
         raise RuntimeError(f"Repository {org_name}/{repo_name} must be a non-mirror primary repo")
 
-    if existing.get("private") is True:
-        client.request("PATCH", repo_path, {"private": False})
-        print(f"Updated visibility to public on {org_name}/{repo_name}", flush=True)
+    if bool(existing.get("private")) != private:
+        client.request("PATCH", repo_path, {"private": private})
+        visibility = "private" if private else "public"
+        print(f"Updated visibility to {visibility} on {org_name}/{repo_name}", flush=True)
     else:
         print(f"Primary repository {org_name}/{repo_name} already exists", flush=True)
-    return bool(existing.get("empty") is True)
-
-
-def delete_push_mirrors(client: ForgejoClient, org_name: str, repo_name: str) -> None:
-    """Delete any configured push mirrors on a repository."""
-    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
-    mirrors = client.request("GET", f"{repo_path}/push_mirrors") or []
-    for entry in mirrors:
-        if isinstance(entry, dict) and entry.get("remote_name"):
-            remote_name = urllib.parse.quote(str(entry["remote_name"]), safe="")
-            client.request("DELETE", f"{repo_path}/push_mirrors/{remote_name}")
-            print(f"Deleted push mirror {entry.get('remote_name')} on {org_name}/{repo_name}", flush=True)
 
 
 def ensure_scoped_bot_user(
@@ -527,30 +471,42 @@ def ensure_push_webhook(
     print(f"Reconciled Forgejo push webhook id={hook_id} on {org_name}/{repo_name} -> {safe_label}", flush=True)
 
 
+def delete_push_webhook(
+    client: ForgejoClient,
+    org_name: str,
+    repo_name: str,
+    webhook_url: str,
+) -> None:
+    """Delete any Forgejo push webhooks matching an exact URL."""
+    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
+    hooks = client.request("GET", f"{repo_path}/hooks") or []
+    for hook in hooks:
+        if not isinstance(hook, dict):
+            continue
+        url = str((hook.get("config") or {}).get("url") or "")
+        if url == webhook_url and hook.get("id") is not None:
+            client.request("DELETE", f"{repo_path}/hooks/{hook['id']}")
+            print(
+                f"Deleted unused Forgejo push webhook id={hook['id']} on {org_name}/{repo_name} -> {webhook_url}",
+                flush=True,
+            )
+
+
 def main() -> int:
     """Run Forgejo bootstrap reconciliation."""
     cfg = load_config()
     client = ForgejoClient(cfg.api_base, cfg.admin_username, cfg.admin_password)
     wait_for_ready(client, cfg)
     ensure_org(client, cfg.org_name)
-
     ensure_primary_repo(
         client,
         cfg.org_name,
-        cfg.platform_repo_name,
-        cfg.platform_seed_clone_addr,
-        cfg.platform_push_mirror_username,
-        cfg.platform_push_mirror_token,
+        cfg.homelab_repo_name,
+        cfg.homelab_seed_clone_addr,
+        cfg.homelab_push_mirror_username,
+        cfg.homelab_push_mirror_token,
         convert_pull_mirror=True,
-    )
-    tenants_empty = ensure_primary_repo(
-        client,
-        cfg.org_name,
-        cfg.tenants_repo_name,
-        cfg.tenants_seed_clone_addr,
-        cfg.tenants_push_mirror_username,
-        cfg.tenants_push_mirror_token,
-        allow_empty=True,
+        private=False,
     )
     ensure_primary_repo(
         client,
@@ -559,8 +515,8 @@ def main() -> int:
         cfg.artifacts_seed_clone_addr,
         cfg.artifacts_push_mirror_username,
         cfg.artifacts_push_mirror_token,
+        private=True,
     )
-
     ensure_scoped_bot_user(
         client,
         cfg.org_name,
@@ -570,57 +526,32 @@ def main() -> int:
         cfg.ci_email,
         "Artifacts CI Bot",
     )
-    for target_repo in (cfg.platform_repo_name, cfg.tenants_repo_name):
-        ensure_scoped_bot_user(
-            client,
-            cfg.org_name,
-            target_repo,
-            cfg.rightsizing_bot_username,
-            cfg.rightsizing_bot_password,
-            cfg.rightsizing_bot_email,
-            "Rightsizing PR Bot",
-        )
-
+    ensure_scoped_bot_user(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.rightsizing_bot_username,
+        cfg.rightsizing_bot_password,
+        cfg.rightsizing_bot_email,
+        "Rightsizing PR Bot",
+    )
     ensure_branch_protection(
         client,
         cfg.org_name,
-        cfg.platform_repo_name,
-        cfg.protected_branch,
-        cfg.push_whitelist_teams,
+        cfg.homelab_repo_name,
+        cfg.homelab_protected_branch,
+        cfg.homelab_push_whitelist_teams,
         (cfg.admin_username,),
     )
     ensure_push_mirror(
         client,
         cfg.org_name,
-        cfg.platform_repo_name,
-        cfg.platform_push_mirror_url,
-        cfg.platform_push_mirror_username,
-        cfg.platform_push_mirror_token,
-        cfg.platform_push_mirror_interval,
+        cfg.homelab_repo_name,
+        cfg.homelab_push_mirror_url,
+        cfg.homelab_push_mirror_username,
+        cfg.homelab_push_mirror_token,
+        cfg.homelab_push_mirror_interval,
     )
-    if tenants_empty:
-        print(
-            f"Skipping branch protection and push mirror on {cfg.org_name}/{cfg.tenants_repo_name} while empty",
-            flush=True,
-        )
-    else:
-        ensure_branch_protection(
-            client,
-            cfg.org_name,
-            cfg.tenants_repo_name,
-            cfg.protected_branch,
-            cfg.push_whitelist_teams,
-            (cfg.admin_username,),
-        )
-        ensure_push_mirror(
-            client,
-            cfg.org_name,
-            cfg.tenants_repo_name,
-            cfg.tenants_push_mirror_url,
-            cfg.tenants_push_mirror_username,
-            cfg.tenants_push_mirror_token,
-            cfg.tenants_push_mirror_interval,
-        )
     ensure_push_mirror(
         client,
         cfg.org_name,
@@ -630,7 +561,6 @@ def main() -> int:
         cfg.artifacts_push_mirror_token,
         cfg.artifacts_push_mirror_interval,
     )
-
     ensure_push_webhook(
         client,
         cfg.org_name,
@@ -641,101 +571,44 @@ def main() -> int:
     platform_flux_url = flux_webhook_url(
         cfg.flux_platform_webhook_base,
         cfg.flux_platform_webhook_secret,
-        cfg.flux_platform_receiver_name,
+        cfg.flux_receiver_name,
         cfg.flux_receiver_namespace,
     )
     ensure_push_webhook(
         client,
         cfg.org_name,
-        cfg.platform_repo_name,
+        cfg.homelab_repo_name,
         platform_flux_url,
         cfg.flux_platform_webhook_secret,
         match_prefix=f"{cfg.flux_platform_webhook_base.rstrip('/')}/",
     )
-    tenants_flux_url = flux_webhook_url(
+    internal_flux_url = flux_webhook_url(
         cfg.flux_internal_webhook_base,
         cfg.flux_internal_webhook_secret,
-        cfg.flux_tenants_receiver_name,
+        cfg.flux_receiver_name,
         cfg.flux_receiver_namespace,
     )
     ensure_push_webhook(
         client,
         cfg.org_name,
-        cfg.tenants_repo_name,
-        tenants_flux_url,
+        cfg.homelab_repo_name,
+        internal_flux_url,
         cfg.flux_internal_webhook_secret,
         match_prefix=f"{cfg.flux_internal_webhook_base.rstrip('/')}/",
     )
     ensure_push_webhook(
         client,
         cfg.org_name,
-        cfg.tenants_repo_name,
+        cfg.homelab_repo_name,
         cfg.argocd_webhook_url,
         cfg.argocd_webhook_secret,
     )
-    ensure_push_webhook(
+    delete_push_webhook(
         client,
         cfg.org_name,
         cfg.artifacts_repo_name,
         cfg.argocd_webhook_url,
-        cfg.argocd_webhook_secret,
     )
-
-    if cfg.legacy_homelab_repo_name and client.request(
-        "GET", f"/api/v1/repos/{cfg.org_name}/{cfg.legacy_homelab_repo_name}", allow_404=True
-    ):
-        ensure_scoped_bot_user(
-            client,
-            cfg.org_name,
-            cfg.legacy_homelab_repo_name,
-            cfg.rightsizing_bot_username,
-            cfg.rightsizing_bot_password,
-            cfg.rightsizing_bot_email,
-            "Rightsizing PR Bot",
-        )
-        ensure_branch_protection(
-            client,
-            cfg.org_name,
-            cfg.legacy_homelab_repo_name,
-            cfg.protected_branch,
-            cfg.push_whitelist_teams,
-            (cfg.admin_username,),
-        )
-        delete_push_mirrors(client, cfg.org_name, cfg.legacy_homelab_repo_name)
-        legacy_rx = cfg.flux_legacy_receiver_name or cfg.flux_platform_receiver_name
-        ensure_push_webhook(
-            client,
-            cfg.org_name,
-            cfg.legacy_homelab_repo_name,
-            flux_webhook_url(
-                cfg.flux_platform_webhook_base,
-                cfg.flux_platform_webhook_secret,
-                legacy_rx,
-                cfg.flux_receiver_namespace,
-            ),
-            cfg.flux_platform_webhook_secret,
-            match_prefix=f"{cfg.flux_platform_webhook_base.rstrip('/')}/",
-        )
-        ensure_push_webhook(
-            client,
-            cfg.org_name,
-            cfg.legacy_homelab_repo_name,
-            flux_webhook_url(
-                cfg.flux_internal_webhook_base,
-                cfg.flux_internal_webhook_secret,
-                legacy_rx,
-                cfg.flux_receiver_namespace,
-            ),
-            cfg.flux_internal_webhook_secret,
-            match_prefix=f"{cfg.flux_internal_webhook_base.rstrip('/')}/",
-        )
-        ensure_push_webhook(
-            client,
-            cfg.org_name,
-            cfg.legacy_homelab_repo_name,
-            cfg.argocd_webhook_url,
-            cfg.argocd_webhook_secret,
-        )
     return 0
 
 

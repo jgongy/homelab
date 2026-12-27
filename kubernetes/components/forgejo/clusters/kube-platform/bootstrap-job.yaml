@@ -67,12 +67,6 @@ spec:
             - name: github-homelab-push
               mountPath: /run/secrets/forgejo-github-homelab-push
               readOnly: true
-            - name: github-platform-push
-              mountPath: /run/secrets/forgejo-github-platform-push
-              readOnly: true
-            - name: github-tenants-push
-              mountPath: /run/secrets/forgejo-github-tenants-push
-              readOnly: true
             - name: flux-platform-webhook
               mountPath: /run/secrets/forgejo-flux-platform-webhook
               readOnly: true
@@ -105,12 +99,6 @@ spec:
         - name: github-homelab-push
           secret:
             secretName: forgejo-github-homelab-push
-        - name: github-platform-push
-          secret:
-            secretName: forgejo-github-platform-push
-        - name: github-tenants-push
-          secret:
-            secretName: forgejo-github-tenants-push
         - name: flux-platform-webhook
           secret:
             secretName: forgejo-flux-platform-webhook

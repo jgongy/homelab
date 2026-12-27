@@ -9,7 +9,6 @@ resources:
   - dmz-mirror-helmrelease.yaml
   - bootstrap-job.yaml
   - chart-mirror-job.yaml
-  - app-chart-mirror-job.yaml
   - grafana-plugin-mirror-job.yaml
   - jellyfin-plugin-mirror-job.yaml
   - networkpolicy.yaml
@@ -42,7 +41,6 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - mirror-chart.py
-      - mirror-app-chart.py
   - name: harbor-bootstrap-config
     namespace: harbor
     literals:
