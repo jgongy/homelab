@@ -8,9 +8,9 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   distribution:
-    version: "2.x"
+    version: "2.10.2"
     registry: harbor.platform.kube.internal.jackie.gg/proxy-ghcr/fluxcd
-    artifact: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/controlplaneio-fluxcd/flux-operator-manifests:latest
+    artifact: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/controlplaneio-fluxcd/flux-operator-manifests@sha256:d8a1ee02af0a65e1412836b6090a60e145a16cda859ccbbfedf15788a1a73f66
   components:
     - source-controller
     - kustomize-controller

@@ -9,3 +9,4 @@ resources:
   - networkpolicy.yaml
   - httproute.yaml
   - servicescrape.yaml
+  - eso-rbac.yaml

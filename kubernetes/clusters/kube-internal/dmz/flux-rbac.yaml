@@ -1,0 +1,22 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-flux-rbac
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-cilium-config
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  path: ./kubernetes/components/flux-rbac/clusters/kube-dmz
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-dmz-flux-rbac
+    namespace: flux-system

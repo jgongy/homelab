@@ -6,3 +6,4 @@ resources:
   - rbac.yaml
   - networkpolicy.yaml
   - servicescrape.yaml
+  - eso-rbac.yaml

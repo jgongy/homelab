@@ -22,6 +22,7 @@ resources:
   - reloader.yaml
   - admission-policies.yaml
   - agent-rbac.yaml
+  - flux-rbac.yaml
   - argocd-agent.yaml
   - tetragon.yaml
   - monitoring.yaml

@@ -9,3 +9,4 @@ resources:
   - envoy-patch-policy.yaml
   - http-redirect.yaml
   - networkpolicy.yaml
+  - eso-rbac.yaml

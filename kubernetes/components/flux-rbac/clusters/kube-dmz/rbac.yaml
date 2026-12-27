@@ -1,0 +1,39 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flux-reconciler-impersonate
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    resourceNames: ["flux-dmz-reconciler"]
+    verbs: ["impersonate"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-reconciler-impersonate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flux-reconciler-impersonate
+subjects:
+  - kind: User
+    name: flux-reconciler
+    apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-reconciler
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flux-reconciler
+subjects:
+  - kind: User
+    name: flux-reconciler
+    apiGroup: rbac.authorization.k8s.io
+  - kind: User
+    name: system:serviceaccount:flux-dmz:flux-dmz-reconciler
+    apiGroup: rbac.authorization.k8s.io

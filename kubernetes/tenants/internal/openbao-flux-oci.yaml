@@ -22,6 +22,10 @@ spec:
       capabilities = ["read"]
     }
 
+    path "clusters/data/kube-oci-eso" {
+      capabilities = ["read"]
+    }
+
     path "clusters/data/kube-oci-metrics" {
       capabilities = ["read"]
     }
