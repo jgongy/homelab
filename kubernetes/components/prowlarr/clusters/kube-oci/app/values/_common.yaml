@@ -1,0 +1,8 @@
+strategy:
+  type: Recreate
+
+nodeSelector:
+  storage.homelab/oci-data: "true"
+
+commonLabels:
+  app.kubernetes.io/part-of: prowlarr

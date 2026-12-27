@@ -6,10 +6,29 @@ metadata:
   namespace: argocd
 spec:
   project: prowlarr
-  source:
-    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
-    targetRevision: main
-    path: kubernetes/components/prowlarr/clusters/kube-oci/app
+  sources:
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/components/prowlarr/clusters/kube-oci/app
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: prowlarr
+        valueFiles:
+          - $values/kubernetes/components/prowlarr/clusters/kube-oci/app/values/_common.yaml
+          - $values/kubernetes/components/prowlarr/clusters/kube-oci/app/values/prowlarr.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: trawl
+        valueFiles:
+          - $values/kubernetes/components/prowlarr/clusters/kube-oci/app/values/_common.yaml
+          - $values/kubernetes/components/prowlarr/clusters/kube-oci/app/values/trawl.yaml
   destination:
     name: kube-oci
     namespace: prowlarr

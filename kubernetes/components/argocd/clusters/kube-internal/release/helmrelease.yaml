@@ -100,7 +100,6 @@ spec:
         # TODO: Consider enabling application.sync.impersonation.enabled and
         # AppProject.spec.destinationServiceAccounts for per-app Kubernetes write identities on shared clusters.
         cluster.inClusterEnabled: "false"
-        kustomize.buildOptions: --enable-helm
         resource.inclusions: |
           - apiGroups:
               - ""

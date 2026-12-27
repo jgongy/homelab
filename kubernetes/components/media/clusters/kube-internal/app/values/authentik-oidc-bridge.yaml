@@ -1,0 +1,72 @@
+tmpDir:
+  enabled: false
+
+reloader:
+  secrets:
+    - authentik-oidc-bridge-tls
+  configMaps:
+    - authentik-oidc-bridge-config
+
+containers:
+  envoy:
+    image:
+      repository: docker.io/envoyproxy/envoy
+      tag: distroless-v1.40.2
+    args:
+      - -c
+      - /etc/envoy/envoy.yaml
+      - --concurrency
+      - "1"
+      - --log-level
+      - warn
+    ports:
+      - name: https
+        containerPort: 8443
+        protocol: TCP
+      - name: health
+        containerPort: 8080
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 192Mi
+    volumeMounts:
+      - name: config
+        mountPath: /etc/envoy
+        readOnly: true
+      - name: tls
+        mountPath: /etc/envoy/tls
+        readOnly: true
+
+volumes:
+  config:
+    configMap:
+      name: authentik-oidc-bridge-config
+  tls:
+    secret:
+      secretName: authentik-oidc-bridge-tls
+
+service:
+  type: ClusterIP
+  clusterIP: "fd00:10:160::27"
+  ports:
+    https:
+      port: 443
+      targetPort: https
+      protocol: TCP

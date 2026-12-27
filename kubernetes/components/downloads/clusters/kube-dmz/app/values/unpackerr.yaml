@@ -1,0 +1,150 @@
+initContainers:
+  - name: ensure-dirs
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - -c
+      - |
+        from pathlib import Path
+        for d in ("movies", "tv", "misc", "Radarr", "Sonarr"):
+            (Path("/torrents/complete") / d).mkdir(parents=True, exist_ok=True)
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 48Mi
+    volumeMounts:
+      - name: torrents
+        mountPath: /torrents
+
+containers:
+  unpackerr:
+    image:
+      repository: ghcr.io/unpackerr/unpackerr
+      tag: 1.1.1
+    command:
+      - /unpackerr
+    env:
+      TZ: UTC
+      UN_DEBUG: "false"
+      UN_QUIET: "false"
+      UN_ACTIVITY: "false"
+      UN_FILE_MODE: "0644"
+      UN_DIR_MODE: "0755"
+      UN_START_DELAY: 1m
+      UN_RETRY_DELAY: 5m
+      UN_MAX_RETRIES: "3"
+      UN_PARALLEL: "1"
+      UN_WEBSERVER_METRICS: "true"
+      UN_WEBSERVER_LISTEN_ADDR: "[::]:5656"
+      UN_FOLDER_0_PATH: /torrents/complete/movies
+      UN_FOLDER_0_INTERVAL: 30s
+      UN_FOLDER_0_DELETE_ORIGINAL: "false"
+      UN_FOLDER_0_DELETE_FILES: "true"
+      UN_FOLDER_0_DELETE_AFTER: 24h
+      UN_FOLDER_0_MOVE_BACK: "true"
+      UN_FOLDER_0_EXTRACT_ISOS: "false"
+      UN_FOLDER_1_PATH: /torrents/complete/tv
+      UN_FOLDER_1_INTERVAL: 30s
+      UN_FOLDER_1_DELETE_ORIGINAL: "false"
+      UN_FOLDER_1_DELETE_FILES: "true"
+      UN_FOLDER_1_DELETE_AFTER: 24h
+      UN_FOLDER_1_MOVE_BACK: "true"
+      UN_FOLDER_1_EXTRACT_ISOS: "false"
+      UN_FOLDER_2_PATH: /torrents/complete/misc
+      UN_FOLDER_2_INTERVAL: 30s
+      UN_FOLDER_2_DELETE_ORIGINAL: "false"
+      UN_FOLDER_2_DELETE_FILES: "false"
+      UN_FOLDER_2_DELETE_AFTER: 0s
+      UN_FOLDER_2_MOVE_BACK: "true"
+      UN_FOLDER_2_EXTRACT_ISOS: "false"
+      UN_FOLDER_3_PATH: /torrents/complete/Radarr
+      UN_FOLDER_3_INTERVAL: 30s
+      UN_FOLDER_3_DELETE_ORIGINAL: "false"
+      UN_FOLDER_3_DELETE_FILES: "true"
+      UN_FOLDER_3_DELETE_AFTER: 24h
+      UN_FOLDER_3_MOVE_BACK: "true"
+      UN_FOLDER_3_EXTRACT_ISOS: "false"
+      UN_FOLDER_4_PATH: /torrents/complete/Sonarr
+      UN_FOLDER_4_INTERVAL: 30s
+      UN_FOLDER_4_DELETE_ORIGINAL: "false"
+      UN_FOLDER_4_DELETE_FILES: "true"
+      UN_FOLDER_4_DELETE_AFTER: 24h
+      UN_FOLDER_4_MOVE_BACK: "true"
+      UN_FOLDER_4_EXTRACT_ISOS: "false"
+    ports:
+      - name: metrics
+        containerPort: 5656
+        protocol: TCP
+    readinessProbe:
+      tcpSocket:
+        port: metrics
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    livenessProbe:
+      tcpSocket:
+        port: metrics
+      periodSeconds: 30
+      timeoutSeconds: 5
+      failureThreshold: 3
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 512Mi
+    volumeMounts:
+      - name: torrents
+        mountPath: /torrents
+  nfs-watch:
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - /opt/scripts/nfs-watch.py
+      - /torrents/.nfs-epoch
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        memory: 48Mi
+    skipDefaultMounts: true
+    volumeMounts:
+      - name: scripts
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: torrents
+        mountPath: /torrents
+        readOnly: true
+
+volumes:
+  scripts:
+    configMap:
+      name: downloads-scripts
+      defaultMode: 365
+  torrents:
+    persistentVolumeClaim:
+      claimName: downloads-torrents
+
+service:
+  enabled: false

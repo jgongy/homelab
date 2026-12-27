@@ -1,13 +1,8 @@
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-helmGlobals:
-  chartHome: charts
-helmCharts:
-  - name: media
-    releaseName: media
-    namespace: media
-    valuesFile: values.yaml
+generatorOptions:
+  disableNameSuffixHash: true
 configMapGenerator:
   - name: media-scripts
     namespace: media
@@ -32,6 +27,13 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - init-seerr.py
+  - name: arr-sync-config
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - envoy.yaml=arr-sync-envoy.yaml
   - name: authentik-oidc-bridge-config
     namespace: media
     options:

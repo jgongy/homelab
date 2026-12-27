@@ -1,0 +1,7 @@
+commonLabels:
+  app.kubernetes.io/part-of: media
+
+topologySpread:
+  enabled: true
+  labelSelector:
+    app.kubernetes.io/part-of: media

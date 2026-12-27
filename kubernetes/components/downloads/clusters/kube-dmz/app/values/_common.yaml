@@ -1,0 +1,25 @@
+strategy:
+  type: Recreate
+
+commonLabels:
+  app.kubernetes.io/part-of: downloads
+
+podLabels:
+  storage.homelab/nfs-remount: "true"
+
+topologySpread:
+  enabled: true
+  labelSelector:
+    app.kubernetes.io/part-of: downloads
+
+podSecurityContext:
+  runAsNonRoot: null
+  runAsUser: null
+  runAsGroup: null
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+reloader:
+  configMaps:
+    - downloads-scripts

@@ -6,10 +6,29 @@ metadata:
   namespace: argocd
 spec:
   project: downloads
-  source:
-    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
-    targetRevision: main
-    path: kubernetes/components/downloads/clusters/kube-dmz/app
+  sources:
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/components/downloads/clusters/kube-dmz/app
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: qbittorrent
+        valueFiles:
+          - $values/kubernetes/components/downloads/clusters/kube-dmz/app/values/_common.yaml
+          - $values/kubernetes/components/downloads/clusters/kube-dmz/app/values/qbittorrent.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: unpackerr
+        valueFiles:
+          - $values/kubernetes/components/downloads/clusters/kube-dmz/app/values/_common.yaml
+          - $values/kubernetes/components/downloads/clusters/kube-dmz/app/values/unpackerr.yaml
   destination:
     name: kube-dmz
     namespace: downloads

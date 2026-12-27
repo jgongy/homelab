@@ -1,0 +1,213 @@
+reloader:
+  secrets:
+    - sonarr-api
+    - sonarr-oidc
+  configMaps:
+    - homelab-root-ca
+    - media-scripts
+
+podLabels:
+  storage.homelab/nfs-remount: "true"
+
+podSecurityContext:
+  runAsNonRoot: null
+  runAsUser: null
+  runAsGroup: null
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+persistence:
+  config:
+    size: 2Gi
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /config
+
+initContainers:
+  - name: build-ca-bundle
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - /opt/scripts/build-ca-bundle.py
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    volumeMounts:
+      - name: scripts
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: homelab-ca
+        mountPath: /etc/homelab-ca
+        readOnly: true
+      - name: custom-ca
+        mountPath: /etc/ssl/custom
+  - name: init-media-dirs
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - /opt/scripts/init-dirs.py
+      - /media/tv
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    volumeMounts:
+      - name: scripts
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: media-library
+        mountPath: /media
+
+containers:
+  sonarr:
+    image:
+      repository: ghcr.io/home-operations/sonarr
+      tag: 5.0.0.3190
+    command:
+      - /app/bin/Sonarr
+      - --nobrowser
+      - --data=/config
+    env:
+      TZ: UTC
+      HOME: /tmp
+      SONARR__SERVER__BINDADDRESS: "*"
+      SONARR__SERVER__PORT: "8989"
+      SONARR__SERVER__TRUSTEDNETWORKS: "fd00:10:128::/48,fd0d:5283:9200:4101::/64"
+      SONARR__AUTH__METHOD: Oidc
+      SONARR__AUTH__REQUIRED: Enabled
+      SONARR__AUTH__APIKEY:
+        secretKeyRef:
+          name: sonarr-api
+          key: api_key
+      SONARR__AUTH__OIDCAUTHORITY: "https://internal.authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/sonarr/"
+      SONARR__AUTH__OIDCCLIENTID: sonarr
+      SONARR__AUTH__OIDCCLIENTSECRET:
+        secretKeyRef:
+          name: sonarr-oidc
+          key: client_secret
+      SONARR__AUTH__OIDCUSERIDENTIFIER: sonarr@internal.jackie.gg
+      SONARR__AUTH__OIDCSCOPES: "openid profile email"
+      SONARR__AUTH__OIDCPROVIDERNAME: Authentik
+      SONARR__LOG__ANALYTICSENABLED: "False"
+      SONARR__UPDATE__MECHANISM: External
+      SSL_CERT_FILE: /etc/ssl/custom/ca-certificates.crt
+      HTTP_PROXY: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+      HTTPS_PROXY: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
+      NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+    ports:
+      - name: http
+        containerPort: 8989
+        protocol: TCP
+    startupProbe:
+      httpGet:
+        path: /ping
+        port: http
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 36
+    readinessProbe:
+      httpGet:
+        path: /ping
+        port: http
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    livenessProbe:
+      httpGet:
+        path: /ping
+        port: http
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 50m
+        memory: 192Mi
+      limits:
+        memory: 512Mi
+    volumeMounts:
+      - name: media-library
+        mountPath: /media
+      - name: media-torrents
+        mountPath: /torrents
+        readOnly: true
+      - name: custom-ca
+        mountPath: /etc/ssl/custom
+        readOnly: true
+  nfs-watch:
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - /opt/scripts/nfs-watch.py
+      - /torrents/.nfs-epoch
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 48Mi
+    skipDefaultMounts: true
+    volumeMounts:
+      - name: scripts
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: media-torrents
+        mountPath: /torrents
+        readOnly: true
+
+volumes:
+  scripts:
+    configMap:
+      name: media-scripts
+      defaultMode: 365
+  homelab-ca:
+    configMap:
+      name: homelab-root-ca
+  media-library:
+    persistentVolumeClaim:
+      claimName: media-library
+  media-torrents:
+    persistentVolumeClaim:
+      claimName: media-torrents
+  custom-ca:
+    emptyDir: {}
+
+service:
+  ports:
+    http:
+      port: 8989
+      targetPort: http
+      protocol: TCP
