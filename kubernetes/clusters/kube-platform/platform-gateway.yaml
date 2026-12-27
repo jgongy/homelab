@@ -8,12 +8,13 @@ spec:
   dependsOn:
     - name: platform-cilium-config
     - name: platform-external-secrets-config
+    - name: platform-envoy-gateway-release
   interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/components/gateway/base
+  path: ./kubernetes/components/gateway/clusters/kube-platform
   sourceRef:
     kind: ExternalArtifact
     name: kube-platform-gateway

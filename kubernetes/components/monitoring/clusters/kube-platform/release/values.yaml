@@ -25,7 +25,7 @@ alertmanager:
     receivers:
       - name: ntfy-critical
         webhook_configs:
-          - url: http://ntfy-relay.monitoring.svc.cluster.local:8080/homelab-critical?template=alertmanager
+          - url: http://envoy-ntfy-relay.envoy-gateway-system.svc.cluster.local:8080/homelab-critical?template=alertmanager
             send_resolved: true
             max_alerts: 10
             http_config:
@@ -34,7 +34,7 @@ alertmanager:
                 credentials_file: /etc/vm/secrets/ntfy-publisher/token
       - name: ntfy-warning
         webhook_configs:
-          - url: http://ntfy-relay.monitoring.svc.cluster.local:8080/homelab-warning?template=alertmanager
+          - url: http://envoy-ntfy-relay.envoy-gateway-system.svc.cluster.local:8080/homelab-warning?template=alertmanager
             send_resolved: true
             max_alerts: 10
             http_config:

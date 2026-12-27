@@ -1,0 +1,115 @@
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-monitoring-ntfy-relay
+  namespace: envoy-gateway-system
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: monitoring
+  to:
+    - group: ""
+      kind: Service
+      name: envoy-ntfy-relay
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: ntfy-relay-healthz
+  namespace: monitoring
+spec:
+  directResponse:
+    statusCode: 200
+    body:
+      type: Inline
+      inline: "ok\n"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: ntfy-relay-deny-403
+  namespace: monitoring
+spec:
+  directResponse:
+    statusCode: 403
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy-relay-external
+  namespace: monitoring
+spec:
+  parentRefs:
+    - name: tenant-internal-api
+      namespace: gateway-system
+      sectionName: ntfy-relay-https
+  hostnames:
+    - "ntfy-relay.${cluster_domain}"
+  rules:
+    - backendRefs:
+        - name: envoy-ntfy-relay
+          namespace: envoy-gateway-system
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy-relay-internal
+  namespace: monitoring
+spec:
+  parentRefs:
+    - name: ntfy-relay
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /healthz
+          method: GET
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: ntfy-relay-healthz
+    - matches:
+        - path:
+            type: Exact
+            value: /
+          method: POST
+        - path:
+            type: Exact
+            value: /homelab-critical
+          method: POST
+        - path:
+            type: Exact
+            value: /homelab-warning
+          method: POST
+        - path:
+            type: Exact
+            value: /homelab-info
+          method: POST
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: ntfy.apps.jackie.gg
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: ntfy-upstream
+          port: 443
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: ntfy-relay-deny-403

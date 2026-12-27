@@ -75,7 +75,7 @@ spec:
                 - name: FORGEJO_GIT_EMAIL
                   value: "rightsizing-bot@platform.kube.internal.jackie.gg"
                 - name: NTFY_URL
-                  value: "http://ntfy-relay.monitoring.svc.cluster.local:8080/homelab-info"
+                  value: "http://envoy-ntfy-relay.envoy-gateway-system.svc.cluster.local:8080/homelab-info"
                 - name: NTFY_TOKEN_PATH
                   value: "/run/secrets/ntfy/token"
                 - name: PLATFORM_VM_URL

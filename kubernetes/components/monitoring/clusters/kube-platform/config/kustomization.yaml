@@ -5,7 +5,7 @@ resources:
   - ../../../base/config
   - dashboards
   - platform-scrapes.yaml
-  - ntfy-relay-helmrelease.yaml
+  - gateways/ntfy-relay
   - tailscale-alerts.yaml
 configMapGenerator:
   - name: gatus-cluster-values
@@ -14,12 +14,6 @@ configMapGenerator:
       disableNameSuffixHash: true
     files:
       - values.yaml=gatus-values.yaml
-  - name: ntfy-relay-values
-    namespace: flux-system
-    options:
-      disableNameSuffixHash: true
-    files:
-      - values.yaml=ntfy-relay-values.yaml
   - name: gatus-config
     namespace: monitoring
     options:
@@ -28,12 +22,6 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - config.yaml=gatus.yaml
-  - name: ntfy-relay-config
-    namespace: monitoring
-    options:
-      disableNameSuffixHash: true
-    files:
-      - envoy.yaml=ntfy-relay-envoy.yaml
 patches:
   - target:
       group: operator.victoriametrics.com

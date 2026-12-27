@@ -1,0 +1,48 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-ntfy-relay
+  namespace: envoy-gateway-system
+spec:
+  description: Allow Alertmanager, Gatus, rightsizing-bot, and tenant-internal-api to reach ntfy-relay and forward strictly to ntfy.apps.jackie.gg:443.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: monitoring
+      gateway.envoyproxy.io/owning-gateway-name: ntfy-relay
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmalertmanager
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: rightsizing-bot
+            app.kubernetes.io/name: rightsizing-bot
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: ntfy.apps.jackie.gg
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -1,0 +1,78 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: tenant-internal-api
+  namespace: gateway-system
+spec:
+  gatewayClassName: envoy-platform
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: tenant-internal-api
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "forgejo.${cluster_domain}"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: ${cluster_name}-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway.homelab/expose: "true"
+    - name: harbor-https
+      protocol: HTTPS
+      port: 443
+      hostname: "harbor.${cluster_domain}"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: ${cluster_name}-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway.homelab/expose: "true"
+    - name: ntfy-relay-https
+      protocol: HTTPS
+      port: 443
+      hostname: "ntfy-relay.${cluster_domain}"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: ${cluster_name}-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway.homelab/expose: "true"
+    - name: pulp-https
+      protocol: HTTPS
+      port: 443
+      hostname: "pulp.${cluster_domain}"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: ${cluster_name}-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway.homelab/expose: "true"

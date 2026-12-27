@@ -4,7 +4,7 @@ storage:
   path: "postgres://gatus:${GATUS_DB_PASSWORD}@monitoring-db-rw.monitoring.svc.cluster.local:5432/gatus?sslmode=verify-full&sslrootcert=/etc/gatus/pg-ca/ca.crt"
 alerting:
   ntfy:
-    url: "http://ntfy-relay.monitoring.svc.cluster.local:8080"
+    url: "http://envoy-ntfy-relay.envoy-gateway-system.svc.cluster.local:8080"
     topic: "homelab-warning"
     priority: 3
     token: "${GATUS_NTFY_TOKEN}"
