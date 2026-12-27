@@ -87,3 +87,18 @@ serviceScrape:
   enabled: true
   port: http
   path: /metrics
+
+networkPolicy:
+  enabled: true
+  allowGatewayIngress: true
+  ingressPorts:
+    - port: "8080"
+      protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

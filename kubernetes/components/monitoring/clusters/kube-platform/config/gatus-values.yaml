@@ -22,6 +22,25 @@ containers:
 networkPolicy:
   enabled: true
   egress:
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: monitoring-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDR:
+        - "${gateway_ipv6}/128"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::11/128
         - fd0d:5283:9200:ca00::12/128

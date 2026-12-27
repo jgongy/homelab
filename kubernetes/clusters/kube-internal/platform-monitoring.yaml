@@ -73,6 +73,7 @@ spec:
     substitute:
       cluster_name: kube-internal
       cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
+      gateway_ipv6: "fd0d:5283:9200:4101:ca00::10"
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
