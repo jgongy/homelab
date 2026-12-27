@@ -958,6 +958,25 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: RandomSecret
 metadata:
+  name: authentik-oidc-hubble
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/authentik
+  name: oidc-hubble
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: client_secret
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
   name: authentik-mcp-revoker-token
   namespace: openbao
 spec:

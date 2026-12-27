@@ -5,9 +5,22 @@ homelabCA:
 
 reloader:
   secrets:
+    - gatus-oidc
     - monitoring-db-gatus
     - monitoring-db-ca
     - ntfy-publisher
+
+containers:
+  gatus:
+    env:
+      GATUS_OIDC_CLIENT_ID:
+        secretKeyRef:
+          name: gatus-oidc
+          key: client_id
+      GATUS_OIDC_CLIENT_SECRET:
+        secretKeyRef:
+          name: gatus-oidc
+          key: client_secret
 
 networkPolicy:
   enabled: true

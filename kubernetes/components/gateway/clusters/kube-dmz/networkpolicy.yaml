@@ -5,7 +5,7 @@ metadata:
   name: envoy-proxy-internal
   namespace: envoy-gateway-system
 spec:
-  description: Allow LAN and kube-internal traffic to Gateway internal and restrict backend egress to hubble-ui and qbittorrent.
+  description: Allow LAN and kube-internal traffic to Gateway internal and restrict backend egress to qbittorrent.
   endpointSelector:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -37,14 +37,6 @@ spec:
             - port: "10443"
               protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s:k8s-app: hubble-ui
-      toPorts:
-        - ports:
-            - port: "8081"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: downloads

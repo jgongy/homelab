@@ -13,6 +13,14 @@ alerting:
       failure-threshold: 3
       success-threshold: 2
       send-on-resolved: true
+security:
+  oidc:
+    issuer-url: "https://internal.authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/gatus/"
+    redirect-url: "https://gatus.internal.tenants.platform.kube.internal.jackie.gg/authorization-code/callback"
+    client-id: "${GATUS_OIDC_CLIENT_ID}"
+    client-secret: "${GATUS_OIDC_CLIENT_SECRET}"
+    scopes:
+      - openid
 endpoints:
   - name: Flux Web
     group: Internal Cluster
@@ -45,8 +53,10 @@ endpoints:
     group: Internal Cluster
     url: "https://hubble.internal.tenants.platform.kube.internal.jackie.gg/"
     interval: 30s
+    client:
+      ignore-redirect: true
     conditions:
-      - "[STATUS] == 200"
+      - "[STATUS] == 302"
       - "[CERTIFICATE_EXPIRATION] > 120h"
     alerts:
       - type: ntfy
@@ -139,15 +149,6 @@ endpoints:
         provider-override:
           topic: homelab-critical
           priority: 4
-  - name: Hubble UI (DMZ)
-    group: DMZ Cluster
-    url: "https://hubble.dmz.tenants.platform.kube.internal.jackie.gg/"
-    interval: 30s
-    conditions:
-      - "[STATUS] == 200"
-      - "[CERTIFICATE_EXPIRATION] > 120h"
-    alerts:
-      - type: ntfy
   - name: qBittorrent
     group: DMZ Cluster
     url: "https://qbittorrent.dmz.tenants.platform.kube.internal.jackie.gg/"

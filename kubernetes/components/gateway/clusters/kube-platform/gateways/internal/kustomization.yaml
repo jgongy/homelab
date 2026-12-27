@@ -5,3 +5,4 @@ resources:
   - envoy-proxy.yaml
   - gateway.yaml
   - traffic-policies.yaml
+  - hubble-oidc.yaml

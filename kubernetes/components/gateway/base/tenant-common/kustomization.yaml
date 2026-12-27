@@ -5,4 +5,3 @@ resources:
   - namespace.yaml
   - tls.yaml
   - http-redirect.yaml
-  - hubble.yaml

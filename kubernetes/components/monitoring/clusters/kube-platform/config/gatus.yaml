@@ -86,8 +86,10 @@ endpoints:
     group: Platform
     url: "https://hubble.platform.kube.internal.jackie.gg/"
     interval: 30s
+    client:
+      ignore-redirect: true
     conditions:
-      - "[STATUS] == 200"
+      - "[STATUS] == 302"
     alerts:
       - type: ntfy
   - name: Technitium DNS
