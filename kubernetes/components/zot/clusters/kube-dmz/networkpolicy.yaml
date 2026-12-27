@@ -17,4 +17,13 @@ spec:
         - ports:
             - port: "5000"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: zot
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
   egress: []

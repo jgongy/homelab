@@ -95,6 +95,24 @@ spec:
         - ports:
             - port: "18000"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-dns
+  namespace: envoy-gateway-system
+spec:
+  description: Allow standard cluster DNS for managed Envoy proxies unless opted into L7 DNS inspection.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/managed-by: envoy-gateway
+      app.kubernetes.io/component: proxy
+    matchExpressions:
+      - key: k8s:network.homelab/l7-dns
+        operator: NotIn
+        values:
+          - "true"
+  egress:
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system

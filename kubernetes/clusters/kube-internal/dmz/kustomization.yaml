@@ -12,6 +12,7 @@ resources:
   - proxmox-csi-node.yaml
   - external-secrets.yaml
   - cert-manager.yaml
+  - envoy-gateway.yaml
   - gateway.yaml
   - external-dns.yaml
   - network-policies.yaml
