@@ -542,8 +542,9 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 61 },
       "options": {
         "showTime": true,
+        "showLevel": false,
         "wrapLogMessage": true,
-        "prettifyLogMessage": true,
+        "prettifyLogMessage": false,
         "enableLogDetails": true,
         "dedupStrategy": "none"
       },
@@ -553,7 +554,7 @@
           "editorMode": "code",
           "queryType": "instant",
           "maxLines": 500,
-          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"session_end\" module:~\"$module\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\""
+          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"session_end\" module:~\"$module\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\" | format \"module=<module> outcome=<outcome> ip=<client_ip> ua=<ua_class> dur=<duration_s>s\" as _msg | format if (module:=\"drip\" or !bytes_sent:=\"0\" or !bytes_generated:=\"0\") \"<_msg> sent=<bytes_sent>B gen=<bytes_generated>B\" as _msg | format if (sid:*) \"<_msg> sid=<sid>\" as _msg"
         }
       ]
     },
@@ -808,8 +809,9 @@
       "gridPos": { "h": 9, "w": 24, "x": 0, "y": 111 },
       "options": {
         "showTime": true,
+        "showLevel": false,
         "wrapLogMessage": true,
-        "prettifyLogMessage": true,
+        "prettifyLogMessage": false,
         "enableLogDetails": true,
         "dedupStrategy": "none"
       },
@@ -819,7 +821,7 @@
           "editorMode": "code",
           "queryType": "instant",
           "maxLines": 500,
-          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"client_telemetry\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\""
+          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"client_telemetry\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\" | format \"ev=<ev> ip=<client_ip> ua=<ua_class> profile=<profile> vis=<vis> wk=<wk_cur>/<wk_tgt> hashes=<hashes> hps=<peak_hps> ms=<server_ms> gpu=<gpu_class>\" as _msg | format if (ramp_stage:*) \"<_msg> stage=<ramp_stage>\" as _msg | format if (signals:* and !signals:=\"[]\") \"<_msg> signals=<signals>\" as _msg | format if (sid:*) \"<_msg> sid=<sid>\" as _msg"
         }
       ]
     }

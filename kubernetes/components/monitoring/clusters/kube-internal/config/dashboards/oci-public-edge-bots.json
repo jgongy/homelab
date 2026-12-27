@@ -193,8 +193,9 @@
       "gridPos": { "h": 10, "w": 24, "x": 0, "y": 27 },
       "options": {
         "showTime": true,
+        "showLevel": false,
         "wrapLogMessage": true,
-        "prettifyLogMessage": true,
+        "prettifyLogMessage": false,
         "enableLogDetails": true,
         "dedupStrategy": "none"
       },
@@ -204,7 +205,7 @@
           "editorMode": "code",
           "queryType": "instant",
           "maxLines": 500,
-          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\""
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\" | format if (method:*) \"<method> <path> status=<response_code> dur=<duration_ms>ms bytes=<bytes_sent>B host=<authority>\" as _msg | format if (method:* and client_ip:*) \"<_msg> ip=<client_ip>\" as _msg | format if (method:* and !client_ip:* and x_forwarded_for:*) \"<_msg> xff=<x_forwarded_for>\" as _msg"
         }
       ]
     }
