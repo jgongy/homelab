@@ -1,0 +1,98 @@
+kind: StatefulSet
+
+reloader:
+  secrets:
+    - zot-htpasswd
+  configMaps:
+    - zot-config
+
+containers:
+  zot:
+    image:
+      repository: ghcr.io/project-zot/zot-minimal
+      tag: v2.1.24
+    args:
+      - serve
+      - /etc/zot/config.json
+    ports:
+      - name: http
+        containerPort: 5000
+        protocol: TCP
+    startupProbe:
+      httpGet:
+        path: /startupz
+        port: http
+      periodSeconds: 5
+      failureThreshold: 12
+    livenessProbe:
+      httpGet:
+        path: /livez
+        port: http
+      periodSeconds: 15
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: http
+      periodSeconds: 10
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    volumeMounts:
+      - name: config
+        mountPath: /etc/zot
+        readOnly: true
+      - name: auth
+        mountPath: /etc/zot/auth
+        readOnly: true
+
+persistence:
+  data:
+    mountPath: /var/lib/zot
+    storageClassName: proxmox-zfs
+    accessModes:
+      - ReadWriteOnce
+    size: 20Gi
+
+volumes:
+  config:
+    configMap:
+      name: zot-config
+  auth:
+    secret:
+      secretName: zot-htpasswd
+      defaultMode: 256
+
+service:
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  ports:
+    http:
+      port: 5000
+      targetPort: http
+      protocol: TCP
+
+networkPolicy:
+  enabled: true
+  description: Allow only Envoy Gateway and host probes into zot; deny all egress.
+  allowHostIngress: true
+  ingressPorts:
+    - port: "5000"
+      protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: zot
+      toPorts:
+        - ports:
+            - port: "5000"
+              protocol: TCP
+  egress: []

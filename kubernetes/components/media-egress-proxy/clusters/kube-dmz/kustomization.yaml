@@ -4,9 +4,8 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - secrets.yaml
-  - deployment.yaml
-  - service.yaml
-  - networkpolicy.yaml
+generatorOptions:
+  disableNameSuffixHash: true
 configMapGenerator:
   - name: media-egress-proxy-envoy
     namespace: egress-proxy

@@ -1,0 +1,179 @@
+strategy:
+  type: Recreate
+
+podSecurityContext:
+  runAsNonRoot: null
+  runAsUser: null
+  runAsGroup: null
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+reloader:
+  secrets:
+    - vpn-egress-airvpn
+    - vpn-egress-upstreams
+  configMaps:
+    - vpn-egress-render-script
+
+initContainers:
+  - name: render-envoy
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - /opt/scripts/render-envoy.py
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    volumeMounts:
+      - name: render-script
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: upstreams
+        mountPath: /run/secrets/upstreams
+        readOnly: true
+      - name: envoy-config
+        mountPath: /etc/envoy
+
+containers:
+  gluetun:
+    image:
+      repository: docker.io/qmcgaw/gluetun
+      tag: v3.41.3
+    env:
+      VPN_SERVICE_PROVIDER: airvpn
+      VPN_TYPE: wireguard
+      WIREGUARD_ENDPOINT_PORT: "1637"
+      WIREGUARD_PRIVATE_KEY_SECRETFILE: /run/secrets/airvpn/wireguard_private_key
+      WIREGUARD_PRESHARED_KEY_SECRETFILE: /run/secrets/airvpn/wireguard_preshared_key
+      WIREGUARD_ADDRESSES_SECRETFILE: /run/secrets/airvpn/wireguard_addresses
+      SERVER_HOSTNAMES_SECRETFILE: /run/secrets/airvpn/server_hostnames
+      FIREWALL_INPUT_PORTS: 13331,13332,8081,9999
+      STORAGE_FILEPATH: ""
+      BLOCK_MALICIOUS: "off"
+      DNS_UPDATE_PERIOD: "0"
+      VERSION_INFORMATION: "off"
+      HTTP_CONTROL_SERVER_ADDRESS: 127.0.0.1:8000
+      HTTP_CONTROL_SERVER_LOG: "off"
+      HEALTH_SERVER_ADDRESS: "[::]:9999"
+      TZ: UTC
+    ports:
+      - name: gluetun-health
+        containerPort: 9999
+        protocol: TCP
+    securityContext:
+      readOnlyRootFilesystem: false
+      capabilities:
+        drop:
+          - ALL
+        add:
+          - NET_ADMIN
+    livenessProbe:
+      httpGet:
+        path: /
+        port: gluetun-health
+      initialDelaySeconds: 20
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 6
+    readinessProbe:
+      httpGet:
+        path: /
+        port: gluetun-health
+      initialDelaySeconds: 15
+      periodSeconds: 15
+      timeoutSeconds: 5
+      failureThreshold: 6
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    volumeMounts:
+      - name: airvpn
+        mountPath: /run/secrets/airvpn
+        readOnly: true
+  tcp-relay:
+    image:
+      repository: docker.io/envoyproxy/envoy
+      tag: distroless-v1.40.2
+    args:
+      - -c
+      - /etc/envoy/envoy.yaml
+      - --concurrency
+      - "1"
+      - --log-level
+      - warn
+    ports:
+      - name: mntrx
+        containerPort: 13331
+        protocol: TCP
+      - name: p2b
+        containerPort: 13332
+        protocol: TCP
+      - name: health
+        containerPort: 8081
+        protocol: TCP
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 192Mi
+    volumeMounts:
+      - name: envoy-config
+        mountPath: /etc/envoy
+        readOnly: true
+
+volumes:
+  render-script:
+    configMap:
+      name: vpn-egress-render-script
+      defaultMode: 365
+  upstreams:
+    secret:
+      secretName: vpn-egress-upstreams
+      defaultMode: 288
+  airvpn:
+    secret:
+      secretName: vpn-egress-airvpn
+      defaultMode: 256
+  envoy-config:
+    emptyDir: {}
+
+service:
+  enabled: false
+
+networkPolicy:
+  enabled: false

@@ -1,0 +1,27 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oci-probe-proxy
+  namespace: flux-dmz
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  interval: 30m
+  releaseName: oci-probe-proxy
+  targetNamespace: oci-probe-proxy
+  storageNamespace: oci-probe-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: oci-probe-proxy-values

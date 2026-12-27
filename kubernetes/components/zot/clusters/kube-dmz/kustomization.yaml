@@ -4,10 +4,9 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - secrets.yaml
-  - service.yaml
-  - statefulset.yaml
   - gateway.yaml
-  - networkpolicy.yaml
+generatorOptions:
+  disableNameSuffixHash: true
 configMapGenerator:
   - name: zot-config
     namespace: zot
