@@ -1,20 +1,13 @@
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - authentik-oidc-bridge.yaml
-  - jellyfin-edge.yaml
-  - seerr-edge.yaml
-  - arr-sync.yaml
-  - jellyfin.yaml
-  - radarr.yaml
-  - sonarr.yaml
-  - bazarr.yaml
-  - seerr.yaml
-  - profilarr.yaml
-  - qui.yaml
-  - httproute.yaml
-  - networkpolicy.yaml
+helmGlobals:
+  chartHome: charts
+helmCharts:
+  - name: media
+    releaseName: media
+    namespace: media
+    valuesFile: values.yaml
 configMapGenerator:
   - name: media-scripts
     namespace: media
@@ -25,8 +18,26 @@ configMapGenerator:
       - build-ca-bundle.py
       - nfs-watch.py
       - init-dirs.py
+  - name: bazarr-init-script
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
       - init-bazarr.py
+  - name: jellyfin-init-script
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
       - init-jellyfin-sso.py
+  - name: seerr-init-script
+    namespace: media
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
       - init-seerr.py
   - name: authentik-oidc-bridge-config
     namespace: media
@@ -49,7 +60,3 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - envoy.yaml=seerr-edge-envoy.yaml
-  - name: arr-sync-config
-    namespace: media
-    files:
-      - envoy.yaml=arr-sync-envoy.yaml

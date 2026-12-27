@@ -4,3 +4,6 @@ kind: Kustomization
 resources:
   - palworld
   - trpt
+  - prowlarr
+  - downloads
+  - media

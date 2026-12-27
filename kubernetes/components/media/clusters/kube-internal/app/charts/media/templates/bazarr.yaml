@@ -2,8 +2,10 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: sonarr-config
+  name: bazarr-config
   namespace: media
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   accessModes:
     - ReadWriteOnce
@@ -15,13 +17,13 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: sonarr
+  name: bazarr
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "sonarr-api,sonarr-oidc"
+    secret.reloader.stakater.com/reload: "bazarr-api,bazarr-oidc,jellyfin-api"
     configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
-    app.kubernetes.io/name: sonarr
+    app.kubernetes.io/name: bazarr
     app.kubernetes.io/part-of: media
 spec:
   replicas: 1
@@ -29,15 +31,23 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: sonarr
+      app.kubernetes.io/name: bazarr
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: sonarr
+        app.kubernetes.io/name: bazarr
         app.kubernetes.io/part-of: media
-        storage.homelab/nfs-remount: "true"
     spec:
       automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: jellyfin
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -82,14 +92,28 @@ spec:
               readOnly: true
             - name: custom-ca
               mountPath: /etc/ssl/custom
-        - name: init-media-dirs
+        - name: init-bazarr
           image: docker.io/library/python:3.13-alpine
           imagePullPolicy: IfNotPresent
           command:
             - python3
             - -B
-            - /opt/scripts/init-dirs.py
-            - /media/tv
+            - /opt/init-scripts/init-bazarr.py
+          env:
+            - name: BAZARR_OIDC_ISSUER
+              value: "https://authentik.{{ .Values.clusterDomain }}/application/o/bazarr/"
+            - name: BAZARR_OIDC_REDIRECT_URI
+              value: "https://bazarr.{{ .Values.clusterDomain }}/auth/oidc/callback"
+            - name: BAZARR_OIDC_CLIENT_ID
+              value: bazarr
+            - name: BAZARR_OIDC_CLIENT_SECRET_FILE
+              value: /run/secrets/bazarr-oidc/client_secret
+            - name: BAZARR_OIDC_ALLOWED_SUBJECTS
+              value: bazarr
+            - name: BAZARR_TRUSTED_PROXY
+              value: "fd00:10:128::/48,fd0d:5283:9200:4101::/64"
+            - name: BAZARR_JELLYFIN_URL
+              value: "http://jellyfin.media.svc.cluster.local:8096"
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -106,59 +130,38 @@ spec:
             limits:
               memory: 64Mi
           volumeMounts:
-            - name: scripts
-              mountPath: /opt/scripts
+            - name: init-script
+              mountPath: /opt/init-scripts
               readOnly: true
-            - name: media-library
-              mountPath: /media
+            - name: bazarr-api
+              mountPath: /run/secrets/bazarr-api
+              readOnly: true
+            - name: jellyfin-api
+              mountPath: /run/secrets/jellyfin-api
+              readOnly: true
+            - name: bazarr-config
+              mountPath: /config
       containers:
-        - name: sonarr
-          image: ghcr.io/home-operations/sonarr:5.0.0.3190
+        - name: bazarr
+          image: ghcr.io/home-operations/bazarr:1.6.3
           imagePullPolicy: IfNotPresent
           command:
-            - /app/bin/Sonarr
-            - --nobrowser
-            - --data=/config
+            - /usr/local/bin/python
+            - /app/bin/bazarr.py
+            - --no-update
+            - "True"
+            - --config
+            - /config
+            - --port
+            - "6767"
           env:
             - name: TZ
               value: UTC
             - name: HOME
               value: /tmp
-            - name: SONARR__SERVER__BINDADDRESS
-              value: "*"
-            - name: SONARR__SERVER__PORT
-              value: "8989"
-            - name: SONARR__SERVER__TRUSTEDNETWORKS
-              value: "fd00:10:128::/48,fd0d:5283:9200:4101::/64"
-            - name: SONARR__AUTH__METHOD
-              value: Oidc
-            - name: SONARR__AUTH__REQUIRED
-              value: Enabled
-            - name: SONARR__AUTH__APIKEY
-              valueFrom:
-                secretKeyRef:
-                  name: sonarr-api
-                  key: api_key
-            - name: SONARR__AUTH__OIDCAUTHORITY
-              value: "https://authentik.${cluster_domain}/application/o/sonarr/"
-            - name: SONARR__AUTH__OIDCCLIENTID
-              value: sonarr
-            - name: SONARR__AUTH__OIDCCLIENTSECRET
-              valueFrom:
-                secretKeyRef:
-                  name: sonarr-oidc
-                  key: client_secret
-            - name: SONARR__AUTH__OIDCUSERIDENTIFIER
-              value: sonarr@internal.jackie.gg
-            - name: SONARR__AUTH__OIDCSCOPES
-              value: "openid profile email"
-            - name: SONARR__AUTH__OIDCPROVIDERNAME
-              value: Authentik
-            - name: SONARR__LOG__ANALYTICSENABLED
-              value: "False"
-            - name: SONARR__UPDATE__MECHANISM
-              value: External
             - name: SSL_CERT_FILE
+              value: /etc/ssl/custom/ca-certificates.crt
+            - name: REQUESTS_CA_BUNDLE
               value: /etc/ssl/custom/ca-certificates.crt
             - name: HTTP_PROXY
               value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
@@ -168,7 +171,7 @@ spec:
               value: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
           ports:
             - name: http
-              containerPort: 8989
+              containerPort: 6767
               protocol: TCP
           startupProbe:
             httpGet:
@@ -202,71 +205,53 @@ spec:
                 - ALL
           resources:
             requests:
-              cpu: 50m
-              memory: 192Mi
+              cpu: 25m
+              memory: 128Mi
             limits:
               memory: 512Mi
           volumeMounts:
-            - name: sonarr-config
+            - name: bazarr-config
               mountPath: /config
+            - name: bazarr-oidc
+              mountPath: /run/secrets/bazarr-oidc
+              readOnly: true
             - name: media-library
               mountPath: /media
-            - name: media-torrents
-              mountPath: /torrents
-              readOnly: true
             - name: custom-ca
               mountPath: /etc/ssl/custom
               readOnly: true
             - name: tmp
               mountPath: /tmp
-        - name: nfs-watch
-          image: docker.io/library/python:3.13-alpine
-          imagePullPolicy: IfNotPresent
-          command:
-            - python3
-            - -B
-            - /opt/scripts/nfs-watch.py
-            - /torrents/.nfs-epoch
-          terminationMessagePath: /dev/termination-log
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 1000
-            runAsGroup: 1000
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-          resources:
-            requests:
-              cpu: 10m
-              memory: 16Mi
-            limits:
-              memory: 48Mi
-          volumeMounts:
-            - name: scripts
-              mountPath: /opt/scripts
-              readOnly: true
-            - name: media-torrents
-              mountPath: /torrents
-              readOnly: true
       volumes:
         - name: scripts
           configMap:
             name: media-scripts
             defaultMode: 0555
+        - name: init-script
+          configMap:
+            name: bazarr-init-script
+            defaultMode: 0555
         - name: homelab-ca
           configMap:
             name: homelab-root-ca
-        - name: sonarr-config
+        - name: bazarr-api
+          secret:
+            secretName: bazarr-api
+            defaultMode: 0440
+        - name: bazarr-oidc
+          secret:
+            secretName: bazarr-oidc
+            defaultMode: 0440
+        - name: jellyfin-api
+          secret:
+            secretName: jellyfin-api
+            defaultMode: 0440
+        - name: bazarr-config
           persistentVolumeClaim:
-            claimName: sonarr-config
+            claimName: bazarr-config
         - name: media-library
           persistentVolumeClaim:
             claimName: media-library
-        - name: media-torrents
-          persistentVolumeClaim:
-            claimName: media-torrents
         - name: custom-ca
           emptyDir: {}
         - name: tmp
@@ -275,18 +260,18 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: sonarr
+  name: bazarr
   namespace: media
   labels:
-    app.kubernetes.io/name: sonarr
+    app.kubernetes.io/name: bazarr
 spec:
   ipFamilyPolicy: SingleStack
   ipFamilies:
     - IPv6
   selector:
-    app.kubernetes.io/name: sonarr
+    app.kubernetes.io/name: bazarr
   ports:
     - name: http
-      port: 8989
+      port: 6767
       targetPort: http
       protocol: TCP

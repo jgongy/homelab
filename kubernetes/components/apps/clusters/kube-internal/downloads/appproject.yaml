@@ -1,0 +1,21 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: downloads
+  namespace: argocd
+spec:
+  description: qBittorrent and Unpackerr downloads stack on kube-dmz
+  sourceRepos:
+    - https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+  destinations:
+    - namespace: downloads
+      name: kube-dmz
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap

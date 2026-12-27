@@ -6,3 +6,5 @@ resources:
   - rbac.yaml
   - secrets.yaml
   - storage.yaml
+  - httproute.yaml
+  - networkpolicy.yaml

@@ -2,22 +2,24 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: jellyfin-edge
+  name: arr-sync
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "jellyfin-edge-tls"
+    secret.reloader.stakater.com/reload: "arr-sync-tls"
   labels:
-    app.kubernetes.io/name: jellyfin-edge
+    app.kubernetes.io/name: arr-sync
     app.kubernetes.io/part-of: media
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: jellyfin-edge
+      app.kubernetes.io/name: arr-sync
   template:
     metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/arr-sync-config.yaml") . | sha256sum }}
       labels:
-        app.kubernetes.io/name: jellyfin-edge
+        app.kubernetes.io/name: arr-sync
         app.kubernetes.io/part-of: media
     spec:
       automountServiceAccountToken: false
@@ -89,20 +91,20 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: jellyfin-edge-config
+            name: arr-sync-config
         - name: tls
           secret:
-            secretName: jellyfin-edge-tls
+            secretName: arr-sync-tls
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: jellyfin-edge
+  name: arr-sync
   namespace: media
   labels:
-    app.kubernetes.io/name: jellyfin-edge
+    app.kubernetes.io/name: arr-sync
   annotations:
-    lbipam.cilium.io/ips: "${jellyfin_edge_ipv6}"
+    lbipam.cilium.io/ips: {{ .Values.vips.arrSync | quote }}
 spec:
   type: LoadBalancer
   ipFamilyPolicy: SingleStack
@@ -110,7 +112,7 @@ spec:
     - IPv6
   externalTrafficPolicy: Local
   selector:
-    app.kubernetes.io/name: jellyfin-edge
+    app.kubernetes.io/name: arr-sync
   ports:
     - name: https
       port: 443

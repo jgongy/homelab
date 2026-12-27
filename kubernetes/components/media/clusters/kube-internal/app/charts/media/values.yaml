@@ -1,0 +1,7 @@
+---
+clusterDomain: example.internal
+authentikOidcBridgeIp: "fd00:10:160::27"
+vips:
+  jellyfinEdge: "fd00::26"
+  arrSync: "fd00::28"
+  seerrEdge: "fd00::2a"

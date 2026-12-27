@@ -2,22 +2,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: authentik-oidc-bridge
+  name: seerr-edge
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "authentik-oidc-bridge-tls"
+    secret.reloader.stakater.com/reload: "seerr-edge-tls"
   labels:
-    app.kubernetes.io/name: authentik-oidc-bridge
+    app.kubernetes.io/name: seerr-edge
     app.kubernetes.io/part-of: media
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: authentik-oidc-bridge
+      app.kubernetes.io/name: seerr-edge
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: authentik-oidc-bridge
+        app.kubernetes.io/name: seerr-edge
         app.kubernetes.io/part-of: media
     spec:
       automountServiceAccountToken: false
@@ -89,26 +89,28 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: authentik-oidc-bridge-config
+            name: seerr-edge-config
         - name: tls
           secret:
-            secretName: authentik-oidc-bridge-tls
+            secretName: seerr-edge-tls
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: authentik-oidc-bridge
+  name: seerr-edge
   namespace: media
   labels:
-    app.kubernetes.io/name: authentik-oidc-bridge
+    app.kubernetes.io/name: seerr-edge
+  annotations:
+    lbipam.cilium.io/ips: {{ .Values.vips.seerrEdge | quote }}
 spec:
-  type: ClusterIP
-  clusterIP: "fd00:10:160::27"
+  type: LoadBalancer
   ipFamilyPolicy: SingleStack
   ipFamilies:
     - IPv6
+  externalTrafficPolicy: Local
   selector:
-    app.kubernetes.io/name: authentik-oidc-bridge
+    app.kubernetes.io/name: seerr-edge
   ports:
     - name: https
       port: 443

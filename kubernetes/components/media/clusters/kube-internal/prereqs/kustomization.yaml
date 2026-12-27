@@ -7,3 +7,5 @@ resources:
   - secrets.yaml
   - storage.yaml
   - certificates.yaml
+  - httproute.yaml
+  - networkpolicy.yaml

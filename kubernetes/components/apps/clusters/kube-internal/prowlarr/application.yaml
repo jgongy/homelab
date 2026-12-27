@@ -1,0 +1,25 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prowlarr
+  namespace: argocd
+spec:
+  project: prowlarr
+  source:
+    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+    targetRevision: main
+    path: kubernetes/components/prowlarr/clusters/kube-oci/app
+  destination:
+    name: kube-oci
+    namespace: prowlarr
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -2,22 +2,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: arr-sync
+  name: authentik-oidc-bridge
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "arr-sync-tls"
+    secret.reloader.stakater.com/reload: "authentik-oidc-bridge-tls"
   labels:
-    app.kubernetes.io/name: arr-sync
+    app.kubernetes.io/name: authentik-oidc-bridge
     app.kubernetes.io/part-of: media
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: arr-sync
+      app.kubernetes.io/name: authentik-oidc-bridge
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: arr-sync
+        app.kubernetes.io/name: authentik-oidc-bridge
         app.kubernetes.io/part-of: media
     spec:
       automountServiceAccountToken: false
@@ -89,28 +89,26 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: arr-sync-config
+            name: authentik-oidc-bridge-config
         - name: tls
           secret:
-            secretName: arr-sync-tls
+            secretName: authentik-oidc-bridge-tls
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: arr-sync
+  name: authentik-oidc-bridge
   namespace: media
   labels:
-    app.kubernetes.io/name: arr-sync
-  annotations:
-    lbipam.cilium.io/ips: "${arr_sync_ipv6}"
+    app.kubernetes.io/name: authentik-oidc-bridge
 spec:
-  type: LoadBalancer
+  type: ClusterIP
+  clusterIP: {{ .Values.authentikOidcBridgeIp | quote }}
   ipFamilyPolicy: SingleStack
   ipFamilies:
     - IPv6
-  externalTrafficPolicy: Local
   selector:
-    app.kubernetes.io/name: arr-sync
+    app.kubernetes.io/name: authentik-oidc-bridge
   ports:
     - name: https
       port: 443

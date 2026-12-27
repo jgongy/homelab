@@ -2,22 +2,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: seerr-edge
+  name: jellyfin-edge
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "seerr-edge-tls"
+    secret.reloader.stakater.com/reload: "jellyfin-edge-tls"
   labels:
-    app.kubernetes.io/name: seerr-edge
+    app.kubernetes.io/name: jellyfin-edge
     app.kubernetes.io/part-of: media
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: seerr-edge
+      app.kubernetes.io/name: jellyfin-edge
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: seerr-edge
+        app.kubernetes.io/name: jellyfin-edge
         app.kubernetes.io/part-of: media
     spec:
       automountServiceAccountToken: false
@@ -89,20 +89,20 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: seerr-edge-config
+            name: jellyfin-edge-config
         - name: tls
           secret:
-            secretName: seerr-edge-tls
+            secretName: jellyfin-edge-tls
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: seerr-edge
+  name: jellyfin-edge
   namespace: media
   labels:
-    app.kubernetes.io/name: seerr-edge
+    app.kubernetes.io/name: jellyfin-edge
   annotations:
-    lbipam.cilium.io/ips: "${seerr_edge_ipv6}"
+    lbipam.cilium.io/ips: {{ .Values.vips.jellyfinEdge | quote }}
 spec:
   type: LoadBalancer
   ipFamilyPolicy: SingleStack
@@ -110,7 +110,7 @@ spec:
     - IPv6
   externalTrafficPolicy: Local
   selector:
-    app.kubernetes.io/name: seerr-edge
+    app.kubernetes.io/name: jellyfin-edge
   ports:
     - name: https
       port: 443

@@ -102,7 +102,7 @@ def kustomize_build(directory: Path, cache: dict[Path, str]) -> str:
     """Render a Kustomize directory once and cache stdout."""
     resolved = directory.resolve()
     if resolved not in cache:
-        cache[resolved] = run_cmd(["kubectl", "kustomize", str(resolved)])
+        cache[resolved] = run_cmd(["kubectl", "kustomize", "--enable-helm", str(resolved)])
     return cache[resolved]
 
 
@@ -700,7 +700,7 @@ def lint_static(
     errors.extend(kust_errors)
     print(f"Rendered Kustomize overlays ({len(kust_dirs)} directories)")
 
-    chart_dirs = sorted(p.parent for p in (root / "charts").rglob("Chart.yaml"))
+    chart_dirs = sorted(p.parent for p in find_files(root, ("charts", *SCAN_ROOTS), ("Chart.yaml",)))
     errors.extend(run_parallel(chart_dirs, lambda d: run_cmd(["helm", "lint", str(d)]) and None, lambda d: f"helm lint {d.relative_to(root)}", jobs))
     print(f"Linted local Helm charts ({len(chart_dirs)} charts)")
 

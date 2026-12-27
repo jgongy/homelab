@@ -2,26 +2,28 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: jellyfin-config
+  name: radarr-config
   namespace: media
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: proxmox-zfs
   resources:
     requests:
-      storage: 10Gi
+      storage: 2Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: jellyfin
+  name: radarr
   namespace: media
   annotations:
-    secret.reloader.stakater.com/reload: "jellyfin-oidc,jellyfin-api,authentik-oidc-bridge-ca"
+    secret.reloader.stakater.com/reload: "radarr-api,radarr-oidc"
     configmap.reloader.stakater.com/reload: "homelab-root-ca"
   labels:
-    app.kubernetes.io/name: jellyfin
+    app.kubernetes.io/name: radarr
     app.kubernetes.io/part-of: media
 spec:
   replicas: 1
@@ -29,19 +31,15 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: jellyfin
+      app.kubernetes.io/name: radarr
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: jellyfin
+        app.kubernetes.io/name: radarr
         app.kubernetes.io/part-of: media
         storage.homelab/nfs-remount: "true"
     spec:
       automountServiceAccountToken: false
-      hostAliases:
-        - ip: "fd00:10:160::27"
-          hostnames:
-            - authentik.auth.jackie.gg
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
@@ -52,9 +50,6 @@ spec:
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
-        # Match the Talos worker udev rule granting GID 107 (0660) access to /dev/dri/renderD* for Intel iGPU transcoding.
-        supplementalGroups:
-          - 107
         seccompProfile:
           type: RuntimeDefault
       initContainers:
@@ -65,7 +60,6 @@ spec:
             - python3
             - -B
             - /opt/scripts/build-ca-bundle.py
-            - /etc/bridge-ca/bridge-ca.crt
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -88,18 +82,16 @@ spec:
             - name: homelab-ca
               mountPath: /etc/homelab-ca
               readOnly: true
-            - name: bridge-ca
-              mountPath: /etc/bridge-ca
-              readOnly: true
             - name: custom-ca
               mountPath: /etc/ssl/custom
-        - name: init-jellyfin-sso
+        - name: init-media-dirs
           image: docker.io/library/python:3.13-alpine
           imagePullPolicy: IfNotPresent
           command:
             - python3
             - -B
-            - /opt/scripts/init-jellyfin-sso.py
+            - /opt/scripts/init-dirs.py
+            - /media/movies
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000
@@ -119,69 +111,82 @@ spec:
             - name: scripts
               mountPath: /opt/scripts
               readOnly: true
-            - name: jellyfin-config
-              mountPath: /config
-            - name: jellyfin-oidc
-              mountPath: /run/secrets/jellyfin-oidc
-              readOnly: true
-            - name: jellyfin-api
-              mountPath: /run/secrets/jellyfin-api
-              readOnly: true
-            - name: custom-ca
-              mountPath: /etc/ssl/custom
-              readOnly: true
+            - name: media-library
+              mountPath: /media
       containers:
-        - name: jellyfin
-          image: docker.io/jellyfin/jellyfin:12.4
+        - name: radarr
+          image: ghcr.io/home-operations/radarr:7.1.1.11035
           imagePullPolicy: IfNotPresent
           command:
-            - /jellyfin/jellyfin
+            - /app/bin/Radarr
+            - --nobrowser
+            - --data=/config
           env:
             - name: TZ
               value: UTC
             - name: HOME
               value: /tmp
-            - name: DOTNET_EnableDiagnostics
-              value: "0"
-            - name: JELLYFIN_DATA_DIR
-              value: /config
-            - name: JELLYFIN_CONFIG_DIR
-              value: /config/config
-            - name: JELLYFIN_LOG_DIR
-              value: /config/log
-            - name: JELLYFIN_CACHE_DIR
-              value: /cache
+            - name: RADARR__SERVER__BINDADDRESS
+              value: "*"
+            - name: RADARR__SERVER__PORT
+              value: "7878"
+            - name: RADARR__SERVER__TRUSTEDNETWORKS
+              value: "fd00:10:128::/48,fd0d:5283:9200:4101::/64"
+            - name: RADARR__AUTH__METHOD
+              value: Oidc
+            - name: RADARR__AUTH__REQUIRED
+              value: Enabled
+            - name: RADARR__AUTH__APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: radarr-api
+                  key: api_key
+            - name: RADARR__AUTH__OIDCAUTHORITY
+              value: "https://authentik.{{ .Values.clusterDomain }}/application/o/radarr/"
+            - name: RADARR__AUTH__OIDCCLIENTID
+              value: radarr
+            - name: RADARR__AUTH__OIDCCLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: radarr-oidc
+                  key: client_secret
+            - name: RADARR__AUTH__OIDCUSERIDENTIFIER
+              value: radarr@internal.jackie.gg
+            - name: RADARR__AUTH__OIDCSCOPES
+              value: "openid profile email"
+            - name: RADARR__LOG__ANALYTICSENABLED
+              value: "False"
+            - name: RADARR__UPDATE__MECHANISM
+              value: External
             - name: SSL_CERT_FILE
               value: /etc/ssl/custom/ca-certificates.crt
-            - name: LIBVA_DRIVER_NAME
-              value: iHD
             - name: HTTP_PROXY
               value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
             - name: HTTPS_PROXY
               value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
             - name: NO_PROXY
-              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,authentik.auth.jackie.gg,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+              value: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
           ports:
             - name: http
-              containerPort: 8096
+              containerPort: 7878
               protocol: TCP
           startupProbe:
             httpGet:
-              path: /health
+              path: /ping
               port: http
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 36
           readinessProbe:
             httpGet:
-              path: /health
+              path: /ping
               port: http
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
           livenessProbe:
             httpGet:
-              path: /health
+              path: /ping
               port: http
             periodSeconds: 20
             timeoutSeconds: 5
@@ -197,28 +202,23 @@ spec:
                 - ALL
           resources:
             requests:
-              cpu: 100m
-              memory: 384Mi
+              cpu: 50m
+              memory: 192Mi
             limits:
-              memory: 2Gi
-              gpu.intel.com/i915: "1"
+              memory: 512Mi
           volumeMounts:
-            - name: jellyfin-config
+            - name: radarr-config
               mountPath: /config
             - name: media-library
               mountPath: /media
-              readOnly: true
             - name: media-torrents
-              mountPath: /misc
-              subPath: complete/misc
+              mountPath: /torrents
               readOnly: true
-            - name: cache
-              mountPath: /cache
-            - name: tmp
-              mountPath: /tmp
             - name: custom-ca
               mountPath: /etc/ssl/custom
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
         - name: nfs-watch
           image: docker.io/library/python:3.13-alpine
           imagePullPolicy: IfNotPresent
@@ -258,55 +258,35 @@ spec:
         - name: homelab-ca
           configMap:
             name: homelab-root-ca
-        - name: bridge-ca
-          secret:
-            secretName: authentik-oidc-bridge-ca
-            defaultMode: 0440
-            items:
-              - key: ca.crt
-                path: bridge-ca.crt
-        - name: jellyfin-oidc
-          secret:
-            secretName: jellyfin-oidc
-            defaultMode: 0440
-        - name: jellyfin-api
-          secret:
-            secretName: jellyfin-api
-            defaultMode: 0440
-        - name: jellyfin-config
+        - name: radarr-config
           persistentVolumeClaim:
-            claimName: jellyfin-config
+            claimName: radarr-config
         - name: media-library
           persistentVolumeClaim:
             claimName: media-library
         - name: media-torrents
           persistentVolumeClaim:
             claimName: media-torrents
-        # TODO(tmpfs-transcode): Investigate mounting a dedicated RAM emptyDir (medium: Memory,
-        # sizeLimit >= 2304Mi to satisfy Jellyfin's 2 GiB startup check) at /transcode once
-        # kube-internal workers have more RAM headroom for concurrent 4K HLS remuxes.
-        - name: cache
+        - name: custom-ca
           emptyDir: {}
         - name: tmp
-          emptyDir: {}
-        - name: custom-ca
           emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: jellyfin
+  name: radarr
   namespace: media
   labels:
-    app.kubernetes.io/name: jellyfin
+    app.kubernetes.io/name: radarr
 spec:
   ipFamilyPolicy: SingleStack
   ipFamilies:
     - IPv6
   selector:
-    app.kubernetes.io/name: jellyfin
+    app.kubernetes.io/name: radarr
   ports:
     - name: http
-      port: 8096
+      port: 7878
       targetPort: http
       protocol: TCP

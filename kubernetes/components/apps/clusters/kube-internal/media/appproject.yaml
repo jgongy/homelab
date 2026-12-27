@@ -1,0 +1,31 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: media
+  namespace: argocd
+spec:
+  description: Media stack (Jellyfin, Arr apps, Seerr, Qui, Edge/Sync proxies) on kube-internal
+  sourceRepos:
+    - https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+  destinations:
+    - namespace: media
+      name: kube-internal
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: PersistentVolumeClaim
+  syncWindows:
+    - kind: allow
+      schedule: "0 9 * * *"
+      duration: 2h
+      timeZone: America/New_York
+      applications:
+        - media
+      manualSync: true

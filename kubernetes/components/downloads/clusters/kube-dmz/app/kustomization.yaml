@@ -4,8 +4,6 @@ kind: Kustomization
 resources:
   - qbittorrent.yaml
   - unpackerr.yaml
-  - httproute.yaml
-  - networkpolicy.yaml
 configMapGenerator:
   - name: downloads-scripts
     namespace: downloads

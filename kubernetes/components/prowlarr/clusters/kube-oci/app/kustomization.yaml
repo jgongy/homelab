@@ -4,8 +4,6 @@ kind: Kustomization
 resources:
   - trawl.yaml
   - prowlarr.yaml
-  - tailscale-proxy.yaml
-  - networkpolicy.yaml
 configMapGenerator:
   - name: prowlarr-scripts
     namespace: prowlarr
@@ -15,10 +13,3 @@ configMapGenerator:
     files:
       - build-ca-bundle.py
       - init-arr-auth.py
-  - name: prowlarr-tailscale-proxy-config
-    namespace: prowlarr
-    options:
-      disableNameSuffixHash: true
-    files:
-      - serve.json=tailscale-serve.json
-      - envoy.yaml=tailscale-envoy.yaml

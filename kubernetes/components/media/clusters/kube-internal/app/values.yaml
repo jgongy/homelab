@@ -1,0 +1,7 @@
+---
+clusterDomain: internal.tenants.platform.kube.internal.jackie.gg
+authentikOidcBridgeIp: "fd00:10:160::27"
+vips:
+  jellyfinEdge: "fd0d:5283:9200:4101:ca00::26"
+  arrSync: "fd0d:5283:9200:4101:ca00::28"
+  seerrEdge: "fd0d:5283:9200:4101:ca00::2a"

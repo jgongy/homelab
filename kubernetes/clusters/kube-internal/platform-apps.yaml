@@ -7,7 +7,9 @@ metadata:
 spec:
   dependsOn:
     - name: platform-argocd-config
+    - name: platform-dmz
     - name: platform-oci
+    - name: platform-media-prereqs
   interval: 10m
   retryInterval: 1m
   timeout: 10m
