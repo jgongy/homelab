@@ -18,6 +18,15 @@ spec:
               protocol: TCP
     - fromEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
             app.kubernetes.io/name: harbor-bootstrap
         - matchLabels:
             app.kubernetes.io/name: harbor-dmz-mirror
@@ -155,6 +164,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toEndpoints:
         - matchLabels:
@@ -498,6 +516,15 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -529,6 +556,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toCIDRSet:
         - cidr: 2000::/3
@@ -578,6 +614,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toCIDRSet:
         - cidr: 2000::/3

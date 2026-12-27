@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ../../base/base
   - cilium-reserved.yaml
+  - hubble-ui-gateway.yaml

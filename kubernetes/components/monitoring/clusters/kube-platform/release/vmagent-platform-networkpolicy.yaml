@@ -5,7 +5,7 @@ metadata:
   name: vmagent-platform
   namespace: monitoring
 spec:
-  description: Allow kube-platform vmagent to scrape kamaji-tailscale-proxy metrics on TCP/9002
+  description: Allow kube-platform vmagent to scrape kamaji-tailscale-proxy (TCP/9002) and Envoy Gateway metrics (TCP/19001).
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: vmagent
@@ -17,4 +17,11 @@ spec:
       toPorts:
         - ports:
             - port: "9002"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "19001"
               protocol: TCP

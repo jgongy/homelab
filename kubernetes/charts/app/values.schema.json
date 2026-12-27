@@ -349,6 +349,16 @@
         "l7Dns": { "type": "boolean" },
         "allowGatewayIngress": { "type": "boolean" },
         "allowHostIngress": { "type": "boolean" },
+        "envoyGateway": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "namespace": { "type": "string", "minLength": 1 },
+            "gatewayNamespace": { "type": "string", "minLength": 1 },
+            "gatewayName": { "type": "string", "minLength": 1 }
+          }
+        },
         "ingressPorts": { "type": "array" },
         "ingress": { "type": "array" },
         "egress": { "type": "array" }

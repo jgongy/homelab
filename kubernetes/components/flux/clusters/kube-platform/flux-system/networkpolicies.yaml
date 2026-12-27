@@ -15,6 +15,15 @@ spec:
         - ports:
             - port: "9080"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "9080"
+              protocol: TCP
   egress:
     - toEntities:
         - kube-apiserver
@@ -51,6 +60,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toEndpoints:
         - matchLabels:
@@ -140,6 +158,11 @@ spec:
         - matchName: cloudnative-pg.github.io
         - matchName: clastix.github.io
         - matchName: code.forgejo.org
+        - matchName: registry-1.docker.io
+        - matchName: auth.docker.io
+        - matchName: production.cloudfront.docker.com
+        - matchName: production.cloudflare.docker.com
+        - matchPattern: "*.r2.cloudflarestorage.com"
       toPorts:
         - ports:
             - port: "443"

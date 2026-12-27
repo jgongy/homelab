@@ -81,6 +81,9 @@ networkPolicy:
   l7Dns: true
   allowGatewayIngress: true
   allowHostIngress: true
+  envoyGateway:
+    enabled: true
+    gatewayName: tenant-internal-api
   ingressPorts:
     - port: "8080"
       protocol: TCP

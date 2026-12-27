@@ -1,9 +1,5 @@
 {{- if .Values.networkPolicy.enabled }}
 {{- $ingressRules := list -}}
-{{- if or .Values.networkPolicy.allowGatewayIngress .Values.networkPolicy.allowHostIngress }}
-{{- $entities := list -}}
-{{- if .Values.networkPolicy.allowGatewayIngress }}{{- $entities = append $entities "ingress" }}{{- end }}
-{{- if .Values.networkPolicy.allowHostIngress }}{{- $entities = append $entities "host" }}{{- end }}
 {{- $ports := .Values.networkPolicy.ingressPorts | default list -}}
 {{- if and (eq (len $ports) 0) .Values.service.ports }}
 {{- range $pname := keys .Values.service.ports | sortAlpha }}
@@ -11,10 +7,26 @@
 {{- $ports = append $ports (dict "port" (toString $sp.port) "protocol" (default "TCP" $sp.protocol)) }}
 {{- end }}
 {{- end }}
+{{- if or .Values.networkPolicy.allowGatewayIngress .Values.networkPolicy.allowHostIngress }}
+{{- $entities := list -}}
+{{- if .Values.networkPolicy.allowGatewayIngress }}{{- $entities = append $entities "ingress" }}{{- end }}
+{{- if .Values.networkPolicy.allowHostIngress }}{{- $entities = append $entities "host" }}{{- end }}
 {{- if gt (len $ports) 0 }}
 {{- $ingressRules = append $ingressRules (dict "fromEntities" $entities "toPorts" (list (dict "ports" $ports))) }}
 {{- else }}
 {{- $ingressRules = append $ingressRules (dict "fromEntities" $entities) }}
+{{- end }}
+{{- end }}
+{{- $egw := .Values.networkPolicy.envoyGateway | default dict -}}
+{{- if $egw.enabled }}
+{{- $egwNs := default "envoy-gateway-system" $egw.namespace -}}
+{{- $gwNs := default "gateway-system" $egw.gatewayNamespace -}}
+{{- $gwName := default "internal" $egw.gatewayName -}}
+{{- $egwEndpoints := list (dict "matchLabels" (dict "k8s:io.kubernetes.pod.namespace" $egwNs "gateway.envoyproxy.io/owning-gateway-namespace" $gwNs "gateway.envoyproxy.io/owning-gateway-name" $gwName)) -}}
+{{- if gt (len $ports) 0 }}
+{{- $ingressRules = append $ingressRules (dict "fromEndpoints" $egwEndpoints "toPorts" (list (dict "ports" $ports))) }}
+{{- else }}
+{{- $ingressRules = append $ingressRules (dict "fromEndpoints" $egwEndpoints) }}
 {{- end }}
 {{- end }}
 {{- range (.Values.networkPolicy.ingress | default list) }}

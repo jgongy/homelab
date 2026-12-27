@@ -131,6 +131,11 @@ httpRoute:
 
 networkPolicy:
   enabled: true
+  envoyGateway:
+    enabled: true
+  ingressPorts:
+    - port: "5380"
+      protocol: TCP
   ingress:
     - fromEntities:
         - ingress

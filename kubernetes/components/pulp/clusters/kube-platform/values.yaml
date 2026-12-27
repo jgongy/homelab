@@ -317,6 +317,12 @@ httpRoute:
 networkPolicy:
   enabled: true
   l7Dns: true
+  envoyGateway:
+    enabled: true
+    gatewayName: tenant-internal-api
+  ingressPorts:
+    - port: "24816"
+      protocol: TCP
   ingress:
     - fromEntities:
         - ingress

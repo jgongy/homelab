@@ -91,6 +91,8 @@ serviceScrape:
 networkPolicy:
   enabled: true
   allowGatewayIngress: true
+  envoyGateway:
+    enabled: true
   ingressPorts:
     - port: "8080"
       protocol: TCP

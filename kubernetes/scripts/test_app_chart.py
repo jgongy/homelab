@@ -424,6 +424,90 @@ class AppChartTests(unittest.TestCase):
         self.assertIn({"name": "data", "persistentVolumeClaim": {"claimName": "preexisting-data"}}, sts["spec"]["template"]["spec"]["volumes"])
         self.assertFalse([d for d in docs if d.get("kind") == "PersistentVolumeClaim"])
 
+    def test_envoy_gateway_network_policy_selectors_and_ports(self) -> None:
+        docs_default = render_chart(
+            {
+                "containers": {
+                    "web": {
+                        "image": {"repository": "ghcr.io/example/web", "tag": "v1.0.0"},
+                        "resources": {"requests": {"memory": "64Mi"}},
+                    }
+                },
+                "service": {"ports": {"http": {"port": 8080, "targetPort": 8080}}},
+                "networkPolicy": {
+                    "enabled": True,
+                    "allowHostIngress": True,
+                    "envoyGateway": {"enabled": True},
+                },
+            }
+        )
+        np_default = by_kind(docs_default, "CiliumNetworkPolicy")
+        self.assertEqual(
+            np_default["spec"]["ingress"],
+            [
+                {
+                    "fromEntities": ["host"],
+                    "toPorts": [{"ports": [{"port": "8080", "protocol": "TCP"}]}],
+                },
+                {
+                    "fromEndpoints": [
+                        {
+                            "matchLabels": {
+                                "k8s:io.kubernetes.pod.namespace": "envoy-gateway-system",
+                                "gateway.envoyproxy.io/owning-gateway-namespace": "gateway-system",
+                                "gateway.envoyproxy.io/owning-gateway-name": "internal",
+                            }
+                        }
+                    ],
+                    "toPorts": [{"ports": [{"port": "8080", "protocol": "TCP"}]}],
+                },
+            ],
+        )
+
+        docs_custom = render_chart(
+            {
+                "containers": {
+                    "api": {
+                        "image": {"repository": "ghcr.io/example/api", "tag": "v1.0.0"},
+                        "resources": {"requests": {"memory": "64Mi"}},
+                    }
+                },
+                "service": {
+                    "ports": {
+                        "api": {"port": 24817, "targetPort": 24817},
+                        "content": {"port": 24816, "targetPort": 24816},
+                    }
+                },
+                "networkPolicy": {
+                    "enabled": True,
+                    "envoyGateway": {
+                        "enabled": True,
+                        "gatewayName": "tenant-internal-api",
+                        "gatewayNamespace": "custom-gw",
+                    },
+                    "ingressPorts": [{"port": "24816", "protocol": "TCP"}],
+                },
+            }
+        )
+        np_custom = by_kind(docs_custom, "CiliumNetworkPolicy")
+        self.assertEqual(
+            np_custom["spec"]["ingress"],
+            [
+                {
+                    "fromEndpoints": [
+                        {
+                            "matchLabels": {
+                                "k8s:io.kubernetes.pod.namespace": "envoy-gateway-system",
+                                "gateway.envoyproxy.io/owning-gateway-namespace": "custom-gw",
+                                "gateway.envoyproxy.io/owning-gateway-name": "tenant-internal-api",
+                            }
+                        }
+                    ],
+                    "toPorts": [{"ports": [{"port": "24816", "protocol": "TCP"}]}],
+                }
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -121,6 +121,11 @@ networkPolicy:
   l7Dns: false
   allowGatewayIngress: false
   allowHostIngress: false
+  envoyGateway:
+    enabled: false
+    namespace: envoy-gateway-system
+    gatewayNamespace: gateway-system
+    gatewayName: internal
   ingressPorts: []
   ingress: []
   egress: []

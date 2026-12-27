@@ -98,6 +98,9 @@ networkPolicy:
   description: Allow Cilium Ingress and host probes to reach harbor-dmz-mirror and forward allowlisted read-only pulls to Harbor nginx.
   allowGatewayIngress: true
   allowHostIngress: true
+  envoyGateway:
+    enabled: true
+    gatewayName: tenant-platform-api
   ingressPorts:
     - port: "8080"
       protocol: TCP

@@ -15,6 +15,7 @@ resources:
   - platform-cnpg.yaml
   - platform-cert-manager.yaml
   - platform-openbao.yaml
+  - platform-envoy-gateway.yaml
   - platform-gateway.yaml
   - platform-harbor-db.yaml
   - platform-harbor.yaml
