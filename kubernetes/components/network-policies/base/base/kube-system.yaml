@@ -17,6 +17,14 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9153"
+              protocol: TCP
   egress:
     - toEntities:
         - kube-apiserver

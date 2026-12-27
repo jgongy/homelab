@@ -8,9 +8,12 @@ spec:
   serviceAccountName: build-runner
   entrypoint: main
   ttlStrategy:
-    secondsAfterCompletion: 86400
+    secondsAfterCompletion: 21600
     secondsAfterSuccess: 3600
-    secondsAfterFailure: 86400
+    secondsAfterFailure: 21600
+  podGC:
+    strategy: OnWorkflowCompletion
+    deleteDelayDuration: 1h
   arguments:
     parameters:
       - name: repo_url

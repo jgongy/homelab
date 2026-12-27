@@ -34,6 +34,15 @@ spec:
       parallelism: 1
       workflowNamespaces:
         - argo-builds
+      workflowDefaults:
+        spec:
+          ttlStrategy:
+            secondsAfterCompletion: 21600
+            secondsAfterSuccess: 3600
+            secondsAfterFailure: 21600
+          podGC:
+            strategy: OnWorkflowCompletion
+            deleteDelayDuration: 1h
       podSecurityContext:
         runAsNonRoot: true
         runAsUser: 8737
