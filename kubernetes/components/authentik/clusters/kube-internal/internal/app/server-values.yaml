@@ -1,0 +1,166 @@
+strategy:
+  type: Recreate
+
+selectorLabels:
+  app.kubernetes.io/name: authentik
+  app.kubernetes.io/component: server
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+reloader:
+  secrets:
+    - authentik-db-app
+    - authentik-env
+    - authentik-oidc-blueprints
+  configMaps:
+    - authentik-blueprints
+
+containers:
+  server:
+    image:
+      repository: ghcr.io/goauthentik/server
+      tag: 2026.11.1
+    args:
+      - server
+    envFrom:
+      - secretRef:
+          name: authentik-env
+    env:
+      AUTHENTIK_POSTGRESQL__HOST: authentik-db-rw.authentik-internal.svc.cluster.local
+      AUTHENTIK_POSTGRESQL__PORT: "5432"
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD:
+        valueFrom:
+          secretKeyRef:
+            name: authentik-db-app
+            key: password
+      AUTHENTIK_WEB__BASE_URL: "https://internal.authentik.${cluster_domain}"
+      AUTHENTIK_LISTEN__HTTP: "[::]:9000"
+      AUTHENTIK_LISTEN__HTTPS: "[::]:9443"
+      AUTHENTIK_LISTEN__METRICS: "[::]:9300"
+      AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS: "fd00::/8,fd0d:5283:9200::/48,::1/128,127.0.0.1/32"
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    ports:
+      - name: http
+        containerPort: 9000
+        protocol: TCP
+      - name: metrics
+        containerPort: 9300
+        protocol: TCP
+    startupProbe:
+      httpGet:
+        path: /-/health/live/
+        port: http
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 60
+    livenessProbe:
+      httpGet:
+        path: /-/health/live/
+        port: http
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /-/health/ready/
+        port: http
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 100m
+        memory: 416Mi
+      limits:
+        memory: 1Gi
+    volumeMounts:
+      - name: custom-blueprints
+        mountPath: /blueprints/custom
+        readOnly: true
+      - name: shm
+        mountPath: /dev/shm
+      - name: media
+        mountPath: /media
+      - name: certs
+        mountPath: /certs
+
+volumes:
+  custom-blueprints:
+    configMap:
+      name: authentik-blueprints
+  shm:
+    emptyDir:
+      medium: Memory
+  media:
+    emptyDir: {}
+  certs:
+    emptyDir: {}
+
+service:
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  ports:
+    http:
+      port: 9000
+      targetPort: http
+      protocol: TCP
+    metrics:
+      port: 9300
+      targetPort: metrics
+      protocol: TCP
+
+httpRoute:
+  enabled: true
+  name: authentik-internal
+  hostnames:
+    - "internal.authentik.${cluster_domain}"
+  servicePort: 9000
+
+networkPolicy:
+  enabled: true
+  allowHostIngress: true
+  envoyGateway:
+    enabled: true
+  ingressPorts:
+    - port: "9000"
+      protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: worker
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9300"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: authentik-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP

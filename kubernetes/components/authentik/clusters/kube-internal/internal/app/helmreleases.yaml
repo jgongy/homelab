@@ -1,0 +1,48 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authentik-internal-server
+  namespace: flux-system
+spec:
+  interval: 30m
+  releaseName: authentik-server
+  targetNamespace: authentik-internal
+  storageNamespace: authentik-internal
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: authentik-internal-server-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authentik-internal-worker
+  namespace: flux-system
+spec:
+  interval: 30m
+  releaseName: authentik-worker
+  targetNamespace: authentik-internal
+  storageNamespace: authentik-internal
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: authentik-internal-worker-values

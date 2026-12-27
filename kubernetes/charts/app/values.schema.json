@@ -58,6 +58,10 @@
         }
       }
     },
+    "selectorLabels": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
     "commonLabels": {
       "type": "object",
       "additionalProperties": { "type": "string" }

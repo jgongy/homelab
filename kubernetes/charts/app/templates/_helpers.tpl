@@ -9,13 +9,24 @@
 {{- end -}}
 
 {{- define "app.selectorLabels" -}}
+{{- $sel := .Values.selectorLabels | default dict -}}
+{{- if gt (len $sel) 0 -}}
+{{- range $i, $k := keys $sel | sortAlpha -}}
+{{- if gt $i 0 }}{{ "\n" }}{{ end -}}
+{{ $k }}: {{ index $sel $k | quote }}
+{{- end -}}
+{{- else -}}
 app.kubernetes.io/name: {{ include "app.fullname" . }}
+{{- end -}}
 {{- end -}}
 
 {{- define "app.labels" -}}
+{{- $sel := .Values.selectorLabels | default dict -}}
 {{- include "app.selectorLabels" . }}
 {{- range $k := keys (.Values.commonLabels | default dict) | sortAlpha }}
+{{- if not (or (hasKey $sel $k) (and (eq (len $sel) 0) (eq $k "app.kubernetes.io/name"))) }}
 {{ $k }}: {{ index $.Values.commonLabels $k | quote }}
+{{- end }}
 {{- end -}}
 {{- end -}}
 

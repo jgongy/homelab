@@ -508,6 +508,78 @@ class AppChartTests(unittest.TestCase):
             ],
         )
 
+    def test_custom_selector_labels_propagate_and_deduplicate_common_labels(self) -> None:
+        docs_default = render_chart(
+            {
+                "containers": {
+                    "app": {
+                        "image": {"repository": "ghcr.io/example/app", "tag": "v1.0.0"},
+                        "resources": {"requests": {"memory": "64Mi"}},
+                    }
+                }
+            },
+            release="default-app",
+        )
+        dep_default = by_kind(docs_default, "Deployment")
+        self.assertEqual(dep_default["spec"]["selector"]["matchLabels"], {"app.kubernetes.io/name": "default-app"})
+
+        docs = render_chart(
+            {
+                "selectorLabels": {
+                    "app.kubernetes.io/name": "authentik",
+                    "app.kubernetes.io/component": "server",
+                },
+                "commonLabels": {
+                    "app.kubernetes.io/name": "ignored-override",
+                    "app.kubernetes.io/part-of": "authentik",
+                },
+                "containers": {
+                    "server": {
+                        "image": {"repository": "ghcr.io/goauthentik/server", "tag": "2026.11.1"},
+                        "ports": [{"name": "http", "containerPort": 9000, "protocol": "TCP"}],
+                        "resources": {"requests": {"memory": "64Mi"}},
+                    }
+                },
+                "service": {"ports": {"http": {"port": 9000, "targetPort": "http", "protocol": "TCP"}}},
+                "httpRoute": {
+                    "enabled": True,
+                    "hostnames": ["authentik.internal.example"],
+                    "servicePort": 9000,
+                },
+                "networkPolicy": {"enabled": True, "envoyGateway": {"enabled": True}},
+            },
+            release="authentik-server",
+        )
+
+        expected_selector = {
+            "app.kubernetes.io/component": "server",
+            "app.kubernetes.io/name": "authentik",
+        }
+        expected_labels = {
+            "app.kubernetes.io/component": "server",
+            "app.kubernetes.io/name": "authentik",
+            "app.kubernetes.io/part-of": "authentik",
+        }
+
+        dep = by_kind(docs, "Deployment")
+        svc = by_kind(docs, "Service")
+        cnp = by_kind(docs, "CiliumNetworkPolicy")
+        route = by_kind(docs, "HTTPRoute")
+
+        self.assertEqual(dep["metadata"]["name"], "authentik-server")
+        self.assertEqual(svc["metadata"]["name"], "authentik-server")
+        self.assertEqual(cnp["metadata"]["name"], "authentik-server")
+        self.assertEqual(route["metadata"]["name"], "authentik-server")
+
+        self.assertEqual(dep["metadata"]["labels"], expected_labels)
+        self.assertEqual(dep["spec"]["selector"]["matchLabels"], expected_selector)
+        self.assertEqual(dep["spec"]["template"]["metadata"]["labels"], expected_labels)
+        self.assertEqual(svc["metadata"]["labels"], expected_labels)
+        self.assertEqual(svc["spec"]["selector"], expected_selector)
+        self.assertEqual(cnp["metadata"]["labels"], expected_labels)
+        self.assertEqual(cnp["spec"]["endpointSelector"]["matchLabels"], expected_selector)
+        self.assertEqual(route["metadata"]["labels"], expected_labels)
+
 
 if __name__ == "__main__":
     unittest.main()

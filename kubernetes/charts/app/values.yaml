@@ -25,6 +25,7 @@ topologySpread:
   whenUnsatisfiable: ScheduleAnyway
   labelSelector: {}
 
+selectorLabels: {}
 commonLabels: {}
 commonAnnotations: {}
 podLabels: {}
