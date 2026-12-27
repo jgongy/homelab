@@ -8,6 +8,19 @@ status_codes:
   DENY: 403
 bots:
   - import: (data)/bots/spec-violations.yaml
+  # Allow /robots.txt before DENY rules so monitoring probes and standards-compliant clients hit trpt directly.
+  - name: allow-robots
+    path_regex: "^/robots\\.txt$"
+    action: ALLOW
+  - name: allow-favicon
+    path_regex: "^/favicon\\.ico$"
+    action: ALLOW
+  - name: deny-secret-probes
+    path_regex: "(?i)^/(\\.env|\\.git|wp-login\\.php|wp-admin|wp-content|xmlrpc\\.php|phpmyadmin|cgi-bin|vendor/phpunit|actuator|config\\.php|admin\\.php|server-status)"
+    action: DENY
+  - name: deny-non-browser-http
+    user_agent_regex: "(?i)^(curl|wget|python-requests|python-urllib|go-http-client|httpie|libwww-perl|nikto|nuclei|sqlmap|zgrab|masscan|l9explore|censysinspect|expanse)"
+    action: DENY
   - name: challenge-all-clients
     path_regex: ".*"
     action: CHALLENGE

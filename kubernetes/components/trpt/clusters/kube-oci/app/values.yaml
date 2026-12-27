@@ -9,7 +9,7 @@ containers:
   trpt:
     image:
       repository: zot.dmz.tenants.platform.kube.internal.jackie.gg/artifacts/trpt
-      tag: v0.1.7
+      tag: v0.1.8
     env:
       RUNTIME_CONFIG_DIR: /etc/trpt
     envFrom:

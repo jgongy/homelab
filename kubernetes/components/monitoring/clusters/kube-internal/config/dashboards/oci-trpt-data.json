@@ -1008,7 +1008,7 @@
           "editorMode": "code",
           "queryType": "instant",
           "maxLines": 500,
-          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"session_end\" module:~\"$module\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\" | format \"module=<module> outcome=<outcome> ip=<client_ip> ua=<ua_class> dur=<duration_s>s\" as _msg | format if (profile:*) \"<_msg> profile=<profile>\" as _msg | format if (module:=\"drip\" or !bytes_sent:=\"0\" or !bytes_generated:=\"0\") \"<_msg> sent=<bytes_sent>B gen=<bytes_generated>B\" as _msg | format if (module:=\"compute\" and hashes:*) \"<_msg> hashes=<hashes> hps=<peak_hps> wk=<wk_cur>/<wk_tgt> shares=<shares_accepted>/<shares_submitted>\" as _msg | format if (app_version:*) \"<_msg> v=<app_version>\" as _msg | format if (sid:*) \"<_msg> sid=<sid>\" as _msg"
+          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"session_end\" module:~\"$module\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\" | format \"module=<module> outcome=<outcome> ip=<client_ip> ua=<ua_class> dur=<duration_s>s\" as _msg | format if (profile:*) \"<_msg> profile=<profile>\" as _msg | format if (robots_seen:*) \"<_msg> robots=<robots_seen>\" as _msg | format if (module:=\"drip\" or !bytes_sent:=\"0\" or !bytes_generated:=\"0\") \"<_msg> sent=<bytes_sent>B gen=<bytes_generated>B\" as _msg | format if (module:=\"compute\" and hashes:*) \"<_msg> hashes=<hashes> hps=<peak_hps> wk=<wk_cur>/<wk_tgt> shares=<shares_accepted>/<shares_submitted>\" as _msg | format if (app_version:*) \"<_msg> v=<app_version>\" as _msg | format if (sid:*) \"<_msg> sid=<sid>\" as _msg"
         }
       ]
     },
@@ -1106,7 +1106,7 @@
       },
       "gridPos": {
         "h": 7,
-        "w": 12,
+        "w": 8,
         "x": 0,
         "y": 84
       },
@@ -1115,6 +1115,28 @@
           "refId": "A",
           "expr": "sum by (route) (rate(app_routes_served_total{namespace=\"trpt\",ua_class=~\"$ua_class\",version=~\"$version\"}[$__rate_interval]))",
           "legendFormat": "{{route}}"
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "type": "timeseries",
+      "title": "robots.txt Requests by Caller Class",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "VictoriaMetrics-OCI"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 84
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (ua_class) (increase(app_robots_txt_requests_total{namespace=\"trpt\",version=~\"$version\"}[$__interval]))",
+          "legendFormat": "{{ua_class}}"
         }
       ]
     },
@@ -1128,8 +1150,8 @@
       },
       "gridPos": {
         "h": 7,
-        "w": 12,
-        "x": 12,
+        "w": 8,
+        "x": 16,
         "y": 84
       },
       "targets": [
@@ -1465,7 +1487,7 @@
           "editorMode": "code",
           "queryType": "instant",
           "maxLines": 500,
-          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"client_telemetry\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\" | format \"ev=<ev> ip=<client_ip> ua=<ua_class> profile=<profile> vis=<vis> wk=<wk_cur>/<wk_tgt> hashes=<hashes> hps=<peak_hps> ms=<server_ms> gpu=<gpu_class>\" as _msg | format if (ramp_stage:*) \"<_msg> stage=<ramp_stage>\" as _msg | format if (signals:* and !signals:=\"[]\") \"<_msg> signals=<signals>\" as _msg | format if (app_version:*) \"<_msg> v=<app_version>\" as _msg | format if (sid:*) \"<_msg> sid=<sid>\" as _msg"
+          "expr": "kubernetes.pod_namespace:=\"trpt\" kubernetes.container_name:=\"trpt\" event:=\"client_telemetry\" ua_class:~\"$ua_class\" client_ip:~\"$client_ip\" | format \"ev=<ev> ip=<client_ip> ua=<ua_class> profile=<profile> vis=<vis> wk=<wk_cur>/<wk_tgt> hashes=<hashes> hps=<peak_hps> ms=<server_ms> gpu=<gpu_class>\" as _msg | format if (ramp_stage:*) \"<_msg> stage=<ramp_stage>\" as _msg | format if (signals:* and !signals:=\"[]\") \"<_msg> signals=<signals>\" as _msg | format if (robots_seen:*) \"<_msg> robots=<robots_seen>\" as _msg | format if (app_version:*) \"<_msg> v=<app_version>\" as _msg | format if (sid:*) \"<_msg> sid=<sid>\" as _msg"
         }
       ]
     }

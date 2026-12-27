@@ -17,6 +17,10 @@ containers:
     image:
       repository: ghcr.io/techarohq/anubis
       tag: v1.29.0
+    # Clear default X-Real-IP JWT pinning via flag because facebookgo/flagenv skips empty env vars
+    # so dual-path/roaming clients do not clear cookies mid-session.
+    args:
+      - --jwt-restriction-header=
     env:
       BIND: ":8080"
       METRICS_BIND: ":9090"
@@ -25,8 +29,8 @@ containers:
       REDIRECT_DOMAINS: "trpt-data.apps.jackie.gg"
       COOKIE_SECURE: "true"
       COOKIE_SAME_SITE: "Lax"
-      COOKIE_EXPIRATION_TIME: "84h"
-      SERVE_ROBOTS_TXT: "true"
+      COOKIE_EXPIRATION_TIME: "168h"
+      SERVE_ROBOTS_TXT: "false"
       POLICY_FNAME: "/etc/anubis/botPolicies.yaml"
       ED25519_PRIVATE_KEY_HEX:
         secretKeyRef:
