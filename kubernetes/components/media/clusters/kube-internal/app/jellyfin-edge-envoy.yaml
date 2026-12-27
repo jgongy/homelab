@@ -117,7 +117,17 @@ static_resources:
                             status: 403
                         - match:
                             safe_regex:
-                              regex: '^/(?i:System/(?:Configuration|Logs|Storage|ActivityLog)|Plugins|ScheduledTasks|Library/(?:VirtualFolders|Refresh|MediaFolders)|Devices/Options|Startup|Auth/Keys|Environment)(?:/.*)?$'
+                              regex: '^/(?i:System/(?:Configuration|Logs|Storage|ActivityLog)|Startup)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Plugins|ScheduledTasks|Devices/Options|Auth/Keys|Environment)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
+                            safe_regex:
+                              regex: '^/(?i:Library/(?:VirtualFolders|Refresh|MediaFolders))(?:/.*)?$'
                           direct_response:
                             status: 403
                         - match:

@@ -832,11 +832,23 @@ spec:
       name: edge-auth/jellyfin-upstream/browser
       operation:
         op: add
-        jsonPath: "$.filter_chains[0].filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.typed_config['@type']=='type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz')].typed_config.http_service"
-        path: "/authorization_response/allowed_client_headers_on_success"
+        jsonPath: "$.default_filter_chain.filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.name=='envoy.filters.http.ext_authz/securitypolicy/edge-auth/jellyfin-browser-extauth')].typed_config.http_service"
+        path: "/authorization_response"
         value:
-          patterns:
-            - exact: set-cookie
+          allowed_client_headers:
+            patterns:
+              - exact: location
+                ignore_case: true
+              - exact: set-cookie
+                ignore_case: true
+              - exact: content-type
+                ignore_case: true
+              - exact: cache-control
+                ignore_case: true
+          allowed_client_headers_on_success:
+            patterns:
+              - exact: set-cookie
+                ignore_case: true
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -1051,11 +1063,23 @@ spec:
       name: edge-auth/seerr-upstream/browser
       operation:
         op: add
-        jsonPath: "$.filter_chains[0].filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.typed_config['@type']=='type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz')].typed_config.http_service"
-        path: "/authorization_response/allowed_client_headers_on_success"
+        jsonPath: "$.default_filter_chain.filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.name=='envoy.filters.http.ext_authz/securitypolicy/edge-auth/seerr-browser-extauth')].typed_config.http_service"
+        path: "/authorization_response"
         value:
-          patterns:
-            - exact: set-cookie
+          allowed_client_headers:
+            patterns:
+              - exact: location
+                ignore_case: true
+              - exact: set-cookie
+                ignore_case: true
+              - exact: content-type
+                ignore_case: true
+              - exact: cache-control
+                ignore_case: true
+          allowed_client_headers_on_success:
+            patterns:
+              - exact: set-cookie
+                ignore_case: true
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -1192,8 +1216,6 @@ spec:
           namespace: envoy-gateway-system
           port: 8080
       path: /outpost.goauthentik.io/auth/envoy
-      headersToBackend:
-        - "x-authentik-*"
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyPatchPolicy
@@ -1211,11 +1233,27 @@ spec:
       name: edge-auth/ntfy-upstream/browser
       operation:
         op: add
-        jsonPath: "$.filter_chains[0].filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.typed_config['@type']=='type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz')].typed_config.http_service"
-        path: "/authorization_response/allowed_client_headers_on_success"
+        jsonPath: "$.default_filter_chain.filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.name=='envoy.filters.http.ext_authz/securitypolicy/edge-auth/ntfy-browser-extauth')].typed_config.http_service"
+        path: "/authorization_response"
         value:
-          patterns:
-            - exact: set-cookie
+          allowed_upstream_headers:
+            patterns:
+              - prefix: x-authentik-
+                ignore_case: true
+          allowed_client_headers:
+            patterns:
+              - exact: location
+                ignore_case: true
+              - exact: set-cookie
+                ignore_case: true
+              - exact: content-type
+                ignore_case: true
+              - exact: cache-control
+                ignore_case: true
+          allowed_client_headers_on_success:
+            patterns:
+              - exact: set-cookie
+                ignore_case: true
 ---
 apiVersion: gateway.networking.k8s.io/v1beta1
 kind: ReferenceGrant
