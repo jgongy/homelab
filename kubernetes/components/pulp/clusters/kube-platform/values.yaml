@@ -308,6 +308,28 @@ httpRoute:
     - "pulp.${cluster_domain}"
   rules:
     # Expose only the read-only content distribution surface to tenant clusters; keep the write API cluster-internal.
+    # Forward authenticated requests to Pulp so native RBACContentGuard enforces credentials and RBAC.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /pulp/content/
+          method: GET
+          headers:
+            - type: RegularExpression
+              name: Authorization
+              value: ".+"
+        - path:
+            type: PathPrefix
+            value: /pulp/content/
+          method: HEAD
+          headers:
+            - type: RegularExpression
+              name: Authorization
+              value: ".+"
+      backendRefs:
+        - name: pulp
+          port: 24816
+    # Emit RFC-compliant 401 Basic challenge for unauthenticated requests (required by Cargo sparse registry).
     - matches:
         - path:
             type: PathPrefix
@@ -317,9 +339,12 @@ httpRoute:
             type: PathPrefix
             value: /pulp/content/
           method: HEAD
-      backendRefs:
-        - name: pulp
-          port: 24816
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: pulp-basic-auth-challenge
 
 networkPolicy:
   enabled: true

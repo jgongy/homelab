@@ -50,7 +50,7 @@ configMapGenerator:
       - ADMIN_USERNAME_PATH=/run/secrets/pulp-admin/username
       - ADMIN_PASSWORD_PATH=/run/secrets/pulp-admin/password
       - REPOS_CONFIG_PATH=/opt/config/repos.json
-      - ENABLE_CONTENT_GUARD=false
+      - ENABLE_CONTENT_GUARD=true
       - CONTENT_GUARD_READER_USER=artifacts-reader
       - EXTRA_REPOS_URL=http://forgejo-http.forgejo.svc.cluster.local:3000/api/v1/repos/homelab/artifacts/raw/pulp/repos.json?ref=main
       - EXTRA_REPOS_USERNAME_PATH=/run/secrets/artifacts-git/username
