@@ -9,7 +9,7 @@ spec:
     - name: platform-proxmox-csi
     - name: platform-external-secrets-config
     - name: platform-tetragon-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -31,7 +31,7 @@ spec:
   dependsOn:
     - name: platform-cert-manager
     - name: platform-openbao
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -50,7 +50,7 @@ spec:
   dependsOn:
     - name: platform-vault-config-operator
     - name: platform-gateway-api-crds
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -75,7 +75,7 @@ spec:
     - name: platform-openbao-config
     - name: platform-cert-manager-config
     - name: platform-tetragon-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -95,7 +95,7 @@ spec:
     - name: platform-openbao-tenants
     - name: platform-vault-config-operator
     - name: platform-gateway-api-crds
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

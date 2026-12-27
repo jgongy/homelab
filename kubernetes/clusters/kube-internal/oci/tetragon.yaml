@@ -9,7 +9,7 @@ spec:
     - name: oci-cilium-config
     - name: oci-network-policies
     - name: oci-admission-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -31,7 +31,7 @@ metadata:
 spec:
   dependsOn:
     - name: oci-tetragon-prereqs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -51,7 +51,7 @@ spec:
   dependsOn:
     - name: oci-tetragon-release
     - name: oci-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

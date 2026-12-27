@@ -10,7 +10,7 @@ spec:
     - name: dmz-external-secrets-config
     - name: dmz-network-policies
     - name: dmz-reloader-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

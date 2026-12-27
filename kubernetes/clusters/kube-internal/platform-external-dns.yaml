@@ -8,7 +8,7 @@ spec:
   dependsOn:
     - name: platform-external-secrets-config
     - name: platform-gateway
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

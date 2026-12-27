@@ -8,7 +8,7 @@ spec:
   dependsOn:
     - name: platform-gateway-api-crds
     - name: platform-cilium-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -28,7 +28,7 @@ spec:
   dependsOn:
     - name: platform-network-policies
     - name: platform-admission-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -47,7 +47,7 @@ spec:
   dependsOn:
     - name: platform-envoy-gateway-crds
     - name: platform-envoy-gateway-prereqs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -66,7 +66,7 @@ spec:
   dependsOn:
     - name: platform-envoy-gateway-prereqs
     - name: platform-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

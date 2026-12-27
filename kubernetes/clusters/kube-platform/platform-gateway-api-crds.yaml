@@ -5,7 +5,7 @@ metadata:
   name: platform-gateway-api-crds
   namespace: flux-system
 spec:
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

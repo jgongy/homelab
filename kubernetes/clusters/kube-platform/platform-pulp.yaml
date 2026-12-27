@@ -9,7 +9,7 @@ spec:
     - name: platform-cnpg
     - name: platform-proxmox-csi
     - name: platform-openbao-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -29,7 +29,7 @@ spec:
     - name: platform-pulp-db
     - name: platform-gateway
     - name: platform-network-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 15m
   wait: true

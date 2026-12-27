@@ -9,7 +9,7 @@ spec:
     - name: dmz-external-secrets-config
     - name: dmz-cert-manager-config
     - name: dmz-network-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -37,7 +37,7 @@ spec:
     - name: dmz-monitoring-prereqs
     - name: dmz-proxmox-csi-node
     - name: dmz-vpa-crds
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 15m
   wait: true
@@ -56,7 +56,7 @@ metadata:
 spec:
   dependsOn:
     - name: dmz-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -79,7 +79,7 @@ spec:
   dependsOn:
     - name: dmz-monitoring-prereqs
     - name: dmz-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

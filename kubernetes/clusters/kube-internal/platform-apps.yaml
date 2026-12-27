@@ -11,7 +11,7 @@ spec:
     - name: platform-oci
     - name: platform-media-prereqs
     - name: platform-agy-usage-prereqs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

@@ -11,7 +11,7 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-network-policies
     - name: platform-monitoring-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: false

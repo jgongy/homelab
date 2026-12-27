@@ -9,7 +9,7 @@ spec:
     - name: platform-cnpg
     - name: platform-proxmox-csi
     - name: platform-openbao-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -32,7 +32,7 @@ spec:
     - name: platform-network-policies
     - name: platform-harbor
     - name: platform-vpa-crds
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 15m
   wait: true
@@ -55,7 +55,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -77,7 +77,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-monitoring-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

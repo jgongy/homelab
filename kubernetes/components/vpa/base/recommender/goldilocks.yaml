@@ -35,10 +35,10 @@ spec:
           command:
             - /goldilocks
             - controller
-            - -v2
+            - -v1
             - --on-by-default=true
-            # TODO: Revisit Job and CronJob coverage once Goldilocks avoids unconditional VPA PUT churn on ephemeral pod events.
-            - --ignore-controller-kind=Job,CronJob
+            # TODO: Revisit Job, CronJob, and CNPG Cluster coverage once Goldilocks avoids unconditional VPA PUT churn on ephemeral pod events.
+            - --ignore-controller-kind=Job,CronJob,Cluster
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

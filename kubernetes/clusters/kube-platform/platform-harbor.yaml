@@ -10,7 +10,7 @@ spec:
     - name: platform-authentik-app
     - name: platform-gateway
     - name: platform-network-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -37,7 +37,7 @@ spec:
     - name: platform-harbor
     - name: tenant-dmz
     - name: tenant-dmz-workers
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

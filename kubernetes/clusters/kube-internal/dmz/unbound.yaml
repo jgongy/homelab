@@ -5,7 +5,7 @@ metadata:
   name: dmz-unbound-namespace
   namespace: flux-dmz
 spec:
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -28,7 +28,7 @@ spec:
   dependsOn:
     - name: dmz-cilium
     - name: dmz-unbound-namespace
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

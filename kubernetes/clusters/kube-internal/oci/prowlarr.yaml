@@ -9,7 +9,7 @@ spec:
     - name: oci-network-policies
     - name: oci-admission-policies
     - name: oci-argocd-agent
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -33,7 +33,7 @@ spec:
     - name: oci-prowlarr-prereqs
     - name: platform-media-prereqs
       namespace: flux-system
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   # AirVPN credentials and migrated API key are populated manually in OpenBao; do not block platform-oci.
@@ -54,7 +54,7 @@ spec:
   dependsOn:
     - name: oci-prowlarr-prereqs
     - name: oci-reloader-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: false

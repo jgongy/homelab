@@ -8,7 +8,7 @@ spec:
   dependsOn:
     - name: dmz-network-policies
     - name: dmz-admission-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -30,7 +30,7 @@ metadata:
 spec:
   dependsOn:
     - name: dmz-vpn-egress-prereqs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   # AirVPN and upstream secrets are entered manually in OpenBao; do not block Flux waiting for user input.
@@ -51,7 +51,7 @@ spec:
   dependsOn:
     - name: dmz-vpn-egress-prereqs
     - name: dmz-reloader-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: false

@@ -10,7 +10,7 @@ spec:
     - name: platform-gateway
     - name: platform-network-policies
     - name: platform-argo-events-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -35,7 +35,7 @@ spec:
     - name: platform-cilium-config
     - name: platform-coredns
     - name: platform-trust-manager-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 15m
   wait: true
@@ -59,7 +59,7 @@ spec:
   dependsOn:
     - name: platform-argo-workflows-release
     - name: platform-argo-events-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

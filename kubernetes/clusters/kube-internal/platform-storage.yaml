@@ -7,7 +7,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-proxmox-csi-node
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -28,7 +28,7 @@ spec:
     - name: platform-proxmox-csi-node
     - name: platform-external-secrets-config
     - name: platform-network-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -51,7 +51,7 @@ spec:
   dependsOn:
     - name: platform-seaweedfs-db
     - name: platform-proxmox-media
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -69,7 +69,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-seaweedfs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -91,7 +91,7 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-network-policies
     - name: platform-cilium-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -113,7 +113,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-network-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

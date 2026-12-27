@@ -7,7 +7,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-cilium
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -27,7 +27,7 @@ spec:
     - name: platform-openbao-config
     - name: platform-gateway
     - name: platform-external-dns
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -52,7 +52,7 @@ spec:
     - name: platform-openbao-config
     - name: platform-external-secrets-config
     - name: platform-forgejo
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

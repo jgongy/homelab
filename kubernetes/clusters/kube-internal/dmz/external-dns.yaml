@@ -8,7 +8,7 @@ spec:
   dependsOn:
     - name: dmz-external-secrets-config
     - name: dmz-gateway
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -35,7 +35,7 @@ metadata:
 spec:
   dependsOn:
     - name: dmz-external-dns-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

@@ -12,7 +12,7 @@ spec:
     - name: platform-network-policies
     - name: platform-homelab-mcp-prereqs
     - name: tenant-internal
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -33,7 +33,7 @@ spec:
     - name: platform-forgejo
     - name: platform-monitoring-config
     - name: platform-network-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

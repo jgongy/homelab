@@ -7,7 +7,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-cilium-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -36,7 +36,7 @@ spec:
     - name: platform-technitium
     - name: platform-external-dns
     - name: platform-kamaji
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

@@ -8,7 +8,7 @@ spec:
   dependsOn:
     - name: platform-gateway-api-crds
     - name: platform-cilium
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -26,7 +26,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-cert-manager
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

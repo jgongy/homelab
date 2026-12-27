@@ -14,6 +14,7 @@ kind: Namespace
 metadata:
   name: argo-builds
   labels:
+    goldilocks.fairwinds.com/enabled: "false"
     # Rootless BuildKit requires seccompProfile=Unconfined for unprivileged userns/mount syscalls;
     # ValidatingAdmissionPolicy argo-builds-rootless-guardrail enforces all non-root/baseline invariants.
     pod-security.kubernetes.io/enforce: privileged

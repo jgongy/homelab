@@ -8,7 +8,7 @@ spec:
   dependsOn:
     - name: platform-openbao-tenants-config
     - name: platform-external-secrets-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -38,7 +38,7 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-openbao-config
     - name: tenant-internal-openbao
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -56,7 +56,7 @@ metadata:
 spec:
   dependsOn:
     - name: tenant-internal
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -75,7 +75,7 @@ spec:
   dependsOn:
     - name: platform-openbao-tenants-config
     - name: platform-external-secrets-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -105,7 +105,7 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-openbao-config
     - name: tenant-dmz-openbao
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -124,7 +124,7 @@ spec:
   dependsOn:
     - name: platform-harbor
     - name: tenant-dmz
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -142,7 +142,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-external-secrets-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -166,7 +166,7 @@ spec:
     - name: platform-openbao-tenants-config
     - name: tenant-internal-openbao
     - name: tenant-oci-tailnet
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

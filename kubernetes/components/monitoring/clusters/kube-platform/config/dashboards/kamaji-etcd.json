@@ -1,0 +1,433 @@
+{
+  "uid": "homelab-kamaji-etcd",
+  "title": "Homelab / Kamaji etcd",
+  "tags": ["homelab", "kamaji", "etcd", "kube-platform"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "editable": true,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": { "text": "VictoriaMetrics", "value": "VictoriaMetrics" }
+      },
+      {
+        "name": "pod",
+        "label": "Pod",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "definition": "label_values(etcd_server_has_leader{job=\"kamaji-etcd-client\"}, pod)",
+        "query": "label_values(etcd_server_has_leader{job=\"kamaji-etcd-client\"}, pod)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "refresh": 2,
+        "sort": 1,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 100,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "panels": []
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active Members",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 2 },
+              { "color": "green", "value": 3 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "refId": "A", "expr": "count(up{job=\"kamaji-etcd-client\"} == 1)" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Has Leader",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "No" },
+                "1": { "text": "Yes" }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "refId": "A", "expr": "min(etcd_server_has_leader{job=\"kamaji-etcd-client\"})" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Leader Changes (24h)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 2 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "refId": "A", "expr": "max(increase(etcd_server_leader_changes_seen_total{job=\"kamaji-etcd-client\"}[24h]))" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Max DB Quota Used",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 70 },
+              { "color": "red", "value": 85 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "refId": "A", "expr": "max(etcd_mvcc_db_total_size_in_bytes{job=\"kamaji-etcd-client\"} / etcd_server_quota_backend_bytes{job=\"kamaji-etcd-client\"}) * 100" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Max Reclaimable Space",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 268435456 },
+              { "color": "red", "value": 536870912 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "refId": "A", "expr": "max(etcd_mvcc_db_total_size_in_bytes{job=\"kamaji-etcd-client\"} - etcd_mvcc_db_total_size_in_use_in_bytes{job=\"kamaji-etcd-client\"})" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "MVCC PUT Payload Rate",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "fieldConfig": {
+        "defaults": { "unit": "Bps" }
+      },
+      "targets": [
+        { "refId": "A", "expr": "max(rate(etcd_debugging_mvcc_total_put_size_in_bytes{job=\"kamaji-etcd-client\"}[5m]))" }
+      ]
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "Storage & Write Throughput",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "BoltDB Size: Total vs In-Use",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "etcd_mvcc_db_total_size_in_bytes{job=\"kamaji-etcd-client\",pod=~\"$pod\"}",
+          "legendFormat": "{{pod}} total"
+        },
+        {
+          "refId": "B",
+          "expr": "etcd_mvcc_db_total_size_in_use_in_bytes{job=\"kamaji-etcd-client\",pod=~\"$pod\"}",
+          "legendFormat": "{{pod}} in-use"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "MVCC Write Payload Rate (B/s)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "fieldConfig": {
+        "defaults": { "unit": "Bps" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(etcd_debugging_mvcc_total_put_size_in_bytes{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} put bytes/s"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "MVCC Operations Rate (ops/s)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 14 },
+      "fieldConfig": {
+        "defaults": { "unit": "ops" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(etcd_mvcc_put_total{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} put/s"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(etcd_mvcc_delete_total{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} delete/s"
+        },
+        {
+          "refId": "C",
+          "expr": "rate(etcd_mvcc_txn_total{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} txn/s"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Pod Working-Set Memory vs Limit",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 14 },
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "container_memory_working_set_bytes{namespace=\"kamaji-system\",pod=~\"$pod\",container=\"etcd\"}",
+          "legendFormat": "{{pod}} working set"
+        },
+        {
+          "refId": "B",
+          "expr": "kube_pod_container_resource_limits{namespace=\"kamaji-system\",pod=~\"$pod\",container=\"etcd\",resource=\"memory\"}",
+          "legendFormat": "{{pod}} limit"
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "Disk & Raft Latency",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 21 },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "WAL Fsync Latency (p50 / p99)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 22 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by (pod, le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])))",
+          "legendFormat": "{{pod}} p99"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.50, sum by (pod, le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])))",
+          "legendFormat": "{{pod}} p50"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Backend Commit Latency (p50 / p99)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 22 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by (pod, le) (rate(etcd_disk_backend_commit_duration_seconds_bucket{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])))",
+          "legendFormat": "{{pod}} p99"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.50, sum by (pod, le) (rate(etcd_disk_backend_commit_duration_seconds_bucket{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])))",
+          "legendFormat": "{{pod}} p50"
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "type": "row",
+      "title": "Raft Consensus & Compaction",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Raft Proposals (Committed/s, Failed/s, Pending)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 31 },
+      "fieldConfig": {
+        "defaults": { "unit": "ops" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(etcd_server_proposals_committed_total{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} committed/s"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(etcd_server_proposals_failed_total{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} failed/s"
+        },
+        {
+          "refId": "C",
+          "expr": "etcd_server_proposals_pending{job=\"kamaji-etcd-client\",pod=~\"$pod\"}",
+          "legendFormat": "{{pod}} pending"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Peer RTT p99 & Heartbeat Failures",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 31 },
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*heartbeat failures/s$" },
+            "properties": [
+              { "id": "unit", "value": "ops" },
+              { "id": "custom.axisPlacement", "value": "right" }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by (pod, le) (rate(etcd_network_peer_round_trip_time_seconds_bucket{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])))",
+          "legendFormat": "{{pod}} peer RTT p99"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(etcd_server_heartbeat_send_failures_total{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} heartbeat failures/s"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Slow Applies & Compaction Pause p99",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 39 },
+      "fieldConfig": {
+        "defaults": { "unit": "ms" },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": ".*slow applies/s$" },
+            "properties": [
+              { "id": "unit", "value": "ops" },
+              { "id": "custom.axisPlacement", "value": "right" }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by (pod, le) (rate(etcd_debugging_mvcc_db_compaction_pause_duration_milliseconds_bucket{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[30m])))",
+          "legendFormat": "{{pod}} compaction pause p99 (ms)"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(etcd_server_slow_apply_total{job=\"kamaji-etcd-client\",pod=~\"$pod\"}[5m])",
+          "legendFormat": "{{pod}} slow applies/s"
+        }
+      ]
+    }
+  ]
+}

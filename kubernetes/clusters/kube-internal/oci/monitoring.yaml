@@ -8,7 +8,7 @@ spec:
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -34,7 +34,7 @@ metadata:
 spec:
   dependsOn:
     - name: oci-monitoring-prereqs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -55,7 +55,7 @@ spec:
     - name: oci-monitoring-secrets-push
     - name: oci-local-path-provisioner
     - name: oci-vpa-crds
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 15m
   wait: true
@@ -74,7 +74,7 @@ metadata:
 spec:
   dependsOn:
     - name: oci-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -97,7 +97,7 @@ spec:
   dependsOn:
     - name: oci-monitoring-secrets-push
     - name: oci-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

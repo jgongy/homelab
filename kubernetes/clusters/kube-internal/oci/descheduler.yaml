@@ -9,7 +9,7 @@ spec:
     - name: oci-cilium-config
     - name: oci-network-policies
     - name: oci-admission-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

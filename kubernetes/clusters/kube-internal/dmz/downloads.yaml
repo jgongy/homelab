@@ -13,7 +13,7 @@ spec:
     - name: dmz-admission-policies
     - name: dmz-gateway
     - name: dmz-argocd-agent
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

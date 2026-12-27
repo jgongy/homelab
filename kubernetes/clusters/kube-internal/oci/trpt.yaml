@@ -10,7 +10,7 @@ spec:
     - name: oci-admission-policies
     - name: oci-monitoring-release
     - name: oci-argocd-agent
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -36,7 +36,7 @@ metadata:
 spec:
   dependsOn:
     - name: oci-trpt-prereqs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -55,7 +55,7 @@ metadata:
 spec:
   dependsOn:
     - name: oci-trpt-anubis-secrets-push
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: false
@@ -77,7 +77,7 @@ spec:
     - name: oci-gateway
     - name: oci-monitoring-release
     - name: oci-reloader-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true

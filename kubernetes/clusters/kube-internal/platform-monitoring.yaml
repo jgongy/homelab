@@ -10,7 +10,7 @@ spec:
     - name: platform-proxmox-csi-node
     - name: platform-external-secrets-config
     - name: platform-network-policies
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -37,7 +37,7 @@ spec:
     - name: platform-gateway
     - name: platform-network-policies
     - name: platform-vpa-crds
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 15m
   wait: true
@@ -60,7 +60,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true
@@ -82,7 +82,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-monitoring-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

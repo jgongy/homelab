@@ -9,7 +9,7 @@ spec:
     - name: platform-cluster-api-operator
     - name: platform-external-secrets-config
     - name: platform-kamaji
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

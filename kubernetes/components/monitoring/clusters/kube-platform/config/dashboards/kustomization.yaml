@@ -12,3 +12,6 @@ configMapGenerator:
   - name: grafana-dashboard-kamaji
     files:
       - kamaji.json
+  - name: grafana-dashboard-kamaji-etcd
+    files:
+      - kamaji-etcd.json

@@ -10,7 +10,7 @@ spec:
     - name: dmz-network-policies
     - name: dmz-admission-policies
     - name: dmz-monitoring-release
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -32,7 +32,7 @@ metadata:
 spec:
   dependsOn:
     - name: dmz-reloader-prereqs
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 10m
   wait: true

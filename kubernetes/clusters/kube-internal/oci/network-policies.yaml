@@ -7,7 +7,7 @@ metadata:
 spec:
   dependsOn:
     - name: oci-cilium-config
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
@@ -31,7 +31,7 @@ spec:
     - name: oci-network-policies
     - name: oci-kubelet-csr-approver-config
     - name: oci-local-path-provisioner
-  interval: 10m
+  interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
