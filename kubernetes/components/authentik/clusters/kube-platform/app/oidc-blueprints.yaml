@@ -55,19 +55,17 @@ spec:
               attrs:
                 name: Flux Web
                 provider: !KeyOf flux_web_provider
-                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf flux_web_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
             - model: authentik_policies.policybinding
+              state: absent
               identifiers:
                 target: !KeyOf flux_web_app
                 order: 1
-              attrs:
-                group: !Find [authentik_core.group, [name, developer]]
 
         20-oidc-harbor.yaml: |
           version: 1
@@ -109,19 +107,17 @@ spec:
               attrs:
                 name: Harbor
                 provider: !KeyOf harbor_provider
-                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf harbor_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
             - model: authentik_policies.policybinding
+              state: absent
               identifiers:
                 target: !KeyOf harbor_app
                 order: 1
-              attrs:
-                group: !Find [authentik_core.group, [name, developer]]
 
         20-oidc-forgejo.yaml: |
           version: 1
@@ -163,19 +159,17 @@ spec:
               attrs:
                 name: Forgejo
                 provider: !KeyOf forgejo_provider
-                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf forgejo_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
             - model: authentik_policies.policybinding
+              state: absent
               identifiers:
                 target: !KeyOf forgejo_app
                 order: 1
-              attrs:
-                group: !Find [authentik_core.group, [name, developer]]
 
         20-oidc-grafana.yaml: |
           version: 1
@@ -217,19 +211,17 @@ spec:
               attrs:
                 name: Grafana
                 provider: !KeyOf grafana_provider
-                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf grafana_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
             - model: authentik_policies.policybinding
+              state: absent
               identifiers:
                 target: !KeyOf grafana_app
                 order: 1
-              attrs:
-                group: !Find [authentik_core.group, [name, developer]]
 
         20-oidc-gatus.yaml: |
           version: 1
@@ -271,19 +263,17 @@ spec:
               attrs:
                 name: Gatus
                 provider: !KeyOf gatus_provider
-                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf gatus_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
             - model: authentik_policies.policybinding
+              state: absent
               identifiers:
                 target: !KeyOf gatus_app
                 order: 1
-              attrs:
-                group: !Find [authentik_core.group, [name, developer]]
   data:
     - secretKey: flux_secret
       remoteRef:

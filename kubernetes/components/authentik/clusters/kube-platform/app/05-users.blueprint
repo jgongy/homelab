@@ -11,6 +11,17 @@ entries:
       required: false
 
   - model: authentik_core.user
+    id: jackie_admin_user
+    state: present
+    identifiers:
+      username: jackie-admin
+    attrs:
+      name: "Jackie Admin"
+      is_active: true
+      groups:
+        - !Find [authentik_core.group, [name, admin]]
+
+  - model: authentik_core.user
     id: jackie_user
     state: present
     identifiers:
