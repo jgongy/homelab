@@ -8,5 +8,9 @@ resources:
   - storage.yaml
   - certificates.yaml
   - httproute.yaml
+  - gateways/jellyfin-edge
+  - gateways/seerr-edge
+  - gateways/arr-sync
+  - gateways/authentik-oidc-bridge
   - networkpolicy.yaml
   - profilarr-tracing-policy.yaml

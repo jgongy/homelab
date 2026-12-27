@@ -8,7 +8,8 @@ resources:
   - deployment-worker.yaml
   - service.yaml
   - httproute.yaml
-  - edge-proxy.yaml
+  - reference-grant.yaml
+  - gateways/authentik-edge
   - networkpolicy.yaml
 configMapGenerator:
   - name: authentik-blueprints
@@ -20,10 +21,6 @@ configMapGenerator:
       - 03-notifications.yaml=03-notifications.blueprint
       - 05-users.yaml=05-users.blueprint
       - 99-prune-internal.yaml=99-prune-internal.blueprint
-  - name: authentik-edge-config
-    namespace: authentik
-    files:
-      - envoy.yaml=authentik-edge-envoy.yaml
   - name: authentik-email-templates
     namespace: authentik
     files:

@@ -1,0 +1,138 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: webhooks-deny-403
+  namespace: gateway-system
+spec:
+  directResponse:
+    statusCode: 403
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: events-webhook
+  namespace: gateway-system
+spec:
+  parentRefs:
+    - name: webhooks
+      namespace: gateway-system
+      sectionName: events-webhook
+  hostnames:
+    - events-webhook.${cluster_domain}
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /forgejo/artifacts
+          method: POST
+          headers:
+            - type: RegularExpression
+              name: x-hub-signature-256
+              value: ".+"
+            - type: RegularExpression
+              name: x-github-event
+              value: ".+"
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - name: forgejo-artifacts-eventsource-svc
+          namespace: argo-events
+          port: 12000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: webhooks-deny-403
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: flux-webhook
+  namespace: gateway-system
+spec:
+  parentRefs:
+    - name: webhooks
+      namespace: gateway-system
+      sectionName: flux-webhook
+  hostnames:
+    - flux-webhook.${cluster_domain}
+  rules:
+    - matches:
+        - path:
+            type: RegularExpression
+            value: "^/hook/[0-9a-f]+$"
+          method: POST
+          headers:
+            - type: RegularExpression
+              name: x-hub-signature-256
+              value: ".+"
+            - type: RegularExpression
+              name: x-github-event
+              value: ".+"
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - name: webhook-receiver
+          namespace: flux-system
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: webhooks-deny-403
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd-webhook
+  namespace: gateway-system
+spec:
+  parentRefs:
+    - name: webhooks
+      namespace: gateway-system
+      sectionName: argocd-webhook
+  hostnames:
+    - argocd-webhook.${cluster_domain}
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/webhook
+          method: POST
+          headers:
+            - type: RegularExpression
+              name: x-hub-signature-256
+              value: ".+"
+            - type: RegularExpression
+              name: x-github-event
+              value: ".+"
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - name: argocd-server
+          namespace: argocd
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: webhooks-deny-403

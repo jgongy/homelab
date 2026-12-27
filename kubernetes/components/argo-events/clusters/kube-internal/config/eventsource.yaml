@@ -52,25 +52,17 @@ spec:
         port: "12000"
         url: https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg
 ---
-apiVersion: v1
-kind: Service
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
 metadata:
-  name: forgejo-artifacts-lb
+  name: allow-webhooks-eventsource
   namespace: argo-events
-  labels:
-    app.kubernetes.io/name: events-webhook-proxy
-  annotations:
-    lbipam.cilium.io/ips: "fd0d:5283:9200:4101:ca00::25"
 spec:
-  type: LoadBalancer
-  ipFamilyPolicy: SingleStack
-  ipFamilies:
-    - IPv6
-  externalTrafficPolicy: Local
-  selector:
-    app.kubernetes.io/name: events-webhook-proxy
-  ports:
-    - name: https
-      port: 443
-      protocol: TCP
-      targetPort: https
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: gateway-system
+  to:
+    - group: ""
+      kind: Service
+      name: forgejo-artifacts-eventsource-svc

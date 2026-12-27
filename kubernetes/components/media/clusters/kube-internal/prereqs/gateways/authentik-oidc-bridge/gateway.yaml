@@ -1,0 +1,27 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: authentik-oidc-bridge
+  namespace: media
+spec:
+  gatewayClassName: envoy-internal
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: authentik-oidc-bridge
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: authentik.auth.jackie.gg
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: authentik-oidc-bridge-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

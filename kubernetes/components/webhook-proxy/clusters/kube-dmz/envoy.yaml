@@ -139,7 +139,7 @@ static_resources:
               - endpoint:
                   address:
                     socket_address:
-                      address: "fd0d:5283:9200:4101:ca00::29"
+                      address: "fd0d:5283:9200:4101:ca00::25"
                       port_value: 443
       transport_socket:
         name: envoy.transport_sockets.tls
@@ -174,7 +174,7 @@ static_resources:
               - endpoint:
                   address:
                     socket_address:
-                      address: "fd0d:5283:9200:4101:ca00::2b"
+                      address: "fd0d:5283:9200:4101:ca00::25"
                       port_value: 443
       transport_socket:
         name: envoy.transport_sockets.tls

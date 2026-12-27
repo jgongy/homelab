@@ -1,0 +1,38 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: jellyfin-edge-authz
+  namespace: media
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin-edge
+  authorization:
+    defaultAction: Allow
+    rules:
+      - name: deny-authenticate-by-name
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:Users/AuthenticateByName)(?:/.*)?$')"
+      - name: deny-users-public-write
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:Users/Public)(?:/.*)?$') && !(request.method == 'GET' || request.method == 'HEAD')"
+      - name: deny-internal-oidc
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:sso/OID/(?:start|redirect|r)/authentik-internal)(?:/.*)?$')"
+      - name: deny-api-docs
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api-docs|swagger)(?:/.*)?$')"
+      - name: deny-system-power
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:System/(?:Shutdown|Restart))(?:/.*)?$')"
+      - name: deny-admin-system
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:System/(?:Configuration|Logs|Storage|ActivityLog)|Startup)(?:/.*)?$')"
+      - name: deny-admin-plugins
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:Plugins|ScheduledTasks|Devices/Options|Auth/Keys|Environment)(?:/.*)?$')"
+      - name: deny-admin-library
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:Library/(?:VirtualFolders|Refresh|MediaFolders))(?:/.*)?$')"
