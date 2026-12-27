@@ -1,0 +1,29 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: flux-oci
+resources:
+  - helmreleases.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: edge-auth-anubis-common-values
+    namespace: flux-oci
+    files:
+      - values.yaml=_anubis.yaml
+  - name: edge-auth-anubis-auth-values
+    namespace: flux-oci
+    files:
+      - values.yaml=anubis-auth.yaml
+  - name: edge-auth-anubis-jellyfin-values
+    namespace: flux-oci
+    files:
+      - values.yaml=anubis-jellyfin.yaml
+  - name: edge-auth-anubis-ntfy-values
+    namespace: flux-oci
+    files:
+      - values.yaml=anubis-ntfy.yaml
+  - name: edge-auth-anubis-seerr-values
+    namespace: flux-oci
+    files:
+      - values.yaml=anubis-seerr.yaml

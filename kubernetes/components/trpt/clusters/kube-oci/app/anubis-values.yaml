@@ -1,0 +1,85 @@
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+reloader:
+  secrets:
+    - anubis-signing-key
+  configMaps:
+    - anubis-policy
+
+containers:
+  anubis:
+    image:
+      repository: ghcr.io/techarohq/anubis
+      tag: v1.29.0
+    env:
+      BIND: ":8080"
+      METRICS_BIND: ":9090"
+      TARGET: "http://trpt.trpt.svc.cluster.local:8080"
+      COOKIE_DOMAIN: "trpt-data.apps.jackie.gg"
+      REDIRECT_DOMAINS: "trpt-data.apps.jackie.gg"
+      COOKIE_SECURE: "true"
+      COOKIE_SAME_SITE: "Lax"
+      COOKIE_EXPIRATION_TIME: "84h"
+      SERVE_ROBOTS_TXT: "true"
+      POLICY_FNAME: "/etc/anubis/botPolicies.yaml"
+      ED25519_PRIVATE_KEY_HEX:
+        secretKeyRef:
+          name: anubis-signing-key
+          key: ed25519_private_key_hex
+    ports:
+      - name: http
+        containerPort: 8080
+        protocol: TCP
+      - name: metrics
+        containerPort: 9090
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: metrics
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: metrics
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 15m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: policy
+        mountPath: /etc/anubis
+        readOnly: true
+
+volumes:
+  policy:
+    configMap:
+      name: anubis-policy
+
+service:
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: null
+  ports:
+    http:
+      port: 8080
+      targetPort: http
+      protocol: TCP
+    metrics:
+      port: 9090
+      targetPort: metrics
+      protocol: TCP

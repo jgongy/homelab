@@ -1,0 +1,20 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: trpt
+  namespace: trpt
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: https-trpt-data
+  hostnames:
+    - trpt-data.apps.jackie.gg
+  rules:
+    - timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - name: anubis
+          port: 8080

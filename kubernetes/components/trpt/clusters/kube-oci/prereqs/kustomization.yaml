@@ -7,4 +7,5 @@ resources:
   - egress-configmap.yaml
   - runtime-configmap.yaml
   - networkpolicy.yaml
+  - httproute.yaml
   - servicescrape.yaml

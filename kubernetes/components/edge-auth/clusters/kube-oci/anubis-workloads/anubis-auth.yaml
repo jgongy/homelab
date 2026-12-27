@@ -1,0 +1,17 @@
+containers:
+  anubis:
+    env:
+      TARGET: "http://envoy-auth-upstream.envoy-gateway-system.svc.cluster.local:8080"
+      COOKIE_DOMAIN: "authentik.auth.jackie.gg"
+      REDIRECT_DOMAINS: "authentik.auth.jackie.gg"
+
+httpRoute:
+  enabled: true
+  name: authentik-auth
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: https-authentik
+  hostnames:
+    - authentik.auth.jackie.gg
+  servicePort: 8080

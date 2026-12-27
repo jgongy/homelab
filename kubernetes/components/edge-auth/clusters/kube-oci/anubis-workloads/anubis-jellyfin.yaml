@@ -1,0 +1,12 @@
+containers:
+  anubis:
+    env:
+      TARGET: "http://envoy-jellyfin-upstream.envoy-gateway-system.svc.cluster.local:8080"
+      COOKIE_DOMAIN: "jellyfin.apps.jackie.gg"
+      REDIRECT_DOMAINS: "jellyfin.apps.jackie.gg"
+    resources:
+      requests:
+        cpu: 15m
+        memory: 32Mi
+      limits:
+        memory: 192Mi

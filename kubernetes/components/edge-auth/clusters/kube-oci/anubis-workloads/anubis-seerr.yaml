@@ -1,0 +1,6 @@
+containers:
+  anubis:
+    env:
+      TARGET: "http://envoy-seerr-upstream.envoy-gateway-system.svc.cluster.local:8080"
+      COOKIE_DOMAIN: "seerr.apps.jackie.gg"
+      REDIRECT_DOMAINS: "seerr.apps.jackie.gg"

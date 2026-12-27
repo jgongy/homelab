@@ -1,0 +1,6 @@
+containers:
+  anubis:
+    env:
+      TARGET: "http://envoy-ntfy-upstream.envoy-gateway-system.svc.cluster.local:8080"
+      COOKIE_DOMAIN: "ntfy.apps.jackie.gg"
+      REDIRECT_DOMAINS: "ntfy.apps.jackie.gg"

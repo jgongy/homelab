@@ -4,13 +4,11 @@ kind: Kustomization
 resources:
   - gateways-upstream.yaml
   - routes-public.yaml
-  - anubis-auth.yaml
-  - anubis-jellyfin.yaml
-  - anubis-seerr.yaml
-  - anubis-ntfy.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: anubis-policy
     namespace: edge-auth
+    options:
+      disableNameSuffixHash: true
     files:
       - botPolicies.yaml

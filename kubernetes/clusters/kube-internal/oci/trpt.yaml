@@ -8,6 +8,7 @@ spec:
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
+    - name: oci-gateway
     - name: oci-monitoring-release
     - name: oci-argocd-agent
   interval: 30m
@@ -61,31 +62,6 @@ spec:
   wait: false
   prune: true
   path: ./kubernetes/components/trpt/clusters/kube-oci/config-push
-  sourceRef:
-    kind: ExternalArtifact
-    name: kube-oci-trpt
-    namespace: flux-system
----
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
-  name: oci-trpt-anubis
-  namespace: flux-oci
-spec:
-  dependsOn:
-    - name: oci-trpt-anubis-secrets-push
-    - name: oci-gateway
-    - name: oci-monitoring-release
-    - name: oci-reloader-release
-  interval: 30m
-  retryInterval: 1m
-  timeout: 5m
-  wait: true
-  prune: true
-  kubeConfig:
-    secretRef:
-      name: kube-oci-kubeconfig
-  path: ./kubernetes/components/trpt/clusters/kube-oci/anubis
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-trpt

@@ -12,11 +12,21 @@ spec:
       ref: values
     - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
       targetRevision: main
+      path: kubernetes/components/trpt/clusters/kube-oci/app
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
       path: kubernetes/charts/app
       helm:
         releaseName: trpt
         valueFiles:
           - $values/kubernetes/components/trpt/clusters/kube-oci/app/values.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: anubis
+        valueFiles:
+          - $values/kubernetes/components/trpt/clusters/kube-oci/app/anubis-values.yaml
   destination:
     name: kube-oci
     namespace: trpt
