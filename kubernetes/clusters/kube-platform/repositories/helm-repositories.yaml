@@ -1,4 +1,6 @@
 ---
+# kube-platform keeps upstream HelmRepository URLs rather than Harbor proxies because platform-harbor
+# is deployed later in the bootstrap chain; routing these through Harbor would create a circular dependency.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:

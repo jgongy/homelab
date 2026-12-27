@@ -23,7 +23,7 @@ spec:
           value:
             requests:
               cpu: 15m
-              memory: 64Mi
+              memory: 64Mi # rightsizing: ns=capi-system deploy=capi-controller-manager c=manager
             limits:
               memory: 256Mi
 ---
@@ -103,7 +103,7 @@ spec:
       patch: |
         - op: replace
           path: /spec/template/spec/containers/0/resources/requests/memory
-          value: 64Mi
+          value: 64Mi # rightsizing: ns=cabpt-system deploy=cabpt-controller-manager c=manager
         - op: remove
           path: /spec/template/spec/containers/0/resources/limits/cpu
 ---
@@ -153,6 +153,6 @@ spec:
       patch: |
         - op: replace
           path: /spec/template/spec/containers/0/resources/requests/memory
-          value: 32Mi
+          value: 32Mi # rightsizing: ns=capi-ipam-in-cluster-system deploy=capi-ipam-in-cluster-controller-manager c=manager
         - op: remove
           path: /spec/template/spec/containers/0/resources/limits/cpu

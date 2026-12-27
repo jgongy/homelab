@@ -41,7 +41,7 @@ spec:
                     resources:
                       requests:
                         cpu: 15m
-                        memory: 64Mi
+                        memory: 64Mi # rightsizing: ns=flux-system deploy=source-controller,notification-controller,source-watcher c=manager
                       limits:
                         memory: 512Mi
                 tolerations:
@@ -69,7 +69,7 @@ spec:
                   - name: manager
                     resources:
                       requests:
-                        memory: 128Mi
+                        memory: 128Mi # rightsizing: ns=flux-system deploy=kustomize-controller c=manager
                       limits:
                         memory: 1Gi
       - target:
@@ -87,7 +87,7 @@ spec:
                   - name: manager
                     resources:
                       requests:
-                        memory: 96Mi
+                        memory: 96Mi # rightsizing: ns=flux-system deploy=helm-controller c=manager
                       limits:
                         memory: 1Gi
       - target:

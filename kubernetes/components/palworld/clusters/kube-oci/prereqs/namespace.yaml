@@ -3,5 +3,7 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: palworld
+  annotations:
+    rightsizing.homelab/profile: "window=30d,metric=working_set,stat=max,use_vpa=true,min_downsize_days=21"
   labels:
     pod-security.kubernetes.io/enforce: restricted

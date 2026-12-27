@@ -4,18 +4,3 @@ kind: Kustomization
 resources:
   - networkpolicy.yaml
   - cronjob.yaml
-configMapGenerator:
-  - name: rightsizing-bot-script
-    namespace: rightsizing-bot
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - rightsizing_bot.py
-  - name: rightsizing-bot-workloads
-    namespace: rightsizing-bot
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - workloads.json

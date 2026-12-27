@@ -67,7 +67,7 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 64Mi # rightsizing: ns=envoy-gateway-system ds=envoy-gateway-system-public c=envoy match_prefix=true
             limits:
               memory: 512Mi
         patch:
@@ -89,7 +89,7 @@ spec:
                       resources:
                         requests:
                           cpu: 10m
-                          memory: 32Mi
+                          memory: 32Mi # rightsizing: ns=envoy-gateway-system ds=envoy-gateway-system-public c=shutdown-manager match_prefix=true
                         limits:
                           memory: 64Mi
       envoyService:

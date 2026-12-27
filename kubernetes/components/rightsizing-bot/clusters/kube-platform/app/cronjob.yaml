@@ -7,7 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: rightsizing-bot
 spec:
-  schedule: "0 13 * * 5"
+  schedule: "0 13 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 2
@@ -22,7 +22,9 @@ spec:
         spec:
           nodeSelector:
             role.homelab/pool: platform
-          automountServiceAccountToken: false
+          serviceAccountName: rightsizing-bot
+          imagePullSecrets:
+            - name: harbor-artifacts-pull
           restartPolicy: OnFailure
           securityContext:
             runAsNonRoot: true
@@ -33,12 +35,10 @@ spec:
               type: RuntimeDefault
           containers:
             - name: bot
-              image: python:3.13-alpine
+              image: harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.2.0
               imagePullPolicy: IfNotPresent
-              command:
-                - python3
-                - -B
-                - /opt/scripts/rightsizing_bot.py
+              args:
+                - run
               env:
                 - name: DRY_RUN
                   value: "false"
@@ -52,8 +52,8 @@ spec:
                   value: "75.0"
                 - name: IGNORED_NAMESPACES
                   value: ""
-                - name: WORKLOADS_PATH
-                  value: "/opt/config/workloads.json"
+                - name: CLUSTER_PROFILES
+                  value: "{}"
                 - name: FORGEJO_API_BASE
                   value: "http://forgejo-http.forgejo.svc.cluster.local:3000"
                 - name: FORGEJO_OWNER
@@ -62,8 +62,12 @@ spec:
                   value: "homelab"
                 - name: FORGEJO_BASE_BRANCH
                   value: "main"
-                - name: FORGEJO_PR_BRANCH
-                  value: "rightsizing/weekly"
+                - name: PR_BRANCH_PREFIX
+                  value: "rightsizing/"
+                - name: MAX_OPEN_PRS
+                  value: "3"
+                - name: MAX_NEW_PRS_PER_DAY
+                  value: "3"
                 - name: FORGEJO_USERNAME_PATH
                   value: "/run/secrets/forgejo/username"
                 - name: FORGEJO_PASSWORD_PATH
@@ -80,6 +84,12 @@ spec:
                   value: "https://kube-internal.tenant-internal.svc.cluster.local:6443"
                 - name: INTERNAL_TLS_DIR
                   value: "/run/secrets/kube-internal-tls"
+                - name: HELM_CACHE_HOME
+                  value: "/tmp/helm/cache"
+                - name: HELM_CONFIG_HOME
+                  value: "/tmp/helm/config"
+                - name: HELM_DATA_HOME
+                  value: "/tmp/helm/data"
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -89,16 +99,10 @@ spec:
               resources:
                 requests:
                   cpu: 10m
-                  memory: 64Mi
+                  memory: 128Mi
                 limits:
-                  memory: 256Mi
+                  memory: 512Mi
               volumeMounts:
-                - name: script
-                  mountPath: /opt/scripts
-                  readOnly: true
-                - name: config
-                  mountPath: /opt/config
-                  readOnly: true
                 - name: forgejo
                   mountPath: /run/secrets/forgejo
                   readOnly: true
@@ -108,14 +112,9 @@ spec:
                 - name: internal-tls
                   mountPath: /run/secrets/kube-internal-tls
                   readOnly: true
+                - name: tmp
+                  mountPath: /tmp
           volumes:
-            - name: script
-              configMap:
-                name: rightsizing-bot-script
-                defaultMode: 0555
-            - name: config
-              configMap:
-                name: rightsizing-bot-workloads
             - name: forgejo
               secret:
                 secretName: forgejo-rightsizing-bot
@@ -125,3 +124,6 @@ spec:
             - name: internal-tls
               secret:
                 secretName: kube-internal-rightsizing-bot-tls
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi

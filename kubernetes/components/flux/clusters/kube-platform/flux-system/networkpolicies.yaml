@@ -93,6 +93,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: harbor
             app.kubernetes.io/name: harbor-chart-mirror
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: rightsizing-bot
+            app.kubernetes.io/name: rightsizing-bot
       toPorts:
         - ports:
             - port: "9090"

@@ -9,14 +9,23 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import copy
 from dataclasses import dataclass
 import gzip
+import hashlib
+import io
 import json
+import os
 from pathlib import Path
+import platform
 import re
+import shutil
+import ssl
 import subprocess
 import sys
 import tarfile
 import tempfile
 from typing import Any, Callable, Iterable
+import urllib.error
+import urllib.parse
+import urllib.request
 
 try:
     import yaml
@@ -34,6 +43,7 @@ PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_-]+)\}")
 WORKLOAD_KINDS = frozenset({"Deployment", "DaemonSet", "StatefulSet"})
 # Reserve ~174 KiB headroom below Kubernetes's 1,048,576-byte Secret cap for release metadata/fields.
 MAX_HELM_SECRET_BYTES = 850 * 1024
+DEFAULT_RIGHTSIZING_IMAGE = "harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.2.0"
 
 
 @dataclass(frozen=True)
@@ -681,15 +691,6 @@ def lint_static(
             errors.append(f"CA drift {ca_copy.relative_to(root)}: differs from ca-cert/root/ca.crt")
     print(f"Verified Homelab Root CA copies ({len(ca_copies)} files)")
 
-    workloads_json = root / "components" / "rightsizing-bot" / "clusters" / "kube-platform" / "app" / "workloads.json"
-    if workloads_json.is_file():
-        w_cfg = json.loads(workloads_json.read_text(encoding="utf-8"))
-        w_paths = sorted({p for w in (w_cfg.get("workloads") or []) for p in (w.get("paths") or [])})
-        for rel_p in w_paths:
-            if not (REPO_ROOT / rel_p).is_file():
-                errors.append(f"workloads.json missing referenced file: {rel_p}")
-        print(f"Verified rightsizing-bot workloads.json paths ({len(w_paths)} files)")
-
     kust_dirs = find_kustomization_dirs(root)
     kust_errors = run_parallel(
         kust_dirs,
@@ -730,7 +731,329 @@ def lint_static(
         errors.extend(run_parallel(local_hrs, _check_local, lambda hr: f"local HelmRelease {hr.label}", jobs))
         print(f"Templated local HelmReleases + Multus JSON + Secret budget ({len(local_hrs)} releases)")
 
+    if not errors:
+        cache_dir = get_charts_cache_dir()
+        errors.extend(
+            lint_rightsizing_coverage(
+                root,
+                charts_dir=cache_dir if cache_dir.is_dir() else None,
+                skip_remote_helm=True,
+                jobs=jobs,
+            )
+        )
+
     return errors
+
+
+def get_charts_cache_dir() -> Path:
+    """Return persistent directory for cached remote Helm chart archives."""
+    raw = os.environ.get("RIGHTSIZING_CHARTS_CACHE", "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    return Path.home() / ".cache" / "homelab-helm-charts"
+
+
+def cached_chart_path(cache_dir: Path, chart_name: str, version: str) -> Path:
+    """Return canonical cached .tgz path matching rightsizing-bot lookup rules."""
+    safe_name = chart_name.strip().replace("/", "_").replace(":", "_")
+    safe_ver = version.strip().lstrip("v").replace("/", "_").replace("+", "_")
+    return cache_dir / f"{safe_name}-{safe_ver}.tgz"
+
+
+def detect_container_runtime() -> str:
+    """Return podman or docker CLI executable path, raising RuntimeError if absent."""
+    for candidate in ("podman", "docker"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+    raise RuntimeError("Container runtime not found: install podman or docker for rightsizing-bot lint")
+
+
+def _split_oci_ref(image: str) -> tuple[str, str, str]:
+    """Split registry host, repository name, and tag or digest from an OCI image ref."""
+    if "/" not in image:
+        raise ValueError(f"OCI image ref must include registry and repository: {image}")
+    registry, rest = image.split("/", 1)
+    if "@" in rest:
+        repo, ref = rest.split("@", 1)
+    elif ":" in rest.rsplit("/", 1)[-1]:
+        repo, ref = rest.rsplit(":", 1)
+    else:
+        repo, ref = rest, "latest"
+    return registry, repo, ref
+
+
+def read_oci_auth(registry: str, auth_paths: Iterable[Path] | None = None) -> str | None:
+    """Look up Basic authorization header for registry from container or docker auth configs."""
+    if auth_paths is None:
+        auth_paths = (
+            Path.home() / ".config" / "containers" / "auth.json",
+            Path.home() / ".docker" / "config.json",
+        )
+    norm_reg = registry.split("://")[-1].rstrip("/")
+    cred_helpers: list[str] = []
+    for cfg_path in auth_paths:
+        if not cfg_path.is_file():
+            continue
+        try:
+            data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        auths = data.get("auths") if isinstance(data, dict) else None
+        if isinstance(auths, dict):
+            for key, entry in auths.items():
+                if not isinstance(entry, dict):
+                    continue
+                norm_key = str(key).split("://")[-1].split("/", 1)[0].rstrip("/")
+                if norm_key == norm_reg:
+                    raw_auth = str(entry.get("auth") or "").strip()
+                    if raw_auth:
+                        return f"Basic {raw_auth}"
+                    user = str(entry.get("username") or "").strip()
+                    pw = str(entry.get("password") or "")
+                    if user and pw:
+                        tok = base64.b64encode(f"{user}:{pw}".encode("utf-8")).decode("ascii")
+                        return f"Basic {tok}"
+        helpers_map = data.get("credHelpers") if isinstance(data, dict) else None
+        if isinstance(helpers_map, dict) and helpers_map.get(norm_reg):
+            cred_helpers.append(str(helpers_map[norm_reg]))
+        store = data.get("credsStore") if isinstance(data, dict) else None
+        if store:
+            cred_helpers.append(str(store))
+
+    for helper in cred_helpers:
+        exe = shutil.which(f"docker-credential-{helper}")
+        if not exe:
+            continue
+        proc = subprocess.run([exe, "get"], input=norm_reg, text=True, capture_output=True)
+        if proc.returncode == 0 and proc.stdout.strip():
+            try:
+                creds = json.loads(proc.stdout)
+                user = str(creds.get("Username") or "").strip()
+                pw = str(creds.get("Secret") or "")
+                if user and pw:
+                    tok = base64.b64encode(f"{user}:{pw}".encode("utf-8")).decode("ascii")
+                    return f"Basic {tok}"
+            except Exception:
+                continue
+    return None
+
+
+class _SameOriginAuthRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Strip Authorization when following cross-origin blob storage redirects."""
+
+    def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> urllib.request.Request | None:
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is None:
+            return None
+        old_host = urllib.parse.urlsplit(req.full_url).netloc
+        new_host = urllib.parse.urlsplit(newurl).netloc
+        if old_host != new_host:
+            redirected.headers.pop("Authorization", None)
+            redirected.unredirected_hdrs.pop("Authorization", None)
+        return redirected
+
+
+def _parse_bearer_challenge(header_val: str) -> dict[str, str]:
+    return {k.lower(): v for k, v in re.findall(r'(\w+)="([^"]*)"', header_val or "")}
+
+
+def _target_oci_arch() -> str:
+    machine = platform.machine().lower()
+    if machine in ("arm64", "aarch64"):
+        return "arm64"
+    if machine in ("x86_64", "amd64"):
+        return "amd64"
+    return machine
+
+
+def _oci_get_bytes(
+    opener: urllib.request.OpenerDirector,
+    url: str,
+    accept: str,
+    registry_auth: str | None,
+    token_cache: dict[tuple[str, str, str], str],
+) -> tuple[bytes, dict[str, str]]:
+    headers = {"Accept": accept}
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        with opener.open(req, timeout=60) as resp:
+            return resp.read(), {k.lower(): v for k, v in resp.headers.items()}
+    except urllib.error.HTTPError as exc:
+        if exc.code != 401:
+            raise
+        chal = _parse_bearer_challenge(exc.headers.get("WWW-Authenticate", ""))
+        realm = chal.get("realm")
+        if not realm:
+            raise
+        service = chal.get("service", "")
+        scope = chal.get("scope", "")
+        cache_key = (realm, service, scope)
+        bearer = token_cache.get(cache_key)
+        if not bearer:
+            query_items = []
+            if service:
+                query_items.append(("service", service))
+            if scope:
+                query_items.append(("scope", scope))
+            tok_url = realm
+            if query_items:
+                sep = "&" if "?" in realm else "?"
+                tok_url = f"{realm}{sep}{urllib.parse.urlencode(query_items)}"
+            tok_headers = {"Accept": "application/json"}
+            if registry_auth:
+                tok_headers["Authorization"] = registry_auth
+            tok_req = urllib.request.Request(tok_url, headers=tok_headers)
+            with opener.open(tok_req, timeout=30) as tok_resp:
+                tok_data = json.loads(tok_resp.read().decode("utf-8"))
+            bearer = str(tok_data.get("token") or tok_data.get("access_token") or "")
+            if not bearer:
+                raise RuntimeError(f"OCI registry token endpoint returned empty token for {url}")
+            token_cache[cache_key] = bearer
+
+        retry_headers = {"Accept": accept, "Authorization": f"Bearer {bearer}"}
+        retry_req = urllib.request.Request(url, headers=retry_headers)
+        with opener.open(retry_req, timeout=60) as resp:
+            return resp.read(), {k.lower(): v for k, v in resp.headers.items()}
+
+
+def pull_oci_image_stdlib(runtime: str, image: str, ca_file: Path) -> None:
+    """Pull an OCI image directly from the host network via IPv6 and load it into runtime."""
+    registry, repo, ref = _split_oci_ref(image)
+    registry_auth = read_oci_auth(registry)
+    ssl_ctx = ssl.create_default_context()
+    if ca_file.is_file():
+        ssl_ctx.load_verify_locations(cafile=str(ca_file))
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ssl_ctx),
+        _SameOriginAuthRedirectHandler(),
+    )
+    token_cache: dict[tuple[str, str, str], str] = {}
+
+    manifest_accept = ", ".join([
+        "application/vnd.oci.image.index.v1+json",
+        "application/vnd.docker.distribution.manifest.list.v2+json",
+        "application/vnd.oci.image.manifest.v1+json",
+        "application/vnd.docker.distribution.manifest.v2+json",
+    ])
+    base_url = f"https://{registry}/v2/{repo}"
+    raw_manifest, _ = _oci_get_bytes(opener, f"{base_url}/manifests/{ref}", manifest_accept, registry_auth, token_cache)
+    manifest = json.loads(raw_manifest.decode("utf-8"))
+
+    if isinstance(manifest.get("manifests"), list):
+        want_arch = _target_oci_arch()
+        chosen_digest = None
+        for item in manifest["manifests"]:
+            plat = item.get("platform") or {}
+            if plat.get("os") == "linux" and plat.get("architecture") == want_arch:
+                chosen_digest = item.get("digest")
+                break
+        if not chosen_digest:
+            raise RuntimeError(f"No linux/{want_arch} manifest in {image}")
+        single_accept = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
+        raw_manifest, _ = _oci_get_bytes(opener, f"{base_url}/manifests/{chosen_digest}", single_accept, registry_auth, token_cache)
+        manifest = json.loads(raw_manifest.decode("utf-8"))
+
+    cfg_desc = manifest.get("config") or {}
+    cfg_digest = str(cfg_desc.get("digest") or "")
+    layers = manifest.get("layers") or []
+    if not cfg_digest or not layers:
+        raise RuntimeError(f"Incomplete OCI manifest for {image}")
+
+    cfg_bytes, _ = _oci_get_bytes(opener, f"{base_url}/blobs/{cfg_digest}", "application/octet-stream", registry_auth, token_cache)
+    cfg_hex = hashlib.sha256(cfg_bytes).hexdigest()
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        archive_path = tmp / "image.tar"
+        layer_names: list[str] = []
+        with tarfile.open(archive_path, "w") as tf:
+            cfg_rel = f"{cfg_hex}.json"
+            cfg_info = tarfile.TarInfo(name=cfg_rel)
+            cfg_info.size = len(cfg_bytes)
+            tf.addfile(cfg_info, io.BytesIO(cfg_bytes))
+
+            for idx, layer in enumerate(layers):
+                ldigest = str(layer.get("digest") or "")
+                lbytes, _ = _oci_get_bytes(opener, f"{base_url}/blobs/{ldigest}", "application/octet-stream", registry_auth, token_cache)
+                if lbytes[:2] == b"\x1f\x8b":
+                    lbytes = gzip.decompress(lbytes)
+                lrel = f"layers/{idx:02d}.tar"
+                linfo = tarfile.TarInfo(name=lrel)
+                linfo.size = len(lbytes)
+                tf.addfile(linfo, io.BytesIO(lbytes))
+                layer_names.append(lrel)
+
+            manifest_entry = [{"Config": cfg_rel, "RepoTags": [image], "Layers": layer_names}]
+            mbytes = json.dumps(manifest_entry).encode("utf-8")
+            minfo = tarfile.TarInfo(name="manifest.json")
+            minfo.size = len(mbytes)
+            tf.addfile(minfo, io.BytesIO(mbytes))
+
+        run_cmd([runtime, "load", "-i", str(archive_path)])
+
+
+def ensure_lint_image(runtime: str, image: str, ca_file: Path) -> None:
+    """Ensure the rightsizing-bot container image is present locally, falling back to IPv6 pull."""
+    check = subprocess.run([runtime, "image", "inspect", image], text=True, capture_output=True)
+    if check.returncode == 0:
+        return
+    try:
+        run_cmd([runtime, "pull", image])
+        return
+    except RuntimeError as pull_err:
+        try:
+            pull_oci_image_stdlib(runtime, image, ca_file)
+        except Exception as fallback_err:
+            raise RuntimeError(
+                f"Failed to pull {image} via {runtime} and host IPv6 fallback. "
+                f"Ensure container registry login via podman login {image.split('/', 1)[0]} "
+                f"or override RIGHTSIZING_LINT_IMAGE. pull_err={pull_err}; fallback_err={fallback_err}"
+            ) from fallback_err
+
+
+# TODO: Explore native host caching or direct controller library reuse later for portability vs startup speed.
+def lint_rightsizing_coverage(
+    root: Path,
+    charts_dir: Path | None = None,
+    skip_remote_helm: bool = False,
+    jobs: int = 4,
+) -> list[str]:
+    """Run containerized rightsizing-bot canary coverage lint against the repository."""
+    image = os.environ.get("RIGHTSIZING_LINT_IMAGE", "").strip() or DEFAULT_RIGHTSIZING_IMAGE
+    canonical_ca = root.parent / "ca-cert" / "root" / "ca.crt"
+    try:
+        runtime = detect_container_runtime()
+        ensure_lint_image(runtime, image, canonical_ca)
+    except RuntimeError as exc:
+        return [str(exc)]
+
+    repo_mount = root.parent.resolve()
+    cmd = [
+        runtime,
+        "run",
+        "--rm",
+        "--network=none",
+        "-v",
+        f"{repo_mount}:/repo:ro",
+    ]
+    mount_charts = charts_dir is not None and charts_dir.is_dir()
+    if mount_charts and charts_dir is not None:
+        cmd.extend(["-v", f"{charts_dir.resolve()}:/charts:ro"])
+    cmd.extend([image, "lint", "--repo", "/repo", "--jobs", str(min(max(jobs, 1), 4))])
+    if mount_charts:
+        cmd.extend(["--charts-dir", "/charts"])
+    if skip_remote_helm:
+        cmd.append("--skip-remote-helm")
+
+    proc = subprocess.run(cmd, cwd=root, text=True, capture_output=True)
+    if proc.stdout.strip():
+        for line in proc.stdout.strip().splitlines():
+            print(line)
+    if proc.returncode != 0:
+        detail_lines = [ln.strip() for ln in (proc.stderr or proc.stdout).splitlines() if ln.strip()]
+        return detail_lines or [f"rightsizing-bot lint exited with status {proc.returncode}"]
+    return []
 
 
 def lint_helm(
@@ -750,6 +1073,8 @@ def lint_helm(
     if errors:
         return errors
 
+    cache_dir = get_charts_cache_dir()
+    cache_dir.mkdir(parents=True, exist_ok=True)
     archives: dict[tuple[str, str, str, str], Path] = {}
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
@@ -757,6 +1082,10 @@ def lint_helm(
         def _pull(idx_item: tuple[int, tuple[tuple[str, str, str, str], RepoSpec]]) -> None:
             idx, (key, repo) = idx_item
             _, url, chart_name, version = key
+            cached = cached_chart_path(cache_dir, chart_name, version)
+            if cached.is_file() and cached.stat().st_size > 0:
+                archives[key] = cached
+                return
             dest = tmp / f"chart-{idx}"
             dest.mkdir(parents=True, exist_ok=True)
             if repo.repo_type == "oci" or url.startswith("oci://"):
@@ -766,7 +1095,16 @@ def lint_helm(
             tgz = next(dest.glob("*.tgz"), None)
             if tgz is None:
                 raise FileNotFoundError(f"No .tgz downloaded for {chart_name}@{version}")
-            archives[key] = tgz
+            fd, tmp_cache_raw = tempfile.mkstemp(prefix=".chart-", suffix=".tgz.tmp", dir=cache_dir)
+            tmp_cache = Path(tmp_cache_raw)
+            try:
+                os.close(fd)
+                shutil.copyfile(tgz, tmp_cache)
+                os.replace(tmp_cache, cached)
+            except Exception:
+                tmp_cache.unlink(missing_ok=True)
+                raise
+            archives[key] = cached
 
         pull_items = list(enumerate(unique_charts.items()))
         pull_errors = run_parallel(pull_items, _pull, lambda item: f"helm pull {item[1][0][2]}@{item[1][0][3]} ({item[1][0][1]})", min(jobs, 4))
@@ -785,6 +1123,9 @@ def lint_helm(
 
         errors.extend(run_parallel(remote_hrs, _template, lambda hr: f"remote HelmRelease {hr.label}", jobs))
         print(f"Templated remote HelmReleases + Secret budget ({len(remote_hrs)} releases)")
+
+    if not errors:
+        errors.extend(lint_rightsizing_coverage(root, charts_dir=cache_dir, skip_remote_helm=False, jobs=jobs))
 
     return errors
 

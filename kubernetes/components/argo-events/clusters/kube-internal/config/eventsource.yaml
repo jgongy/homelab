@@ -30,7 +30,7 @@ spec:
       resources:
         requests:
           cpu: 25m
-          memory: 64Mi
+          memory: 64Mi # rightsizing: ns=argo-events deploy=forgejo-artifacts-eventsource c=main match_prefix=true
         limits:
           memory: 192Mi
   github:

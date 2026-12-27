@@ -30,3 +30,33 @@ subjects:
   - kind: ServiceAccount
     name: external-secrets-rightsizing-bot-pusher
     namespace: tenant-internal
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rightsizing-bot
+  namespace: rightsizing-bot
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rightsizing-bot-helmcharts-reader
+  namespace: flux-system
+rules:
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources: ["helmcharts"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rightsizing-bot-helmcharts-reader
+  namespace: flux-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: rightsizing-bot-helmcharts-reader
+subjects:
+  - kind: ServiceAccount
+    name: rightsizing-bot
+    namespace: rightsizing-bot
