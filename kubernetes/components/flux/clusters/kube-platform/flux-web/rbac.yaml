@@ -11,3 +11,6 @@ subjects:
   - kind: Group
     name: admin
     apiGroup: rbac.authorization.k8s.io
+  - kind: Group
+    name: developer
+    apiGroup: rbac.authorization.k8s.io

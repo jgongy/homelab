@@ -15,13 +15,18 @@ spec:
     template:
       engineVersion: v2
       data:
-        10-oidc-providers.yaml: |
+        20-oidc-flux-web.yaml: |
           version: 1
           metadata:
-            name: Homelab Platform OIDC Providers
+            name: Homelab Platform OIDC - Flux Web
             labels:
               blueprints.goauthentik.io/instantiate: "true"
           entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: flux_web_provider
               identifiers:
@@ -50,13 +55,32 @@ spec:
               attrs:
                 name: Flux Web
                 provider: !KeyOf flux_web_provider
+                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf flux_web_app
                 order: 0
               attrs:
                 group: !Find [authentik_core.group, [name, admin]]
+            - model: authentik_policies.policybinding
+              identifiers:
+                target: !KeyOf flux_web_app
+                order: 1
+              attrs:
+                group: !Find [authentik_core.group, [name, developer]]
 
+        20-oidc-harbor.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Platform OIDC - Harbor
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: harbor_provider
               identifiers:
@@ -85,13 +109,32 @@ spec:
               attrs:
                 name: Harbor
                 provider: !KeyOf harbor_provider
+                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf harbor_app
                 order: 0
               attrs:
                 group: !Find [authentik_core.group, [name, admin]]
+            - model: authentik_policies.policybinding
+              identifiers:
+                target: !KeyOf harbor_app
+                order: 1
+              attrs:
+                group: !Find [authentik_core.group, [name, developer]]
 
+        20-oidc-forgejo.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Platform OIDC - Forgejo
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: forgejo_provider
               identifiers:
@@ -120,13 +163,32 @@ spec:
               attrs:
                 name: Forgejo
                 provider: !KeyOf forgejo_provider
+                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf forgejo_app
                 order: 0
               attrs:
                 group: !Find [authentik_core.group, [name, admin]]
+            - model: authentik_policies.policybinding
+              identifiers:
+                target: !KeyOf forgejo_app
+                order: 1
+              attrs:
+                group: !Find [authentik_core.group, [name, developer]]
 
+        20-oidc-grafana.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Platform OIDC - Grafana
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: grafana_provider
               identifiers:
@@ -155,13 +217,32 @@ spec:
               attrs:
                 name: Grafana
                 provider: !KeyOf grafana_provider
+                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf grafana_app
                 order: 0
               attrs:
                 group: !Find [authentik_core.group, [name, admin]]
+            - model: authentik_policies.policybinding
+              identifiers:
+                target: !KeyOf grafana_app
+                order: 1
+              attrs:
+                group: !Find [authentik_core.group, [name, developer]]
 
+        20-oidc-gatus.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Platform OIDC - Gatus
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: gatus_provider
               identifiers:
@@ -190,12 +271,19 @@ spec:
               attrs:
                 name: Gatus
                 provider: !KeyOf gatus_provider
+                policy_engine_mode: any
             - model: authentik_policies.policybinding
               identifiers:
                 target: !KeyOf gatus_app
                 order: 0
               attrs:
                 group: !Find [authentik_core.group, [name, admin]]
+            - model: authentik_policies.policybinding
+              identifiers:
+                target: !KeyOf gatus_app
+                order: 1
+              attrs:
+                group: !Find [authentik_core.group, [name, developer]]
   data:
     - secretKey: flux_secret
       remoteRef:

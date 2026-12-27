@@ -112,7 +112,7 @@ gitea:
       scopes: "openid profile email groups"
       groupClaimName: groups
       adminGroup: admin
-      groupTeamMap: '{"admin":{"homelab":["Owners"]}}'
+      groupTeamMap: '{"admin":{"homelab":["Owners"]},"developer":{"homelab":["Owners"]}}'
       groupTeamMapRemoval: true
   config:
     server:
@@ -135,7 +135,7 @@ gitea:
       REQUIRE_SIGNIN_VIEW: false
     oauth2_client:
       ENABLE_AUTO_REGISTRATION: true
-      USERNAME: email
+      USERNAME: preferred_username
       UPDATE_AVATAR: false
       ACCOUNT_LINKING: auto
     mirror:

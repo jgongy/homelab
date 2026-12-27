@@ -3,11 +3,11 @@ apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: authentik-oidc-blueprints
-  namespace: authentik
+  namespace: authentik-internal
 spec:
   refreshInterval: 1h
   secretStoreRef:
-    name: openbao-authentik
+    name: openbao-authentik-internal
     kind: SecretStore
   target:
     name: authentik-oidc-blueprints
@@ -15,19 +15,18 @@ spec:
     template:
       engineVersion: v2
       data:
-        10-oidc-providers.yaml: |
+        20-oidc-grafana.yaml: |
           version: 1
           metadata:
-            name: Homelab Internal OIDC Providers
+            name: Homelab Internal OIDC - Grafana
             labels:
               blueprints.goauthentik.io/instantiate: "true"
           entries:
             - model: authentik_blueprints.metaapplyblueprint
               attrs:
                 identifiers:
-                  path: custom/01-public-edge.yaml
+                  path: custom/00-core.yaml
                 required: false
-
             - model: authentik_providers_oauth2.oauth2provider
               id: grafana_provider
               identifiers:
@@ -61,8 +60,20 @@ spec:
                 target: !KeyOf grafana_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
 
+        20-oidc-flux-web.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Flux Web
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: flux_web_provider
               identifiers:
@@ -96,8 +107,20 @@ spec:
                 target: !KeyOf flux_web_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
 
+        20-oidc-argocd.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Argo CD
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: argocd_provider
               identifiers:
@@ -131,8 +154,20 @@ spec:
                 target: !KeyOf argocd_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
 
+        20-oidc-workflows.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Argo Workflows
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: workflows_provider
               identifiers:
@@ -166,47 +201,20 @@ spec:
                 target: !KeyOf workflows_app
                 order: 0
               attrs:
-                group: !Find [authentik_core.group, [name, admin]]
+                group: !Find [authentik_core.group, [name, developer]]
 
-            - model: authentik_providers_oauth2.oauth2provider
-              id: jellyfin_public_provider
-              identifiers:
-                name: jellyfin-public
+        20-oidc-jellyfin-internal.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Jellyfin Internal
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
               attrs:
-                client_id: jellyfin-public
-                client_secret: "{{ .jellyfin_public_secret }}"
-                grant_types:
-                  - authorization_code
-                  - refresh_token
-                authentication_flow: !Find [authentik_flows.flow, [slug, public-edge-authentication-flow]]
-                authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
-                invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
-                signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
-                redirect_uris:
-                  - url: "https://jellyfin.apps.jackie.gg/sso/OID/redirect/authentik"
-                    matching_mode: strict
-                  - url: "https://jellyfin.apps.jackie.gg/sso/OID/r/authentik"
-                    matching_mode: strict
-                property_mappings:
-                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-openid"]]
-                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-email"]]
-                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-profile"]]
-                  - !Find [authentik_providers_oauth2.scopemapping, [name, "OIDC Groups Scope"]]
-            - model: authentik_core.application
-              id: jellyfin_public_app
-              identifiers:
-                slug: jellyfin-public
-              attrs:
-                name: Jellyfin (Public OIDC)
-                meta_launch_url: "https://jellyfin.apps.jackie.gg"
-                provider: !KeyOf jellyfin_public_provider
-            - model: authentik_policies.policybinding
-              identifiers:
-                target: !KeyOf jellyfin_public_app
-                order: 0
-              attrs:
-                group: !Find [authentik_core.group, [name, jellyfin]]
-
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: jellyfin_internal_provider
               identifiers:
@@ -228,14 +236,15 @@ spec:
                 property_mappings:
                   - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-openid"]]
                   - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-email"]]
-                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-profile"]]
+                  - !Find [authentik_providers_oauth2.scopemapping, [name, "OIDC Jellyfin Internal Profile Scope"]]
                   - !Find [authentik_providers_oauth2.scopemapping, [name, "OIDC Groups Scope"]]
             - model: authentik_core.application
               id: jellyfin_internal_app
               identifiers:
                 slug: jellyfin-internal
               attrs:
-                name: Jellyfin (Internal OIDC)
+                name: Jellyfin
+                meta_launch_url: "https://jellyfin.${cluster_domain}"
                 provider: !KeyOf jellyfin_internal_provider
             - model: authentik_policies.policybinding
               identifiers:
@@ -244,6 +253,18 @@ spec:
               attrs:
                 group: !Find [authentik_core.group, [name, jellyfin-admin]]
 
+        20-oidc-qui.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - qui
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: qui_provider
               identifiers:
@@ -271,6 +292,7 @@ spec:
                 slug: qui
               attrs:
                 name: qui
+                meta_launch_url: "https://qui.${cluster_domain}"
                 provider: !KeyOf qui_provider
             - model: authentik_policies.policybinding
               identifiers:
@@ -279,6 +301,18 @@ spec:
               attrs:
                 group: !Find [authentik_core.group, [name, qui]]
 
+        20-oidc-radarr.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Radarr
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: radarr_provider
               identifiers:
@@ -316,6 +350,18 @@ spec:
               attrs:
                 group: !Find [authentik_core.group, [name, radarr]]
 
+        20-oidc-sonarr.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Sonarr
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: sonarr_provider
               identifiers:
@@ -353,6 +399,18 @@ spec:
               attrs:
                 group: !Find [authentik_core.group, [name, sonarr]]
 
+        20-oidc-seerr.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Seerr
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: seerr_provider
               identifiers:
@@ -391,45 +449,18 @@ spec:
               attrs:
                 group: !Find [authentik_core.group, [name, seerr]]
 
-            - model: authentik_providers_oauth2.oauth2provider
-              id: seerr_public_provider
-              identifiers:
-                name: seerr-public
+        20-oidc-profilarr.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Profilarr
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
               attrs:
-                client_id: seerr-public
-                client_secret: "{{ .seerr_public_secret }}"
-                grant_types:
-                  - authorization_code
-                  - refresh_token
-                authentication_flow: !Find [authentik_flows.flow, [slug, public-edge-authentication-flow]]
-                authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
-                invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
-                signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
-                redirect_uris:
-                  - url: "https://seerr.apps.jackie.gg/login"
-                    matching_mode: strict
-                  - url: "https://seerr.apps.jackie.gg/profile/settings/linked-accounts"
-                    matching_mode: strict
-                property_mappings:
-                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-openid"]]
-                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-email"]]
-                  - !Find [authentik_providers_oauth2.scopemapping, [managed, "goauthentik.io/providers/oauth2/scope-profile"]]
-                  - !Find [authentik_providers_oauth2.scopemapping, [name, "OIDC Groups Scope"]]
-            - model: authentik_core.application
-              id: seerr_public_app
-              identifiers:
-                slug: seerr-public
-              attrs:
-                name: Seerr (Public OIDC)
-                meta_launch_url: "https://seerr.apps.jackie.gg"
-                provider: !KeyOf seerr_public_provider
-            - model: authentik_policies.policybinding
-              identifiers:
-                target: !KeyOf seerr_public_app
-                order: 0
-              attrs:
-                group: !Find [authentik_core.group, [name, seerr]]
-
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: profilarr_provider
               identifiers:
@@ -466,6 +497,18 @@ spec:
               attrs:
                 group: !Find [authentik_core.group, [name, profilarr]]
 
+        20-oidc-bazarr.yaml: |
+          version: 1
+          metadata:
+            name: Homelab Internal OIDC - Bazarr
+            labels:
+              blueprints.goauthentik.io/instantiate: "true"
+          entries:
+            - model: authentik_blueprints.metaapplyblueprint
+              attrs:
+                identifiers:
+                  path: custom/00-core.yaml
+                required: false
             - model: authentik_providers_oauth2.oauth2provider
               id: bazarr_provider
               identifiers:
@@ -503,53 +546,45 @@ spec:
   data:
     - secretKey: grafana_secret
       remoteRef:
-        key: authentik/oidc-grafana
+        key: authentik-internal/oidc-grafana
         property: client_secret
     - secretKey: flux_secret
       remoteRef:
-        key: authentik/oidc-flux
+        key: authentik-internal/oidc-flux
         property: client_secret
     - secretKey: argocd_secret
       remoteRef:
-        key: authentik/oidc-argocd
+        key: authentik-internal/oidc-argocd
         property: client_secret
     - secretKey: workflows_secret
       remoteRef:
-        key: authentik/oidc-workflows
-        property: client_secret
-    - secretKey: jellyfin_public_secret
-      remoteRef:
-        key: authentik/oidc-jellyfin-public
+        key: authentik-internal/oidc-workflows
         property: client_secret
     - secretKey: jellyfin_internal_secret
       remoteRef:
-        key: authentik/oidc-jellyfin-internal
+        key: authentik-internal/oidc-jellyfin-internal
         property: client_secret
     - secretKey: qui_secret
       remoteRef:
-        key: authentik/oidc-qui
+        key: authentik-internal/oidc-qui
         property: client_secret
     - secretKey: radarr_secret
       remoteRef:
-        key: authentik/oidc-radarr
+        key: authentik-internal/oidc-radarr
         property: client_secret
     - secretKey: sonarr_secret
       remoteRef:
-        key: authentik/oidc-sonarr
+        key: authentik-internal/oidc-sonarr
         property: client_secret
     - secretKey: seerr_secret
       remoteRef:
-        key: authentik/oidc-seerr
-        property: client_secret
-    - secretKey: seerr_public_secret
-      remoteRef:
-        key: authentik/oidc-seerr-public
+        key: authentik-internal/oidc-seerr
         property: client_secret
     - secretKey: profilarr_secret
       remoteRef:
-        key: authentik/oidc-profilarr
+        key: authentik-internal/oidc-profilarr
         property: client_secret
     - secretKey: bazarr_secret
       remoteRef:
-        key: authentik/oidc-bazarr
+        key: authentik-internal/oidc-bazarr
         property: client_secret

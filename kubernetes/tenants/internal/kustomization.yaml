@@ -11,6 +11,7 @@ resources:
   - openbao-flux-oci.yaml
   - openbao-ci-secrets.yaml
   - openbao-authentik-secrets.yaml
+  - openbao-authentik-internal-secrets.yaml
   - openbao-media-secrets.yaml
   - openbao-palworld-secrets.yaml
   - openbao-prowlarr-secrets.yaml

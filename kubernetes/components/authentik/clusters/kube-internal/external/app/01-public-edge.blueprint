@@ -473,7 +473,7 @@ entries:
     identifiers:
       slug: seerr-edge
     attrs:
-      name: Seerr (Edge)
+      name: Seerr
       meta_launch_url: "https://seerr.apps.jackie.gg"
       provider: !KeyOf seerr_edge_provider
 

@@ -3,3 +3,16 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base/tenant
+patches:
+  - target:
+      group: cert-manager.io
+      version: v1
+      kind: Certificate
+      namespace: gateway-system
+    patch: |
+      - op: replace
+        path: /spec/dnsNames
+        value:
+          - "*.${cluster_domain}"
+          - "internal.authentik.${cluster_domain}"
+          - "external.authentik.${cluster_domain}"
