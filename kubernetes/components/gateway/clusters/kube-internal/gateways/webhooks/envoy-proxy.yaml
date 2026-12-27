@@ -42,7 +42,7 @@ spec:
         externalTrafficPolicy: Local
         allocateLoadBalancerNodePorts: false
         annotations:
-          lbipam.cilium.io/ips: "${events_webhook_ipv6}"
+          lbipam.cilium.io/ips: "${webhooks_gateway_ipv6}"
       envoyDeployment:
         name: envoy-webhooks
         replicas: 1

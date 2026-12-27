@@ -16,9 +16,6 @@ patches:
       - op: add
         path: /spec/values
         value:
-          deployment:
-            annotations:
-              configmap.reloader.stakater.com/reload: "envoy-gateway-config"
           config:
             envoyGateway:
               extensionApis:

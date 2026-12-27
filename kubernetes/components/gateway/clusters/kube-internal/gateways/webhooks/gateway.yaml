@@ -12,36 +12,10 @@ spec:
       kind: EnvoyProxy
       name: webhooks
   listeners:
-    - name: events-webhook
+    - name: https
       protocol: HTTPS
       port: 443
-      hostname: events-webhook.${cluster_domain}
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - group: ""
-            kind: Secret
-            name: webhooks-tls
-      allowedRoutes:
-        namespaces:
-          from: Same
-    - name: flux-webhook
-      protocol: HTTPS
-      port: 443
-      hostname: flux-webhook.${cluster_domain}
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - group: ""
-            kind: Secret
-            name: webhooks-tls
-      allowedRoutes:
-        namespaces:
-          from: Same
-    - name: argocd-webhook
-      protocol: HTTPS
-      port: 443
-      hostname: argocd-webhook.${cluster_domain}
+      hostname: webhooks.${cluster_domain}
       tls:
         mode: Terminate
         certificateRefs:

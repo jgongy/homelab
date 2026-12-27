@@ -13,6 +13,8 @@ global:
       pullPolicy: IfNotPresent
 deployment:
   replicas: 1
+  annotations:
+    configmap.reloader.stakater.com/reload: "envoy-gateway-config"
   envoyGateway:
     resources:
       requests:
@@ -20,6 +22,15 @@ deployment:
         memory: 64Mi
       limits:
         memory: 512Mi
+config:
+  envoyGateway:
+    provider:
+      type: Kubernetes
+      kubernetes:
+        leaderElection:
+          leaseDuration: 60s
+          renewDeadline: 45s
+          retryPeriod: 10s
 certgen:
   job:
     resources:

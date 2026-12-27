@@ -6,11 +6,9 @@ metadata:
   namespace: gateway-system
 spec:
   secretName: webhooks-tls
-  commonName: events-webhook.${cluster_domain}
+  commonName: webhooks.${cluster_domain}
   dnsNames:
-    - events-webhook.${cluster_domain}
-    - flux-webhook.${cluster_domain}
-    - argocd-webhook.${cluster_domain}
+    - webhooks.${cluster_domain}
   duration: 336h
   renewBefore: 168h
   privateKey:

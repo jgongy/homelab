@@ -72,14 +72,14 @@ spec:
       filters:
         - type: URLRewrite
           urlRewrite:
-            hostname: events-webhook.internal.tenants.platform.kube.internal.jackie.gg
+            hostname: webhooks.internal.tenants.platform.kube.internal.jackie.gg
       timeouts:
         request: "15s"
         backendRequest: "15s"
       backendRefs:
         - group: gateway.envoyproxy.io
           kind: Backend
-          name: events-webhook-upstream
+          name: internal-webhooks-upstream
           port: 443
     - matches:
         - path:
@@ -96,7 +96,7 @@ spec:
       filters:
         - type: URLRewrite
           urlRewrite:
-            hostname: flux-webhook.internal.tenants.platform.kube.internal.jackie.gg
+            hostname: webhooks.internal.tenants.platform.kube.internal.jackie.gg
         - type: ExtensionRef
           extensionRef:
             group: gateway.envoyproxy.io
@@ -108,7 +108,7 @@ spec:
       backendRefs:
         - group: gateway.envoyproxy.io
           kind: Backend
-          name: flux-webhook-upstream
+          name: internal-webhooks-upstream
           port: 443
     - matches:
         - path:
@@ -125,7 +125,7 @@ spec:
       filters:
         - type: URLRewrite
           urlRewrite:
-            hostname: argocd-webhook.internal.tenants.platform.kube.internal.jackie.gg
+            hostname: webhooks.internal.tenants.platform.kube.internal.jackie.gg
             path:
               type: ReplaceFullPath
               replaceFullPath: /api/webhook
@@ -135,7 +135,7 @@ spec:
       backendRefs:
         - group: gateway.envoyproxy.io
           kind: Backend
-          name: argocd-webhook-upstream
+          name: internal-webhooks-upstream
           port: 443
     - matches:
         - path:

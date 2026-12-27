@@ -47,6 +47,8 @@ spec:
         allocateLoadBalancerNodePorts: false
         annotations:
           lbipam.cilium.io/ips: "${gateway_ipv6}"
+      envoyPDB:
+        minAvailable: 1
       envoyDeployment:
         name: envoy-internal
         replicas: 2
@@ -56,6 +58,14 @@ spec:
             maxUnavailable: 0
             maxSurge: 1
         pod:
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: kubernetes.io/hostname
+              whenUnsatisfiable: ScheduleAnyway
+              labelSelector:
+                matchLabels:
+                  gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+                  gateway.envoyproxy.io/owning-gateway-name: internal
           securityContext:
             runAsNonRoot: true
             runAsUser: 65532

@@ -345,8 +345,13 @@ spec:
         address: "${oci_tailscale_ipv6}"
         port: 9443
   tls:
-    minVersion: "1.2"
+    minVersion: "1.3"
     maxVersion: "1.3"
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
+      - P-384
     sni: authentik-edge.internal.tenants.platform.kube.internal.jackie.gg
     caCertificateRefs:
       - group: ""
@@ -514,8 +519,13 @@ spec:
         address: "${oci_tailscale_ipv6}"
         port: 8096
   tls:
-    minVersion: "1.2"
+    minVersion: "1.3"
     maxVersion: "1.3"
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
+      - P-384
     alpnProtocols:
       - h2
     sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
@@ -535,8 +545,13 @@ spec:
         address: "${oci_tailscale_ipv6}"
         port: 8096
   tls:
-    minVersion: "1.2"
+    minVersion: "1.3"
     maxVersion: "1.3"
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
+      - P-384
     alpnProtocols:
       - http/1.1
     sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
@@ -556,8 +571,13 @@ spec:
         address: "${oci_tailscale_ipv6}"
         port: 8096
   tls:
-    minVersion: "1.2"
+    minVersion: "1.3"
     maxVersion: "1.3"
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
+      - P-384
     alpnProtocols:
       - http/1.1
     sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
@@ -907,8 +927,13 @@ spec:
         address: "${oci_tailscale_ipv6}"
         port: 5055
   tls:
-    minVersion: "1.2"
+    minVersion: "1.3"
     maxVersion: "1.3"
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
+      - P-384
     sni: seerr-edge.internal.tenants.platform.kube.internal.jackie.gg
     caCertificateRefs:
       - group: ""

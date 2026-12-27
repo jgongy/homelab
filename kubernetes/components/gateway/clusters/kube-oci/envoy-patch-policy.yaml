@@ -1,5 +1,5 @@
 ---
-# TODO(envoy-gateway-quic-ja4): Remove this EnvoyPatchPolicy (and disable
+# TODO: Remove this EnvoyPatchPolicy (and disable
 # extensionApis.enableEnvoyPatchPolicy on kube-oci) once Envoy Gateway fixes
 # internal/xds/translator/listener.go (addServerNamesMatch) to guard
 # len(fingerprints) > 0 with !isQUICListener so TCP tls_inspector is no longer

@@ -11,9 +11,19 @@ spec:
       gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
       gateway.envoyproxy.io/owning-gateway-name: internal
   ingress:
+    - fromCIDR:
+        - fd0d:5283:9200:2000::/64
+        - fd0d:5283:9200:3000::/64
+        - fd0d:5283:9200:3478::/64
+      toPorts:
+        - ports:
+            - port: "10080"
+              protocol: TCP
+            - port: "10443"
+              protocol: TCP
     - fromEntities:
-        - world
         - host
+        - remote-node
       toPorts:
         - ports:
             - port: "10080"

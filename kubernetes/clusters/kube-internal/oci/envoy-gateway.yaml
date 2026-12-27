@@ -36,7 +36,8 @@ spec:
   retryInterval: 1m
   timeout: 5m
   wait: true
-  prune: true
+  # Never prune CRDs automatically to prevent cascade deletion of EnvoyProxy and traffic policies.
+  prune: false
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig

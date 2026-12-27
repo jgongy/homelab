@@ -11,15 +11,15 @@ spec:
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: events-webhook
+  name: webhooks
   namespace: gateway-system
 spec:
   parentRefs:
     - name: webhooks
       namespace: gateway-system
-      sectionName: events-webhook
+      sectionName: https
   hostnames:
-    - events-webhook.${cluster_domain}
+    - webhooks.${cluster_domain}
   rules:
     - matches:
         - path:
@@ -42,30 +42,6 @@ spec:
           port: 12000
     - matches:
         - path:
-            type: PathPrefix
-            value: /
-      filters:
-        - type: ExtensionRef
-          extensionRef:
-            group: gateway.envoyproxy.io
-            kind: HTTPRouteFilter
-            name: webhooks-deny-403
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: flux-webhook
-  namespace: gateway-system
-spec:
-  parentRefs:
-    - name: webhooks
-      namespace: gateway-system
-      sectionName: flux-webhook
-  hostnames:
-    - flux-webhook.${cluster_domain}
-  rules:
-    - matches:
-        - path:
             type: RegularExpression
             value: "^/hook/[0-9a-f]+$"
           method: POST
@@ -83,30 +59,6 @@ spec:
         - name: webhook-receiver
           namespace: flux-system
           port: 80
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      filters:
-        - type: ExtensionRef
-          extensionRef:
-            group: gateway.envoyproxy.io
-            kind: HTTPRouteFilter
-            name: webhooks-deny-403
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: argocd-webhook
-  namespace: gateway-system
-spec:
-  parentRefs:
-    - name: webhooks
-      namespace: gateway-system
-      sectionName: argocd-webhook
-  hostnames:
-    - argocd-webhook.${cluster_domain}
-  rules:
     - matches:
         - path:
             type: Exact

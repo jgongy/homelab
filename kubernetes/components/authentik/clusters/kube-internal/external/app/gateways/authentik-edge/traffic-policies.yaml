@@ -16,8 +16,16 @@ spec:
     disableMergeSlashes: false
     escapedSlashesAction: RejectRequest
   tls:
-    minVersion: "1.2"
+    minVersion: "1.3"
     maxVersion: "1.3"
+    alpnProtocols:
+      - h2
+      - http/1.1
+    ecdhCurves:
+      - X25519MLKEM768
+      - X25519
+      - P-256
+      - P-384
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
