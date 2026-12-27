@@ -119,6 +119,13 @@ spec:
               - ReplicaSet
             clusters:
               - "*"
+          - apiGroups:
+              - batch
+            kinds:
+              - CronJob
+              - Job
+            clusters:
+              - "*"
         oidc.config: |
           name: Authentik
           issuer: https://internal.authentik.${cluster_domain}/application/o/argocd/
