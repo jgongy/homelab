@@ -12,6 +12,31 @@
       "additionalProperties": true
     },
     "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+    "terminationGracePeriodSeconds": { "type": ["integer", "null"], "minimum": 0 },
+    "dnsPolicy": {
+      "type": "string",
+      "enum": ["", "ClusterFirst", "ClusterFirstWithHostNet", "Default", "None"]
+    },
+    "dnsConfig": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "hostAliases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ip", "hostnames"],
+        "additionalProperties": false,
+        "properties": {
+          "ip": { "type": "string", "minLength": 1 },
+          "hostnames": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
     "platformPool": { "type": "boolean" },
     "nodeSelector": {
       "type": "object",
@@ -26,7 +51,11 @@
         "enabled": { "type": ["boolean", "null"] },
         "maxSkew": { "type": "integer", "minimum": 1 },
         "topologyKey": { "type": "string", "minLength": 1 },
-        "whenUnsatisfiable": { "type": "string", "enum": ["DoNotSchedule", "ScheduleAnyway"] }
+        "whenUnsatisfiable": { "type": "string", "enum": ["DoNotSchedule", "ScheduleAnyway"] },
+        "labelSelector": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
       }
     },
     "commonLabels": {
@@ -143,6 +172,9 @@
           "env": { "type": ["object", "array"] },
           "envFrom": { "type": "array" },
           "ports": { "type": "array" },
+          "startupProbe": { "type": "object" },
+          "livenessProbe": { "type": "object" },
+          "readinessProbe": { "type": "object" },
           "securityContext": { "type": "object" },
           "resources": { "$ref": "#/definitions/optionalMemoryResources" },
           "volumeMounts": { "type": "array" }
@@ -203,7 +235,8 @@
           "mountPath": { "type": "string", "minLength": 1 },
           "subPath": { "type": "string" },
           "readOnly": { "type": "boolean" },
-          "retain": { "type": "boolean" }
+          "retain": { "type": "boolean" },
+          "standalone": { "type": "boolean" }
         }
       }
     },
@@ -217,27 +250,51 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "type": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+        "clusterIP": { "type": ["string", "null"] },
+        "externalTrafficPolicy": { "type": "string", "enum": ["", "Cluster", "Local"] },
         "ipFamilyPolicy": { "type": "string", "enum": ["SingleStack", "PreferDualStack", "RequireDualStack"] },
         "ipFamilies": {
-          "type": "array",
+          "type": ["array", "null"],
           "items": { "type": "string", "enum": ["IPv6", "IPv4"] }
         },
         "ports": {
           "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "required": ["port"],
-            "additionalProperties": false,
-            "properties": {
-              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
-              "targetPort": { "type": ["string", "integer"] },
-              "protocol": { "type": "string", "enum": ["TCP", "UDP", "SCTP"] }
-            }
-          }
+          "additionalProperties": { "$ref": "#/definitions/servicePort" }
         },
         "annotations": {
           "type": "object",
           "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "extraServices": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "name": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+          "clusterIP": { "type": ["string", "null"] },
+          "externalTrafficPolicy": { "type": "string", "enum": ["", "Cluster", "Local"] },
+          "ipFamilyPolicy": { "type": "string", "enum": ["SingleStack", "PreferDualStack", "RequireDualStack"] },
+          "ipFamilies": {
+            "type": ["array", "null"],
+            "items": { "type": "string", "enum": ["IPv6", "IPv4"] }
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "annotations": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "ports": {
+            "type": "object",
+            "additionalProperties": { "$ref": "#/definitions/servicePort" }
+          }
         }
       }
     },
@@ -299,6 +356,17 @@
     }
   },
   "definitions": {
+    "servicePort": {
+      "type": "object",
+      "required": ["port"],
+      "additionalProperties": false,
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "targetPort": { "type": ["string", "integer"] },
+        "nodePort": { "type": "integer", "minimum": 30000, "maximum": 32767 },
+        "protocol": { "type": "string", "enum": ["TCP", "UDP", "SCTP"] }
+      }
+    },
     "containerImage": {
       "type": "object",
       "additionalProperties": false,

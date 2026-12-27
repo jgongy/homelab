@@ -43,7 +43,7 @@ PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_-]+)\}")
 WORKLOAD_KINDS = frozenset({"Deployment", "DaemonSet", "StatefulSet"})
 # Reserve ~174 KiB headroom below Kubernetes's 1,048,576-byte Secret cap for release metadata/fields.
 MAX_HELM_SECRET_BYTES = 850 * 1024
-DEFAULT_RIGHTSIZING_IMAGE = "harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.2.2"
+DEFAULT_RIGHTSIZING_IMAGE = "harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.2.3"
 
 
 @dataclass(frozen=True)
@@ -665,6 +665,138 @@ def render_helm_release(hr: HelmReleaseSpec, chart_ref: Path) -> str:
         return out
 
 
+def _resolve_argo_value_file(raw_vf: str, src_dir: Path, refs: dict[str, Path], repo_root: Path) -> Path:
+    """Resolve an ArgoCD Helm valueFile entry using $ref aliases or source-relative paths."""
+    vf = raw_vf.strip()
+    if not vf:
+        raise ValueError("empty valueFile entry")
+    if vf.startswith("$"):
+        ref_name, sep, subpath = vf[1:].partition("/")
+        if not sep or ref_name not in refs or not subpath.strip("/"):
+            raise ValueError(f"unknown or invalid valueFile ref {vf!r}")
+        ref_root = refs[ref_name]
+        resolved = (ref_root / subpath.lstrip("/")).resolve()
+        if not resolved.is_relative_to(ref_root) or not resolved.is_file():
+            raise ValueError(f"missing valueFile {vf!r}")
+        return resolved
+    resolved = (src_dir / vf).resolve()
+    if not resolved.is_relative_to(repo_root) or not resolved.is_file():
+        raise ValueError(f"missing relative valueFile {vf!r}")
+    return resolved
+
+
+def validate_argocd_apps(root: Path, cache: dict[Path, str], jobs: int) -> list[str]:
+    """Validate ArgoCD multi-source Helm Applications with schema-enforced helm template."""
+    apps_root = root / "components" / "apps"
+    if not apps_root.is_dir():
+        return []
+
+    repo_root = root.resolve().parent
+    errors: list[str] = []
+    seen_apps: set[tuple[str, str]] = set()
+    multi_apps = 0
+    releases: list[tuple[str, str, str, Path, tuple[str, ...]]] = []
+
+    app_dirs = sorted(d for d in find_kustomization_dirs(root) if d.resolve().is_relative_to(apps_root.resolve()))
+    for d in app_dirs:
+        try:
+            rendered_app = kustomize_build(d, cache)
+        except Exception as exc:
+            errors.append(f"ArgoCD kustomize {d.relative_to(root)}: {exc}")
+            continue
+        for doc in yaml.safe_load_all(rendered_app):
+            if not isinstance(doc, dict) or doc.get("kind") != "Application":
+                continue
+            if not str(doc.get("apiVersion") or "").startswith("argoproj.io/"):
+                continue
+            meta = doc.get("metadata") or {}
+            app_ns = str(meta.get("namespace") or "argocd")
+            app_name = str(meta.get("name") or "")
+            if not app_name or (app_ns, app_name) in seen_apps:
+                continue
+            seen_apps.add((app_ns, app_name))
+            spec = doc.get("spec") or {}
+            sources = spec.get("sources")
+            if not isinstance(sources, list) or not sources:
+                continue
+
+            multi_apps += 1
+            app_label = f"{app_ns}/{app_name}"
+            dest_ns = str((spec.get("destination") or {}).get("namespace") or "default")
+
+            repo_revs: dict[str, set[str]] = {}
+            refs: dict[str, Path] = {}
+            for src in sources:
+                if not isinstance(src, dict):
+                    continue
+                repo_url = str(src.get("repoURL") or "").strip()
+                if repo_url:
+                    repo_revs.setdefault(repo_url, set()).add(str(src.get("targetRevision") or "").strip())
+                if "homelab/homelab" in repo_url and src.get("ref"):
+                    refs[str(src["ref"]).strip()] = repo_root
+            for repo_url, revs in sorted(repo_revs.items()):
+                if len(revs) > 1:
+                    errors.append(
+                        f"ArgoCD Application {app_label}: mismatched targetRevision for {repo_url}: {', '.join(sorted(revs))}"
+                    )
+
+            for src in sources:
+                if not isinstance(src, dict):
+                    continue
+                repo_url = str(src.get("repoURL") or "")
+                if "homelab/homelab" not in repo_url:
+                    continue
+                raw_path = str(src.get("path") or "").strip()
+                if not raw_path:
+                    continue
+                src_dir = (repo_root / raw_path.lstrip("./")).resolve()
+                if not src_dir.is_relative_to(repo_root) or not src_dir.is_dir():
+                    errors.append(f"ArgoCD Application {app_label}: missing source path {raw_path}")
+                    continue
+                helm_cfg = src.get("helm")
+                is_chart = (src_dir / "Chart.yaml").is_file() or helm_cfg is not None
+                if is_chart:
+                    if not (src_dir / "Chart.yaml").is_file():
+                        errors.append(f"ArgoCD Application {app_label}: missing Chart.yaml in {raw_path}")
+                        continue
+                    helm_dict = helm_cfg if isinstance(helm_cfg, dict) else {}
+                    rel_name = str(helm_dict.get("releaseName") or app_name)
+                    val_texts: list[str] = []
+                    vf_ok = True
+                    for raw_vf in helm_dict.get("valueFiles") or []:
+                        try:
+                            resolved_vf = _resolve_argo_value_file(str(raw_vf), src_dir, refs, repo_root)
+                            val_texts.append(resolved_vf.read_text(encoding="utf-8"))
+                        except ValueError as exc:
+                            errors.append(f"ArgoCD Application {app_label} release {rel_name}: {exc}")
+                            vf_ok = False
+                    if isinstance(helm_dict.get("values"), str) and helm_dict["values"].strip():
+                        val_texts.append(helm_dict["values"])
+                    if isinstance(helm_dict.get("valuesObject"), dict):
+                        val_texts.append(yaml.safe_dump(helm_dict["valuesObject"], sort_keys=False))
+                    if vf_ok:
+                        releases.append((f"{app_label}/{rel_name}", rel_name, dest_ns, src_dir, tuple(val_texts)))
+                elif not any((src_dir / n).is_file() for n in ("kustomization.yaml", "kustomization.yml", "Kustomization")):
+                    errors.append(f"ArgoCD Application {app_label}: source path {raw_path} lacks Chart.yaml or kustomization.yaml")
+
+    def _check_argo_helm(item: tuple[str, str, str, Path, tuple[str, ...]]) -> None:
+        label, rel_name, dest_ns, chart_dir, val_texts = item
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            cmd = ["helm", "template", rel_name, str(chart_dir), "--namespace", dest_ns]
+            for idx, txt in enumerate(val_texts):
+                vf = tmp / f"values-{idx}.yaml"
+                vf.write_text(txt, encoding="utf-8")
+                cmd.extend(["-f", str(vf)])
+            out = run_cmd(cmd, cwd=root)
+            if not out.strip():
+                raise RuntimeError(f"Empty helm template output for ArgoCD {label}")
+
+    errors.extend(run_parallel(releases, _check_argo_helm, lambda item: f"ArgoCD Helm {item[0]}", jobs))
+    print(f"Templated ArgoCD multi-source Helm apps ({len(releases)} releases across {multi_apps} applications)")
+    return errors
+
+
 def lint_static(
     root: Path, cache: dict[Path, str], jobs: int, flux_states: list[ClusterFluxState] | None = None
 ) -> list[str]:
@@ -730,6 +862,7 @@ def lint_static(
 
         errors.extend(run_parallel(local_hrs, _check_local, lambda hr: f"local HelmRelease {hr.label}", jobs))
         print(f"Templated local HelmReleases + Multus JSON + Secret budget ({len(local_hrs)} releases)")
+        errors.extend(validate_argocd_apps(root, cache, jobs))
 
     if not errors:
         cache_dir = get_charts_cache_dir()

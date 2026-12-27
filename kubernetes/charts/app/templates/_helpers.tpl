@@ -20,7 +20,9 @@ app.kubernetes.io/name: {{ include "app.fullname" . }}
 {{- end -}}
 
 {{- define "app.imageRef" -}}
-{{- if .digest -}}
+{{- if and .tag .digest -}}
+{{- printf "%s:%s@%s" .repository .tag .digest -}}
+{{- else if .digest -}}
 {{- printf "%s@%s" .repository .digest -}}
 {{- else -}}
 {{- printf "%s:%s" .repository .tag -}}

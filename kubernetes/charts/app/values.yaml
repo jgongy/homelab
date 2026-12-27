@@ -7,6 +7,10 @@ replicas: 1
 # Leave empty to default to Recreate when ReadWriteOnce persistence is enabled, or RollingUpdate otherwise.
 strategy: {}
 revisionHistoryLimit: 3
+terminationGracePeriodSeconds: null
+dnsPolicy: ""
+dnsConfig: {}
+hostAliases: []
 # Set true to schedule onto kube-platform platform-pool nodes via role.homelab/pool: platform.
 platformPool: false
 nodeSelector: {}
@@ -19,6 +23,7 @@ topologySpread:
   maxSkew: 1
   topologyKey: kubernetes.io/hostname
   whenUnsatisfiable: ScheduleAnyway
+  labelSelector: {}
 
 commonLabels: {}
 commonAnnotations: {}
@@ -77,11 +82,15 @@ volumes: {}
 service:
   enabled: true
   type: ClusterIP
+  clusterIP: ""
+  externalTrafficPolicy: ""
   ipFamilyPolicy: SingleStack
   ipFamilies:
     - IPv6
   ports: {}
   annotations: {}
+
+extraServices: {}
 
 httpRoute:
   enabled: false

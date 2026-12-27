@@ -81,6 +81,20 @@ spec:
       serviceAccountName: {{ default $fullName .Values.serviceAccount.name }}
 {{- end }}
       automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+{{- if not (kindIs "invalid" .Values.terminationGracePeriodSeconds) }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+{{- end }}
+{{- with .Values.dnsPolicy }}
+      dnsPolicy: {{ . }}
+{{- end }}
+{{- with .Values.dnsConfig }}
+      dnsConfig:
+{{ toYaml . | indent 8 }}
+{{- end }}
+{{- with .Values.hostAliases }}
+      hostAliases:
+{{ toYaml . | indent 8 }}
+{{- end }}
 {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
 {{ toYaml . | indent 8 }}
@@ -100,17 +114,24 @@ spec:
 {{ toYaml . | indent 8 }}
 {{- end }}
 {{- if $topoEnabled }}
+{{- $topoLabels := .Values.topologySpread.labelSelector | default dict }}
       topologySpreadConstraints:
         - maxSkew: {{ .Values.topologySpread.maxSkew }}
           topologyKey: {{ .Values.topologySpread.topologyKey }}
           whenUnsatisfiable: {{ .Values.topologySpread.whenUnsatisfiable }}
-{{- if not $isSts }}
+{{- if and (not $isSts) (eq (len $topoLabels) 0) }}
           matchLabelKeys:
             - pod-template-hash
 {{- end }}
           labelSelector:
             matchLabels:
+{{- if gt (len $topoLabels) 0 }}
+{{- range $tk := keys $topoLabels | sortAlpha }}
+              {{ $tk }}: {{ index $topoLabels $tk | quote }}
+{{- end }}
+{{- else }}
 {{ include "app.selectorLabels" . | indent 14 }}
+{{- end }}
 {{- end }}
 {{- with .Values.podSecurityContext }}
       securityContext:
@@ -146,6 +167,18 @@ spec:
 {{- end }}
 {{- with $ic.ports }}
           ports:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $ic.startupProbe }}
+          startupProbe:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $ic.livenessProbe }}
+          livenessProbe:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $ic.readinessProbe }}
+          readinessProbe:
 {{ toYaml . | indent 12 }}
 {{- end }}
           securityContext:
@@ -246,13 +279,11 @@ spec:
 {{- if and .Values.homelabCA.enabled (not (hasKey (.Values.volumes | default dict) "homelab-ca")) }}
 {{- $_ := set $vols "homelab-ca" (dict "configMap" (dict "name" .Values.homelabCA.configMapName)) }}
 {{- end }}
-{{- if not $isSts }}
 {{- range $pname := keys (.Values.persistence | default dict) | sortAlpha }}
 {{- $p := index $.Values.persistence $pname }}
-{{- if and (include "app.persistenceEnabled" $p) (not (hasKey ($.Values.volumes | default dict) $pname)) }}
+{{- if and (include "app.persistenceEnabled" $p) (or (not $isSts) $p.standalone $p.existingClaim) (not (hasKey ($.Values.volumes | default dict) $pname)) }}
 {{- $claimName := default (printf "%s-%s" $fullName $pname) $p.existingClaim }}
 {{- $_ := set $vols $pname (dict "persistentVolumeClaim" (dict "claimName" $claimName)) }}
-{{- end }}
 {{- end }}
 {{- end }}
 {{- range $vname := keys (.Values.volumes | default dict) | sortAlpha }}
@@ -269,7 +300,7 @@ spec:
 {{- $vcts := list }}
 {{- range $pname := keys (.Values.persistence | default dict) | sortAlpha }}
 {{- $p := index $.Values.persistence $pname }}
-{{- if and (include "app.persistenceEnabled" $p) (not $p.existingClaim) }}
+{{- if and (include "app.persistenceEnabled" $p) (not $p.existingClaim) (not $p.standalone) }}
 {{- $vcts = append $vcts $pname }}
 {{- end }}
 {{- end }}

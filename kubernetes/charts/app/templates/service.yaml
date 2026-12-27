@@ -1,34 +1,63 @@
-{{- if and .Values.service.enabled .Values.containers .Values.service.ports }}
+{{- if .Values.containers }}
 {{- $fullName := include "app.fullname" . -}}
+{{- $services := list -}}
+{{- if and .Values.service.enabled .Values.service.ports -}}
+{{- $services = append $services (dict "name" $fullName "spec" .Values.service "extraLabels" dict) -}}
+{{- end -}}
+{{- range $sname := keys (.Values.extraServices | default dict) | sortAlpha -}}
+{{- $es := index $.Values.extraServices $sname -}}
+{{- $esEnabled := or (not (hasKey $es "enabled")) $es.enabled -}}
+{{- if and $esEnabled $es.ports -}}
+{{- $svcName := default $sname $es.name -}}
+{{- $services = append $services (dict "name" $svcName "spec" $es "extraLabels" ($es.labels | default dict)) -}}
+{{- end -}}
+{{- end -}}
+{{- range $entry := $services }}
+{{- $svc := $entry.spec }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ $fullName }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ $entry.name }}
+  namespace: {{ $.Release.Namespace }}
   labels:
-{{ include "app.labels" . | indent 4 }}
-{{- with .Values.service.annotations }}
+{{ include "app.labels" $ | indent 4 }}
+{{- if gt (len $entry.extraLabels) 0 }}
+{{- range $lk := keys $entry.extraLabels | sortAlpha }}
+    {{ $lk }}: {{ index $entry.extraLabels $lk | quote }}
+{{- end }}
+{{- end }}
+{{- with $svc.annotations }}
   annotations:
 {{ toYaml . | indent 4 }}
 {{- end }}
 spec:
-  type: {{ .Values.service.type }}
-{{- with .Values.service.ipFamilyPolicy }}
+  type: {{ $svc.type | default "ClusterIP" }}
+{{- with $svc.clusterIP }}
+  clusterIP: {{ . }}
+{{- end }}
+{{- with $svc.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ . }}
+{{- end }}
+{{- with $svc.ipFamilyPolicy }}
   ipFamilyPolicy: {{ . }}
 {{- end }}
-{{- with .Values.service.ipFamilies }}
+{{- if and $svc.ipFamilies (gt (len $svc.ipFamilies) 0) }}
   ipFamilies:
-{{ toYaml . | indent 4 }}
+{{ toYaml $svc.ipFamilies | indent 4 }}
 {{- end }}
   selector:
-{{ include "app.selectorLabels" . | indent 4 }}
+{{ include "app.selectorLabels" $ | indent 4 }}
   ports:
-{{- range $pname := keys .Values.service.ports | sortAlpha }}
-{{- $p := index $.Values.service.ports $pname }}
+{{- range $pname := keys $svc.ports | sortAlpha }}
+{{- $p := index $svc.ports $pname }}
     - name: {{ $pname }}
       port: {{ $p.port }}
       targetPort: {{ default $p.port $p.targetPort }}
+{{- with $p.nodePort }}
+      nodePort: {{ . }}
+{{- end }}
       protocol: {{ default "TCP" $p.protocol }}
+{{- end }}
 {{- end }}
 {{- end }}

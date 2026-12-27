@@ -1,8 +1,13 @@
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - pvc.yaml
-  - configmap.yaml
-  - service.yaml
-  - statefulset.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: palworld-config
+    namespace: palworld
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - config.json

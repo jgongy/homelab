@@ -1,8 +1,7 @@
-{{- if ne .Values.kind "StatefulSet" }}
 {{- $fullName := include "app.fullname" . -}}
 {{- range $pname := keys (.Values.persistence | default dict) | sortAlpha }}
 {{- $p := index $.Values.persistence $pname }}
-{{- if and (include "app.persistenceEnabled" $p) (not $p.existingClaim) }}
+{{- if and (include "app.persistenceEnabled" $p) (not $p.existingClaim) (or (ne $.Values.kind "StatefulSet") $p.standalone) }}
 {{- $size := required (printf "persistence.%s.size is required when creating a PVC" $pname) $p.size }}
 ---
 apiVersion: v1
@@ -26,6 +25,5 @@ spec:
   resources:
     requests:
       storage: {{ $size }}
-{{- end }}
 {{- end }}
 {{- end }}

@@ -1,0 +1,12 @@
+{
+  "ServerName": "Homelab Palworld",
+  "ServerDescription": "Private Palworld server",
+  "ServerPlayerMaxNum": 8,
+  "Difficulty": "None",
+  "PublicPort": 8211,
+  "RCONEnabled": false,
+  "RESTAPIEnabled": true,
+  "RESTAPIPort": 8212,
+  "AutoSaveSpan": 300,
+  "UpdateOnBoot": true
+}

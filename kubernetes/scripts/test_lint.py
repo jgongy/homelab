@@ -290,6 +290,81 @@ class LintScriptTests(unittest.TestCase):
         fake_ctx.load_verify_locations.assert_called_once_with(cafile=str(ca_file))
         self.assertEqual(loaded_manifests[0][0]["RepoTags"], ["harbor.example/artifacts/rightsizing-bot:v0.2.0"])
 
+    def test_validate_argocd_apps_multi_source_helm_and_errors(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo_root = Path(tmpdir)
+            k8s_root = repo_root / "kubernetes"
+            app_kust_dir = k8s_root / "components" / "apps" / "clusters" / "kube-internal" / "demo"
+            chart_dir = k8s_root / "charts" / "demo"
+            vals_dir = k8s_root / "components" / "demo" / "clusters" / "kube-oci" / "app" / "values"
+            for p in (app_kust_dir, chart_dir / "templates", vals_dir):
+                p.mkdir(parents=True)
+
+            (chart_dir / "Chart.yaml").write_text("apiVersion: v2\nname: demo\nversion: 0.1.0\n", encoding="utf-8")
+            (chart_dir / "values.yaml").write_text("containers: {}\n", encoding="utf-8")
+            (chart_dir / "values.schema.json").write_text(
+                json.dumps({
+                    "type": "object",
+                    "required": ["mem"],
+                    "properties": {"mem": {"type": "string", "minLength": 1}},
+                }),
+                encoding="utf-8",
+            )
+            (chart_dir / "templates" / "cm.yaml").write_text(
+                "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}\ndata:\n  mem: {{ .Values.mem | quote }}\n",
+                encoding="utf-8",
+            )
+            (vals_dir / "_common.yaml").write_text("mem: 64Mi\n", encoding="utf-8")
+            (vals_dir / "web.yaml").write_text("mem: 128Mi\n", encoding="utf-8")
+
+            app_doc = """apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo
+  namespace: argocd
+spec:
+  destination:
+    name: kube-oci
+    namespace: demo-ns
+  sources:
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/demo
+      helm:
+        releaseName: web
+        valueFiles:
+          - $values/kubernetes/components/demo/clusters/kube-oci/app/values/_common.yaml
+          - $values/kubernetes/components/demo/clusters/kube-oci/app/values/web.yaml
+"""
+            (app_kust_dir / "application.yaml").write_text(app_doc, encoding="utf-8")
+            (app_kust_dir / "kustomization.yaml").write_text(
+                "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - application.yaml\n",
+                encoding="utf-8",
+            )
+
+            cache = {app_kust_dir.resolve(): app_doc}
+            errs = lint.validate_argocd_apps(k8s_root, cache, jobs=2)
+            self.assertEqual(errs, [])
+
+            # Verify missing valueFile and mismatched targetRevision are caught
+            bad_doc = app_doc.replace("targetRevision: main\n      path:", "targetRevision: dev\n      path:").replace(
+                "web.yaml", "missing.yaml"
+            )
+            cache_bad = {app_kust_dir.resolve(): bad_doc}
+            bad_errs = lint.validate_argocd_apps(k8s_root, cache_bad, jobs=2)
+            self.assertTrue(any("mismatched targetRevision" in e for e in bad_errs), bad_errs)
+            self.assertTrue(any("missing valueFile" in e for e in bad_errs), bad_errs)
+
+            # Verify Chart values.schema.json violation surfaces via helm template
+            (vals_dir / "bad.yaml").write_text("other: 1\n", encoding="utf-8")
+            (vals_dir / "_empty.yaml").write_text("{}\n", encoding="utf-8")
+            schema_doc = app_doc.replace("_common.yaml", "_empty.yaml").replace("web.yaml", "bad.yaml")
+            schema_errs = lint.validate_argocd_apps(k8s_root, {app_kust_dir.resolve(): schema_doc}, jobs=2)
+            self.assertTrue(any("ArgoCD Helm" in e for e in schema_errs), schema_errs)
+
 
 if __name__ == "__main__":
     unittest.main()

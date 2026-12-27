@@ -1,0 +1,82 @@
+reloader:
+  configMaps:
+    - trpt-egress
+
+tmpDir:
+  enabled: false
+
+containers:
+  trpt:
+    image:
+      repository: zot.dmz.tenants.platform.kube.internal.jackie.gg/artifacts/trpt
+      tag: v0.1.6
+    env:
+      RUNTIME_CONFIG_DIR: /etc/trpt
+    envFrom:
+      - configMapRef:
+          name: trpt-egress
+    ports:
+      - name: http
+        containerPort: 8080
+        protocol: TCP
+      - name: metrics
+        containerPort: 9090
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: runtime-config
+        mountPath: /etc/trpt
+        readOnly: true
+      - name: mntrx-secrets
+        mountPath: /run/secrets/algos/mntrx
+        readOnly: true
+      - name: p2b-secrets
+        mountPath: /run/secrets/algos/p2b
+        readOnly: true
+
+volumes:
+  runtime-config:
+    configMap:
+      name: trpt-runtime
+  mntrx-secrets:
+    secret:
+      secretName: mntrx-config
+      defaultMode: 256
+  p2b-secrets:
+    secret:
+      secretName: p2b-config
+      defaultMode: 256
+
+service:
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: null
+  ports:
+    http:
+      port: 8080
+      targetPort: http
+      protocol: TCP
+    metrics:
+      port: 9090
+      targetPort: metrics
+      protocol: TCP

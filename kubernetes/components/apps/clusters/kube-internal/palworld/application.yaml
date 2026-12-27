@@ -6,10 +6,20 @@ metadata:
   namespace: argocd
 spec:
   project: palworld
-  source:
-    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
-    targetRevision: main
-    path: kubernetes/components/palworld/clusters/kube-oci/app
+  sources:
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/components/palworld/clusters/kube-oci/app
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: palworld
+        valueFiles:
+          - $values/kubernetes/components/palworld/clusters/kube-oci/app/values.yaml
   destination:
     name: kube-oci
     namespace: palworld

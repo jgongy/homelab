@@ -6,10 +6,17 @@ metadata:
   namespace: argocd
 spec:
   project: trpt
-  source:
-    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/artifacts.git
-    targetRevision: main
-    path: deploy/trpt
+  sources:
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: trpt
+        valueFiles:
+          - $values/kubernetes/components/trpt/clusters/kube-oci/app/values.yaml
   destination:
     name: kube-oci
     namespace: trpt

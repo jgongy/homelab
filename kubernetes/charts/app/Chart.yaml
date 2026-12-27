@@ -2,4 +2,4 @@ apiVersion: v2
 name: app
 description: Default chart for standard homelab applications.
 type: application
-version: 0.1.0
+version: 0.2.0

@@ -285,6 +285,141 @@ class AppChartTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     render_chart(bad_values)
 
+    def test_pod_networking_sidecar_probes_extra_services_and_standalone_pvc(self) -> None:
+        docs = render_chart(
+            {
+                "kind": "StatefulSet",
+                "terminationGracePeriodSeconds": 120,
+                "dnsPolicy": "None",
+                "dnsConfig": {"nameservers": ["10.128.0.1"], "options": [{"name": "ndots", "value": "1"}]},
+                "hostAliases": [{"ip": "fd00:10:160::27", "hostnames": ["authentik.auth.jackie.gg"]}],
+                "topologySpread": {
+                    "enabled": True,
+                    "labelSelector": {"app.kubernetes.io/part-of": "media"},
+                },
+                "podSecurityContext": {
+                    "runAsNonRoot": None,
+                    "runAsUser": None,
+                    "runAsGroup": None,
+                    "fsGroup": 1000,
+                    "seccompProfile": {"type": "RuntimeDefault"},
+                },
+                "initContainers": [
+                    {
+                        "name": "gluetun",
+                        "image": {"repository": "docker.io/qmcgaw/gluetun", "tag": "v3.41.3"},
+                        "restartPolicy": "Always",
+                        "startupProbe": {"httpGet": {"path": "/", "port": 9999}},
+                        "readinessProbe": {"httpGet": {"path": "/", "port": 9999}},
+                        "livenessProbe": {"tcpSocket": {"port": 9999}},
+                        "securityContext": {
+                            "readOnlyRootFilesystem": False,
+                            "capabilities": {"drop": ["ALL"], "add": ["NET_ADMIN"]},
+                        },
+                        "resources": {"requests": {"cpu": "20m", "memory": "64Mi"}, "limits": {"memory": "384Mi"}},
+                    }
+                ],
+                "containers": {
+                    "app": {
+                        "image": {
+                            "repository": "ghcr.io/germondai/trawl",
+                            "tag": "2.0.1",
+                            "digest": "sha256:" + ("b" * 64),
+                        },
+                        "resources": {
+                            "requests": {"cpu": "100m", "memory": "384Mi"},
+                            "limits": {"memory": "2Gi", "gpu.intel.com/i915": "1"},
+                        },
+                    }
+                },
+                "persistence": {
+                    "data": {
+                        "standalone": True,
+                        "size": "20Gi",
+                        "storageClassName": "oci-data",
+                        "mountPath": "/data",
+                    }
+                },
+                "service": {
+                    "ipFamilyPolicy": "PreferDualStack",
+                    "ipFamilies": None,
+                    "clusterIP": "fd00:10:160::99",
+                    "ports": {"metrics": {"port": 9090, "targetPort": "metrics"}},
+                },
+                "extraServices": {
+                    "palworld-games": {
+                        "type": "NodePort",
+                        "externalTrafficPolicy": "Local",
+                        "ipFamilyPolicy": "SingleStack",
+                        "ipFamilies": ["IPv4"],
+                        "labels": {"app.kubernetes.io/component": "games"},
+                        "ports": {
+                            "game": {"port": 8211, "targetPort": "game", "nodePort": 30211, "protocol": "UDP"}
+                        },
+                    }
+                },
+            },
+            release="palworld",
+            namespace="palworld",
+        )
+        sts = by_kind(docs, "StatefulSet")
+        self.assertNotIn("volumeClaimTemplates", sts["spec"])
+        pod_spec = sts["spec"]["template"]["spec"]
+        self.assertEqual(pod_spec["terminationGracePeriodSeconds"], 120)
+        self.assertEqual(pod_spec["dnsPolicy"], "None")
+        self.assertEqual(pod_spec["dnsConfig"]["nameservers"], ["10.128.0.1"])
+        self.assertEqual(pod_spec["hostAliases"][0]["ip"], "fd00:10:160::27")
+        self.assertEqual(pod_spec["securityContext"], {"fsGroup": 1000, "seccompProfile": {"type": "RuntimeDefault"}})
+        self.assertEqual(
+            pod_spec["topologySpreadConstraints"][0]["labelSelector"]["matchLabels"],
+            {"app.kubernetes.io/part-of": "media"},
+        )
+        self.assertNotIn("matchLabelKeys", pod_spec["topologySpreadConstraints"][0])
+        self.assertEqual(
+            pod_spec["initContainers"][0]["securityContext"],
+            {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": False, "capabilities": {"drop": ["ALL"], "add": ["NET_ADMIN"]}},
+        )
+        self.assertIn("startupProbe", pod_spec["initContainers"][0])
+        self.assertEqual(
+            pod_spec["containers"][0]["image"],
+            f"ghcr.io/germondai/trawl:2.0.1@sha256:{'b' * 64}",
+        )
+        self.assertEqual(pod_spec["containers"][0]["resources"]["limits"]["gpu.intel.com/i915"], "1")
+        self.assertIn({"name": "data", "persistentVolumeClaim": {"claimName": "palworld-data"}}, pod_spec["volumes"])
+
+        pvc = by_kind(docs, "PersistentVolumeClaim")
+        self.assertEqual(pvc["metadata"]["name"], "palworld-data")
+        self.assertEqual(pvc["metadata"]["annotations"]["argocd.argoproj.io/sync-options"], "Prune=false")
+
+        svcs = {d["metadata"]["name"]: d for d in docs if d.get("kind") == "Service"}
+        self.assertEqual(set(svcs), {"palworld", "palworld-games"})
+        self.assertNotIn("ipFamilies", svcs["palworld"]["spec"])
+        self.assertEqual(svcs["palworld"]["spec"]["clusterIP"], "fd00:10:160::99")
+        self.assertEqual(svcs["palworld-games"]["spec"]["type"], "NodePort")
+        self.assertEqual(svcs["palworld-games"]["spec"]["externalTrafficPolicy"], "Local")
+        self.assertEqual(svcs["palworld-games"]["spec"]["ports"][0]["nodePort"], 30211)
+        self.assertEqual(svcs["palworld-games"]["metadata"]["labels"]["app.kubernetes.io/component"], "games")
+
+    def test_statefulset_existing_claim_attaches_volume(self) -> None:
+        docs = render_chart(
+            {
+                "kind": "StatefulSet",
+                "containers": {
+                    "db": {
+                        "image": {"repository": "ghcr.io/example/db", "tag": "v1.0.0"},
+                        "resources": {"requests": {"memory": "64Mi"}},
+                    }
+                },
+                "persistence": {
+                    "data": {"existingClaim": "preexisting-data", "mountPath": "/data"},
+                },
+            }
+        )
+        sts = by_kind(docs, "StatefulSet")
+        self.assertNotIn("volumeClaimTemplates", sts["spec"])
+        self.assertIn({"name": "data", "persistentVolumeClaim": {"claimName": "preexisting-data"}}, sts["spec"]["template"]["spec"]["volumes"])
+        self.assertFalse([d for d in docs if d.get("kind") == "PersistentVolumeClaim"])
+
 
 if __name__ == "__main__":
     unittest.main()
