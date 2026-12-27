@@ -35,7 +35,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: bot
-              image: harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.2.0
+              image: harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.2.1
               imagePullPolicy: IfNotPresent
               args:
                 - run
