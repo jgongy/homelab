@@ -110,17 +110,13 @@ metadata:
   name: envoy-proxy-webhooks
   namespace: envoy-gateway-system
 spec:
-  description: Allow Forgejo workers and LAN clients to Gateway webhooks and restrict egress strictly to kube-internal webhook VIP.
+  description: Allow Forgejo workers on kube-platform to reach Gateway webhooks and restrict egress strictly to kube-internal webhook VIP.
   endpointSelector:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
       gateway.envoyproxy.io/owning-gateway-name: webhooks
   ingress:
     - fromCIDR:
-        - fd0d:5283:9200:2000::/64
-        - fd0d:5283:9200:3000::/64
-        - fd0d:5283:9200:3478::/64
-        - fd0d:5283:9200:4101::/64
         - fd0d:5283:9200:c101::11/128
         - fd0d:5283:9200:c101::12/128
         - fd0d:5283:9200:c101::13/128

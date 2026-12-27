@@ -9,3 +9,7 @@ bgpControlPlane:
     ipPool: "198.18.3.0/24"
 socketLB:
   hostNamespaceOnly: true
+gatewayAPI:
+  enabled: false
+envoy:
+  enabled: false

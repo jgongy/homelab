@@ -18,7 +18,6 @@ proxy-ghcr/stakater/reloader
 proxy-ghcr/tailscale/tailscale
 proxy-ghcr/unpackerr/unpackerr
 proxy-quay/cilium/cilium
-proxy-quay/cilium/cilium-envoy
 proxy-quay/cilium/hubble-export-stdout
 proxy-quay/cilium/hubble-relay
 proxy-quay/cilium/hubble-ui

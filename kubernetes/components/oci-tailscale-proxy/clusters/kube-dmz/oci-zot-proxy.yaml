@@ -259,7 +259,7 @@ metadata:
   name: oci-zot-tailscale-proxy
   namespace: oci-tailscale-proxy
 spec:
-  description: Allow oci-zot-tailscale-proxy to store Tailscale state, reach Unbound DNS64, reach Tailscale control/DERP/WireGuard, and forward traffic to local kube-dmz zot Cilium Gateway.
+  description: Allow oci-zot-tailscale-proxy to store Tailscale state, reach Unbound DNS64, reach Tailscale control/DERP/WireGuard, and forward traffic to local kube-dmz zot Envoy Gateway.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: oci-zot-tailscale-proxy
@@ -297,12 +297,6 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4102:ca00::11/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEntities:
-        - ingress
       toPorts:
         - ports:
             - port: "443"
