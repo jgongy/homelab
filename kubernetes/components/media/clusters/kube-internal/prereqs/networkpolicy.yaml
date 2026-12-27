@@ -20,6 +20,14 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: jellyfin-edge
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: media
+            gateway.envoyproxy.io/owning-gateway-name: jellyfin-edge
+        - matchLabels:
             app.kubernetes.io/name: seerr
         - matchLabels:
             app.kubernetes.io/name: radarr
@@ -41,6 +49,19 @@ spec:
       toPorts:
         - ports:
             - port: "8443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: media
+            gateway.envoyproxy.io/owning-gateway-name: authentik-oidc-bridge
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toEntities:
         - ingress
@@ -92,6 +113,14 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: arr-sync
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: media
+            gateway.envoyproxy.io/owning-gateway-name: arr-sync
+        - matchLabels:
             app.kubernetes.io/name: bazarr
         - matchLabels:
             app.kubernetes.io/name: seerr
@@ -130,6 +159,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
@@ -169,6 +207,14 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: arr-sync
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: media
+            gateway.envoyproxy.io/owning-gateway-name: arr-sync
+        - matchLabels:
             app.kubernetes.io/name: bazarr
         - matchLabels:
             app.kubernetes.io/name: seerr
@@ -208,6 +254,15 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
         - fd0d:5283:9200:4102:ca00::16/128
@@ -246,6 +301,10 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
       toPorts:
         - ports:
             - port: "6767"
@@ -284,6 +343,15 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
       toPorts:
@@ -321,6 +389,14 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: seerr-edge
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: media
+            gateway.envoyproxy.io/owning-gateway-name: seerr-edge
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
       toPorts:
@@ -334,6 +410,19 @@ spec:
       toPorts:
         - ports:
             - port: "8443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: media
+            gateway.envoyproxy.io/owning-gateway-name: authentik-oidc-bridge
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toEndpoints:
         - matchLabels:
@@ -406,6 +495,10 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
       toPorts:
         - ports:
             - port: "6868"
@@ -436,6 +529,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
@@ -478,6 +580,10 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
       toPorts:
         - ports:
             - port: "7476"
@@ -488,6 +594,15 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128

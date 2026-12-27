@@ -8,6 +8,7 @@ spec:
   dependsOn:
     - name: platform-cilium-config
     - name: platform-cert-manager-config
+    - name: platform-envoy-gateway-release
   interval: 10m
   retryInterval: 1m
   timeout: 5m
@@ -22,3 +23,4 @@ spec:
       cluster_name: kube-internal
       cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
       gateway_ipv6: "fd0d:5283:9200:4101:ca00::10"
+      events_webhook_ipv6: "fd0d:5283:9200:4101:ca00::25"

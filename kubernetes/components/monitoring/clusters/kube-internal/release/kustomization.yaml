@@ -5,6 +5,7 @@ resources:
   - ../../../base/release
   - grafana-internal-networkpolicy.yaml
   - vmalertmanager-internal-networkpolicy.yaml
+  - gateway-ingress-networkpolicy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

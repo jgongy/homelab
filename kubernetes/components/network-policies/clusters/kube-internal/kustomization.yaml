@@ -5,6 +5,7 @@ resources:
   - ../../base/tenant
   - cilium-reserved.yaml
   - external-secrets-oci.yaml
+  - hubble-ui-gateway.yaml
 patches:
   - target:
       group: cilium.io

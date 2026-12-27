@@ -55,3 +55,23 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-artifacts-eventsource
+  namespace: argo-events
+spec:
+  endpointSelector:
+    matchLabels:
+      eventsource-name: forgejo-artifacts
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: webhooks
+      toPorts:
+        - ports:
+            - port: "12000"
+              protocol: TCP

@@ -1,0 +1,77 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-envoy-gateway-crds
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-gateway-api-crds
+    - name: platform-cilium-config
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  # Never prune CRDs automatically to prevent cascade deletion of EnvoyProxy and traffic policies.
+  prune: false
+  path: ./kubernetes/components/envoy-gateway/base/crds
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-internal-envoy-gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-envoy-gateway-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-network-policies
+    - name: platform-admission-policies
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/envoy-gateway/clusters/kube-internal/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-internal-envoy-gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-envoy-gateway-release
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-envoy-gateway-crds
+    - name: platform-envoy-gateway-prereqs
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/envoy-gateway/clusters/kube-internal/release
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-internal-envoy-gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-envoy-gateway-monitoring
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-envoy-gateway-prereqs
+    - name: platform-monitoring-release
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/envoy-gateway/clusters/kube-internal/monitoring
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-internal-envoy-gateway

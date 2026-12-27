@@ -5,6 +5,7 @@ resources:
   - ./repositories
   - ./flux-artifacts
   - platform-gateway-api-crds.yaml
+  - platform-envoy-gateway.yaml
   - platform-flux.yaml
   - platform-cilium.yaml
   - platform-coredns.yaml
