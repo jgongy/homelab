@@ -9,12 +9,6 @@ spec:
     matchLabels:
       app.kubernetes.io/name: flux-operator
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "9080"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -45,12 +39,6 @@ spec:
     - toFQDNs:
         - matchName: ghcr.io
         - matchPattern: "*.githubusercontent.com"
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEntities:
-        - ingress
       toPorts:
         - ports:
             - port: "443"

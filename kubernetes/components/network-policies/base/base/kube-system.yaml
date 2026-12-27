@@ -91,8 +91,11 @@ spec:
     matchLabels:
       k8s-app: hubble-ui
   ingress:
-    - fromEntities:
-        - ingress
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
       toPorts:
         - ports:
             - port: "8081"

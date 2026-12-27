@@ -90,7 +90,6 @@ serviceScrape:
 
 networkPolicy:
   enabled: true
-  allowGatewayIngress: true
   envoyGateway:
     enabled: true
   ingressPorts:

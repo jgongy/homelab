@@ -19,10 +19,6 @@ loadBalancer:
   mode: snat
 bandwidthManager:
   enabled: true
-gatewayAPI:
-  enabled: false
-envoy:
-  enabled: false
 socketLB:
   hostNamespaceOnly: true
 hubble:

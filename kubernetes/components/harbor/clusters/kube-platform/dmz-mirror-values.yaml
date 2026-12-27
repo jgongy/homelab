@@ -95,8 +95,7 @@ service:
 
 networkPolicy:
   enabled: true
-  description: Allow Cilium Ingress and host probes to reach harbor-dmz-mirror and forward allowlisted read-only pulls to Harbor nginx.
-  allowGatewayIngress: true
+  description: Allow Envoy Gateway (tenant-platform-api) and host probes to reach harbor-dmz-mirror and forward allowlisted read-only pulls to Harbor nginx.
   allowHostIngress: true
   envoyGateway:
     enabled: true

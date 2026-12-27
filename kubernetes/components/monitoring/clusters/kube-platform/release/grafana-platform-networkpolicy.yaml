@@ -28,10 +28,6 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: internal
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
             gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
       toPorts:
         - ports:

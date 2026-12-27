@@ -92,7 +92,6 @@ httpRoute:
 
 networkPolicy:
   enabled: true
-  allowGatewayIngress: true
   allowHostIngress: true
   envoyGateway:
     enabled: true

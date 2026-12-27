@@ -19,15 +19,6 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: internal
-      toPorts:
-        - ports:
-            - port: "10443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: authentik-internal
             app.kubernetes.io/name: authentik
             app.kubernetes.io/component: server

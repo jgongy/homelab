@@ -28,7 +28,7 @@ enableIPv6Masquerade: true
 bgpControlPlane:
   enabled: true
 gatewayAPI:
-  enabled: true
+  enabled: false
 resources:
   requests:
     cpu: 50m
@@ -84,13 +84,7 @@ operator:
     limits:
       memory: 256Mi
 envoy:
-  rollOutPods: true
-  resources:
-    requests:
-      cpu: 10m
-      memory: 64Mi
-    limits:
-      memory: 256Mi
+  enabled: false
 cgroup:
   autoMount:
     enabled: false

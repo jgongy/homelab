@@ -9,12 +9,6 @@ spec:
     matchLabels:
       app.kubernetes.io/name: forgejo
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "3000"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -62,12 +56,6 @@ spec:
       toPorts:
         - ports:
             - port: "5432"
-              protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::10/128

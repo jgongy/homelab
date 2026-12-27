@@ -10,12 +10,6 @@ spec:
       app: harbor
       component: nginx
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -151,12 +145,6 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
-              protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::10/128
@@ -504,12 +492,6 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::12/128
       toPorts:
@@ -544,12 +526,6 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
-              protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::12/128
@@ -602,12 +578,6 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
-              protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::12/128

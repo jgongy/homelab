@@ -29,12 +29,6 @@ networkPolicy:
         - ports:
             - port: "5432"
               protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toCIDR:
         - "${gateway_ipv6}/128"
       toPorts:
@@ -132,14 +126,6 @@ networkPolicy:
       toPorts:
         - ports:
             - port: "3000"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: monitoring
-            app.kubernetes.io/name: ntfy-relay
-      toPorts:
-        - ports:
-            - port: "8080"
               protocol: TCP
     - toEndpoints:
         - matchLabels:

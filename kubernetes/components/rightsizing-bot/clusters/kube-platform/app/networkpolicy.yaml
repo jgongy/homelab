@@ -36,14 +36,6 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: monitoring
-            app.kubernetes.io/name: ntfy-relay
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: monitoring
             gateway.envoyproxy.io/owning-gateway-name: ntfy-relay
@@ -64,12 +56,6 @@ spec:
       toPorts:
         - ports:
             - port: "9090"
-              protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:ca00::10/128

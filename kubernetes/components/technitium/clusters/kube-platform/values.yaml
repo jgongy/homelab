@@ -137,12 +137,6 @@ networkPolicy:
     - port: "5380"
       protocol: TCP
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "5380"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: technitium-bootstrap

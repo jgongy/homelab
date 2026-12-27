@@ -19,12 +19,6 @@ networkPolicy:
         - ports:
             - port: "5432"
               protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toCIDR:
         - "${gateway_ipv6}/128"
       toPorts:

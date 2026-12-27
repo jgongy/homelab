@@ -65,22 +65,3 @@ spec:
       app.kubernetes.io/name: cilium-operator
   podMetricsEndpoints:
     - port: prometheus
----
-apiVersion: operator.victoriametrics.com/v1beta1
-kind: VMServiceScrape
-metadata:
-  name: cilium-envoy
-  namespace: monitoring
-spec:
-  namespaceSelector:
-    matchNames:
-      - kube-system
-  selector:
-    matchLabels:
-      k8s-app: cilium-envoy
-  endpoints:
-    - port: envoy-metrics
-      metricRelabelConfigs:
-        - action: drop
-          source_labels: [__name__]
-          regex: envoy_.*_bucket
