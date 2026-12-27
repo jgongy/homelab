@@ -1,0 +1,77 @@
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: observe-unexpected-shells-openbao
+  namespace: openbao
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+  kprobes:
+    - call: sys_execve
+      syscall: true
+      args:
+        - index: 0
+          type: string
+      selectors:
+        # Allow OpenBao chart entrypoint startup via dumb-init.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/dumb-init
+                - /bin/dumb-init
+          matchCmdArgs:
+            - index: 0
+              operator: Equal
+              values:
+                - /bin/sh
+            - index: 1
+              operator: Equal
+              values:
+                - /usr/local/bin/docker-entrypoint.sh
+            - index: 2
+              operator: Equal
+              values:
+                - bao
+            - index: 3
+              operator: Equal
+              values:
+                - server
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: NoPost
+        # Alert on all other shell invocations in OpenBao pods.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: Post

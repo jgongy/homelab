@@ -15,34 +15,11 @@ spec:
         - index: 0
           type: string
       selectors:
-        # Alert on shells spawned by Forgejo or any container binary other than runc,
-        # git-core helpers (git-remote-https), or the Alpine shebang interpreter
-        # (/bin/busybox, symlinked from /usr/bin/env), which is scoped below.
-        - matchNamespaces:
-            - namespace: Pid
-              operator: NotIn
-              values:
-                - host_ns
-          matchBinaries:
-            - operator: NotPrefix
-              values:
-                - /usr/bin/runc
-                - /usr/libexec/git-core/
-                - /bin/busybox
-                - /usr/bin/env
-          matchArgs:
-            - index: 0
-              operator: Postfix
-              values:
-                - /sh
-                - /bash
-                - /dash
-                - /ash
-                - /zsh
-          matchActions:
-            - action: Post
-        # Alert when /bin/busybox or /usr/bin/env invokes a shell with argv[1] != "bash"
-        # (catches env sh/ash, busybox sh, env -i bash, env VAR=val bash, etc.).
+        # Note: This hook is at Tetragon's 5-selector limit. If Forgejo later needs
+        # additional selectors or argument indexes, collapse the fetch/clone and push
+        # selectors below into a single NoPost selector matching only the fixed
+        # "-c protocol.version=2 -c credential.helper=" prefix.
+        # Block git fetch/clone upload-pack option injection before the NoPost allowlist.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
@@ -51,13 +28,13 @@ spec:
           matchBinaries:
             - operator: In
               values:
-                - /bin/busybox
-                - /usr/bin/env
+                - /usr/bin/git
           matchCmdArgs:
-            - index: 0
-              operator: NotEqual
+            - index: 5
+              operator: Prefix
               values:
-                - bash
+                - --upload-pack
+                - -u
           matchArgs:
             - index: 0
               operator: Postfix
@@ -69,8 +46,7 @@ spec:
                 - /zsh
           matchActions:
             - action: Post
-        # Alert when /bin/busybox or /usr/bin/env invokes "bash" on anything other than
-        # Forgejo's generated git hooks (catches env bash -c ..., env bash /tmp/...).
+        # Allow Alpine shebang bash invocations for Forgejo git hooks and root-owned chart init scripts.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
@@ -87,11 +63,121 @@ spec:
               values:
                 - bash
             - index: 1
-              operator: NotPrefix
+              operator: Prefix
               values:
                 - hooks/
                 - ./hooks/
                 - /data/git/gitea-repositories/
+                - /usr/sbin/init_directory_structure.sh
+                - /usr/sbin/config_environment.sh
+                - /usr/sbin/configure_gitea.sh
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: NoPost
+        # Allow Forgejo backend git fetch and clone subprocesses that spawn upload-pack via /bin/sh.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/git
+          matchCmdArgs:
+            - index: 0
+              operator: Equal
+              values:
+                - -c
+            - index: 1
+              operator: Equal
+              values:
+                - protocol.version=2
+            - index: 2
+              operator: Equal
+              values:
+                - -c
+            - index: 3
+              operator: Equal
+              values:
+                - credential.helper=
+            - index: 4
+              operator: Equal
+              values:
+                - fetch
+                - clone
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: NoPost
+        # Allow Forgejo internal local git push operations with hooks disabled and option parsing terminated.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: In
+              values:
+                - /usr/bin/git
+          matchCmdArgs:
+            - index: 1
+              operator: Equal
+              values:
+                - protocol.version=2
+            - index: 3
+              operator: Equal
+              values:
+                - credential.helper=
+            - index: 5
+              operator: Equal
+              values:
+                - core.hooksPath=/dev/null
+            - index: 6
+              operator: Equal
+              values:
+                - push
+            - index: 7
+              operator: Equal
+              values:
+                - --
+          matchArgs:
+            - index: 0
+              operator: Postfix
+              values:
+                - /sh
+                - /bash
+                - /dash
+                - /ash
+                - /zsh
+          matchActions:
+            - action: NoPost
+        # Alert on all other shell invocations.
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/libexec/git-core/
           matchArgs:
             - index: 0
               operator: Postfix

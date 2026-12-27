@@ -212,12 +212,13 @@ spec:
         operator: NotIn
         values:
           - "true"
-      # Forgejo is monitored by namespaced policy forgejo/observe-unexpected-shells-forgejo
-      # so git hook and HTTPS mirror exemptions stay scoped strictly to Deployment/forgejo.
+      # Excluded workloads are monitored by dedicated namespaced TracingPolicyNamespaced policies.
       - key: app.kubernetes.io/name
         operator: NotIn
         values:
           - forgejo
+          - profilarr
+          - openbao
   kprobes:
     - call: sys_execve
       syscall: true
@@ -504,13 +505,14 @@ spec:
               operator: NotIn
               values:
                 - host_ns
-          # Technitium (.NET JIT/shm), Keepalived, FEX-Emu JIT, and Camoufox/Gecko IPC legitimately allocate
-          # anonymous memfds; execveat still catches execution from memfds.
+          # Exempt runtimes that legitimately allocate anonymous memfds, including read_exe() symlink targets.
+          # Execveat still catches execution from memfds.
           matchBinaries:
             - operator: NotIn
               values:
                 - /usr/bin/runc
                 - /usr/bin/dotnet
+                - /usr/share/dotnet/dotnet
                 - /usr/sbin/keepalived
                 - /usr/bin/FEX
                 - /opt/camoufox/camoufox

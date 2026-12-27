@@ -7,6 +7,7 @@ resources:
   - self-init-config.yaml
   - helmrelease.yaml
   - networkpolicy.yaml
+  - tracing-policy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

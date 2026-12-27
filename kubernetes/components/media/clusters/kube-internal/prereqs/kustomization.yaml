@@ -9,3 +9,4 @@ resources:
   - certificates.yaml
   - httproute.yaml
   - networkpolicy.yaml
+  - profilarr-tracing-policy.yaml

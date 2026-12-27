@@ -6,6 +6,7 @@ resources:
   - proxy-config.yaml
   - self-init-config.yaml
   - helmrelease.yaml
+  - tracing-policy.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
