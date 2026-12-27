@@ -102,7 +102,7 @@ spec:
             - name: SEERR_APPLICATION_URL
               value: ""
             - name: SEERR_OIDC_ISSUER_URL
-              value: "https://authentik.{{ .Values.clusterDomain }}/application/o/seerr/"
+              value: "https://internal.authentik.{{ .Values.clusterDomain }}/application/o/seerr/"
             - name: SEERR_PUBLIC_OIDC_ISSUER_URL
               value: "https://authentik.auth.jackie.gg/application/o/seerr-public/"
             - name: SEERR_JELLYFIN_EXTERNAL_HOST

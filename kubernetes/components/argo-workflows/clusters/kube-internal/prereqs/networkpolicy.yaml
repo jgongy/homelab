@@ -60,7 +60,7 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: authentik
+            k8s:io.kubernetes.pod.namespace: authentik-internal
             app.kubernetes.io/name: authentik
             app.kubernetes.io/component: server
       toPorts:

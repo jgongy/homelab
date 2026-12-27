@@ -142,7 +142,7 @@ spec:
                   name: sonarr-api
                   key: api_key
             - name: SONARR__AUTH__OIDCAUTHORITY
-              value: "https://authentik.{{ .Values.clusterDomain }}/application/o/sonarr/"
+              value: "https://internal.authentik.{{ .Values.clusterDomain }}/application/o/sonarr/"
             - name: SONARR__AUTH__OIDCCLIENTID
               value: sonarr
             - name: SONARR__AUTH__OIDCCLIENTSECRET

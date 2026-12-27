@@ -117,9 +117,9 @@ grafana:
       cookie_secure: true
     auth.generic_oauth:
       name: Authentik
-      auth_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/authorize/
-      token_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/token/
-      api_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/userinfo/
-      signout_redirect_url: https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/grafana/end-session/
+      auth_url: https://internal.authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/authorize/
+      token_url: https://internal.authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/token/
+      api_url: https://internal.authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/userinfo/
+      signout_redirect_url: https://internal.authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/grafana/end-session/
       tls_client_ca: /etc/grafana/homelab-ca/ca.crt
       role_attribute_path: "contains(groups[*], 'admin') && 'Admin' || 'Viewer'"

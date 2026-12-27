@@ -4,7 +4,7 @@
 {% load humanize %}
 
 {% block content %}
-{% with invite_path=url|cut:"https://authentik.${cluster_domain}"|cut:"https://authentik.auth.jackie.gg" %}
+{% with invite_path=url|cut:"https://external.authentik.${cluster_domain}"|cut:"https://authentik.auth.jackie.gg" %}
 <tr>
   <td align="center">
     <h1>
@@ -45,7 +45,7 @@
 {% endblock %}
 
 {% block sub_content %}
-{% with invite_path=url|cut:"https://authentik.${cluster_domain}"|cut:"https://authentik.auth.jackie.gg" %}
+{% with invite_path=url|cut:"https://external.authentik.${cluster_domain}"|cut:"https://authentik.auth.jackie.gg" %}
 <tr>
   <td style="padding: 20px; font-size: 12px; color: #212124;" align="center">
     {% blocktrans %}

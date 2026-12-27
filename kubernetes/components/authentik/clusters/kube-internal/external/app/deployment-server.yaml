@@ -82,7 +82,7 @@ spec:
                   name: authentik-db-app
                   key: password
             - name: AUTHENTIK_WEB__BASE_URL
-              value: "https://authentik.${cluster_domain}"
+              value: "https://external.authentik.${cluster_domain}"
             - name: AUTHENTIK_LISTEN__HTTP
               value: "[::]:9000"
             - name: AUTHENTIK_LISTEN__HTTPS

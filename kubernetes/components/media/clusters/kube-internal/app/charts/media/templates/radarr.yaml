@@ -142,7 +142,7 @@ spec:
                   name: radarr-api
                   key: api_key
             - name: RADARR__AUTH__OIDCAUTHORITY
-              value: "https://authentik.{{ .Values.clusterDomain }}/application/o/radarr/"
+              value: "https://internal.authentik.{{ .Values.clusterDomain }}/application/o/radarr/"
             - name: RADARR__AUTH__OIDCCLIENTID
               value: radarr
             - name: RADARR__AUTH__OIDCCLIENTSECRET

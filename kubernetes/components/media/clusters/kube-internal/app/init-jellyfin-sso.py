@@ -353,7 +353,7 @@ def ensure_sso_xml() -> None:
             "authentik-internal",
             build_oid_config(
                 existing_items.get("authentik-internal"),
-                endpoint="https://authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/jellyfin-internal/",
+                endpoint="https://internal.authentik.internal.tenants.platform.kube.internal.jackie.gg/application/o/jellyfin-internal/",
                 client_id="jellyfin-internal",
                 client_secret=internal_secret,
                 enable_all_folders=True,

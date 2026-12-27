@@ -23,9 +23,9 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 168h"
     alerts:
       - type: ntfy
-  - name: Authentik
+  - name: Authentik (External)
     group: Internal Cluster
-    url: "https://authentik.internal.tenants.platform.kube.internal.jackie.gg/-/health/ready/"
+    url: "https://external.authentik.internal.tenants.platform.kube.internal.jackie.gg/-/health/ready/"
     interval: 30s
     conditions:
       - "[STATUS] == 200"

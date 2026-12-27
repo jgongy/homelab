@@ -122,7 +122,7 @@ spec:
               - "*"
         oidc.config: |
           name: Authentik
-          issuer: https://authentik.${cluster_domain}/application/o/argocd/
+          issuer: https://internal.authentik.${cluster_domain}/application/o/argocd/
           clientID: $argocd-oidc-secret:clientId
           clientSecret: $argocd-oidc-secret:clientSecret
           requestedScopes:
@@ -133,4 +133,4 @@ spec:
       rbac:
         policy.default: ""
         policy.csv: |
-          g, admin, role:admin
+          g, developer, role:admin

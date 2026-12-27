@@ -107,7 +107,7 @@ spec:
           memory: 192Mi
       sso:
         enabled: true
-        issuer: https://authentik.${cluster_domain}/application/o/workflows/
+        issuer: https://internal.authentik.${cluster_domain}/application/o/workflows/
         redirectUrl: https://workflows.${cluster_domain}/oauth2/callback
         clientId:
           name: argo-workflows-sso

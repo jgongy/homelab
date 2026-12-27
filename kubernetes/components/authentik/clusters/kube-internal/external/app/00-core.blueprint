@@ -23,20 +23,6 @@ entries:
         goauthentik.io/user/can-change-email: false
 
   - model: authentik_core.group
-    id: radarr_group
-    identifiers:
-      name: radarr
-    attrs:
-      is_superuser: false
-
-  - model: authentik_core.group
-    id: sonarr_group
-    identifiers:
-      name: sonarr
-    attrs:
-      is_superuser: false
-
-  - model: authentik_core.group
     id: jellyfin_group
     identifiers:
       name: jellyfin
@@ -44,37 +30,9 @@ entries:
       is_superuser: false
 
   - model: authentik_core.group
-    id: jellyfin_admin_group
-    identifiers:
-      name: jellyfin-admin
-    attrs:
-      is_superuser: false
-
-  - model: authentik_core.group
-    id: qui_group
-    identifiers:
-      name: qui
-    attrs:
-      is_superuser: false
-
-  - model: authentik_core.group
     id: seerr_group
     identifiers:
       name: seerr
-    attrs:
-      is_superuser: false
-
-  - model: authentik_core.group
-    id: profilarr_group
-    identifiers:
-      name: profilarr
-    attrs:
-      is_superuser: false
-
-  - model: authentik_core.group
-    id: bazarr_group
-    identifiers:
-      name: bazarr
     attrs:
       is_superuser: false
 
@@ -86,45 +44,6 @@ entries:
       scope_name: groups
       expression: |
         return {"groups": [group.name for group in request.user.groups.all()]}
-
-  - model: authentik_providers_oauth2.scopemapping
-    id: oidc_radarr_email_scope
-    identifiers:
-      name: "OIDC Radarr Email Scope"
-    attrs:
-      scope_name: email
-      expression: |
-        if request.user.groups.filter(name="radarr").exists():
-            return {
-                "email": "radarr@internal.jackie.gg",
-                "email_verified": True,
-            }
-        return {}
-
-  - model: authentik_providers_oauth2.scopemapping
-    id: oidc_sonarr_email_scope
-    identifiers:
-      name: "OIDC Sonarr Email Scope"
-    attrs:
-      scope_name: email
-      expression: |
-        if request.user.groups.filter(name="sonarr").exists():
-            return {
-                "email": "sonarr@internal.jackie.gg",
-                "email_verified": True,
-            }
-        return {}
-
-  - model: authentik_providers_oauth2.scopemapping
-    id: oidc_bazarr_sub_scope
-    identifiers:
-      name: "OIDC Bazarr Subject Scope"
-    attrs:
-      scope_name: openid
-      expression: |
-        if request.user.groups.filter(name="bazarr").exists():
-            return {"sub": "bazarr"}
-        return {}
 
   - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
     identifiers:
@@ -180,7 +99,7 @@ entries:
     identifiers:
       default: true
     attrs:
-      domain: "authentik.${cluster_domain}"
-      branding_title: Homelab Auth
+      domain: "external.authentik.${cluster_domain}"
+      branding_title: Homelab External Auth
       flow_authentication: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
       flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]

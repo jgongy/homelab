@@ -107,7 +107,7 @@ spec:
             - /opt/homelab-tools
           env:
             - name: BAZARR_OIDC_ISSUER
-              value: "https://authentik.{{ .Values.clusterDomain }}/application/o/bazarr/"
+              value: "https://internal.authentik.{{ .Values.clusterDomain }}/application/o/bazarr/"
             - name: BAZARR_OIDC_REDIRECT_URI
               value: "https://bazarr.{{ .Values.clusterDomain }}/auth/oidc/callback"
             - name: BAZARR_OIDC_CLIENT_ID

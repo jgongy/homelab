@@ -137,7 +137,7 @@ spec:
             - name: ORIGIN
               value: "https://profilarr.{{ .Values.clusterDomain }}"
             - name: OIDC_DISCOVERY_URL
-              value: "https://authentik.{{ .Values.clusterDomain }}/application/o/profilarr/.well-known/openid-configuration"
+              value: "https://internal.authentik.{{ .Values.clusterDomain }}/application/o/profilarr/.well-known/openid-configuration"
             - name: OIDC_CLIENT_ID
               value: profilarr
             - name: OIDC_CLIENT_SECRET
