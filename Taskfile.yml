@@ -101,7 +101,7 @@ tasks:
       - task: lint:scripts
 
   test:
-    desc: Run all Podman Molecule integration test suites sequentially
+    desc: Run all Molecule integration and Kubernetes unit test suites sequentially
     cmds:
       - task: network-routing:test
       - task: technitium:test
@@ -110,3 +110,4 @@ tasks:
       - task: certmate:test
       - task: tailscale:test
       - task: omni:test
+      - task: kubernetes:test

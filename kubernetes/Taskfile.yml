@@ -9,10 +9,15 @@ vars:
 
 tasks:
   lint:
-    desc: Validate Kubernetes manifests, Kustomizations, Helm charts, and helper scripts
+    desc: Run Kubernetes unit tests, offline checks, Flux Helm rendering, and rightsizing coverage
     cmds:
-      - task: lint:static
-      - task: lint:helm
+      - task: test
+      - "{{.ANSIBLE_VENV}}/python3 ./scripts/lint.py all"
+
+  lint:fast:
+    desc: Run fast offline Kubernetes validation without container or remote Helm checks
+    cmds:
+      - "{{.ANSIBLE_VENV}}/python3 ./scripts/lint.py static --skip-rightsizing"
 
   lint:static:
     desc: Validate offline YAML, JSON, Python, Kustomizations, and local Helm charts
@@ -23,6 +28,16 @@ tasks:
     desc: Pull remote/OCI charts and render all Flux HelmReleases
     cmds:
       - "{{.ANSIBLE_VENV}}/python3 ./scripts/lint.py helm"
+
+  lint:harbor-login:
+    desc: Fetch Harbor robot pull credentials from kube-platform and write OCI auth.json
+    cmds:
+      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 2m -- {{.ANSIBLE_VENV}}/python3 ./scripts/harbor-login.py
+
+  test:
+    desc: Run Python unit tests for Kubernetes lint and chart helpers
+    cmds:
+      - "{{.ANSIBLE_VENV}}/python3 -m unittest discover -s ./scripts -p 'test_*.py' -v"
 
   kube-platform:seed-openbao:
     desc: Mint and seed OpenBao AppRole credentials for kube-platform ESO

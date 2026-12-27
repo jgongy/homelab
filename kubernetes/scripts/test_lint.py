@@ -365,6 +365,62 @@ spec:
             schema_errs = lint.validate_argocd_apps(k8s_root, {app_kust_dir.resolve(): schema_doc}, jobs=2)
             self.assertTrue(any("ArgoCD Helm" in e for e in schema_errs), schema_errs)
 
+    def test_main_runs_single_pass_all_and_skip_rightsizing(self) -> None:
+        with mock.patch("lint.lint_static") as static_mock:
+            with mock.patch("lint.lint_helm") as helm_mock:
+                def fake_static(_root: Path, cache: dict[Path, str], _jobs: int, flux_states: list[object] | None = None, **_kwargs: object) -> list[str]:
+                    cache[Path("cached")] = "ok"
+                    if flux_states is not None:
+                        flux_states.append("state-marker")
+                    return []
+
+                static_mock.side_effect = fake_static
+                helm_mock.return_value = []
+
+                self.assertEqual(lint.main(["all"]), 0)
+                static_call = static_mock.call_args
+                helm_call = helm_mock.call_args
+                assert static_call is not None and helm_call is not None
+                self.assertFalse(static_call.kwargs["run_rightsizing"])
+                self.assertTrue(helm_call.kwargs["run_rightsizing"])
+                self.assertIs(helm_call.args[1], static_call.args[1])
+                self.assertIs(helm_call.args[3], static_call.args[3])
+
+                static_mock.reset_mock()
+                helm_mock.reset_mock()
+                self.assertEqual(lint.main(["all", "--skip-rightsizing"]), 0)
+                self.assertFalse(static_mock.call_args.kwargs["run_rightsizing"])
+                self.assertFalse(helm_mock.call_args.kwargs["run_rightsizing"])
+
+                static_mock.reset_mock()
+                helm_mock.reset_mock()
+                self.assertEqual(lint.main(["static"]), 0)
+                self.assertTrue(static_mock.call_args.kwargs["run_rightsizing"])
+                helm_mock.assert_not_called()
+
+                static_mock.reset_mock()
+                helm_mock.reset_mock()
+                self.assertEqual(lint.main(["static", "--skip-rightsizing"]), 0)
+                self.assertFalse(static_mock.call_args.kwargs["run_rightsizing"])
+                helm_mock.assert_not_called()
+
+                static_mock.reset_mock()
+                helm_mock.reset_mock()
+                self.assertEqual(lint.main(["helm", "--skip-rightsizing"]), 0)
+                static_mock.assert_not_called()
+                self.assertFalse(helm_mock.call_args.kwargs["run_rightsizing"])
+
+    def test_ensure_lint_image_error_points_to_harbor_login(self) -> None:
+        failed_inspect = subprocess.CompletedProcess(["podman"], 1, stdout="", stderr="missing")
+        with mock.patch("lint.subprocess.run", return_value=failed_inspect):
+            with mock.patch("lint.run_cmd", side_effect=RuntimeError("pull failed")):
+                with mock.patch("lint.pull_oci_image_stdlib", side_effect=RuntimeError("401 unauthorized")):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        lint.ensure_lint_image("podman", lint.DEFAULT_RIGHTSIZING_IMAGE, Path("/tmp/ca.crt"))
+        msg = str(ctx.exception)
+        self.assertIn("task lint:harbor-login", msg)
+        self.assertIn("RIGHTSIZING_LINT_IMAGE", msg)
+
 
 if __name__ == "__main__":
     unittest.main()

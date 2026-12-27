@@ -798,7 +798,11 @@ def validate_argocd_apps(root: Path, cache: dict[Path, str], jobs: int) -> list[
 
 
 def lint_static(
-    root: Path, cache: dict[Path, str], jobs: int, flux_states: list[ClusterFluxState] | None = None
+    root: Path,
+    cache: dict[Path, str],
+    jobs: int,
+    flux_states: list[ClusterFluxState] | None = None,
+    run_rightsizing: bool = True,
 ) -> list[str]:
     """Run offline YAML, JSON, Python, Kustomize, local chart, and CNI JSON checks."""
     errors: list[str] = []
@@ -864,7 +868,7 @@ def lint_static(
         print(f"Templated local HelmReleases + Multus JSON + Secret budget ({len(local_hrs)} releases)")
         errors.extend(validate_argocd_apps(root, cache, jobs))
 
-    if not errors:
+    if not errors and run_rightsizing:
         cache_dir = get_charts_cache_dir()
         errors.extend(
             lint_rightsizing_coverage(
@@ -1140,8 +1144,8 @@ def ensure_lint_image(runtime: str, image: str, ca_file: Path) -> None:
         except Exception as fallback_err:
             raise RuntimeError(
                 f"Failed to pull {image} via {runtime} and host IPv6 fallback. "
-                f"Ensure container registry login via podman login {image.split('/', 1)[0]} "
-                f"or override RIGHTSIZING_LINT_IMAGE. pull_err={pull_err}; fallback_err={fallback_err}"
+                "Run 'task lint:harbor-login' from kubernetes/ or override RIGHTSIZING_LINT_IMAGE. "
+                f"pull_err={pull_err}; fallback_err={fallback_err}"
             ) from fallback_err
 
 
@@ -1190,7 +1194,11 @@ def lint_rightsizing_coverage(
 
 
 def lint_helm(
-    root: Path, cache: dict[Path, str], jobs: int, flux_states: list[ClusterFluxState] | None = None
+    root: Path,
+    cache: dict[Path, str],
+    jobs: int,
+    flux_states: list[ClusterFluxState] | None = None,
+    run_rightsizing: bool = True,
 ) -> list[str]:
     """Pull unique remote/OCI charts once and render every Flux HelmRepository release."""
     errors: list[str] = []
@@ -1257,7 +1265,7 @@ def lint_helm(
         errors.extend(run_parallel(remote_hrs, _template, lambda hr: f"remote HelmRelease {hr.label}", jobs))
         print(f"Templated remote HelmReleases + Secret budget ({len(remote_hrs)} releases)")
 
-    if not errors:
+    if not errors and run_rightsizing:
         errors.extend(lint_rightsizing_coverage(root, charts_dir=cache_dir, skip_remote_helm=False, jobs=jobs))
 
     return errors
@@ -1268,6 +1276,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", nargs="?", choices=("static", "helm", "all"), default="all", help="Validation scope.")
     parser.add_argument("--jobs", type=int, default=8, help="Max worker threads for parallel checks.")
+    parser.add_argument(
+        "--skip-rightsizing",
+        action="store_true",
+        help="Skip the rightsizing-bot coverage container check.",
+    )
     return parser.parse_args(argv)
 
 
@@ -1277,10 +1290,12 @@ def main(argv: list[str] | None = None) -> int:
     cache: dict[Path, str] = {}
     errors: list[str] = []
     states: list[ClusterFluxState] = []
+    run_static_rs = args.mode == "static" and not args.skip_rightsizing
+    run_helm_rs = not args.skip_rightsizing
     if args.mode in ("static", "all"):
-        errors.extend(lint_static(KUBERNETES_ROOT, cache, args.jobs, states))
+        errors.extend(lint_static(KUBERNETES_ROOT, cache, args.jobs, states, run_rightsizing=run_static_rs))
     if args.mode in ("helm", "all"):
-        errors.extend(lint_helm(KUBERNETES_ROOT, cache, args.jobs, states or None))
+        errors.extend(lint_helm(KUBERNETES_ROOT, cache, args.jobs, states or None, run_rightsizing=run_helm_rs))
     if errors:
         print(f"\nFAILED ({len(errors)} error(s)):", file=sys.stderr)
         for err in errors:
