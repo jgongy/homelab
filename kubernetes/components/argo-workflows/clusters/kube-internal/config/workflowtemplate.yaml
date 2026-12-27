@@ -42,6 +42,10 @@ spec:
     - name: harbor-auth
       secret:
         secretName: harbor-artifacts-ci
+    - name: pulp-auth
+      secret:
+        secretName: pulp-artifacts-reader
+        defaultMode: 0440
     - name: buildkit-state
       emptyDir: {}
     - name: workdir
@@ -177,6 +181,8 @@ spec:
               --local=dockerfile=/work \
               --opt="filename=Dockerfile" \
               --opt="platform=$$PLATFORM" \
+              --secret=id=pulp_netrc,src=/run/secrets/pulp/netrc \
+              --secret=id=pulp_auth,src=/run/secrets/pulp/basic-auth \
               --output="$$OUTPUT"
         env:
           - name: BUILDKITD_FLAGS
@@ -212,6 +218,9 @@ spec:
           - name: harbor-auth
             mountPath: /home/user/.docker/config.json
             subPath: config.json
+            readOnly: true
+          - name: pulp-auth
+            mountPath: /run/secrets/pulp
             readOnly: true
           - name: buildkit-state
             mountPath: /home/user/.local/share/buildkit
@@ -313,6 +322,8 @@ spec:
               --opt="platform=$$PLATFORM" \
               --opt="build-arg:APP_VERSION=$$TAG" \
               --opt="build-arg:APP_REVISION=$$REVISION" \
+              --secret=id=pulp_netrc,src=/run/secrets/pulp/netrc \
+              --secret=id=pulp_auth,src=/run/secrets/pulp/basic-auth \
               --output="$$OUTPUT"
         env:
           - name: BUILDKITD_FLAGS
@@ -346,6 +357,9 @@ spec:
           - name: harbor-auth
             mountPath: /home/user/.docker/config.json
             subPath: config.json
+            readOnly: true
+          - name: pulp-auth
+            mountPath: /run/secrets/pulp
             readOnly: true
           - name: buildkit-state
             mountPath: /home/user/.local/share/buildkit

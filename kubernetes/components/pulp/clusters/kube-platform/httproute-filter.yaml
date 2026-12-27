@@ -1,0 +1,17 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: pulp-basic-auth-challenge
+  namespace: pulp
+spec:
+  directResponse:
+    statusCode: 401
+    contentType: text/plain
+    header:
+      set:
+        - name: WWW-Authenticate
+          value: 'Basic realm="pulp"'
+    body:
+      type: Inline
+      inline: "Authentication required\n"

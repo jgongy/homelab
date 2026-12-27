@@ -41,6 +41,8 @@ class Config:
     extra_repos_password_path: str
     sync_mode: str
     skip_existing_deb_sync: bool
+    enable_content_guard: bool
+    content_guard_reader_user: str
     ready_attempts: int
     ready_interval_seconds: int
     task_timeout_seconds: int
@@ -89,6 +91,9 @@ def load_config() -> Config:
         extra_repos_password_path=os.environ.get("EXTRA_REPOS_PASSWORD_PATH", "").strip(),
         sync_mode=sync_mode,
         skip_existing_deb_sync=parse_bool_env("SKIP_EXISTING_DEB_SYNC", False),
+        enable_content_guard=parse_bool_env("ENABLE_CONTENT_GUARD", False),
+        content_guard_reader_user=os.environ.get("CONTENT_GUARD_READER_USER", "artifacts-reader").strip()
+        or "artifacts-reader",
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
         task_timeout_seconds=int(require_env("TASK_TIMEOUT_SECONDS")),
@@ -292,7 +297,47 @@ def wait_for_ready(client: PulpClient, cfg: Config) -> None:
     raise RuntimeError(f"Pulp did not become ready after {cfg.ready_attempts} attempts: {last_error}")
 
 
-def reconcile_deb_repo(client: PulpClient, spec: dict, *, skip_existing_sync: bool = False) -> None:
+def ensure_content_guard(client: PulpClient, reader_user: str) -> str:
+    """Idempotently reconcile the RBACContentGuard and assign download role to reader_user."""
+    guard_obj, guard_changed = client.ensure_resource(
+        "/pulp/api/v3/contentguards/core/rbac/",
+        "artifacts-reader-guard",
+        {"name": "artifacts-reader-guard"},
+    )
+    guard_href = str(guard_obj["pulp_href"])
+
+    roles_resp = client.request("GET", f"{guard_href}list_roles/")
+    roles = roles_resp.get("roles") or [] if isinstance(roles_resp, dict) else (
+        roles_resp if isinstance(roles_resp, list) else []
+    )
+    downloader_role = "core.rbaccontentguard_downloader"
+    has_role = any(
+        str(entry.get("role") or "") == downloader_role and reader_user in (entry.get("users") or [])
+        for entry in roles
+        if isinstance(entry, dict)
+    )
+    if not has_role:
+        client.request(
+            "POST",
+            f"{guard_href}add_role/",
+            {"role": downloader_role, "users": [reader_user], "groups": []},
+        )
+        print(
+            f"Granted {downloader_role} on {guard_href} to {reader_user} (guard_changed={guard_changed})",
+            flush=True,
+        )
+    else:
+        print(f"Verified {downloader_role} on {guard_href} for {reader_user}", flush=True)
+    return guard_href
+
+
+def reconcile_deb_repo(
+    client: PulpClient,
+    spec: dict,
+    *,
+    skip_existing_sync: bool = False,
+    content_guard: str | None = None,
+) -> None:
     """Reconcile an APT remote, repository, sync, verbatim publication, and distribution."""
     name = spec["name"]
     remote_payload = {
@@ -354,6 +399,7 @@ def reconcile_deb_repo(client: PulpClient, spec: dict, *, skip_existing_sync: bo
         "name": name,
         "base_path": spec["base_path"],
         "publication": pub_href,
+        "content_guard": content_guard,
     }
     _, dist_changed = client.ensure_resource("/pulp/api/v3/distributions/deb/apt/", name, dist_payload)
     print(
@@ -623,6 +669,8 @@ def _sync_file_units(
     base_path: str,
     retain_repo_versions: int,
     desired_href_fn: callable,
+    *,
+    content_guard: str | None = None,
 ) -> None:
     """Reconcile a FileRepository + FileDistribution using a unit-builder callback."""
     repo_payload = {
@@ -671,6 +719,7 @@ def _sync_file_units(
         "name": name,
         "base_path": base_path,
         "repository": repo_href,
+        "content_guard": content_guard,
     }
     _, dist_changed = client.ensure_resource("/pulp/api/v3/distributions/file/file/", name, dist_payload)
     print(
@@ -680,7 +729,7 @@ def _sync_file_units(
     )
 
 
-def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
+def reconcile_file_repo(client: PulpClient, spec: dict, *, content_guard: str | None = None) -> None:
     """Reconcile a curated FileRepository with exact SHA-256-pinned entries and FileDistribution."""
 
     def _build_units(current_by_key: dict[tuple[str, str], str]) -> dict[tuple[str, str], str]:
@@ -692,10 +741,23 @@ def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
             )
         return desired
 
-    _sync_file_units(client, spec["name"], spec["base_path"], spec["retain_repo_versions"], _build_units)
+    _sync_file_units(
+        client,
+        spec["name"],
+        spec["base_path"],
+        spec["retain_repo_versions"],
+        _build_units,
+        content_guard=content_guard,
+    )
 
 
-def reconcile_cargo_repo(client: PulpClient, cfg: Config, spec: dict) -> None:
+def reconcile_cargo_repo(
+    client: PulpClient,
+    cfg: Config,
+    spec: dict,
+    *,
+    content_guard: str | None = None,
+) -> None:
     """Reconcile a lockfile-driven sparse Cargo FileRepository with publish-age cool-off."""
     auth_header = _load_extra_auth_header(cfg)
     auth_origin = _url_origin(cfg.extra_repos_url) if cfg.extra_repos_url else None
@@ -754,7 +816,14 @@ def reconcile_cargo_repo(client: PulpClient, cfg: Config, spec: dict) -> None:
 
         return desired
 
-    _sync_file_units(client, spec["name"], base_path, spec["retain_repo_versions"], _build_units)
+    _sync_file_units(
+        client,
+        spec["name"],
+        base_path,
+        spec["retain_repo_versions"],
+        _build_units,
+        content_guard=content_guard,
+    )
 
 
 def fetch_extra_catalog(cfg: Config) -> dict:
@@ -842,17 +911,24 @@ def main() -> int:
     client = PulpClient(cfg.api_base, cfg.admin_username, cfg.admin_password, cfg.task_timeout_seconds)
     wait_for_ready(client, cfg)
 
+    guard_href = ensure_content_guard(client, cfg.content_guard_reader_user) if cfg.enable_content_guard else None
+
     if cfg.sync_mode in ("all", "files"):
         for file_repo in catalog.get("file_repos") or []:
-            reconcile_file_repo(client, file_repo)
+            reconcile_file_repo(client, file_repo, content_guard=guard_href)
 
     if cfg.sync_mode in ("all", "files", "cargo"):
         for cargo_repo in catalog.get("cargo_repos") or []:
-            reconcile_cargo_repo(client, cfg, cargo_repo)
+            reconcile_cargo_repo(client, cfg, cargo_repo, content_guard=guard_href)
 
     if cfg.sync_mode in ("all", "deb"):
         for deb_repo in catalog.get("deb_repos") or []:
-            reconcile_deb_repo(client, deb_repo, skip_existing_sync=cfg.skip_existing_deb_sync)
+            reconcile_deb_repo(
+                client,
+                deb_repo,
+                skip_existing_sync=cfg.skip_existing_deb_sync,
+                content_guard=guard_href,
+            )
 
     return 0
 

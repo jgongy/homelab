@@ -654,7 +654,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: RandomSecret
 metadata:
-  name: kamaji-console-admin-password
+  name: pulp-artifacts-reader-password
   namespace: openbao
 spec:
   authentication:
@@ -662,30 +662,11 @@ spec:
     role: vault-config-operator
     serviceAccount:
       name: vault-config-operator-controller-manager
-  path: apps/data/kamaji-console
-  name: admin
+  path: apps/data/pulp
+  name: artifacts-reader
   isKVSecretsEngineV2: true
   kvSecretRetainPolicy: Retain
   secretKey: password
-  secretFormat:
-    passwordPolicyName: alphanumeric-32
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: RandomSecret
-metadata:
-  name: kamaji-console-jwt-secret
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: apps/data/kamaji-console
-  name: jwt
-  isKVSecretsEngineV2: true
-  kvSecretRetainPolicy: Retain
-  secretKey: secret
   secretFormat:
     passwordPolicyName: alphanumeric-32
 ---

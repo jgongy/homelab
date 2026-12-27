@@ -62,6 +62,37 @@ def ensure_admin_password() -> None:
         print("Pulp admin user credentials already up to date", flush=True)
 
 
+def ensure_reader_user() -> None:
+    """Create or reconcile the non-staff read-only Django user from mounted Secret."""
+    from django.contrib.auth import get_user_model
+
+    username = Path("/run/secrets/pulp-artifacts-reader/username").read_text(encoding="utf-8").strip()
+    password = Path("/run/secrets/pulp-artifacts-reader/password").read_text(encoding="utf-8").strip()
+    if not username or not password:
+        raise RuntimeError("Mounted Pulp reader credentials file is empty")
+
+    user_model = get_user_model()
+    user, created = user_model.objects.get_or_create(
+        username=username,
+        defaults={"is_superuser": False, "is_staff": False, "is_active": True},
+    )
+    dirty = False
+    if user.is_superuser or user.is_staff or not user.is_active:
+        user.is_superuser = False
+        user.is_staff = False
+        user.is_active = True
+        dirty = True
+    if created or not user.check_password(password):
+        user.set_password(password)
+        dirty = True
+    if dirty:
+        user.save()
+        action = "Created" if created else "Updated"
+        print(f"{action} Pulp reader user {username} credentials", flush=True)
+    else:
+        print(f"Pulp reader user {username} credentials already up to date", flush=True)
+
+
 def main() -> int:
     """Run idempotent Pulp storage, migration, and admin initialization."""
     ensure_directories()
@@ -75,6 +106,7 @@ def main() -> int:
     call_command("migrate", interactive=False)
     print("Completed Pulp database migrations", flush=True)
     ensure_admin_password()
+    ensure_reader_user()
     return 0
 
 

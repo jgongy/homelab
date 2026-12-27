@@ -19,6 +19,7 @@ reloader:
     - pulp-db-encryption-key
     - pulp-db-ca
     - pulp-admin
+    - pulp-artifacts-reader
   configMaps:
     - pulp-settings
     - pulp-init-script
@@ -68,6 +69,9 @@ initContainers:
         readOnly: true
       - name: pulp-admin
         mountPath: /run/secrets/pulp-admin
+        readOnly: true
+      - name: pulp-artifacts-reader
+        mountPath: /run/secrets/pulp-artifacts-reader
         readOnly: true
 
 containers:
@@ -278,6 +282,9 @@ volumes:
   pulp-admin:
     secret:
       secretName: pulp-admin
+  pulp-artifacts-reader:
+    secret:
+      secretName: pulp-artifacts-reader
 
 service:
   ports:
