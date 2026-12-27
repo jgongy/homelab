@@ -300,12 +300,19 @@ spec:
             else
               OUTPUT="type=image,name=$${DEST},push=true"
             fi
+            REVISION='{{inputs.parameters.revision}}'
+            REVISION="$(printf '%s' "$$REVISION" | cut -c1-12)"
+            if [ -z "$$REVISION" ] || ! printf '%s' "$$REVISION" | grep -Eq '^[A-Za-z0-9._-]+$$'; then
+              REVISION="unknown"
+            fi
             exec buildctl-daemonless.sh build \
               --frontend=dockerfile.v0 \
               --local=context="$$CTX" \
               --local=dockerfile="$$CTX" \
               --opt="filename={{inputs.parameters.dockerfile}}" \
               --opt="platform=$$PLATFORM" \
+              --opt="build-arg:APP_VERSION=$$TAG" \
+              --opt="build-arg:APP_REVISION=$$REVISION" \
               --output="$$OUTPUT"
         env:
           - name: BUILDKITD_FLAGS
