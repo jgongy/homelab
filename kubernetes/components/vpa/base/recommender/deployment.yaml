@@ -33,7 +33,10 @@ spec:
           image: registry.k8s.io/autoscaling/vpa-recommender:1.7.1
           imagePullPolicy: IfNotPresent
           args:
+            # TODO: Evaluate switching to --storage=prometheus once kube-dmz and kube-oci have an authenticated query path to VictoriaMetrics.
             - --storage=checkpoint
+            - --recommender-interval=5m
+            - --checkpoints-gc-interval=30m
             - --pod-recommendation-min-memory-mb=16
             - --memory-saver=true
             - --address=:8080

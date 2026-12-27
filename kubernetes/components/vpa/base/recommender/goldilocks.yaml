@@ -37,6 +37,8 @@ spec:
             - controller
             - -v2
             - --on-by-default=true
+            # TODO: Revisit Job and CronJob coverage once Goldilocks avoids unconditional VPA PUT churn on ephemeral pod events.
+            - --ignore-controller-kind=Job,CronJob
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
