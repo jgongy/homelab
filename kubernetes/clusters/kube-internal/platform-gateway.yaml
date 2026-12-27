@@ -13,7 +13,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/components/gateway/base/tenant
+  path: ./kubernetes/components/gateway/clusters/kube-internal
   sourceRef:
     kind: ExternalArtifact
     name: kube-internal-gateway
