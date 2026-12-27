@@ -28,4 +28,3 @@ spec:
       cluster_name: kube-dmz
       cluster_domain: dmz.tenants.platform.kube.internal.jackie.gg
       openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
-      zot_gateway_ipv6: "fd0d:5283:9200:4102:ca00::11"

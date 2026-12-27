@@ -8,6 +8,7 @@ spec:
   dependsOn:
     - name: dmz-cilium-config
     - name: dmz-cert-manager-config
+    - name: dmz-envoy-gateway-release
   interval: 30m
   retryInterval: 1m
   timeout: 5m
@@ -16,7 +17,7 @@ spec:
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
-  path: ./kubernetes/components/gateway/base/tenant
+  path: ./kubernetes/components/gateway/clusters/kube-dmz
   sourceRef:
     kind: ExternalArtifact
     name: kube-dmz-gateway
@@ -26,3 +27,5 @@ spec:
       cluster_name: kube-dmz
       cluster_domain: dmz.tenants.platform.kube.internal.jackie.gg
       gateway_ipv6: "fd0d:5283:9200:4102:ca00::10"
+      zot_gateway_ipv6: "fd0d:5283:9200:4102:ca00::11"
+      webhooks_gateway_ipv6: "fd0d:5283:9200:4102:ca00::12"

@@ -1,0 +1,27 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: webhooks
+  namespace: gateway-system
+spec:
+  gatewayClassName: envoy-dmz
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: webhooks
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "webhooks.${cluster_domain}"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: webhooks-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

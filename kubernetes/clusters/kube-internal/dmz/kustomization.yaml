@@ -26,7 +26,6 @@ resources:
   - tetragon.yaml
   - monitoring.yaml
   - zot.yaml
-  - webhook-proxy.yaml
   - media-egress-proxy.yaml
   - internal-egress-proxy.yaml
   - oci-probe-proxy.yaml

@@ -1,0 +1,149 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: webhooks-healthz
+  namespace: gateway-system
+spec:
+  directResponse:
+    statusCode: 200
+    body:
+      type: Inline
+      inline: "ok\n"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: webhooks-deny-403
+  namespace: gateway-system
+spec:
+  directResponse:
+    statusCode: 403
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: flux-webhook-rewrite
+  namespace: gateway-system
+spec:
+  urlRewrite:
+    path:
+      type: ReplaceRegexMatch
+      replaceRegexMatch:
+        pattern: "^/forgejo/flux-internal(/hook/[0-9a-f]+)$"
+        substitution: "\\1"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: webhooks
+  namespace: gateway-system
+spec:
+  parentRefs:
+    - name: webhooks
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - webhooks.${cluster_domain}
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /healthz
+          method: GET
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: webhooks-healthz
+    - matches:
+        - path:
+            type: Exact
+            value: /forgejo/artifacts
+          method: POST
+          headers:
+            - type: RegularExpression
+              name: x-hub-signature-256
+              value: ".+"
+            - type: RegularExpression
+              name: x-github-event
+              value: ".+"
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: events-webhook.internal.tenants.platform.kube.internal.jackie.gg
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: events-webhook-upstream
+          port: 443
+    - matches:
+        - path:
+            type: RegularExpression
+            value: "^/forgejo/flux-internal/hook/[0-9a-f]+$"
+          method: POST
+          headers:
+            - type: RegularExpression
+              name: x-hub-signature-256
+              value: ".+"
+            - type: RegularExpression
+              name: x-github-event
+              value: ".+"
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: flux-webhook.internal.tenants.platform.kube.internal.jackie.gg
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: flux-webhook-rewrite
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: flux-webhook-upstream
+          port: 443
+    - matches:
+        - path:
+            type: Exact
+            value: /forgejo/argocd
+          method: POST
+          headers:
+            - type: RegularExpression
+              name: x-hub-signature-256
+              value: ".+"
+            - type: RegularExpression
+              name: x-github-event
+              value: ".+"
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            hostname: argocd-webhook.internal.tenants.platform.kube.internal.jackie.gg
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /api/webhook
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: argocd-webhook-upstream
+          port: 443
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: webhooks-deny-403
