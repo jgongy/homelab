@@ -15,9 +15,9 @@ spec:
         - index: 0
           type: string
       selectors:
-        # Note: This hook is at Tetragon's 5-selector limit. If Forgejo later needs
-        # additional selectors or argument indexes, collapse the fetch/clone and push
-        # selectors below into a single NoPost selector matching only the fixed
+        # Note: This hook is at Tetragon's 5-selector limit and 8-entry string_maps_0 limit.
+        # If Forgejo later needs more selectors or argument indexes, collapse the fetch/clone
+        # and push selectors below into a single NoPost selector matching only Forgejo's fixed
         # "-c protocol.version=2 -c credential.helper=" prefix.
         # Block git fetch/clone upload-pack option injection before the NoPost allowlist.
         - matchNamespaces:
@@ -93,18 +93,10 @@ spec:
               values:
                 - /usr/bin/git
           matchCmdArgs:
-            - index: 0
-              operator: Equal
-              values:
-                - -c
             - index: 1
               operator: Equal
               values:
                 - protocol.version=2
-            - index: 2
-              operator: Equal
-              values:
-                - -c
             - index: 3
               operator: Equal
               values:
@@ -145,7 +137,7 @@ spec:
               values:
                 - credential.helper=
             - index: 5
-              operator: Equal
+              operator: Prefix
               values:
                 - core.hooksPath=/dev/null
             - index: 6
