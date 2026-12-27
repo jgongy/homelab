@@ -19,7 +19,7 @@
       "components": "main",
       "architectures": "arm64",
       "policy": "on_demand",
-      "download_concurrency": 1,
+      "download_concurrency": 2,
       "retain_repo_versions": 1
     },
     {
@@ -30,7 +30,7 @@
       "components": "main",
       "architectures": "amd64 i386",
       "policy": "on_demand",
-      "download_concurrency": 1,
+      "download_concurrency": 2,
       "retain_repo_versions": 1
     }
   ],

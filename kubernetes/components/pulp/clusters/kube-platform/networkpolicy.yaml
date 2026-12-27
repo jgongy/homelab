@@ -102,6 +102,9 @@ spec:
         - matchName: files.pythonhosted.org
         - matchName: release-assets.githubusercontent.com
         - matchName: objects.githubusercontent.com
+        - matchName: static.crates.io
+        - matchName: index.crates.io
+        - matchName: crates.io
       toPorts:
         - ports:
             - port: "443"

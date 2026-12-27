@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 import hashlib
 import http.client
 import json
@@ -12,12 +13,19 @@ import os
 from pathlib import Path
 import tempfile
 import time
+import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 
 CHUNK_SIZE = 65536
+CRATES_IO_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
+DEFAULT_CARGO_CONTENT_ORIGIN = "https://pulp.platform.kube.internal.jackie.gg/pulp/content"
+DEFAULT_CRATES_IO_API = "https://crates.io/api/v1/crates"
+DEFAULT_CRATES_INDEX_BASE = "https://index.crates.io"
+DEFAULT_CRATES_DOWNLOAD_BASE = "https://static.crates.io/crates"
+DEFAULT_COOLOFF_DAYS = 7
 
 
 @dataclass(frozen=True)
@@ -69,8 +77,8 @@ def parse_bool_env(name: str, default: bool = False) -> bool:
 def load_config() -> Config:
     """Load runtime configuration from environment variables and mounted secrets."""
     sync_mode = (os.environ.get("SYNC_MODE", "all").strip().lower() or "all")
-    if sync_mode not in ("all", "files", "deb"):
-        raise RuntimeError(f"Invalid SYNC_MODE {sync_mode!r}: expected all, files, or deb")
+    if sync_mode not in ("all", "files", "deb", "cargo"):
+        raise RuntimeError(f"Invalid SYNC_MODE {sync_mode!r}: expected all, files, deb, or cargo")
     return Config(
         api_base=require_env("PULP_API_BASE").rstrip("/"),
         admin_username=read_secret(require_env("ADMIN_USERNAME_PATH")),
@@ -420,12 +428,206 @@ def ensure_file_content(client: PulpClient, relative_path: str, url: str, expect
     return str(created_units[0]["pulp_href"])
 
 
-def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
-    """Reconcile a curated FileRepository with exact SHA-256-pinned entries and FileDistribution."""
-    name = spec["name"]
+def ensure_inline_file_content(client: PulpClient, relative_path: str, payload: bytes) -> str:
+    """Return existing FileContent pulp_href or upload inline bytes and create FileContent."""
+    expected_sha256 = hashlib.sha256(payload).hexdigest()
+    rp_q = urllib.parse.quote(relative_path, safe="")
+    sha_q = urllib.parse.quote(expected_sha256, safe="")
+    existing_units = client.list_paginated(f"/pulp/api/v3/content/file/files/?relative_path={rp_q}&sha256={sha_q}")
+    if existing_units:
+        return str(existing_units[0]["pulp_href"])
+
+    artifacts = client.list_paginated(f"/pulp/api/v3/artifacts/?sha256={sha_q}")
+    if artifacts:
+        artifact_href = str(artifacts[0]["pulp_href"])
+    else:
+        tmp_dir = tempfile.gettempdir()
+        fd, raw_path = tempfile.mkstemp(prefix="pulp-inline-", dir=tmp_dir)
+        os.close(fd)
+        temp_path = Path(raw_path)
+        try:
+            temp_path.write_bytes(payload)
+            filename = Path(relative_path).name or "artifact.bin"
+            artifact_href = client.upload_artifact_stream(temp_path, filename, expected_sha256)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+    resp = client.request(
+        "POST",
+        "/pulp/api/v3/content/file/files/",
+        {"artifact": artifact_href, "relative_path": relative_path},
+    )
+    res = client.wait_if_async(resp)
+    if isinstance(res, dict):
+        if "created_resources" in res and res["created_resources"]:
+            return str(res["created_resources"][0])
+        if "pulp_href" in res:
+            return str(res["pulp_href"])
+
+    created_units = client.list_paginated(f"/pulp/api/v3/content/file/files/?relative_path={rp_q}&sha256={sha_q}")
+    if not created_units:
+        raise RuntimeError(f"FileContent created for {relative_path} could not be queried back")
+    return str(created_units[0]["pulp_href"])
+
+
+def _url_origin(url: str) -> tuple[str, str]:
+    parsed = urllib.parse.urlsplit(url)
+    return parsed.scheme.lower(), parsed.netloc.lower()
+
+
+def _load_extra_auth_header(cfg: Config) -> str | None:
+    if not cfg.extra_repos_username_path or not cfg.extra_repos_password_path:
+        return None
+    if not Path(cfg.extra_repos_username_path).exists() or not Path(cfg.extra_repos_password_path).exists():
+        return None
+    username = read_secret(cfg.extra_repos_username_path)
+    password = read_secret(cfg.extra_repos_password_path)
+    creds = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    return f"Basic {creds}"
+
+
+def fetch_url_bytes(
+    url: str,
+    *,
+    auth_header: str | None = None,
+    auth_origin: tuple[str, str] | None = None,
+    accept: str | None = None,
+    timeout: int = 60,
+    max_attempts: int = 4,
+) -> bytes:
+    """Fetch URL bytes with retry/backoff and origin-scoped Basic Auth."""
+    headers = {"User-Agent": "homelab-pulp-bootstrap/1.0"}
+    if accept:
+        headers["Accept"] = accept
+    if auth_header and auth_origin and _url_origin(url) == auth_origin:
+        headers["Authorization"] = auth_header
+
+    req = urllib.request.Request(url, headers=headers)
+    for attempt in range(1, max_attempts + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt >= max_attempts:
+                raise
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            delay = min(int(retry_after), 15) if retry_after and retry_after.isdigit() else 2 ** (attempt - 1)
+            time.sleep(delay)
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt >= max_attempts:
+                raise
+            time.sleep(2 ** (attempt - 1))
+    raise RuntimeError(f"Unreachable retry loop for {url}")
+
+
+def sparse_index_relpath(crate_name: str) -> str:
+    """Return the Cargo sparse index relative path for a crate name."""
+    n = crate_name.strip().lower()
+    if not n:
+        raise ValueError("Crate name cannot be empty")
+    if len(n) == 1:
+        return f"1/{n}"
+    if len(n) == 2:
+        return f"2/{n}"
+    if len(n) == 3:
+        return f"3/{n[0]}/{n}"
+    return f"{n[:2]}/{n[2:4]}/{n}"
+
+
+def parse_cargo_lock(lock_text: str) -> list[tuple[str, str, str]]:
+    """Parse locked crates.io dependencies (name, version, sha256) from Cargo.lock."""
+    doc = tomllib.loads(lock_text)
+    packages = doc.get("package") or []
+    seen: dict[tuple[str, str], str] = {}
+    for pkg in packages:
+        if not isinstance(pkg, dict):
+            continue
+        source = pkg.get("source")
+        if not source:
+            continue
+        if source != CRATES_IO_SOURCE:
+            raise RuntimeError(f"Unsupported Cargo dependency source for {pkg.get('name')!r}: {source!r}")
+        name = str(pkg.get("name") or "").strip()
+        version = str(pkg.get("version") or "").strip()
+        checksum = str(pkg.get("checksum") or "").strip().lower()
+        if not name or not version or len(checksum) != 64:
+            raise RuntimeError(f"Incomplete Cargo.lock crate entry: {pkg!r}")
+        prev = seen.get((name, version))
+        if prev is not None and prev != checksum:
+            raise RuntimeError(f"Conflicting checksums for {name} {version}: {prev} != {checksum}")
+        seen[(name, version)] = checksum
+    return sorted((name, version, checksum) for (name, version), checksum in seen.items())
+
+
+def enforce_crate_cooloff(
+    name: str,
+    version: str,
+    cooloff_days: int,
+    *,
+    api_base: str = DEFAULT_CRATES_IO_API,
+    now: datetime | None = None,
+    pacing_seconds: float = 0.15,
+) -> None:
+    """Verify a newly introduced crate version meets the publish-age cool-off window."""
+    if cooloff_days <= 0:
+        return
+    if pacing_seconds > 0:
+        time.sleep(pacing_seconds)
+    url = f"{api_base.rstrip('/')}/{urllib.parse.quote(name, safe='')}/{urllib.parse.quote(version, safe='')}"
+    payload = json.loads(fetch_url_bytes(url, accept="application/json").decode("utf-8"))
+    ver_obj = payload.get("version") or {}
+    created_raw = str(ver_obj.get("created_at") or "").strip()
+    if not created_raw:
+        raise RuntimeError(f"Missing created_at metadata for {name} {version} from {url}")
+    if created_raw.endswith("Z"):
+        created_raw = created_raw[:-1] + "+00:00"
+    created_at = datetime.fromisoformat(created_raw)
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    current_now = now or datetime.now(timezone.utc)
+    if current_now - created_at < timedelta(days=cooloff_days):
+        raise RuntimeError(
+            f"Refusing to promote {name} {version}: published at {created_at.isoformat()}, "
+            f"requires {cooloff_days}d cool-off"
+        )
+
+
+def build_filtered_sparse_index(
+    name: str,
+    locked_versions: set[str],
+    *,
+    index_base: str = DEFAULT_CRATES_INDEX_BASE,
+) -> bytes:
+    """Fetch crates.io sparse index entry and retain only locked versions."""
+    rel = sparse_index_relpath(name)
+    raw_lines = fetch_url_bytes(f"{index_base.rstrip('/')}/{rel}").decode("utf-8").splitlines()
+    kept_by_ver: dict[str, str] = {}
+    for raw in raw_lines:
+        line = raw.strip()
+        if not line:
+            continue
+        rec = json.loads(line)
+        vers = str(rec.get("vers") or "")
+        if vers in locked_versions and vers not in kept_by_ver:
+            kept_by_ver[vers] = line
+    missing = sorted(locked_versions - set(kept_by_ver))
+    if missing:
+        raise RuntimeError(f"Sparse index {rel} missing locked version(s): {', '.join(missing)}")
+    ordered = [kept_by_ver[v] for v in sorted(kept_by_ver)]
+    return ("\n".join(ordered) + "\n").encode("utf-8")
+
+
+def _sync_file_units(
+    client: PulpClient,
+    name: str,
+    base_path: str,
+    retain_repo_versions: int,
+    desired_href_fn: callable,
+) -> None:
+    """Reconcile a FileRepository + FileDistribution using a unit-builder callback."""
     repo_payload = {
         "name": name,
-        "retain_repo_versions": spec["retain_repo_versions"],
+        "retain_repo_versions": retain_repo_versions,
         "autopublish": True,
         "manifest": "PULP_MANIFEST",
     }
@@ -434,21 +636,16 @@ def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
     latest_version_href = str(repo_obj["latest_version_href"])
 
     ver_q = urllib.parse.quote(latest_version_href, safe="")
-    current_units = client.list_paginated(f"/pulp/api/v3/content/file/files/?repository_version={ver_q}&limit=100")
+    current_units = client.list_paginated(f"/pulp/api/v3/content/file/files/?repository_version={ver_q}&limit=200")
     current_by_key = {
         (str(unit["relative_path"]), str(unit.get("sha256") or unit.get("digest"))): str(unit["pulp_href"])
         for unit in current_units
     }
 
-    desired_files = spec.get("files") or []
-    desired_by_key = {(entry["relative_path"], entry["sha256"]): entry for entry in desired_files}
-
-    to_add: list[str] = []
-    for key, entry in desired_by_key.items():
-        if key not in current_by_key:
-            to_add.append(ensure_file_content(client, entry["relative_path"], entry["url"], entry["sha256"]))
-
+    desired_by_key = desired_href_fn(current_by_key)
+    to_add = [href for key, href in desired_by_key.items() if key not in current_by_key]
     to_remove = [href for key, href in current_by_key.items() if key not in desired_by_key]
+
     if to_add or to_remove:
         mod_resp = client.request(
             "POST",
@@ -472,7 +669,7 @@ def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
 
     dist_payload = {
         "name": name,
-        "base_path": spec["base_path"],
+        "base_path": base_path,
         "repository": repo_href,
     }
     _, dist_changed = client.ensure_resource("/pulp/api/v3/distributions/file/file/", name, dist_payload)
@@ -481,6 +678,83 @@ def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
         f"repo_changed={repo_changed}, dist_changed={dist_changed})",
         flush=True,
     )
+
+
+def reconcile_file_repo(client: PulpClient, spec: dict) -> None:
+    """Reconcile a curated FileRepository with exact SHA-256-pinned entries and FileDistribution."""
+
+    def _build_units(current_by_key: dict[tuple[str, str], str]) -> dict[tuple[str, str], str]:
+        desired: dict[tuple[str, str], str] = {}
+        for entry in spec.get("files") or []:
+            key = (str(entry["relative_path"]), str(entry["sha256"]))
+            desired[key] = current_by_key.get(key) or ensure_file_content(
+                client, entry["relative_path"], entry["url"], entry["sha256"]
+            )
+        return desired
+
+    _sync_file_units(client, spec["name"], spec["base_path"], spec["retain_repo_versions"], _build_units)
+
+
+def reconcile_cargo_repo(client: PulpClient, cfg: Config, spec: dict) -> None:
+    """Reconcile a lockfile-driven sparse Cargo FileRepository with publish-age cool-off."""
+    auth_header = _load_extra_auth_header(cfg)
+    auth_origin = _url_origin(cfg.extra_repos_url) if cfg.extra_repos_url else None
+    cooloff_days = int(spec.get("cooloff_days", DEFAULT_COOLOFF_DAYS))
+    base_path = str(spec["base_path"]).strip("/")
+    content_origin = str(spec.get("content_origin") or DEFAULT_CARGO_CONTENT_ORIGIN).rstrip("/")
+
+    versions_by_name: dict[str, dict[str, str]] = {}
+    for lf_entry in spec.get("lockfiles") or []:
+        lf_url = str(lf_entry["url"] if isinstance(lf_entry, dict) else lf_entry).strip()
+        if not lf_url:
+            continue
+        lock_text = fetch_url_bytes(lf_url, auth_header=auth_header, auth_origin=auth_origin).decode("utf-8")
+        for name, version, checksum in parse_cargo_lock(lock_text):
+            versions_map = versions_by_name.setdefault(name, {})
+            if version in versions_map and versions_map[version] != checksum:
+                raise RuntimeError(f"Conflicting checksum for {name} {version}")
+            versions_map[version] = checksum
+
+    def _build_units(current_by_key: dict[tuple[str, str], str]) -> dict[tuple[str, str], str]:
+        desired: dict[tuple[str, str], str] = {}
+        config_bytes = (
+            json.dumps(
+                {"dl": f"{content_origin}/{base_path}/crates/{{crate}}/{{crate}}-{{version}}.crate"},
+                separators=(",", ":"),
+            )
+            + "\n"
+        ).encode("utf-8")
+        cfg_key = ("config.json", hashlib.sha256(config_bytes).hexdigest())
+        desired[cfg_key] = current_by_key.get(cfg_key) or ensure_inline_file_content(
+            client, "config.json", config_bytes
+        )
+
+        for name in sorted(versions_by_name):
+            versions = versions_by_name[name]
+            for version, checksum in sorted(versions.items()):
+                crate_rel = f"crates/{name}/{name}-{version}.crate"
+                crate_key = (crate_rel, checksum)
+                if crate_key in current_by_key:
+                    desired[crate_key] = current_by_key[crate_key]
+                else:
+                    enforce_crate_cooloff(name, version, cooloff_days)
+                    crate_url = (
+                        f"{DEFAULT_CRATES_DOWNLOAD_BASE}/"
+                        f"{urllib.parse.quote(name, safe='')}/"
+                        f"{urllib.parse.quote(name, safe='')}-{urllib.parse.quote(version, safe='')}.crate"
+                    )
+                    desired[crate_key] = ensure_file_content(client, crate_rel, crate_url, checksum)
+
+            index_rel = sparse_index_relpath(name)
+            index_bytes = build_filtered_sparse_index(name, set(versions))
+            index_key = (index_rel, hashlib.sha256(index_bytes).hexdigest())
+            desired[index_key] = current_by_key.get(index_key) or ensure_inline_file_content(
+                client, index_rel, index_bytes
+            )
+
+        return desired
+
+    _sync_file_units(client, spec["name"], base_path, spec["retain_repo_versions"], _build_units)
 
 
 def fetch_extra_catalog(cfg: Config) -> dict:
@@ -510,7 +784,7 @@ def fetch_extra_catalog(cfg: Config) -> dict:
 
 
 def merge_catalogs(base_catalog: dict, extra_catalog: dict) -> dict:
-    """Merge base and overlay deb_repos and file_repos declaratively by repository name."""
+    """Merge base and overlay deb_repos, file_repos, and cargo_repos by repository name."""
     deb_by_name: dict[str, dict] = {
         str(repo["name"]): dict(repo) for repo in (base_catalog.get("deb_repos") or [])
     }
@@ -533,9 +807,29 @@ def merge_catalogs(base_catalog: dict, extra_catalog: dict) -> dict:
                 seen.add(key)
                 existing["files"].append(dict(f))
 
+    cargo_by_name: dict[str, dict] = {}
+    for repo in list(base_catalog.get("cargo_repos") or []) + list(extra_catalog.get("cargo_repos") or []):
+        name = str(repo["name"])
+        if name not in cargo_by_name:
+            merged = dict(repo)
+            merged["lockfiles"] = list(repo.get("lockfiles") or [])
+            cargo_by_name[name] = merged
+            continue
+        existing = cargo_by_name[name]
+        seen_urls = {
+            str(entry["url"] if isinstance(entry, dict) else entry).strip()
+            for entry in existing.get("lockfiles") or []
+        }
+        for entry in repo.get("lockfiles") or []:
+            url = str(entry["url"] if isinstance(entry, dict) else entry).strip()
+            if url and url not in seen_urls:
+                seen_urls.add(url)
+                existing["lockfiles"].append(entry)
+
     return {
         "deb_repos": list(deb_by_name.values()),
         "file_repos": list(file_by_name.values()),
+        "cargo_repos": list(cargo_by_name.values()),
     }
 
 
@@ -551,6 +845,10 @@ def main() -> int:
     if cfg.sync_mode in ("all", "files"):
         for file_repo in catalog.get("file_repos") or []:
             reconcile_file_repo(client, file_repo)
+
+    if cfg.sync_mode in ("all", "files", "cargo"):
+        for cargo_repo in catalog.get("cargo_repos") or []:
+            reconcile_cargo_repo(client, cfg, cargo_repo)
 
     if cfg.sync_mode in ("all", "deb"):
         for deb_repo in catalog.get("deb_repos") or []:
