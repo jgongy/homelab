@@ -11,7 +11,7 @@ spec:
   endpoints:
     - port: metrics
       path: /metrics
-      interval: 30s
+      interval: 15s
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
@@ -25,3 +25,4 @@ spec:
   endpoints:
     - port: metrics
       path: /metrics
+      interval: 15s

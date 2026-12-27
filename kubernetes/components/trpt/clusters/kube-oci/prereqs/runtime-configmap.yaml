@@ -16,12 +16,13 @@ data:
   # Delay range in milliseconds between streamed text chunks (50..60000).
   drip_min_delay_ms: "200"
   drip_max_delay_ms: "450"
-  # Reader pacing, route distribution, worker scaling, and client metrics reloaded live.
+  # Reader pacing, route distribution, worker scaling, upstream linger, and client metrics reloaded live.
   reader_enhancements: "true"
-  asset_pacing_ms: "15000"
+  asset_pacing_ms: "22000"
   sync_pacing_ms: "8000"
   chunk_pacing_ms: "3500"
   route_redirect_pct: "5"
   worker_gradual_scale: "true"
   worker_max_threads: "32"
+  upstream_idle_ttl_s: "300"
   client_metrics_enabled: "true"
