@@ -1,0 +1,117 @@
+nameOverride: ""
+fullnameOverride: ""
+
+# Workload controller kind: Deployment or StatefulSet.
+kind: Deployment
+replicas: 1
+# Leave empty to default to Recreate when ReadWriteOnce persistence is enabled, or RollingUpdate otherwise.
+strategy: {}
+revisionHistoryLimit: 3
+# Set true to schedule onto kube-platform platform-pool nodes via role.homelab/pool: platform.
+platformPool: false
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+topologySpread:
+  # Set true or false to override auto-enablement when replicas > 1.
+  enabled: null
+  maxSkew: 1
+  topologyKey: kubernetes.io/hostname
+  whenUnsatisfiable: ScheduleAnyway
+
+commonLabels: {}
+commonAnnotations: {}
+podLabels: {}
+podAnnotations: {}
+
+serviceAccount:
+  create: false
+  name: ""
+  automount: false
+  annotations: {}
+
+imagePullSecrets: []
+
+# Restricted Pod Security defaults compatible with baseline homelab workloads.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+# Writable /tmp emptyDir mounted for readOnlyRootFilesystem containers.
+tmpDir:
+  enabled: true
+  mountPath: /tmp
+  sizeLimit: ""
+
+# Stakater Reloader resource names automatically rendered as reload annotations.
+reloader:
+  secrets: []
+  configMaps: []
+
+# Mount homelab-root-ca and export SSL_CERT_DIR without overriding system roots.
+homelabCA:
+  enabled: false
+  configMapName: homelab-root-ca
+  mountPath: /etc/ssl/homelab-ca
+  envVar: SSL_CERT_DIR
+  reload: true
+
+# Built-in rightsizing-bot controls rendered onto workload metadata annotations.
+rightsizing:
+  enabled: true
+  profile: {}
+
+initContainers: []
+
+# Keep containers empty in chart defaults so consumers explicitly declare requests.memory for canary discovery.
+containers: {}
+
+persistence: {}
+volumes: {}
+
+service:
+  enabled: true
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  ports: {}
+  annotations: {}
+
+httpRoute:
+  enabled: false
+  name: ""
+  parentRefs:
+    - name: internal
+      namespace: gateway-system
+      sectionName: https
+  hostnames: []
+  servicePort: 8080
+  timeouts: {}
+  rules: []
+
+serviceScrape:
+  enabled: false
+  port: metrics
+  path: /metrics
+  interval: ""
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+  maxUnavailable: null
+
+networkPolicy:
+  enabled: false
+  description: ""
+  l7Dns: false
+  allowGatewayIngress: false
+  allowHostIngress: false
+  ingressPorts: []
+  ingress: []
+  egress: []

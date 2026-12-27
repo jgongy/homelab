@@ -1,0 +1,56 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $ingressRules := list -}}
+{{- if or .Values.networkPolicy.allowGatewayIngress .Values.networkPolicy.allowHostIngress }}
+{{- $entities := list -}}
+{{- if .Values.networkPolicy.allowGatewayIngress }}{{- $entities = append $entities "ingress" }}{{- end }}
+{{- if .Values.networkPolicy.allowHostIngress }}{{- $entities = append $entities "host" }}{{- end }}
+{{- $ports := .Values.networkPolicy.ingressPorts | default list -}}
+{{- if and (eq (len $ports) 0) .Values.service.ports }}
+{{- range $pname := keys .Values.service.ports | sortAlpha }}
+{{- $sp := index $.Values.service.ports $pname }}
+{{- $ports = append $ports (dict "port" (toString $sp.port) "protocol" (default "TCP" $sp.protocol)) }}
+{{- end }}
+{{- end }}
+{{- if gt (len $ports) 0 }}
+{{- $ingressRules = append $ingressRules (dict "fromEntities" $entities "toPorts" (list (dict "ports" $ports))) }}
+{{- else }}
+{{- $ingressRules = append $ingressRules (dict "fromEntities" $entities) }}
+{{- end }}
+{{- end }}
+{{- range (.Values.networkPolicy.ingress | default list) }}
+{{- $ingressRules = append $ingressRules . }}
+{{- end }}
+{{- $egressRules := list -}}
+{{- range (.Values.networkPolicy.egress | default list) }}
+{{- $egressRules = append $egressRules . }}
+{{- end }}
+{{- if .Values.networkPolicy.l7Dns }}
+{{- $dnsRule := dict "toEndpoints" (list (dict "matchLabels" (dict "k8s:io.kubernetes.pod.namespace" "kube-system" "k8s:k8s-app" "kube-dns"))) "toPorts" (list (dict "ports" (list (dict "port" "53" "protocol" "ANY")) "rules" (dict "dns" (list (dict "matchPattern" "*"))))) }}
+{{- $egressRules = append $egressRules $dnsRule }}
+{{- end }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "app.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "app.labels" . | indent 4 }}
+spec:
+{{- with .Values.networkPolicy.description }}
+  description: {{ . }}
+{{- end }}
+  endpointSelector:
+    matchLabels:
+{{ include "app.selectorLabels" . | indent 6 }}
+{{- if gt (len $ingressRules) 0 }}
+  ingress:
+{{ toYaml $ingressRules | indent 4 }}
+{{- end }}
+{{- if gt (len $egressRules) 0 }}
+  egress:
+{{ toYaml $egressRules | indent 4 }}
+{{- else }}
+  egress: []
+{{- end }}
+{{- end }}

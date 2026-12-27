@@ -1,0 +1,31 @@
+{{- if ne .Values.kind "StatefulSet" }}
+{{- $fullName := include "app.fullname" . -}}
+{{- range $pname := keys (.Values.persistence | default dict) | sortAlpha }}
+{{- $p := index $.Values.persistence $pname }}
+{{- if and (include "app.persistenceEnabled" $p) (not $p.existingClaim) }}
+{{- $size := required (printf "persistence.%s.size is required when creating a PVC" $pname) $p.size }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ printf "%s-%s" $fullName $pname }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+{{ include "app.labels" $ | indent 4 }}
+{{- if include "app.persistenceRetain" $p }}
+  annotations:
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false
+{{- end }}
+spec:
+  accessModes:
+{{ toYaml (default (list "ReadWriteOnce") $p.accessModes) | indent 4 }}
+{{- with $p.storageClassName }}
+  storageClassName: {{ . }}
+{{- end }}
+  resources:
+    requests:
+      storage: {{ $size }}
+{{- end }}
+{{- end }}
+{{- end }}

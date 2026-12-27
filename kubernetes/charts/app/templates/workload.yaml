@@ -1,0 +1,299 @@
+{{- if .Values.containers }}
+{{- $fullName := include "app.fullname" . -}}
+{{- $isSts := eq .Values.kind "StatefulSet" -}}
+{{- $hasRWO := include "app.hasRWOPersistence" . -}}
+{{- $reloaderAnns := include "app.reloaderAnnotations" . | trim -}}
+{{- $profileStr := include "app.rightsizingProfile" . | trim -}}
+{{- $hasAnns := or (gt (len (.Values.commonAnnotations | default dict)) 0) (ne $reloaderAnns "") (not .Values.rightsizing.enabled) (and .Values.rightsizing.enabled (ne $profileStr "")) -}}
+{{- $l7Dns := and .Values.networkPolicy.enabled .Values.networkPolicy.l7Dns -}}
+{{- $nodeSel := deepCopy (.Values.nodeSelector | default dict) -}}
+{{- if .Values.platformPool -}}
+{{- $_ := set $nodeSel "role.homelab/pool" "platform" -}}
+{{- end -}}
+{{- $topoEnabled := false -}}
+{{- if and (hasKey .Values.topologySpread "enabled") (kindIs "bool" .Values.topologySpread.enabled) -}}
+{{- $topoEnabled = .Values.topologySpread.enabled -}}
+{{- else if gt (int .Values.replicas) 1 -}}
+{{- $topoEnabled = true -}}
+{{- end -}}
+---
+apiVersion: apps/v1
+kind: {{ .Values.kind }}
+metadata:
+  name: {{ $fullName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "app.labels" . | indent 4 }}
+{{- if $hasAnns }}
+  annotations:
+{{- if gt (len (.Values.commonAnnotations | default dict)) 0 }}
+{{- range $ak := keys .Values.commonAnnotations | sortAlpha }}
+    {{ $ak }}: {{ index $.Values.commonAnnotations $ak | quote }}
+{{- end }}
+{{- end }}
+{{- if ne $reloaderAnns "" }}
+{{ $reloaderAnns | indent 4 }}
+{{- end }}
+{{- if not .Values.rightsizing.enabled }}
+    rightsizing.homelab/ignore: "true"
+{{- else if ne $profileStr "" }}
+    rightsizing.homelab/profile: {{ $profileStr | quote }}
+{{- end }}
+{{- end }}
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+{{- if $isSts }}
+  serviceName: {{ $fullName }}
+{{- else }}
+{{- if gt (len (.Values.strategy | default dict)) 0 }}
+  strategy:
+{{ toYaml .Values.strategy | indent 4 }}
+{{- else if $hasRWO }}
+  strategy:
+    type: Recreate
+{{- else }}
+  strategy:
+    type: RollingUpdate
+{{- end }}
+{{- end }}
+  selector:
+    matchLabels:
+{{ include "app.selectorLabels" . | indent 6 }}
+  template:
+    metadata:
+      labels:
+{{ include "app.labels" . | indent 8 }}
+{{- if $l7Dns }}
+        network.homelab/l7-dns: "true"
+{{- end }}
+{{- if gt (len (.Values.podLabels | default dict)) 0 }}
+{{- range $lk := keys .Values.podLabels | sortAlpha }}
+        {{ $lk }}: {{ index $.Values.podLabels $lk | quote }}
+{{- end }}
+{{- end }}
+{{- with .Values.podAnnotations }}
+      annotations:
+{{ toYaml . | indent 8 }}
+{{- end }}
+    spec:
+{{- if or .Values.serviceAccount.create .Values.serviceAccount.name }}
+      serviceAccountName: {{ default $fullName .Values.serviceAccount.name }}
+{{- end }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+{{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+{{ toYaml . | indent 8 }}
+{{- end }}
+{{- if gt (len $nodeSel) 0 }}
+      nodeSelector:
+{{- range $nk := keys $nodeSel | sortAlpha }}
+        {{ $nk }}: {{ index $nodeSel $nk | quote }}
+{{- end }}
+{{- end }}
+{{- with .Values.tolerations }}
+      tolerations:
+{{ toYaml . | indent 8 }}
+{{- end }}
+{{- with .Values.affinity }}
+      affinity:
+{{ toYaml . | indent 8 }}
+{{- end }}
+{{- if $topoEnabled }}
+      topologySpreadConstraints:
+        - maxSkew: {{ .Values.topologySpread.maxSkew }}
+          topologyKey: {{ .Values.topologySpread.topologyKey }}
+          whenUnsatisfiable: {{ .Values.topologySpread.whenUnsatisfiable }}
+{{- if not $isSts }}
+          matchLabelKeys:
+            - pod-template-hash
+{{- end }}
+          labelSelector:
+            matchLabels:
+{{ include "app.selectorLabels" . | indent 14 }}
+{{- end }}
+{{- with .Values.podSecurityContext }}
+      securityContext:
+{{ toYaml . | indent 8 }}
+{{- end }}
+{{- if gt (len (.Values.initContainers | default list)) 0 }}
+      initContainers:
+{{- range $ic := .Values.initContainers }}
+        - name: {{ $ic.name }}
+          image: {{ include "app.imageRef" $ic.image | quote }}
+          imagePullPolicy: {{ $ic.image.pullPolicy | default "IfNotPresent" }}
+{{- with $ic.restartPolicy }}
+          restartPolicy: {{ . }}
+{{- end }}
+{{- with $ic.command }}
+          command:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $ic.args }}
+          args:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- if $ic.env }}
+{{- $icEnv := include "app.renderEnv" (dict "env" $ic.env "homelabCA" $.Values.homelabCA "skipDefaultMounts" true) | trim }}
+{{- if ne $icEnv "" }}
+          env:
+{{ $icEnv | indent 12 }}
+{{- end }}
+{{- end }}
+{{- with $ic.envFrom }}
+          envFrom:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $ic.ports }}
+          ports:
+{{ toYaml . | indent 12 }}
+{{- end }}
+          securityContext:
+{{ include "app.containerSecurityContext" $ic.securityContext | indent 12 }}
+{{- with $ic.resources }}
+          resources:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $ic.volumeMounts }}
+          volumeMounts:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- end }}
+{{- end }}
+      containers:
+{{- range $cname := keys .Values.containers | sortAlpha }}
+{{- $c := index $.Values.containers $cname }}
+        - name: {{ $cname }}
+          image: {{ include "app.imageRef" $c.image | quote }}
+          imagePullPolicy: {{ $c.image.pullPolicy | default "IfNotPresent" }}
+{{- with $c.command }}
+          command:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $c.args }}
+          args:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- $cEnv := include "app.renderEnv" (dict "env" ($c.env | default dict) "homelabCA" $.Values.homelabCA "skipDefaultMounts" ($c.skipDefaultMounts | default false)) | trim }}
+{{- if ne $cEnv "" }}
+          env:
+{{ $cEnv | indent 12 }}
+{{- end }}
+{{- with $c.envFrom }}
+          envFrom:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $c.ports }}
+          ports:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $c.startupProbe }}
+          startupProbe:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $c.livenessProbe }}
+          livenessProbe:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $c.readinessProbe }}
+          readinessProbe:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- with $c.lifecycle }}
+          lifecycle:
+{{ toYaml . | indent 12 }}
+{{- end }}
+          securityContext:
+{{ include "app.containerSecurityContext" $c.securityContext | indent 12 }}
+          resources:
+{{ toYaml $c.resources | indent 12 }}
+{{- $mounts := list }}
+{{- $mountedNames := dict }}
+{{- range ($c.volumeMounts | default list) }}
+{{- $mounts = append $mounts . }}
+{{- $_ := set $mountedNames .name true }}
+{{- end }}
+{{- if not ($c.skipDefaultMounts | default false) }}
+{{- if and $.Values.tmpDir.enabled (not (hasKey $mountedNames "tmp")) }}
+{{- $mounts = append $mounts (dict "name" "tmp" "mountPath" $.Values.tmpDir.mountPath) }}
+{{- end }}
+{{- if and $.Values.homelabCA.enabled (not (hasKey $mountedNames "homelab-ca")) }}
+{{- $mounts = append $mounts (dict "name" "homelab-ca" "mountPath" $.Values.homelabCA.mountPath "readOnly" true) }}
+{{- end }}
+{{- range $pname := keys ($.Values.persistence | default dict) | sortAlpha }}
+{{- $p := index $.Values.persistence $pname }}
+{{- if and (include "app.persistenceEnabled" $p) $p.mountPath (not (hasKey $mountedNames $pname)) }}
+{{- $pm := dict "name" $pname "mountPath" $p.mountPath }}
+{{- if hasKey $p "subPath" }}{{- $_ := set $pm "subPath" $p.subPath }}{{- end }}
+{{- if hasKey $p "readOnly" }}{{- $_ := set $pm "readOnly" $p.readOnly }}{{- end }}
+{{- $mounts = append $mounts $pm }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if gt (len $mounts) 0 }}
+          volumeMounts:
+{{ toYaml $mounts | indent 12 }}
+{{- end }}
+{{- end }}
+{{- $vols := dict }}
+{{- if and .Values.tmpDir.enabled (not (hasKey (.Values.volumes | default dict) "tmp")) }}
+{{- $tmpSpec := dict }}
+{{- if .Values.tmpDir.sizeLimit }}
+{{- $_ := set $tmpSpec "sizeLimit" .Values.tmpDir.sizeLimit }}
+{{- end }}
+{{- $_ := set $vols "tmp" (dict "emptyDir" $tmpSpec) }}
+{{- end }}
+{{- if and .Values.homelabCA.enabled (not (hasKey (.Values.volumes | default dict) "homelab-ca")) }}
+{{- $_ := set $vols "homelab-ca" (dict "configMap" (dict "name" .Values.homelabCA.configMapName)) }}
+{{- end }}
+{{- if not $isSts }}
+{{- range $pname := keys (.Values.persistence | default dict) | sortAlpha }}
+{{- $p := index $.Values.persistence $pname }}
+{{- if and (include "app.persistenceEnabled" $p) (not (hasKey ($.Values.volumes | default dict) $pname)) }}
+{{- $claimName := default (printf "%s-%s" $fullName $pname) $p.existingClaim }}
+{{- $_ := set $vols $pname (dict "persistentVolumeClaim" (dict "claimName" $claimName)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $vname := keys (.Values.volumes | default dict) | sortAlpha }}
+{{- $_ := set $vols $vname (index $.Values.volumes $vname) }}
+{{- end }}
+{{- if gt (len $vols) 0 }}
+      volumes:
+{{- range $vname := keys $vols | sortAlpha }}
+        - name: {{ $vname }}
+{{ toYaml (index $vols $vname) | indent 10 }}
+{{- end }}
+{{- end }}
+{{- if $isSts }}
+{{- $vcts := list }}
+{{- range $pname := keys (.Values.persistence | default dict) | sortAlpha }}
+{{- $p := index $.Values.persistence $pname }}
+{{- if and (include "app.persistenceEnabled" $p) (not $p.existingClaim) }}
+{{- $vcts = append $vcts $pname }}
+{{- end }}
+{{- end }}
+{{- if gt (len $vcts) 0 }}
+  volumeClaimTemplates:
+{{- range $pname := $vcts }}
+{{- $p := index $.Values.persistence $pname }}
+{{- $size := required (printf "persistence.%s.size is required for StatefulSet volumeClaimTemplate" $pname) $p.size }}
+    - metadata:
+        name: {{ $pname }}
+{{- if include "app.persistenceRetain" $p }}
+        annotations:
+          argocd.argoproj.io/sync-options: Prune=false
+{{- end }}
+      spec:
+        accessModes:
+{{ toYaml (default (list "ReadWriteOnce") $p.accessModes) | indent 10 }}
+{{- with $p.storageClassName }}
+        storageClassName: {{ . }}
+{{- end }}
+        resources:
+          requests:
+            storage: {{ $size }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

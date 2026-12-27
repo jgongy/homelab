@@ -1,0 +1,152 @@
+platformPool: true
+
+serviceAccount:
+  name: homelab-mcp
+  automount: true
+
+imagePullSecrets:
+  - name: harbor-artifacts-pull
+
+reloader:
+  secrets:
+    - kube-internal-agent-readonly-tls
+    - kube-dmz-agent-readonly-tls
+    - kube-oci-agent-readonly-tls
+
+containers:
+  mcp:
+    image:
+      repository: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-mcp
+      tag: v1.4.0
+    env:
+      MCP_AUDIENCE: homelab-mcp
+      MCP_AUTHENTIK_HOST: "authentik.${cluster_domain}"
+      MCP_AUTHENTIK_USERINFO_URL: "http://authentik-server.authentik.svc.cluster.local:9000/application/o/userinfo/"
+      MCP_ISSUER: "https://authentik.${cluster_domain}/application/o/homelab-mcp/"
+      MCP_MAX_TOKEN_TTL_SECONDS: "36000"
+      MCP_MAX_WAIT_SECONDS: "900"
+      MCP_PLATFORM_VLOGS_URL: "http://vmauth-vl-query.monitoring.svc.cluster.local:8427"
+      MCP_PUBLIC_URL: "https://mcp.${cluster_domain}/mcp"
+      MCP_QUERY_TIMEOUT_SECONDS: "25"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - name: http
+        containerPort: 8080
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      periodSeconds: 15
+      timeoutSeconds: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      periodSeconds: 5
+      timeoutSeconds: 3
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 192Mi
+    volumeMounts:
+      - name: cert-internal
+        mountPath: /etc/homelab-mcp/certs/internal
+        readOnly: true
+      - name: cert-dmz
+        mountPath: /etc/homelab-mcp/certs/dmz
+        readOnly: true
+      - name: cert-oci
+        mountPath: /etc/homelab-mcp/certs/oci
+        readOnly: true
+
+volumes:
+  cert-internal:
+    secret:
+      secretName: kube-internal-agent-readonly-tls
+  cert-dmz:
+    secret:
+      secretName: kube-dmz-agent-readonly-tls
+  cert-oci:
+    secret:
+      secretName: kube-oci-agent-readonly-tls
+
+service:
+  ports:
+    http:
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+httpRoute:
+  enabled: true
+  hostnames:
+    - "mcp.${cluster_domain}"
+  servicePort: 8080
+  timeouts:
+    request: "0s"
+    backendRequest: "0s"
+
+networkPolicy:
+  enabled: true
+  allowGatewayIngress: true
+  allowHostIngress: true
+  ingressPorts:
+    - port: "8080"
+      protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tenant-internal
+            kamaji.clastix.io/component: deployment
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tenant-dmz
+            kamaji.clastix.io/component: deployment
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tenant-oci
+            kamaji.clastix.io/component: deployment
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: vm-query
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmauth
+            app.kubernetes.io/instance: vl-query
+      toPorts:
+        - ports:
+            - port: "8427"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmalertmanager
+      toPorts:
+        - ports:
+            - port: "9093"
+              protocol: TCP

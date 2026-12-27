@@ -1,0 +1,374 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "kind": { "type": "string", "enum": ["Deployment", "StatefulSet"] },
+    "replicas": { "type": "integer", "minimum": 0 },
+    "strategy": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "revisionHistoryLimit": { "type": "integer", "minimum": 0 },
+    "platformPool": { "type": "boolean" },
+    "nodeSelector": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "tolerations": { "type": "array" },
+    "affinity": { "type": "object" },
+    "topologySpread": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": ["boolean", "null"] },
+        "maxSkew": { "type": "integer", "minimum": 1 },
+        "topologyKey": { "type": "string", "minLength": 1 },
+        "whenUnsatisfiable": { "type": "string", "enum": ["DoNotSchedule", "ScheduleAnyway"] }
+      }
+    },
+    "commonLabels": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "commonAnnotations": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "podLabels": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "podAnnotations": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": { "type": "string" },
+        "automount": { "type": "boolean" },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "podSecurityContext": {
+      "type": ["object", "null"],
+      "additionalProperties": true
+    },
+    "tmpDir": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "mountPath": { "type": "string", "minLength": 1 },
+        "sizeLimit": { "type": ["string", "null"] }
+      }
+    },
+    "reloader": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "secrets": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "configMaps": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "homelabCA": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "configMapName": { "type": "string", "minLength": 1 },
+        "mountPath": { "type": "string", "minLength": 1 },
+        "envVar": { "type": "string", "minLength": 1 },
+        "reload": { "type": "boolean" }
+      }
+    },
+    "rightsizing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "profile": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "window": { "type": "string", "pattern": "^[0-9]+[dhwm]$" },
+            "metric": { "type": "string", "enum": ["working_set", "rss"] },
+            "stat": { "type": "string", "enum": ["p99", "max", "quantile"] },
+            "quantile": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+            "useVpa": { "type": "boolean" },
+            "minDownsizeDays": { "type": "integer", "minimum": 0 },
+            "driftThreshold": { "type": "number", "exclusiveMinimum": 0 },
+            "headroom": { "type": "number", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "initContainers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "image"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "image": { "$ref": "#/definitions/containerImage" },
+          "restartPolicy": { "type": "string", "enum": ["Always"] },
+          "command": { "type": "array", "items": { "type": "string" } },
+          "args": { "type": "array", "items": { "type": "string" } },
+          "env": { "type": ["object", "array"] },
+          "envFrom": { "type": "array" },
+          "ports": { "type": "array" },
+          "securityContext": { "type": "object" },
+          "resources": { "$ref": "#/definitions/optionalMemoryResources" },
+          "volumeMounts": { "type": "array" }
+        },
+        "if": {
+          "properties": {
+            "restartPolicy": { "const": "Always" }
+          },
+          "required": ["restartPolicy"]
+        },
+        "then": {
+          "required": ["resources"],
+          "properties": {
+            "resources": { "$ref": "#/definitions/requiredMemoryResources" }
+          }
+        }
+      }
+    },
+    "containers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["image", "resources"],
+        "properties": {
+          "image": { "$ref": "#/definitions/containerImage" },
+          "command": { "type": "array", "items": { "type": "string" } },
+          "args": { "type": "array", "items": { "type": "string" } },
+          "env": { "type": ["object", "array"] },
+          "envFrom": { "type": "array" },
+          "ports": { "type": "array" },
+          "startupProbe": { "type": "object" },
+          "readinessProbe": { "type": "object" },
+          "livenessProbe": { "type": "object" },
+          "lifecycle": { "type": "object" },
+          "securityContext": { "type": "object" },
+          "resources": { "$ref": "#/definitions/requiredMemoryResources" },
+          "volumeMounts": { "type": "array" },
+          "skipDefaultMounts": { "type": "boolean" }
+        }
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "existingClaim": { "type": "string" },
+          "size": { "type": "string", "minLength": 1 },
+          "storageClassName": { "type": "string", "minLength": 1 },
+          "accessModes": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "mountPath": { "type": "string", "minLength": 1 },
+          "subPath": { "type": "string" },
+          "readOnly": { "type": "boolean" },
+          "retain": { "type": "boolean" }
+        }
+      }
+    },
+    "volumes": {
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "type": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+        "ipFamilyPolicy": { "type": "string", "enum": ["SingleStack", "PreferDualStack", "RequireDualStack"] },
+        "ipFamilies": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["IPv6", "IPv4"] }
+        },
+        "ports": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["port"],
+            "additionalProperties": false,
+            "properties": {
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "targetPort": { "type": ["string", "integer"] },
+              "protocol": { "type": "string", "enum": ["TCP", "UDP", "SCTP"] }
+            }
+          }
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "httpRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "name": { "type": "string" },
+        "parentRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": true
+          }
+        },
+        "hostnames": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "timeouts": { "type": "object" },
+        "rules": { "type": "array" }
+      }
+    },
+    "serviceScrape": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "port": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "interval": { "type": "string" }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minAvailable": { "type": ["integer", "string", "null"] },
+        "maxUnavailable": { "type": ["integer", "string", "null"] }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "description": { "type": "string" },
+        "l7Dns": { "type": "boolean" },
+        "allowGatewayIngress": { "type": "boolean" },
+        "allowHostIngress": { "type": "boolean" },
+        "ingressPorts": { "type": "array" },
+        "ingress": { "type": "array" },
+        "egress": { "type": "array" }
+      }
+    }
+  },
+  "definitions": {
+    "containerImage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "not": { "const": "latest" }
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": ["Always", "IfNotPresent", "Never"]
+        }
+      },
+      "anyOf": [
+        { "required": ["tag"] },
+        { "required": ["digest"] }
+      ]
+    },
+    "requiredMemoryResources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests"],
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number"] },
+          "required": ["memory"],
+          "properties": {
+            "cpu": { "type": ["string", "number"] },
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number"] },
+          "not": { "required": ["cpu"] },
+          "properties": {
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "optionalMemoryResources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number"] },
+          "properties": {
+            "cpu": { "type": ["string", "number"] },
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number"] },
+          "not": { "required": ["cpu"] },
+          "properties": {
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    }
+  }
+}

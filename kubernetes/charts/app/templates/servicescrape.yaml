@@ -1,0 +1,20 @@
+{{- if .Values.serviceScrape.enabled }}
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: {{ include "app.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "app.labels" . | indent 4 }}
+spec:
+  selector:
+    matchLabels:
+{{ include "app.selectorLabels" . | indent 6 }}
+  endpoints:
+    - port: {{ .Values.serviceScrape.port }}
+      path: {{ .Values.serviceScrape.path }}
+{{- with .Values.serviceScrape.interval }}
+      interval: {{ . }}
+{{- end }}
+{{- end }}

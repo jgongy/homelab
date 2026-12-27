@@ -1,0 +1,31 @@
+{{- if .Values.httpRoute.enabled }}
+{{- $fullName := include "app.fullname" . -}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ default $fullName .Values.httpRoute.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "app.labels" . | indent 4 }}
+spec:
+  parentRefs:
+{{ toYaml .Values.httpRoute.parentRefs | indent 4 }}
+{{- with .Values.httpRoute.hostnames }}
+  hostnames:
+{{ toYaml . | indent 4 }}
+{{- end }}
+  rules:
+{{- if gt (len (.Values.httpRoute.rules | default list)) 0 }}
+{{ toYaml .Values.httpRoute.rules | indent 4 }}
+{{- else }}
+    -
+{{- if gt (len (.Values.httpRoute.timeouts | default dict)) 0 }}
+      timeouts:
+{{ toYaml .Values.httpRoute.timeouts | indent 8 }}
+{{- end }}
+      backendRefs:
+        - name: {{ $fullName }}
+          port: {{ .Values.httpRoute.servicePort }}
+{{- end }}
+{{- end }}
