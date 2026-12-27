@@ -78,6 +78,8 @@ spec:
             - port: "9000"
               protocol: TCP
     - toCIDR:
+        - fd0d:5283:9200:ca01::10/128
+        - fd0d:5283:9200:ca01::11/128
         - fd0d:5283:9200:ca01::12/128
       toPorts:
         - ports:

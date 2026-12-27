@@ -73,6 +73,9 @@ spec:
             - name: flux-internal-webhook
               mountPath: /run/secrets/forgejo-flux-internal-webhook
               readOnly: true
+            - name: argocd-webhook
+              mountPath: /run/secrets/forgejo-argocd-webhook
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -102,3 +105,6 @@ spec:
         - name: flux-internal-webhook
           secret:
             secretName: forgejo-flux-internal-webhook
+        - name: argocd-webhook
+          secret:
+            secretName: forgejo-argocd-webhook

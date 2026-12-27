@@ -14,6 +14,7 @@ spec:
     - name: platform-cert-manager-config
     - name: platform-trust-manager-config
     - name: platform-network-policies
+    - name: platform-argocd-agent
   interval: 10m
   retryInterval: 1m
   timeout: 10m
@@ -44,7 +45,7 @@ spec:
   retryInterval: 1m
   timeout: 10m
   wait: true
-  prune: true
+  prune: false
   path: ./kubernetes/components/media/clusters/kube-internal/app
   sourceRef:
     kind: ExternalArtifact

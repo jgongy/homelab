@@ -11,6 +11,7 @@ spec:
     - name: dmz-cert-manager-config
     - name: dmz-network-policies
     - name: dmz-admission-policies
+    - name: dmz-argocd-agent
   interval: 10m
   retryInterval: 1m
   timeout: 5m
@@ -44,7 +45,7 @@ spec:
   retryInterval: 1m
   timeout: 10m
   wait: true
-  prune: true
+  prune: false
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig

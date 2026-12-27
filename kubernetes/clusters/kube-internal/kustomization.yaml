@@ -32,6 +32,7 @@ resources:
   - platform-media.yaml
   - platform-argo-events.yaml
   - platform-argo-workflows.yaml
+  - platform-argocd-agent.yaml
   - platform-argocd.yaml
   - platform-dmz.yaml
   - platform-oci.yaml

@@ -751,6 +751,14 @@ spec:
     path "apps/metadata/forgejo/flux-internal-webhook" {
       capabilities = ["read", "list"]
     }
+
+    path "apps/data/forgejo/argocd-webhook" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/argocd-webhook" {
+      capabilities = ["read", "list"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole

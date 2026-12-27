@@ -58,5 +58,7 @@ configMapGenerator:
       - FLUX_PLATFORM_WEBHOOK_SECRET_PATH=/run/secrets/forgejo-flux-platform-webhook/secret
       - FLUX_INTERNAL_WEBHOOK_BASE=https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg/forgejo/flux-internal/hook
       - FLUX_INTERNAL_WEBHOOK_SECRET_PATH=/run/secrets/forgejo-flux-internal-webhook/secret
+      - ARGOCD_WEBHOOK_URL=https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg/forgejo/argocd
+      - ARGOCD_WEBHOOK_SECRET_PATH=/run/secrets/forgejo-argocd-webhook/secret
       - READY_ATTEMPTS=60
       - READY_INTERVAL_SECONDS=5

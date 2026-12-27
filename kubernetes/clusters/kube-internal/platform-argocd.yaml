@@ -9,7 +9,6 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-gateway
     - name: platform-network-policies
-    - name: platform-oci
   interval: 10m
   retryInterval: 1m
   timeout: 10m
@@ -58,6 +57,10 @@ metadata:
 spec:
   dependsOn:
     - name: platform-argocd-release
+    - name: platform-cert-manager-config
+    - name: platform-argocd-agent
+    - name: platform-dmz
+    - name: platform-oci
   interval: 10m
   retryInterval: 1m
   timeout: 10m
@@ -69,4 +72,7 @@ spec:
     name: kube-internal-argocd
   postBuild:
     substitute:
+      cluster_name: kube-internal
       cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+      argocd_webhook_ipv6: "fd0d:5283:9200:4101:ca00::2b"

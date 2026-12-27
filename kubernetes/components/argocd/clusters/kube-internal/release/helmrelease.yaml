@@ -22,6 +22,7 @@ spec:
     remediation:
       retries: 3
   values:
+    createClusterRoles: false
     global:
       dualStack:
         ipFamilyPolicy: SingleStack
@@ -96,6 +97,9 @@ spec:
       cm:
         url: https://argocd.${cluster_domain}
         admin.enabled: "false"
+        # TODO: Consider enabling application.sync.impersonation.enabled and
+        # AppProject.spec.destinationServiceAccounts for per-app Kubernetes write identities on shared clusters.
+        cluster.inClusterEnabled: "false"
         resource.inclusions: |
           - apiGroups:
               - ""

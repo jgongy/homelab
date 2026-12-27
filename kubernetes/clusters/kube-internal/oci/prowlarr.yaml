@@ -8,6 +8,7 @@ spec:
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
+    - name: oci-argocd-agent
   interval: 10m
   retryInterval: 1m
   timeout: 5m
@@ -58,7 +59,7 @@ spec:
   retryInterval: 1m
   timeout: 10m
   wait: false
-  prune: true
+  prune: false
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
