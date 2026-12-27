@@ -2,12 +2,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - deployment-server.yaml
-  - deployment-worker.yaml
-  - service.yaml
-  - httproute.yaml
-  - networkpolicy.yaml
+  - helmreleases.yaml
   - oidc-blueprints.yaml
+generatorOptions:
+  disableNameSuffixHash: true
 configMapGenerator:
   - name: authentik-blueprints
     namespace: authentik
@@ -15,3 +13,11 @@ configMapGenerator:
       - 00-core.yaml=00-core.blueprint
       - 05-users.yaml=05-users.blueprint
       - 10-homelab-mcp.yaml=10-homelab-mcp.blueprint
+  - name: authentik-server-values
+    namespace: flux-system
+    files:
+      - values.yaml=server-values.yaml
+  - name: authentik-worker-values
+    namespace: flux-system
+    files:
+      - values.yaml=worker-values.yaml

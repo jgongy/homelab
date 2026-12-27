@@ -1,0 +1,198 @@
+strategy:
+  type: Recreate
+
+platformPool: true
+
+selectorLabels:
+  app.kubernetes.io/name: authentik
+  app.kubernetes.io/component: worker
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+reloader:
+  secrets:
+    - authentik-db-app
+    - authentik-env
+    - authentik-oidc-blueprints
+  configMaps:
+    - authentik-blueprints
+
+initContainers:
+  - name: apply-system-settings
+    image:
+      repository: ghcr.io/goauthentik/server
+      tag: 2026.11.1
+    command:
+      - ak
+      - shell
+      - -c
+      - >-
+        from authentik.admin.models import SystemSettings;
+        SystemSettings.objects.get_or_create(pk=True);
+        SystemSettings.objects.filter(pk=True).update(avatars="initials", impersonation=False)
+    envFrom:
+      - secretRef:
+          name: authentik-env
+    env:
+      AUTHENTIK_POSTGRESQL__HOST: authentik-db-rw.authentik.svc.cluster.local
+      AUTHENTIK_POSTGRESQL__PORT: "5432"
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD:
+        valueFrom:
+          secretKeyRef:
+            name: authentik-db-app
+            key: password
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 768Mi
+    volumeMounts:
+      - name: tmp
+        mountPath: /tmp
+      - name: shm
+        mountPath: /dev/shm
+      - name: media
+        mountPath: /media
+      - name: certs
+        mountPath: /certs
+
+containers:
+  worker:
+    image:
+      repository: ghcr.io/goauthentik/server
+      tag: 2026.11.1
+    args:
+      - worker
+    envFrom:
+      - secretRef:
+          name: authentik-env
+    env:
+      AUTHENTIK_POSTGRESQL__HOST: authentik-db-rw.authentik.svc.cluster.local
+      AUTHENTIK_POSTGRESQL__PORT: "5432"
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD:
+        valueFrom:
+          secretKeyRef:
+            name: authentik-db-app
+            key: password
+      AUTHENTIK_WEB__BASE_URL: "https://authentik.${cluster_domain}"
+      AUTHENTIK_LISTEN__METRICS: "[::]:9300"
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    ports:
+      - name: metrics
+        containerPort: 9300
+        protocol: TCP
+    startupProbe:
+      exec:
+        command:
+          - ak
+          - healthcheck
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 30
+    livenessProbe:
+      exec:
+        command:
+          - ak
+          - healthcheck
+      periodSeconds: 30
+      timeoutSeconds: 10
+      failureThreshold: 3
+    readinessProbe:
+      exec:
+        command:
+          - ak
+          - healthcheck
+      periodSeconds: 30
+      timeoutSeconds: 10
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 100m
+        memory: 224Mi
+      limits:
+        memory: 1Gi
+    volumeMounts:
+      - name: custom-blueprints
+        mountPath: /blueprints/custom
+        readOnly: true
+      - name: shm
+        mountPath: /dev/shm
+      - name: media
+        mountPath: /media
+      - name: certs
+        mountPath: /certs
+
+volumes:
+  custom-blueprints:
+    projected:
+      sources:
+        - configMap:
+            name: authentik-blueprints
+        - secret:
+            name: authentik-oidc-blueprints
+  shm:
+    emptyDir:
+      medium: Memory
+  media:
+    emptyDir: {}
+  certs:
+    emptyDir: {}
+
+service:
+  enabled: false
+
+networkPolicy:
+  enabled: true
+  l7Dns: false
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9300"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: authentik-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
