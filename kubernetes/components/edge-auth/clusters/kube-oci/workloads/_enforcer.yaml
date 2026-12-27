@@ -1,0 +1,70 @@
+replicas: 1
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+
+tmpDir:
+  enabled: false
+
+containers:
+  enforcer:
+    image:
+      repository: zot.dmz.tenants.platform.kube.internal.jackie.gg/artifacts/envoy-session-policy-enforcer
+      tag: v0.1.0
+    env:
+      GRPC_ADDR: "[::]:9002"
+      METRICS_ADDR: "[::]:9090"
+      VALKEY_ADDR: "valkey.edge-auth.svc.cluster.local:6379"
+      VALKEY_PASSWORD_FILE: "/run/secrets/valkey/password"
+    ports:
+      - name: grpc
+        containerPort: 9002
+        protocol: TCP
+      - name: metrics
+        containerPort: 9090
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: metrics
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: metrics
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 24Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: valkey-secret
+        mountPath: /run/secrets/valkey
+        readOnly: true
+
+service:
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: null
+  ports:
+    grpc:
+      port: 9002
+      targetPort: grpc
+      appProtocol: kubernetes.io/h2c
+    metrics:
+      port: 9090
+      targetPort: metrics
+
+serviceScrape:
+  enabled: true
+  port: metrics
+  path: /metrics

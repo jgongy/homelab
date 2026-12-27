@@ -116,6 +116,11 @@ static_resources:
                           direct_response:
                             status: 403
                         - match:
+                            safe_regex:
+                              regex: '^/(?i:System/(?:Configuration|Logs|Storage|ActivityLog)|Plugins|ScheduledTasks|Library/(?:VirtualFolders|Refresh|MediaFolders)|Devices/Options|Startup|Auth/Keys|Environment)(?:/.*)?$'
+                          direct_response:
+                            status: 403
+                        - match:
                             path: "/sso/login"
                           redirect:
                             path_redirect: "/sso/OID/start/authentik"

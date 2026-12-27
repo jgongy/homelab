@@ -1,0 +1,113 @@
+kind: StatefulSet
+replicas: 1
+tmpDir:
+  enabled: false
+
+reloader:
+  secrets:
+    - valkey-acl
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  runAsGroup: 999
+  fsGroup: 999
+  seccompProfile:
+    type: RuntimeDefault
+
+containers:
+  valkey:
+    image:
+      repository: docker.io/valkey/valkey
+      tag: "8.1.13-alpine"
+    args:
+      - valkey-server
+      - --bind
+      - "::"
+      - "0.0.0.0"
+      - --port
+      - "6379"
+      - --protected-mode
+      - "yes"
+      - --aclfile
+      - /etc/valkey/users.acl
+      - --dir
+      - /data
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - ""
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - volatile-ttl
+    ports:
+      - name: valkey
+        containerPort: 6379
+        protocol: TCP
+    livenessProbe:
+      tcpSocket:
+        port: valkey
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      tcpSocket:
+        port: valkey
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: acl
+        mountPath: /etc/valkey
+        readOnly: true
+
+volumes:
+  acl:
+    secret:
+      secretName: valkey-acl
+
+persistence:
+  data:
+    size: 1Gi
+    storageClassName: local-path
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /data
+
+service:
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: null
+  ports:
+    valkey:
+      port: 6379
+      targetPort: valkey
+
+networkPolicy:
+  enabled: true
+  description: Allow session policy enforcers and kubelet probes to reach Valkey with no egress.
+  allowHostIngress: true
+  ingressPorts:
+    - port: "6379"
+      protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: jellyfin-session-policy-enforcer
+        - matchLabels:
+            app.kubernetes.io/name: seerr-session-policy-enforcer
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+  egress: []

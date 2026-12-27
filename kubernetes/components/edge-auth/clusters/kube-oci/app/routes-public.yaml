@@ -1,0 +1,1006 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: jellyfin-edge-authz
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+  authorization:
+    defaultAction: Allow
+    rules:
+      - name: deny-authenticate-by-name
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:Users/AuthenticateByName)(?:/.*)?$')"
+      - name: deny-users-public-write
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:Users/Public)(?:/.*)?$') && !(request.method == 'GET' || request.method == 'HEAD')"
+      - name: deny-internal-oidc
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:sso/OID/(?:start|redirect|r)/authentik-internal)(?:/.*)?$')"
+      - name: deny-api-docs
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api-docs|swagger)(?:/.*)?$')"
+      - name: deny-system-power
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:System/(?:Shutdown|Restart))(?:/.*)?$')"
+      - name: deny-admin-endpoints
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:System/(?:Configuration|Logs|Storage|ActivityLog)|Plugins|ScheduledTasks|Library/(?:VirtualFolders|Refresh|MediaFolders)|Devices/Options|Startup|Auth/Keys|Environment)(?:/.*)?$')"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: jellyfin-users-public-empty
+  namespace: edge-auth
+spec:
+  directResponse:
+    statusCode: 200
+    contentType: application/json; charset=utf-8
+    body:
+      type: Inline
+      inline: "[]"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - jellyfin.apps.jackie.gg
+  rules:
+    - name: browser-root
+      matches:
+        - path:
+            type: Exact
+            value: /
+        - path:
+            type: Exact
+            value: /index.html
+        - path:
+            type: Exact
+            value: /favicon.ico
+        - path:
+            type: Exact
+            value: /robots.txt
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - name: anubis-jellyfin
+          port: 8080
+    - name: browser-prefix
+      matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io/
+        - path:
+            type: PathPrefix
+            value: /.within.website/
+        - path:
+            type: PathPrefix
+            value: /web
+        - path:
+            type: PathPrefix
+            value: /sso
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - name: anubis-jellyfin
+          port: 8080
+    - name: users-public
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:Users/Public)(?:/.*)?$"
+          method: GET
+        - path:
+            type: RegularExpression
+            value: "^/(?i:Users/Public)(?:/.*)?$"
+          method: HEAD
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: jellyfin-users-public-empty
+    - name: quickconnect-init
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:QuickConnect/Initiate)$"
+          method: POST
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-jellyfin-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: quickconnect-auth
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:Users/AuthenticateWithQuickConnect)$"
+          method: POST
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-jellyfin-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: discovery
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:System/(?:Info/Public|Ping)|health|QuickConnect/(?:Enabled|Connect)|Branding/(?:Configuration|Css(?:\\.css)?))$"
+          method: GET
+        - path:
+            type: RegularExpression
+            value: "^/(?i:System/(?:Info/Public|Ping)|health|QuickConnect/(?:Enabled|Connect)|Branding/(?:Configuration|Css(?:\\.css)?))$"
+          method: HEAD
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-jellyfin-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: media-assets
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:(?:Items|Users)/[0-9a-f-]+/Images/[A-Za-z0-9/._-]+|Videos/[0-9a-f-]+/[0-9a-f-]+/Attachments/[0-9]+|FallbackFont/Fonts/[A-Za-z0-9._-]+)$"
+          method: GET
+        - path:
+            type: RegularExpression
+            value: "^/(?i:(?:Items|Users)/[0-9a-f-]+/Images/[A-Za-z0-9/._-]+|Videos/[0-9a-f-]+/[0-9a-f-]+/Attachments/[0-9]+|FallbackFont/Fonts/[A-Za-z0-9._-]+)$"
+          method: HEAD
+      timeouts:
+        request: "30s"
+        backendRequest: "30s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-jellyfin-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: directplay
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:Videos/[0-9a-f-]{32,36}/stream(?:\\.[A-Za-z0-9]{2,5})?)$"
+          method: GET
+        - path:
+            type: RegularExpression
+            value: "^/(?i:Videos/[0-9a-f-]{32,36}/stream(?:\\.[A-Za-z0-9]{2,5})?)$"
+          method: HEAD
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-jellyfin-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: api-header
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          headers:
+            - name: authorization
+              type: RegularExpression
+              value: "(?i)^(?:MediaBrowser|Emby)\\b.*\\bToken=\"?[A-Za-z0-9._-]+\"?.*$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          headers:
+            - name: x-emby-token
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          headers:
+            - name: x-mediabrowser-token
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-jellyfin-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: api-query
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          queryParams:
+            - name: api_key
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          queryParams:
+            - name: apikey
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          queryParams:
+            - name: ApiKey
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          queryParams:
+            - name: PlaybackToken
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          queryParams:
+            - name: playbacktoken
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          queryParams:
+            - name: token
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+          queryParams:
+            - name: Token
+              type: RegularExpression
+              value: "^[A-Za-z0-9._-]+$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-jellyfin-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: anubis-fallback
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - name: anubis-jellyfin
+          port: 8080
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: jellyfin-session-policy-enforcer
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: quickconnect-auth
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: directplay
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: api-header
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: api-query
+  extProc:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: jellyfin-session-policy-enforcer
+          port: 9002
+      failOpen: false
+      statusOnError: 503
+      messageTimeout: 5s
+      processingMode:
+        allowModeOverride: true
+        request: {}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-btp-qc
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: quickconnect-init
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: quickconnect-auth
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 10
+            unit: Minute
+  timeout:
+    http:
+      requestTimeout: 15s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-btp-discovery
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: discovery
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 60
+            unit: Minute
+  timeout:
+    http:
+      requestTimeout: 15s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-btp-assets
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: media-assets
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 150
+            unit: Second
+  timeout:
+    http:
+      requestTimeout: 30s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-btp-directplay
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: directplay
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 15
+            unit: Second
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 3600s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-btp-api
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: api-header
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: api-query
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 150
+            unit: Second
+  httpUpgrade:
+    - type: websocket
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 3600s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-btp-browser
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin
+      sectionName: anubis-fallback
+  httpUpgrade:
+    - type: websocket
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 3600s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: seerr-edge-authz
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+  authorization:
+    defaultAction: Allow
+    rules:
+      - name: deny-internal-oidc
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api/v1/auth/oidc/(?:login|callback)/authentik)(?:/.*)?$')"
+      - name: deny-local-plex-reset
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api/v1/auth/(?:local|plex|reset-password))(?:/.*)?$')"
+      - name: deny-jellyfin-password
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api/v1/auth/jellyfin)$')"
+      - name: deny-status-appdata
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api/v1/status/appdata)(?:/.*)?$')"
+      - name: deny-api-docs
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api-docs|swagger)(?:/.*)?$')"
+      - name: deny-admin-settings
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api/v1/settings)(?:/.*)?$') && !(request.url_path.matches('^/api/v1/settings/(?:public|discover)$') && (request.method == 'GET' || request.method == 'HEAD'))"
+      - name: deny-non-lowercase-api
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:api/v1)(?:/.*)?$') && !request.url_path.startsWith('/api/v1/') && request.url_path != '/api/v1'"
+      - name: deny-invalid-avatar
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:avatarproxy)(?:/.*)?$') && !(request.url_path.matches('^/avatarproxy/[0-9a-f-]+$') && (request.method == 'GET' || request.method == 'HEAD'))"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: HTTPRouteFilter
+metadata:
+  name: seerr-forbidden
+  namespace: edge-auth
+spec:
+  directResponse:
+    statusCode: 403
+    contentType: application/json; charset=utf-8
+    body:
+      type: Inline
+      inline: '{"status":403,"error":"Forbidden"}'
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: seerr
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - seerr.apps.jackie.gg
+  rules:
+    - name: browser-outpost
+      matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io/
+        - path:
+            type: PathPrefix
+            value: /.within.website/
+        - path:
+            type: PathPrefix
+            value: /api/v1/auth/oidc
+        - path:
+            type: Exact
+            value: /robots.txt
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - name: anubis-seerr
+          port: 8080
+    - name: prelogin
+      matches:
+        - path:
+            type: Exact
+            value: /api/v1/settings/public
+          method: GET
+        - path:
+            type: Exact
+            value: /api/v1/settings/public
+          method: HEAD
+        - path:
+            type: Exact
+            value: /api/v1/status
+          method: GET
+        - path:
+            type: Exact
+            value: /api/v1/status
+          method: HEAD
+        - path:
+            type: Exact
+            value: /api/v1/backdrops
+          method: GET
+        - path:
+            type: Exact
+            value: /api/v1/backdrops
+          method: HEAD
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-seerr-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: qc-init
+      matches:
+        - path:
+            type: Exact
+            value: /api/v1/auth/jellyfin/quickconnect/initiate
+          method: POST
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-seerr-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: qc-check
+      matches:
+        - path:
+            type: Exact
+            value: /api/v1/auth/jellyfin/quickconnect/check
+          method: GET
+        - path:
+            type: Exact
+            value: /api/v1/auth/jellyfin/quickconnect/check
+          method: HEAD
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-seerr-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: qc-auth
+      matches:
+        - path:
+            type: Exact
+            value: /api/v1/auth/jellyfin/quickconnect/authenticate
+          method: POST
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-seerr-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: api-session
+      matches:
+        - path:
+            type: Exact
+            value: /api/v1/settings/discover
+          method: GET
+          headers:
+            - name: cookie
+              type: RegularExpression
+              value: "(?:.*;\\s*)?connect\\.sid=s%3A[A-Za-z0-9._%+/\\-]+(?:;.*)?"
+        - path:
+            type: Exact
+            value: /api/v1/settings/discover
+          method: HEAD
+          headers:
+            - name: cookie
+              type: RegularExpression
+              value: "(?:.*;\\s*)?connect\\.sid=s%3A[A-Za-z0-9._%+/\\-]+(?:;.*)?"
+        - path:
+            type: PathPrefix
+            value: /api/v1/
+          headers:
+            - name: cookie
+              type: RegularExpression
+              value: "(?:.*;\\s*)?connect\\.sid=s%3A[A-Za-z0-9._%+/\\-]+(?:;.*)?"
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-seerr-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: api-unauth-deny
+      matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: seerr-forbidden
+    - name: avatar
+      matches:
+        - path:
+            type: PathPrefix
+            value: /avatarproxy/
+          method: GET
+        - path:
+            type: PathPrefix
+            value: /avatarproxy/
+          method: HEAD
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "30s"
+        backendRequest: "30s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-seerr-upstream
+          namespace: envoy-gateway-system
+          port: 8081
+    - name: anubis-fallback
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-api-key
+              - x-api-user
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - name: anubis-seerr
+          port: 8080
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: seerr-session-policy-enforcer
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: qc-auth
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: api-session
+  extProc:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: seerr-session-policy-enforcer
+          port: 9002
+      failOpen: false
+      statusOnError: 503
+      messageTimeout: 5s
+      processingMode:
+        allowModeOverride: true
+        request: {}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: seerr-btp-qc
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: qc-init
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: qc-auth
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 10
+            unit: Minute
+  timeout:
+    http:
+      requestTimeout: 15s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: seerr-btp-prelogin
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: prelogin
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: qc-check
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 60
+            unit: Minute
+  timeout:
+    http:
+      requestTimeout: 15s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: seerr-btp-api
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: api-session
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr
+      sectionName: avatar
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 150
+            unit: Second
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - ntfy.apps.jackie.gg
+  rules:
+    - name: api-publish-root
+      matches:
+        - path:
+            type: Exact
+            value: /
+          method: POST
+          headers:
+            - name: authorization
+              type: RegularExpression
+              value: "^Bearer tk_[A-Za-z0-9_-]+$"
+      timeouts:
+        request: "15s"
+        backendRequest: "15s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: ntfy
+          namespace: ntfy
+          port: 8080
+    - name: browser-static
+      matches:
+        - path:
+            type: Exact
+            value: /
+        - path:
+            type: Exact
+            value: /manifest.webmanifest
+        - path:
+            type: Exact
+            value: /sw.js
+        - path:
+            type: Exact
+            value: /config.js
+        - path:
+            type: Exact
+            value: /robots.txt
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io/
+        - path:
+            type: PathPrefix
+            value: /.within.website/
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - name: anubis-ntfy
+          port: 8080
+    - name: browser-ui
+      matches:
+        - path:
+            type: PathPrefix
+            value: /app
+        - path:
+            type: PathPrefix
+            value: /static
+        - path:
+            type: PathPrefix
+            value: /docs
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - name: anubis-ntfy
+          port: 8080
+    - name: api-token
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+          headers:
+            - name: authorization
+              type: RegularExpression
+              value: "^Bearer tk_[A-Za-z0-9_-]+$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: ntfy
+          namespace: ntfy
+          port: 8080
+    - name: anubis-fallback
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - name: anubis-ntfy
+          port: 8080
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: ntfy-public-ws
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ntfy
+      sectionName: api-token
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ntfy
+      sectionName: anubis-fallback
+  httpUpgrade:
+    - type: websocket
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 3600s

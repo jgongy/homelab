@@ -40,7 +40,7 @@ spec:
             - name: METRICS_BIND
               value: ":9090"
             - name: TARGET
-              value: "http://ntfy-auth-gate.edge-auth.svc.cluster.local:8080"
+              value: "http://envoy-ntfy-upstream.envoy-gateway-system.svc.cluster.local:8080"
             - name: COOKIE_DOMAIN
               value: "ntfy.apps.jackie.gg"
             - name: REDIRECT_DOMAINS

@@ -120,7 +120,7 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "statsRange",
-          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (response_code) count() as hits",
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-gateway-system-public-.*\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (response_code) count() as hits",
           "legendFormat": "{{response_code}}"
         }
       ]
@@ -136,7 +136,7 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (ja4) count() as hits, count_uniq(downstream_remote_address) as unique_ips, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-gateway-system-public-.*\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (ja4) count() as hits, count_uniq(downstream_remote_address) as unique_ips, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
         }
       ]
     },
@@ -151,14 +151,14 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (downstream_remote_address) count() as hits, count_uniq(ja4) as unique_ja4s, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-gateway-system-public-.*\" kubernetes.container_name:=\"envoy\" authority:~\"$host\" downstream_remote_address:~\"$client_ip\" ja4:~\"$ja4\" !user_agent:=\"homelab-gatus/1.0\" | stats by (downstream_remote_address) count() as hits, count_uniq(ja4) as unique_ja4s, count_uniq(user_agent) as unique_uas, count_uniq(path) as unique_paths, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
         }
       ]
     },
     {
       "id": 9,
       "type": "table",
-      "title": "Post-Anubis Active Sessions by IP (oci-auth-upstream)",
+      "title": "Post-Anubis Active Sessions by IP (envoy-auth-upstream)",
       "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 19 },
       "targets": [
@@ -166,14 +166,14 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "kubernetes.pod_namespace:=\"edge-auth\" kubernetes.pod_name:~\"oci-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" | stats by (client_ip) count() as hits, count_uniq(path) as unique_paths, count_uniq(method) as methods, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" | stats by (client_ip) count() as hits, count_uniq(path) as unique_paths, count_uniq(method) as methods, min(_time) as first_seen, max(_time) as last_seen | sort by (hits desc) | limit 25"
         }
       ]
     },
     {
       "id": 10,
       "type": "table",
-      "title": "Post-Anubis Non-Static Paths & Methods (oci-auth-upstream)",
+      "title": "Post-Anubis Non-Static Paths & Methods (envoy-auth-upstream)",
       "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 19 },
       "targets": [
@@ -181,14 +181,14 @@
           "refId": "A",
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "kubernetes.pod_namespace:=\"edge-auth\" kubernetes.pod_name:~\"oci-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\" | stats by (client_ip, method, path, response_code) count() as hits, max(duration_ms) as max_ms | sort by (hits desc) | limit 50"
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\" | stats by (client_ip, method, path, response_code) count() as hits, max(duration_ms) as max_ms | sort by (hits desc) | limit 50"
         }
       ]
     },
     {
       "id": 11,
       "type": "logs",
-      "title": "Post-Anubis Request Trail (oci-auth-upstream, non-static)",
+      "title": "Post-Anubis Request Trail (envoy-auth-upstream, non-static)",
       "datasource": { "type": "victoriametrics-logs-datasource", "uid": "VictoriaLogs-OCI" },
       "gridPos": { "h": 10, "w": 24, "x": 0, "y": 27 },
       "options": {
@@ -204,7 +204,7 @@
           "editorMode": "code",
           "queryType": "instant",
           "maxLines": 500,
-          "expr": "kubernetes.pod_namespace:=\"edge-auth\" kubernetes.pod_name:~\"oci-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\""
+          "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.pod_name:~\"envoy-auth-upstream.*\" authority:~\"$host\" client_ip:~\"$client_ip\" !path:~\"^/static/\""
         }
       ]
     }

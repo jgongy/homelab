@@ -1,0 +1,85 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: valkey
+  namespace: flux-oci
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  interval: 5m
+  releaseName: valkey
+  targetNamespace: edge-auth
+  storageNamespace: edge-auth
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: edge-auth-valkey-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: jellyfin-session-policy-enforcer
+  namespace: flux-oci
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  interval: 5m
+  releaseName: jellyfin-session-policy-enforcer
+  targetNamespace: edge-auth
+  storageNamespace: edge-auth
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: edge-auth-enforcer-common-values
+    - kind: ConfigMap
+      name: edge-auth-jellyfin-enforcer-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: seerr-session-policy-enforcer
+  namespace: flux-oci
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  interval: 5m
+  releaseName: seerr-session-policy-enforcer
+  targetNamespace: edge-auth
+  storageNamespace: edge-auth
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: edge-auth-enforcer-common-values
+    - kind: ConfigMap
+      name: edge-auth-seerr-enforcer-values

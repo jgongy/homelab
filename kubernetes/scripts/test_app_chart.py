@@ -172,6 +172,7 @@ class AppChartTests(unittest.TestCase):
                     "ipFamilyPolicy": "PreferDualStack",
                     "ipFamilies": ["IPv6", "IPv4"],
                     "ports": {
+                        "grpc": {"port": 9002, "targetPort": "grpc", "appProtocol": "kubernetes.io/h2c"},
                         "http": {"port": 8080, "targetPort": "http"},
                         "metrics": {"port": 9090, "targetPort": "metrics"},
                     },
@@ -200,6 +201,9 @@ class AppChartTests(unittest.TestCase):
 
         svc = by_kind(docs, "Service")
         self.assertEqual(svc["spec"]["ipFamilyPolicy"], "PreferDualStack")
+        ports_by_name = {p["name"]: p for p in svc["spec"]["ports"]}
+        self.assertEqual(ports_by_name["grpc"]["appProtocol"], "kubernetes.io/h2c")
+        self.assertNotIn("appProtocol", ports_by_name["http"])
         by_kind(docs, "HTTPRoute")
         by_kind(docs, "VMServiceScrape")
         pdb = by_kind(docs, "PodDisruptionBudget")

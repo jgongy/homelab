@@ -5,7 +5,7 @@ metadata:
   name: envoy-proxy-public
   namespace: envoy-gateway-system
 spec:
-  description: Allow public internet ingress to Gateway public Envoy proxies and restrict backend egress strictly to edge-auth entrypoints.
+  description: Allow public internet ingress to Gateway public Envoy proxies and restrict backend egress strictly to edge-auth, upstream gateways, ntfy, and trpt.
   endpointSelector:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -28,17 +28,44 @@ spec:
             app.kubernetes.io/name: anubis-auth
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: edge-auth
-            app.kubernetes.io/name: ntfy-edge-router
+            app.kubernetes.io/name: anubis-jellyfin
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: edge-auth
-            app.kubernetes.io/name: jellyfin-edge-router
+            app.kubernetes.io/name: anubis-seerr
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: edge-auth
-            app.kubernetes.io/name: seerr-edge-router
+            app.kubernetes.io/name: anubis-ntfy
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: ntfy
+            app.kubernetes.io/name: ntfy
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: trpt
             app.kubernetes.io/name: anubis
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: edge-auth
+            gateway.envoyproxy.io/owning-gateway-name: jellyfin-upstream
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: edge-auth
+            gateway.envoyproxy.io/owning-gateway-name: seerr-upstream
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: edge-auth
+            app.kubernetes.io/name: jellyfin-session-policy-enforcer
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: edge-auth
+            app.kubernetes.io/name: seerr-session-policy-enforcer
+      toPorts:
+        - ports:
+            - port: "9002"
               protocol: TCP

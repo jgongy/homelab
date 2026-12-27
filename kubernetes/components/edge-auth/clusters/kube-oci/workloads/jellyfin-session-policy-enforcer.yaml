@@ -1,0 +1,59 @@
+reloader:
+  secrets:
+    - jellyfin-session-policy-enforcer-valkey
+
+containers:
+  enforcer:
+    args:
+      - --mode=jellyfin
+    env:
+      UPSTREAM_URL: "http://envoy-jellyfin-upstream.envoy-gateway-system.svc.cluster.local:8082"
+      VALKEY_USERNAME: "jellyfin"
+
+volumes:
+  valkey-secret:
+    secret:
+      secretName: jellyfin-session-policy-enforcer-valkey
+
+networkPolicy:
+  enabled: true
+  description: Allow Gateway public ext_proc calls, kubelet probes, and vmagent scrapes; restrict egress to Valkey and jellyfin-upstream verify listener.
+  allowHostIngress: true
+  ingressPorts:
+    - port: "9090"
+      protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: public
+      toPorts:
+        - ports:
+            - port: "9002"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: valkey
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: edge-auth
+            gateway.envoyproxy.io/owning-gateway-name: jellyfin-upstream
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP

@@ -58,6 +58,9 @@ spec:
       nodePort: {{ . }}
 {{- end }}
       protocol: {{ default "TCP" $p.protocol }}
+{{- with $p.appProtocol }}
+      appProtocol: {{ . }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

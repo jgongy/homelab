@@ -1,0 +1,25 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: flux-oci
+resources:
+  - helmreleases.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: edge-auth-valkey-values
+    namespace: flux-oci
+    files:
+      - values.yaml=valkey.yaml
+  - name: edge-auth-enforcer-common-values
+    namespace: flux-oci
+    files:
+      - values.yaml=_enforcer.yaml
+  - name: edge-auth-jellyfin-enforcer-values
+    namespace: flux-oci
+    files:
+      - values.yaml=jellyfin-session-policy-enforcer.yaml
+  - name: edge-auth-seerr-enforcer-values
+    namespace: flux-oci
+    files:
+      - values.yaml=seerr-session-policy-enforcer.yaml

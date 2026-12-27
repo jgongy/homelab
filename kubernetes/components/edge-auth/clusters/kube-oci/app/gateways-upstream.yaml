@@ -1,0 +1,1250 @@
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: auth-upstream
+  namespace: edge-auth
+spec:
+  ipFamily: DualStack
+  telemetry:
+    accessLog:
+      settings:
+        - format:
+            type: JSON
+            json:
+              start_time: "%START_TIME%"
+              request_id: "%REQ(X-REQUEST-ID)%"
+              client_ip: "%REQ(X-REAL-IP)%"
+              x_forwarded_for: "%REQ(X-FORWARDED-FOR)%"
+              authority: "%REQ(:AUTHORITY)%"
+              method: "%REQ(:METHOD)%"
+              # TODO: Mask single-use tokens and OAuth codes once log redaction is enabled.
+              path: "%REQ(:PATH)%"
+              response_code: "%RESPONSE_CODE%"
+              response_flags: "%RESPONSE_FLAGS%"
+              duration_ms: "%DURATION%"
+              bytes_received: "%BYTES_RECEIVED%"
+              bytes_sent: "%BYTES_SENT%"
+              user_agent: "%REQ(USER-AGENT)%"
+              referer: "%REQ(REFERER)%"
+          sinks:
+            - type: File
+              file:
+                path: /dev/stdout
+  provider:
+    type: Kubernetes
+    kubernetes:
+      useListenerPortAsContainerPort: true
+      envoyService:
+        name: envoy-auth-upstream
+        type: ClusterIP
+      envoyDeployment:
+        name: envoy-auth-upstream
+        replicas: 1
+        strategy:
+          type: RollingUpdate
+          rollingUpdate:
+            maxUnavailable: 0
+            maxSurge: 1
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+        container:
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-auth-upstream c=envoy match_prefix=true
+            limits:
+              memory: 192Mi
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: shutdown-manager
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        readOnlyRootFilesystem: true
+                        capabilities:
+                          drop:
+                            - ALL
+                        seccompProfile:
+                          type: RuntimeDefault
+                      resources:
+                        requests:
+                          cpu: 10m
+                          memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-auth-upstream c=shutdown-manager match_prefix=true
+                        limits:
+                          memory: 64Mi
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: jellyfin-upstream
+  namespace: edge-auth
+spec:
+  ipFamily: DualStack
+  provider:
+    type: Kubernetes
+    kubernetes:
+      useListenerPortAsContainerPort: true
+      envoyService:
+        name: envoy-jellyfin-upstream
+        type: ClusterIP
+      envoyDeployment:
+        name: envoy-jellyfin-upstream
+        replicas: 1
+        strategy:
+          type: RollingUpdate
+          rollingUpdate:
+            maxUnavailable: 0
+            maxSurge: 1
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+        container:
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-jellyfin-upstream c=envoy match_prefix=true
+            limits:
+              memory: 256Mi
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: shutdown-manager
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        readOnlyRootFilesystem: true
+                        capabilities:
+                          drop:
+                            - ALL
+                        seccompProfile:
+                          type: RuntimeDefault
+                      resources:
+                        requests:
+                          cpu: 10m
+                          memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-jellyfin-upstream c=shutdown-manager match_prefix=true
+                        limits:
+                          memory: 64Mi
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: seerr-upstream
+  namespace: edge-auth
+spec:
+  ipFamily: DualStack
+  provider:
+    type: Kubernetes
+    kubernetes:
+      useListenerPortAsContainerPort: true
+      envoyService:
+        name: envoy-seerr-upstream
+        type: ClusterIP
+      envoyDeployment:
+        name: envoy-seerr-upstream
+        replicas: 1
+        strategy:
+          type: RollingUpdate
+          rollingUpdate:
+            maxUnavailable: 0
+            maxSurge: 1
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+        container:
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-upstream c=envoy match_prefix=true
+            limits:
+              memory: 192Mi
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: shutdown-manager
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        readOnlyRootFilesystem: true
+                        capabilities:
+                          drop:
+                            - ALL
+                        seccompProfile:
+                          type: RuntimeDefault
+                      resources:
+                        requests:
+                          cpu: 10m
+                          memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-upstream c=shutdown-manager match_prefix=true
+                        limits:
+                          memory: 64Mi
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: ntfy-upstream
+  namespace: edge-auth
+spec:
+  ipFamily: DualStack
+  provider:
+    type: Kubernetes
+    kubernetes:
+      useListenerPortAsContainerPort: true
+      envoyService:
+        name: envoy-ntfy-upstream
+        type: ClusterIP
+      envoyDeployment:
+        name: envoy-ntfy-upstream
+        replicas: 1
+        strategy:
+          type: RollingUpdate
+          rollingUpdate:
+            maxUnavailable: 0
+            maxSurge: 1
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+        container:
+          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-ntfy-upstream c=envoy match_prefix=true
+            limits:
+              memory: 192Mi
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: shutdown-manager
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        readOnlyRootFilesystem: true
+                        capabilities:
+                          drop:
+                            - ALL
+                        seccompProfile:
+                          type: RuntimeDefault
+                      resources:
+                        requests:
+                          cpu: 10m
+                          memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-ntfy-upstream c=shutdown-manager match_prefix=true
+                        limits:
+                          memory: 64Mi
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: auth-upstream
+  namespace: edge-auth
+spec:
+  gatewayClassName: envoy-internal
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: auth-upstream
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8080
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: auth-upstream-ctp
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: auth-upstream
+  path:
+    disableMergeSlashes: false
+    escapedSlashesAction: RejectRequest
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: authentik-edge
+  namespace: edge-auth
+spec:
+  endpoints:
+    - ip:
+        address: "${oci_tailscale_ipv6}"
+        port: 9443
+  tls:
+    minVersion: "1.2"
+    maxVersion: "1.3"
+    sni: authentik-edge.internal.tenants.platform.kube.internal.jackie.gg
+    caCertificateRefs:
+      - group: ""
+        kind: Secret
+        name: authentik-edge-ca
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: auth-upstream-ws
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: auth-upstream
+      sectionName: http
+  hostnames:
+    - authentik.auth.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /ws/client/
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: authentik-edge
+          port: 9443
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: auth-upstream-ws
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: auth-upstream-ws
+  httpUpgrade:
+    - type: websocket
+  timeout:
+    http:
+      requestTimeout: 0s
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: auth-upstream-http
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: auth-upstream
+      sectionName: http
+  hostnames:
+    - authentik.auth.jackie.gg
+    - jellyfin.apps.jackie.gg
+    - ntfy.apps.jackie.gg
+    - seerr.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: authentik-edge
+          port: 9443
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: auth-upstream-http
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: auth-upstream-http
+  httpUpgrade: []
+  timeout:
+    http:
+      requestTimeout: 60s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: auth-upstream-deny-admin
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: auth-upstream
+  authorization:
+    defaultAction: Allow
+    rules:
+      - name: deny-authentik-admin
+        action: Deny
+        cel: "request.url_path.matches('^/(?i:if/admin|api/v3/admin)(?:/.*)?$')"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: jellyfin-upstream
+  namespace: edge-auth
+spec:
+  gatewayClassName: envoy-internal
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: jellyfin-upstream
+  listeners:
+    - name: browser
+      protocol: HTTP
+      port: 8080
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: api
+      protocol: HTTP
+      port: 8081
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: verify
+      protocol: HTTP
+      port: 8082
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: jellyfin-upstream-ctp
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: jellyfin-upstream
+  path:
+    disableMergeSlashes: false
+    escapedSlashesAction: RejectRequest
+  timeout:
+    http:
+      streamIdleTimeout: 3600s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: jellyfin-edge-h2
+  namespace: edge-auth
+spec:
+  endpoints:
+    - ip:
+        address: "${oci_tailscale_ipv6}"
+        port: 8096
+  tls:
+    minVersion: "1.2"
+    maxVersion: "1.3"
+    alpnProtocols:
+      - h2
+    sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
+    caCertificateRefs:
+      - group: ""
+        kind: Secret
+        name: authentik-edge-ca
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: jellyfin-edge-ws
+  namespace: edge-auth
+spec:
+  endpoints:
+    - ip:
+        address: "${oci_tailscale_ipv6}"
+        port: 8096
+  tls:
+    minVersion: "1.2"
+    maxVersion: "1.3"
+    alpnProtocols:
+      - http/1.1
+    sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
+    caCertificateRefs:
+      - group: ""
+        kind: Secret
+        name: authentik-edge-ca
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: jellyfin-edge-media
+  namespace: edge-auth
+spec:
+  endpoints:
+    - ip:
+        address: "${oci_tailscale_ipv6}"
+        port: 8096
+  tls:
+    minVersion: "1.2"
+    maxVersion: "1.3"
+    alpnProtocols:
+      - http/1.1
+    sni: jellyfin-edge.internal.tenants.platform.kube.internal.jackie.gg
+    caCertificateRefs:
+      - group: ""
+        kind: Secret
+        name: authentik-edge-ca
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin-browser-outpost
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: jellyfin-upstream
+      sectionName: browser
+  hostnames:
+    - jellyfin.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io/
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-auth-upstream
+          namespace: envoy-gateway-system
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin-browser-public
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: jellyfin-upstream
+      sectionName: browser
+  hostnames:
+    - jellyfin.apps.jackie.gg
+  rules:
+    # Keep the static web shell unauthenticated so mobile WebViews load quickly before sign-in.
+    - matches:
+        - path:
+            type: Exact
+            value: /
+        - path:
+            type: Exact
+            value: /index.html
+        - path:
+            type: Exact
+            value: /favicon.ico
+        - path:
+            type: PathPrefix
+            value: /web
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-h2
+          port: 8096
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin-browser-gated
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: jellyfin-upstream
+      sectionName: browser
+  hostnames:
+    - jellyfin.apps.jackie.gg
+  rules:
+    - name: ws
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+          headers:
+            - name: upgrade
+              type: RegularExpression
+              value: "(?i)^websocket$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-ws
+          port: 8096
+    # Isolate bulk media streams onto an HTTP/1.1 pool to avoid head-of-line blocking API calls over h2.
+    - name: media
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:Videos/[0-9a-f-]+/(?:(?:stream|original)(?:\\.[a-z0-9]+)?|hls[^/]*(?:/.*)?|(?:live|main|master)\\.m3u8)|Items/[0-9a-f-]+/(?:Download|File))$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-media
+          port: 8096
+    - name: default
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-h2
+          port: 8096
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin-api
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: jellyfin-upstream
+      sectionName: api
+  hostnames:
+    - jellyfin.apps.jackie.gg
+  rules:
+    - name: ws
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+          headers:
+            - name: upgrade
+              type: RegularExpression
+              value: "(?i)^websocket$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-ws
+          port: 8096
+    - name: media
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/(?i:Videos/[0-9a-f-]+/(?:(?:stream|original)(?:\\.[a-z0-9]+)?|hls[^/]*(?:/.*)?|(?:live|main|master)\\.m3u8)|Items/[0-9a-f-]+/(?:Download|File))$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-media
+          port: 8096
+    - name: default
+      matches:
+        - path:
+            type: RegularExpression
+            value: "^/.*$"
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-h2
+          port: 8096
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin-verify
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: jellyfin-upstream
+      sectionName: verify
+  hostnames:
+    - jellyfin.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /Users/Me
+          method: GET
+      timeouts:
+        request: "5s"
+        backendRequest: "5s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: jellyfin-edge-h2
+          port: 8096
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: jellyfin-upstream-btp
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin-browser-gated
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin-api
+  httpUpgrade:
+    - type: websocket
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 3600s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: jellyfin-browser-extauth
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: jellyfin-browser-gated
+  extAuth:
+    failOpen: false
+    statusOnError: 503
+    timeout: 5s
+    headersToExtAuth:
+      - cookie
+      - x-forwarded-proto
+      - x-forwarded-host
+      - x-forwarded-for
+      - accept
+      - user-agent
+    http:
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-auth-upstream
+          namespace: envoy-gateway-system
+          port: 8080
+      path: /outpost.goauthentik.io/auth/envoy
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: jellyfin-browser-extauth-cookie
+  namespace: edge-auth
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: jellyfin-upstream
+  type: JSONPatch
+  jsonPatches:
+    - type: type.googleapis.com/envoy.config.listener.v3.Listener
+      name: edge-auth/jellyfin-upstream/browser
+      operation:
+        op: add
+        jsonPath: "$.filter_chains[0].filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.typed_config['@type']=='type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz')].typed_config.http_service"
+        path: "/authorization_response/allowed_client_headers_on_success"
+        value:
+          patterns:
+            - exact: set-cookie
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: seerr-upstream
+  namespace: edge-auth
+spec:
+  gatewayClassName: envoy-internal
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: seerr-upstream
+  listeners:
+    - name: browser
+      protocol: HTTP
+      port: 8080
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: api
+      protocol: HTTP
+      port: 8081
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: verify
+      protocol: HTTP
+      port: 8082
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: seerr-upstream-ctp
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: seerr-upstream
+  path:
+    disableMergeSlashes: false
+    escapedSlashesAction: RejectRequest
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: seerr-edge
+  namespace: edge-auth
+spec:
+  endpoints:
+    - ip:
+        address: "${oci_tailscale_ipv6}"
+        port: 5055
+  tls:
+    minVersion: "1.2"
+    maxVersion: "1.3"
+    sni: seerr-edge.internal.tenants.platform.kube.internal.jackie.gg
+    caCertificateRefs:
+      - group: ""
+        kind: Secret
+        name: authentik-edge-ca
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: seerr-browser-outpost
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: seerr-upstream
+      sectionName: browser
+  hostnames:
+    - seerr.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io/
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-auth-upstream
+          namespace: envoy-gateway-system
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: seerr-browser-gated
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: seerr-upstream
+      sectionName: browser
+  hostnames:
+    - seerr.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: seerr-edge
+          port: 5055
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: seerr-api
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: seerr-upstream
+      sectionName: api
+  hostnames:
+    - seerr.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: seerr-edge
+          port: 5055
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: seerr-verify
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: seerr-upstream
+      sectionName: verify
+  hostnames:
+    - seerr.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/v1/auth/me
+          method: GET
+      timeouts:
+        request: "5s"
+        backendRequest: "5s"
+      backendRefs:
+        - group: gateway.envoyproxy.io
+          kind: Backend
+          name: seerr-edge
+          port: 5055
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: seerr-browser-extauth
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: seerr-browser-gated
+  extAuth:
+    failOpen: false
+    statusOnError: 503
+    timeout: 5s
+    headersToExtAuth:
+      - cookie
+      - x-forwarded-proto
+      - x-forwarded-host
+      - x-forwarded-for
+      - accept
+      - user-agent
+    http:
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-auth-upstream
+          namespace: envoy-gateway-system
+          port: 8080
+      path: /outpost.goauthentik.io/auth/envoy
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: seerr-browser-extauth-cookie
+  namespace: edge-auth
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: seerr-upstream
+  type: JSONPatch
+  jsonPatches:
+    - type: type.googleapis.com/envoy.config.listener.v3.Listener
+      name: edge-auth/seerr-upstream/browser
+      operation:
+        op: add
+        jsonPath: "$.filter_chains[0].filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.typed_config['@type']=='type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz')].typed_config.http_service"
+        path: "/authorization_response/allowed_client_headers_on_success"
+        value:
+          patterns:
+            - exact: set-cookie
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ntfy-upstream
+  namespace: edge-auth
+spec:
+  gatewayClassName: envoy-internal
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: ntfy-upstream
+  listeners:
+    - name: browser
+      protocol: HTTP
+      port: 8080
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: ntfy-upstream-ctp
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ntfy-upstream
+  path:
+    disableMergeSlashes: false
+    escapedSlashesAction: RejectRequest
+  timeout:
+    http:
+      streamIdleTimeout: 3600s
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy-browser-outpost
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: ntfy-upstream
+      sectionName: browser
+  hostnames:
+    - ntfy.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io/
+      timeouts:
+        request: "60s"
+        backendRequest: "60s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-auth-upstream
+          namespace: envoy-gateway-system
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy-browser-gated
+  namespace: edge-auth
+spec:
+  parentRefs:
+    - name: ntfy-upstream
+      sectionName: browser
+  hostnames:
+    - ntfy.apps.jackie.gg
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: ntfy
+          namespace: ntfy
+          port: 8080
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: ntfy-upstream-ws
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ntfy-browser-gated
+  httpUpgrade:
+    - type: websocket
+  timeout:
+    http:
+      requestTimeout: 0s
+      streamIdleTimeout: 3600s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: ntfy-browser-extauth
+  namespace: edge-auth
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: ntfy-browser-gated
+  extAuth:
+    failOpen: false
+    statusOnError: 503
+    timeout: 5s
+    headersToExtAuth:
+      - cookie
+      - x-forwarded-proto
+      - x-forwarded-host
+      - x-forwarded-for
+      - accept
+      - user-agent
+    http:
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: envoy-auth-upstream
+          namespace: envoy-gateway-system
+          port: 8080
+      path: /outpost.goauthentik.io/auth/envoy
+      headersToBackend:
+        - "x-authentik-*"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: ntfy-browser-extauth-cookie
+  namespace: edge-auth
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: ntfy-upstream
+  type: JSONPatch
+  jsonPatches:
+    - type: type.googleapis.com/envoy.config.listener.v3.Listener
+      name: edge-auth/ntfy-upstream/browser
+      operation:
+        op: add
+        jsonPath: "$.filter_chains[0].filters[?(@.name=='envoy.filters.network.http_connection_manager')].typed_config.http_filters[?(@.typed_config['@type']=='type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz')].typed_config.http_service"
+        path: "/authorization_response/allowed_client_headers_on_success"
+        value:
+          patterns:
+            - exact: set-cookie
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-edge-auth-envoy-services
+  namespace: envoy-gateway-system
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: edge-auth
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: edge-auth
+  to:
+    - group: ""
+      kind: Service
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-edge-auth-ntfy
+  namespace: ntfy
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: edge-auth
+  to:
+    - group: ""
+      kind: Service
+      name: ntfy

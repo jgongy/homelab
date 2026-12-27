@@ -364,7 +364,8 @@
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "targetPort": { "type": ["string", "integer"] },
         "nodePort": { "type": "integer", "minimum": 30000, "maximum": 32767 },
-        "protocol": { "type": "string", "enum": ["TCP", "UDP", "SCTP"] }
+        "protocol": { "type": "string", "enum": ["TCP", "UDP", "SCTP"] },
+        "appProtocol": { "type": "string", "minLength": 1 }
       }
     },
     "containerImage": {

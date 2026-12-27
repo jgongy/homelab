@@ -2,58 +2,15 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - oci-auth-upstream.yaml
+  - gateways-upstream.yaml
+  - routes-public.yaml
   - anubis-auth.yaml
-  - ntfy-auth-gate.yaml
-  - anubis-ntfy.yaml
-  - ntfy-edge-router.yaml
-  - oci-jellyfin-upstream.yaml
-  - jellyfin-auth-gate.yaml
   - anubis-jellyfin.yaml
-  - jellyfin-edge-router.yaml
-  - oci-seerr-upstream.yaml
-  - seerr-auth-gate.yaml
   - anubis-seerr.yaml
-  - seerr-edge-router.yaml
+  - anubis-ntfy.yaml
   - networkpolicy.yaml
 configMapGenerator:
   - name: anubis-policy
     namespace: edge-auth
     files:
       - botPolicies.yaml
-  - name: ntfy-auth-gate-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=ntfy-auth-gate-envoy.yaml
-  - name: ntfy-edge-router-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=ntfy-edge-router-envoy.yaml
-  - name: oci-auth-upstream-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=oci-auth-upstream-envoy.yaml
-  - name: oci-jellyfin-upstream-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=oci-jellyfin-upstream-envoy.yaml
-  - name: jellyfin-auth-gate-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=jellyfin-auth-gate-envoy.yaml
-  - name: jellyfin-edge-router-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=jellyfin-edge-router-envoy.yaml
-  - name: oci-seerr-upstream-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=oci-seerr-upstream-envoy.yaml
-  - name: seerr-auth-gate-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=seerr-auth-gate-envoy.yaml
-  - name: seerr-edge-router-config
-    namespace: edge-auth
-    files:
-      - envoy.yaml=seerr-edge-router-envoy.yaml
