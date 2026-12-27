@@ -80,6 +80,7 @@ tasks:
 
   kube-internal:with-kubeconfig:
     internal: true
+    interactive: true
     cmds:
       - |
         ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
@@ -141,3 +142,31 @@ tasks:
       - kubectl wait --for=condition=Ready kustomization/flux-system kustomization/platform-oci -n flux-system --timeout=5m
       - kubectl wait --for=condition=Ready externalsecret/kube-oci-kubeconfig -n flux-oci --timeout=5m
       - kubectl wait --for=condition=Ready kustomization --all -n flux-oci --timeout=15m
+
+  kube-internal:agy-usage:login:
+    desc: Interactively authenticate Antigravity CLI and seed Secret/agy-usage-auth on kube-internal
+    interactive: true
+    cmds:
+      - task: kube-internal:with-kubeconfig
+        vars:
+          TARGET: kube-internal:agy-usage:login:run
+
+  kube-internal:agy-usage:login:run:
+    internal: true
+    interactive: true
+    cmds:
+      - |
+        pod_name="agy-login-$(date +%s)"
+        cron_json="$(kubectl -n agy-usage get cronjob agy-usage-notifier -o json)"
+        image="$(printf '%s' "$cron_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["image"])')"
+        overrides="$(POD_NAME="$pod_name" python3 -c '
+        import json, os, sys
+        tpl = json.load(sys.stdin)["spec"]["jobTemplate"]["spec"]["template"]
+        c = tpl["spec"]["containers"][0]
+        c["name"] = os.environ["POD_NAME"]
+        c["args"] = ["login"]
+        c["stdin"] = True
+        c["tty"] = True
+        print(json.dumps({"apiVersion": "v1", "kind": "Pod", "metadata": tpl["metadata"], "spec": tpl["spec"]}))
+        ' <<< "$cron_json")"
+        kubectl -n agy-usage run "$pod_name" --rm -it --restart=Never --image="$image" --overrides="$overrides"
