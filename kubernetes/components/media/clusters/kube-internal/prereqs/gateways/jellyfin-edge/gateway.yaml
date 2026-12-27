@@ -15,7 +15,6 @@ spec:
     - name: https
       protocol: HTTPS
       port: 443
-      hostname: jellyfin.apps.jackie.gg
       tls:
         mode: Terminate
         certificateRefs:
