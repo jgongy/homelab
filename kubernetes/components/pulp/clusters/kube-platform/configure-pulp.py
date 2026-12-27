@@ -779,13 +779,12 @@ def reconcile_cargo_repo(
 
     def _build_units(current_by_key: dict[tuple[str, str], str]) -> dict[tuple[str, str], str]:
         desired: dict[tuple[str, str], str] = {}
-        config_bytes = (
-            json.dumps(
-                {"dl": f"{content_origin}/{base_path}/crates/{{crate}}/{{crate}}-{{version}}.crate"},
-                separators=(",", ":"),
-            )
-            + "\n"
-        ).encode("utf-8")
+        config_doc: dict[str, object] = {
+            "dl": f"{content_origin}/{base_path}/crates/{{crate}}/{{crate}}-{{version}}.crate",
+        }
+        if content_guard is not None:
+            config_doc["auth-required"] = True
+        config_bytes = (json.dumps(config_doc, separators=(",", ":")) + "\n").encode("utf-8")
         cfg_key = ("config.json", hashlib.sha256(config_bytes).hexdigest())
         desired[cfg_key] = current_by_key.get(cfg_key) or ensure_inline_file_content(
             client, "config.json", config_bytes
