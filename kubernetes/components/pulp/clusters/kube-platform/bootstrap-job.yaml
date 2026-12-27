@@ -82,7 +82,7 @@ spec:
             optional: true
         - name: tmp
           emptyDir:
-            sizeLimit: 256Mi
+            sizeLimit: 512Mi
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -168,4 +168,4 @@ spec:
                 optional: true
             - name: tmp
               emptyDir:
-                sizeLimit: 256Mi
+                sizeLimit: 512Mi

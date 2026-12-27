@@ -319,7 +319,7 @@ spec:
             claimName: pulp-data
         - name: tmp
           emptyDir:
-            sizeLimit: 256Mi
+            sizeLimit: 512Mi
         - name: pulp-settings
           configMap:
             name: pulp-settings

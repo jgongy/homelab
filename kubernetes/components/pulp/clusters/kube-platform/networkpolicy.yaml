@@ -105,6 +105,7 @@ spec:
         - matchName: static.crates.io
         - matchName: index.crates.io
         - matchName: crates.io
+        - matchName: storage.googleapis.com
       toPorts:
         - ports:
             - port: "443"
