@@ -116,6 +116,11 @@ kind: TracingPolicy
 metadata:
   name: observe-privilege-escalation
 spec:
+  options:
+    # kprobe.multi shares an 8-entry string_prefix_maps pool across all kprobes in a policy;
+    # disabling it gives commit_creds and security_bprm_check independent map sets.
+    - name: disable-kprobe-multi
+      value: "true"
   podSelector:
     matchExpressions:
       - key: ci.homelab/buildkit
@@ -129,11 +134,13 @@ spec:
         - index: 0
           type: cred
       selectors:
-        # matchCapabilityChanges alone matches both gains and drops, causing benign startup false positives
-        # when non-root entrypoints (e.g. Harbor) drop containerd-shim caps to {};
-        # pairing matchCapabilities filters out drops. Because commit_creds runs before the new cred takes
-        # effect on current, security_bprm_check below catches the first exec following an elevation.
-        # Tetragon v1.8.0 supports one matchBinaries entry per selector; NotPrefix covers both runc and FRR daemons.
+        # Pairing multiple capabilities in one selector causes false positives when runc drops
+        # some capabilities while keeping others and PID 1 later calls execve; isolating one
+        # capability per selector restricts matches to strict 0 -> 1 gains. Because commit_creds
+        # runs before the new cred takes effect on current, security_bprm_check below catches
+        # the first exec following an elevation. NotPrefix covers both runc and FRR daemons.
+        # Note: Each kprobe is at Tetragon's 5-selector limit; watching additional
+        # capabilities later requires splitting them into a separate TracingPolicy.
         - matchNamespaces:
             - namespace: Pid
               operator: NotIn
@@ -149,18 +156,98 @@ spec:
               operator: In
               values:
                 - CAP_SYS_ADMIN
-                - CAP_SYS_PTRACE
-                - CAP_SYS_MODULE
-                - DAC_OVERRIDE
-                - CAP_SETUID
           matchCapabilities:
             - type: Effective
               operator: In
               values:
                 - CAP_SYS_ADMIN
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
                 - CAP_SYS_PTRACE
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_PTRACE
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
                 - CAP_SYS_MODULE
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_MODULE
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
                 - DAC_OVERRIDE
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - DAC_OVERRIDE
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SETUID
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
                 - CAP_SETUID
           matchActions:
             - action: Post
@@ -185,18 +272,98 @@ spec:
               operator: In
               values:
                 - CAP_SYS_ADMIN
-                - CAP_SYS_PTRACE
-                - CAP_SYS_MODULE
-                - DAC_OVERRIDE
-                - CAP_SETUID
           matchCapabilities:
             - type: Effective
               operator: In
               values:
                 - CAP_SYS_ADMIN
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
                 - CAP_SYS_PTRACE
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_PTRACE
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
                 - CAP_SYS_MODULE
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SYS_MODULE
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
                 - DAC_OVERRIDE
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
+                - DAC_OVERRIDE
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                - /usr/bin/runc
+                - /usr/lib/frr/
+          matchCapabilityChanges:
+            - type: Effective
+              operator: In
+              values:
+                - CAP_SETUID
+          matchCapabilities:
+            - type: Effective
+              operator: In
+              values:
                 - CAP_SETUID
           matchActions:
             - action: Post
