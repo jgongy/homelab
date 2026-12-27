@@ -39,6 +39,7 @@ configMapGenerator:
     files:
       - serve.json=oci-prowlarr-serve.json
       - envoy.yaml=oci-prowlarr-envoy.yaml
+      - sds.yaml=oci-prowlarr-sds.yaml
   - name: prowlarr-egress-proxy-config
     namespace: oci-tailscale-proxy
     options:

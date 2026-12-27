@@ -9,12 +9,6 @@ spec:
     matchLabels:
       app.kubernetes.io/name: flux-operator
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "9080"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -45,12 +39,6 @@ spec:
         - fd0d:5283:9200:ca00::11/128
         - fd0d:5283:9200:ca00::12/128
         - fd0d:5283:9200:4101:ca00::10/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEntities:
-        - ingress
       toPorts:
         - ports:
             - port: "443"
@@ -254,9 +242,6 @@ spec:
             - port: "9090"
               protocol: TCP
     - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: flux-webhook
-            app.kubernetes.io/name: flux-webhook-proxy
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system

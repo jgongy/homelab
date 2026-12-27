@@ -7,12 +7,6 @@ metadata:
 spec:
   endpointSelector: {}
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "2746"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -57,12 +51,6 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEntities:
-        - ingress
       toPorts:
         - ports:
             - port: "443"

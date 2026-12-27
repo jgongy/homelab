@@ -1,3 +1,6 @@
+node:
+  id: oci-prowlarr-tailscale-proxy
+  cluster: oci-prowlarr-tailscale-proxy
 static_resources:
   listeners:
     - name: listener_health
@@ -76,11 +79,12 @@ static_resources:
                 tls_params:
                   tls_minimum_protocol_version: TLSv1_2
                   tls_maximum_protocol_version: TLSv1_3
-                tls_certificates:
-                  - certificate_chain:
-                      filename: /etc/envoy/tls/tls.crt
-                    private_key:
-                      filename: /etc/envoy/tls/tls.key
+                tls_certificate_sds_secret_configs:
+                  - name: oci_prowlarr_tls
+                    sds_config:
+                      resource_api_version: V3
+                      path_config_source:
+                        path: /etc/envoy/sds.yaml
           filters:
             - name: envoy.filters.network.http_connection_manager
               typed_config:

@@ -10,15 +10,12 @@ spec:
       app.kubernetes.io/name: jellyfin
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
             - port: "8096"
               protocol: TCP
     - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: jellyfin-edge
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -45,13 +42,6 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: authentik-oidc-bridge
-      toPorts:
-        - ports:
-            - port: "8443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: media
             gateway.envoyproxy.io/owning-gateway-name: authentik-oidc-bridge
@@ -62,12 +52,6 @@ spec:
       toPorts:
         - ports:
             - port: "10443"
-              protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
@@ -103,15 +87,12 @@ spec:
       app.kubernetes.io/name: radarr
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
             - port: "7878"
               protocol: TCP
     - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: arr-sync
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -153,12 +134,6 @@ spec:
       toPorts:
         - ports:
             - port: "3128"
-              protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     - toEndpoints:
         - matchLabels:
@@ -197,15 +172,12 @@ spec:
       app.kubernetes.io/name: sonarr
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
             - port: "8989"
               protocol: TCP
     - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: arr-sync
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -248,12 +220,6 @@ spec:
         - ports:
             - port: "3128"
               protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -291,7 +257,6 @@ spec:
       app.kubernetes.io/name: bazarr
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
@@ -337,12 +302,6 @@ spec:
         - ports:
             - port: "3128"
               protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -379,15 +338,12 @@ spec:
       app.kubernetes.io/name: seerr
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
             - port: "5055"
               protocol: TCP
     - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: seerr-edge
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -404,13 +360,6 @@ spec:
             - port: "5055"
               protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: authentik-oidc-bridge
-      toPorts:
-        - ports:
-            - port: "8443"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -451,12 +400,6 @@ spec:
         - ports:
             - port: "3128"
               protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:4101:ca00::10/128
         - fd0d:5283:9200:ca00::12/128
@@ -485,7 +428,6 @@ spec:
       app.kubernetes.io/name: profilarr
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
@@ -524,12 +466,6 @@ spec:
         - ports:
             - port: "3128"
               protocol: TCP
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -566,7 +502,6 @@ spec:
       app.kubernetes.io/name: qui
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
@@ -589,12 +524,6 @@ spec:
             - port: "7476"
               protocol: TCP
   egress:
-    - toEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system

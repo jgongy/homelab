@@ -123,7 +123,7 @@ metadata:
   name: oci-prowlarr-tailscale-proxy
   namespace: oci-tailscale-proxy
   annotations:
-    secret.reloader.stakater.com/reload: "oci-prowlarr-tailscale-auth,oci-prowlarr-tls"
+    secret.reloader.stakater.com/reload: "oci-prowlarr-tailscale-auth"
     configmap.reloader.stakater.com/reload: "oci-prowlarr-tailscale-proxy-config"
   labels:
     app.kubernetes.io/name: oci-prowlarr-tailscale-proxy

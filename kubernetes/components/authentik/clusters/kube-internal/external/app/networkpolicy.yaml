@@ -11,7 +11,6 @@ spec:
       app.kubernetes.io/component: server
   ingress:
     - fromEntities:
-        - ingress
         - host
       toPorts:
         - ports:
@@ -19,16 +18,11 @@ spec:
               protocol: TCP
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: authentik-edge
-        - matchLabels:
             app.kubernetes.io/name: authentik
             app.kubernetes.io/component: worker
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: media
-            app.kubernetes.io/name: authentik-oidc-bridge
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: gateway-system

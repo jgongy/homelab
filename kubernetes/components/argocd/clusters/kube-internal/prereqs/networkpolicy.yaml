@@ -9,12 +9,6 @@ spec:
   ingress:
     - fromEndpoints:
         - {}
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
@@ -71,12 +65,6 @@ spec:
         - fd0d:5283:9200:ca00::11/128
         - fd0d:5283:9200:ca00::12/128
         - fd0d:5283:9200:4101:ca00::10/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEntities:
-        - ingress
       toPorts:
         - ports:
             - port: "443"
