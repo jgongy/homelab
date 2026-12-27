@@ -61,7 +61,7 @@ spec:
     - name: remote.workloads
       rules:
         - alert: RemotePodCrashLooping
-          expr: rate(kube_pod_container_status_restarts_total[15m]) * 60 > 0.2
+          expr: max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[15m])) >= 3
           for: 5m
           labels:
             severity: warning
@@ -114,7 +114,7 @@ spec:
       rules:
         - alert: RemoteVLAgentErrors
           expr: rate(vlagent_remotewrite_errors_total[5m]) > 0
-          for: 5m
+          for: 10m
           labels:
             severity: warning
           annotations:
@@ -122,7 +122,7 @@ spec:
             description: "VictoriaLogs collector {{ $labels.pod }} in {{ $externalLabels.cluster }} is experiencing remote-write errors."
         - alert: RemoteVLAgentDroppedRows
           expr: rate(vlagent_remotewrite_packets_dropped_total[5m]) > 0 or rate(vl_rows_dropped_total{namespace="monitoring-logs"}[5m]) > 0
-          for: 5m
+          for: 10m
           labels:
             severity: warning
           annotations:

@@ -38,7 +38,7 @@ spec:
             - port: "5353"
               protocol: TCP
     - toCIDR:
-        - 2603:c020:4027:6401::/64
+        - 2603:c020:4027:6400::/64
         - 64:ff9b::819f:aa61/128
       toPorts:
         - ports:

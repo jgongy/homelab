@@ -41,7 +41,7 @@ spec:
     - name: kubernetes.workloads
       rules:
         - alert: PodCrashLooping
-          expr: rate(kube_pod_container_status_restarts_total[15m]) * 60 > 0.2
+          expr: max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[15m])) >= 3
           for: 5m
           labels:
             severity: warning
@@ -66,8 +66,15 @@ spec:
             description: "Last termination reason for container {{ $labels.container }} was OOMKilled."
         - alert: DeploymentReplicasMismatch
           expr: |
-            (kube_deployment_spec_replicas != kube_deployment_status_replicas_available)
-            and (kube_deployment_spec_replicas > 0)
+            (
+              max by (namespace, deployment) (kube_deployment_spec_replicas)
+              !=
+              max by (namespace, deployment) (kube_deployment_status_replicas_available)
+            )
+            and
+            (
+              max by (namespace, deployment) (kube_deployment_spec_replicas) > 0
+            )
           for: 10m
           labels:
             severity: warning
@@ -138,7 +145,7 @@ spec:
             description: "VMAgent buffered remote-write queue exceeds 64 MiB — check VMSingle health."
         - alert: VMAlertErrors
           expr: rate(vmalert_execution_errors_total[5m]) > 0
-          for: 5m
+          for: 10m
           labels:
             severity: warning
           annotations:
@@ -163,7 +170,15 @@ spec:
             summary: "CNPG instance {{ $labels.pod }} collector down"
             description: "CloudNativePG PostgreSQL instance exporter reports down."
         - alert: CNPGReplicationLag
-          expr: cnpg_pg_replication_lag > 30
+          expr: |
+            (max by (namespace, pod) (cnpg_pg_replication_lag) > 30)
+            unless on (namespace, pod)
+            (
+              label_replace(
+                max by (namespace, application_name) (cnpg_pg_stat_replication_replay_diff_bytes),
+                "pod", "$1", "application_name", "(.*)"
+              ) < 1048576
+            )
           for: 5m
           labels:
             severity: warning
@@ -182,7 +197,7 @@ spec:
             description: "A VictoriaLogs VLSingle instance is unreachable."
         - alert: VLAgentErrors
           expr: rate(vlagent_remotewrite_errors_total[5m]) > 0
-          for: 5m
+          for: 10m
           labels:
             severity: warning
           annotations:
@@ -190,7 +205,7 @@ spec:
             description: "VictoriaLogs collector {{ $labels.pod }} is experiencing remote-write errors."
         - alert: VLAgentDroppedRows
           expr: rate(vlagent_remotewrite_packets_dropped_total[5m]) > 0 or rate(vl_rows_dropped_total{namespace="monitoring-logs"}[5m]) > 0
-          for: 5m
+          for: 10m
           labels:
             severity: warning
           annotations:

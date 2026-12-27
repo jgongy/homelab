@@ -28,7 +28,7 @@ endpoints:
     interval: 30s
     conditions:
       - "[STATUS] == 200"
-      - "[CERTIFICATE_EXPIRATION] > 168h"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
     alerts:
       - type: ntfy
         provider-override:
@@ -40,7 +40,7 @@ endpoints:
     interval: 30s
     conditions:
       - "[STATUS] == 200"
-      - "[CERTIFICATE_EXPIRATION] > 168h"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
     alerts:
       - type: ntfy
         provider-override:
@@ -52,7 +52,7 @@ endpoints:
     interval: 30s
     conditions:
       - "[STATUS] == 200"
-      - "[CERTIFICATE_EXPIRATION] > 168h"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
     alerts:
       - type: ntfy
         provider-override:
