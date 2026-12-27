@@ -5,7 +5,7 @@ resources:
   - secrets.yaml
   - pvc.yaml
   - helmrelease.yaml
-  - httproute-filter.yaml
+  - security-policy.yaml
   - networkpolicy.yaml
   - bootstrap-job.yaml
 configMapGenerator:
