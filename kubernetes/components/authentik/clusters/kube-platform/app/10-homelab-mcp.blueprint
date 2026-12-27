@@ -23,7 +23,10 @@ entries:
       access_code_validity: minutes=1
       access_token_validity: minutes=15
       refresh_token_validity: hours=24
-      refresh_token_threshold: seconds=0
+      # Avoid rotating on every access-token refresh so concurrent local clients share the
+      # 24-hour refresh token without triggering family revocation on stale in-memory copies.
+      # TODO: Improve workflow so this is not needed.
+      refresh_token_threshold: seconds=1
       refresh_token_revoke_family_on_reuse: true
       refresh_token_reuse_grace_period: seconds=30
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-explicit-consent]]
