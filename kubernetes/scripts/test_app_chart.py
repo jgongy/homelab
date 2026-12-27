@@ -580,6 +580,22 @@ class AppChartTests(unittest.TestCase):
         self.assertEqual(cnp["spec"]["endpointSelector"]["matchLabels"], expected_selector)
         self.assertEqual(route["metadata"]["labels"], expected_labels)
 
+    def test_harbor_app_chart_mirror_matches_chart_version(self) -> None:
+        chart_meta = yaml.safe_load((CHART_DIR / "Chart.yaml").read_text(encoding="utf-8"))
+        mirror_job_path = (
+            Path(__file__).resolve().parents[1]
+            / "components"
+            / "harbor"
+            / "clusters"
+            / "kube-platform"
+            / "app-chart-mirror-job.yaml"
+        )
+        mirror_job = yaml.safe_load(mirror_job_path.read_text(encoding="utf-8"))
+        init_containers = mirror_job["spec"]["template"]["spec"]["initContainers"]
+        env_map = {item["name"]: item["value"] for item in init_containers[0]["env"]}
+        self.assertEqual(env_map["CHART_NAME"], chart_meta["name"])
+        self.assertEqual(env_map["CHART_VERSION"], chart_meta["version"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,138 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: harbor-app-chart-mirror
+  namespace: harbor
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: harbor-chart-mirror
+    spec:
+      serviceAccountName: harbor-chart-mirror
+      restartPolicy: OnFailure
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: stage-chart
+          image: python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/mirror-app-chart.py
+          env:
+            - name: HARBOR_API_BASE
+              value: http://harbor.harbor.svc.cluster.local
+            - name: ADMIN_PASSWORD_PATH
+              value: /run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
+            - name: PROJECT_NAME
+              value: charts
+            - name: CHART_NAME
+              value: app
+            - name: CHART_VERSION
+              value: "0.3.0"
+            - name: KUBE_API_BASE
+              value: https://kubernetes.default.svc
+            - name: ARTIFACT_NAMESPACE
+              value: flux-system
+            - name: ARTIFACT_NAME
+              value: chart-app
+            - name: SA_TOKEN_PATH
+              value: /var/run/secrets/kubernetes.io/serviceaccount/token
+            - name: SA_CA_PATH
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            - name: OUTPUT_DIR
+              value: /work/src
+            - name: READY_ATTEMPTS
+              value: "60"
+            - name: READY_INTERVAL_SECONDS
+              value: "5"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: script
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: admin-password
+              mountPath: /run/secrets/harbor-admin
+              readOnly: true
+            - name: work
+              mountPath: /work
+      containers:
+        - name: push-chart
+          image: docker.io/alpine/helm:3.22.1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              if [ ! -f /work/src/app/Chart.yaml ]; then
+                echo "Chart already present in Harbor; nothing to push."
+                exit 0
+              fi
+              helm package /work/src/app -d /work
+              helm registry login "harbor.${cluster_domain}" -u admin --password-stdin < /run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
+              helm push /work/app-*.tgz "oci://harbor.${cluster_domain}/charts"
+          env:
+            - name: HOME
+              value: /tmp
+            - name: HELM_CONFIG_HOME
+              value: /tmp/helm-config
+            - name: HELM_CACHE_HOME
+              value: /tmp/helm-cache
+            - name: HELM_DATA_HOME
+              value: /tmp/helm-data
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: admin-password
+              mountPath: /run/secrets/harbor-admin
+              readOnly: true
+            - name: work
+              mountPath: /work
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: script
+          configMap:
+            name: harbor-chart-mirror-script
+            defaultMode: 0555
+        - name: admin-password
+          secret:
+            secretName: harbor-admin-password
+        - name: work
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

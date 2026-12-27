@@ -100,6 +100,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: harbor
             app.kubernetes.io/name: harbor-chart-mirror
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app.kubernetes.io/name: harbor-chart-mirror
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: rightsizing-bot
             app.kubernetes.io/name: rightsizing-bot
       toPorts:
@@ -261,6 +264,9 @@ spec:
             app: helm-controller
         - matchLabels:
             app.kubernetes.io/name: flux-operator
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app.kubernetes.io/name: harbor-chart-mirror
       toPorts:
         - ports:
             - port: "9090"
@@ -308,6 +314,9 @@ spec:
             app: helm-controller
         - matchLabels:
             app.kubernetes.io/name: flux-operator
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: harbor
+            app.kubernetes.io/name: harbor-chart-mirror
       toPorts:
         - ports:
             - port: "9090"

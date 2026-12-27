@@ -480,6 +480,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
             app: source-controller
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app: source-watcher
       toPorts:
         - ports:
             - port: "9090"
