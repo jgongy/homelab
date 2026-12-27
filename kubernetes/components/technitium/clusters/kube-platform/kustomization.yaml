@@ -5,12 +5,16 @@ resources:
   - namespace.yaml
   - secrets.yaml
   - pvc.yaml
-  - deployment.yaml
-  - service.yaml
+  - helmrelease.yaml
   - bootstrap-job.yaml
-  - httproute.yaml
   - networkpolicy.yaml
 configMapGenerator:
+  - name: technitium-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - values.yaml
   - name: technitium-bootstrap-script
     namespace: dns
     options:

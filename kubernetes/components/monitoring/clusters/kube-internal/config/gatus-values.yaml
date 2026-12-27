@@ -1,13 +1,16 @@
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: gatus-internal
-  namespace: monitoring
-spec:
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: gatus
+# Use SSL_CERT_DIR instead of SSL_CERT_FILE so Go loads both system roots and Homelab CA.
+homelabCA:
+  enabled: true
+  mountPath: /etc/gatus/homelab-ca
+
+reloader:
+  secrets:
+    - monitoring-db-gatus
+    - monitoring-db-ca
+    - ntfy-publisher
+
+networkPolicy:
+  enabled: true
   egress:
     - toEntities:
         - kube-apiserver

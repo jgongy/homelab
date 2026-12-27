@@ -1,0 +1,175 @@
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+containers:
+  technitium:
+    image:
+      repository: docker.io/technitium/dns-server
+      tag: 15.6.2
+    env:
+      HOME: /tmp
+      DNS_SERVER_DOMAIN: "dns.${cluster_domain}"
+      DNS_SERVER_LOG_FOLDER_PATH: /tmp/logs
+      DNS_SERVER_ADMIN_PASSWORD_FILE: /run/secrets/technitium/admin-password
+    ports:
+      - name: dns-tcp
+        containerPort: 53
+        protocol: TCP
+      - name: dns-udp
+        containerPort: 53
+        protocol: UDP
+      - name: http-web
+        containerPort: 5380
+        protocol: TCP
+    securityContext:
+      capabilities:
+        drop:
+          - ALL
+        add:
+          - NET_BIND_SERVICE
+    startupProbe:
+      httpGet:
+        path: /api/status
+        port: http-web
+      periodSeconds: 3
+      failureThreshold: 30
+    livenessProbe:
+      httpGet:
+        path: /api/status
+        port: http-web
+      periodSeconds: 30
+      timeoutSeconds: 5
+    readinessProbe:
+      httpGet:
+        path: /api/status
+        port: http-web
+      periodSeconds: 10
+      timeoutSeconds: 5
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        memory: 512Mi
+    volumeMounts:
+      - name: credentials
+        mountPath: /run/secrets/technitium
+        readOnly: true
+
+persistence:
+  data:
+    existingClaim: technitium-data
+    mountPath: /etc/dns
+
+volumes:
+  credentials:
+    secret:
+      secretName: technitium-credentials
+      items:
+        - key: admin-password
+          path: admin-password
+
+service:
+  enabled: false
+
+extraServices:
+  dns:
+    name: "${cluster_name}-technitium-dns"
+    type: LoadBalancer
+    externalTrafficPolicy: Cluster
+    ipFamilyPolicy: SingleStack
+    ipFamilies:
+      - IPv6
+    annotations:
+      lbipam.cilium.io/ips: "${dns_ipv6}"
+    ports:
+      dns-tcp:
+        port: 53
+        targetPort: dns-tcp
+        protocol: TCP
+      dns-udp:
+        port: 53
+        targetPort: dns-udp
+        protocol: UDP
+  api:
+    name: "${cluster_name}-technitium"
+    type: ClusterIP
+    ipFamilyPolicy: SingleStack
+    ipFamilies:
+      - IPv6
+    ports:
+      dns-tcp:
+        port: 53
+        targetPort: dns-tcp
+        protocol: TCP
+      dns-udp:
+        port: 53
+        targetPort: dns-udp
+        protocol: UDP
+      http-web:
+        port: 5380
+        targetPort: http-web
+        protocol: TCP
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: internal
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - "dns.${cluster_domain}"
+  rules:
+    - backendRefs:
+        - name: "${cluster_name}-technitium"
+          port: 5380
+
+networkPolicy:
+  enabled: true
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "5380"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: technitium-bootstrap
+      toPorts:
+        - ports:
+            - port: "5380"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: external-dns
+            app.kubernetes.io/name: external-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - fromCIDR:
+        - fd0d:5283:9200:5300::5/128
+        - fd0d:5283:9200:5300::6/128
+        - fd0d:5283:9200:2000::/64
+        - fd0d:5283:9200:3000::/64
+        - fd0d:5283:9200:3478::/64
+        - fd0d:5283:9200:4000::11/128
+        - fd0d:5283:9200:4000::12/128
+        - fd0d:5283:9200:4000::21/128
+        - fd0d:5283:9200:4000::22/128
+        - fd0d:5283:9200:4101::/64
+        - fd0d:5283:9200:4102::/64
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP

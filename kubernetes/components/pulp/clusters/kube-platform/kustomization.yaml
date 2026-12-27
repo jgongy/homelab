@@ -4,19 +4,26 @@ kind: Kustomization
 resources:
   - secrets.yaml
   - pvc.yaml
-  - deployment.yaml
-  - service.yaml
-  - httproute.yaml
+  - helmrelease.yaml
   - networkpolicy.yaml
   - bootstrap-job.yaml
 configMapGenerator:
+  - name: pulp-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - values.yaml
   - name: pulp-settings
     namespace: pulp
+    options:
+      disableNameSuffixHash: true
     files:
       - settings.yaml
   - name: pulp-init-script
     namespace: pulp
     options:
+      disableNameSuffixHash: true
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:

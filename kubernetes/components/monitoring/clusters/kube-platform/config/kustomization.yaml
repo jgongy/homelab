@@ -4,20 +4,34 @@ kind: Kustomization
 resources:
   - ../../../base/config
   - dashboards
-  - gatus-platform-networkpolicy.yaml
   - platform-scrapes.yaml
-  - ntfy-relay.yaml
+  - ntfy-relay-helmrelease.yaml
   - tailscale-alerts.yaml
 configMapGenerator:
+  - name: gatus-cluster-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - values.yaml=gatus-values.yaml
+  - name: ntfy-relay-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - values.yaml=ntfy-relay-values.yaml
   - name: gatus-config
     namespace: monitoring
     options:
+      disableNameSuffixHash: true
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - config.yaml=gatus.yaml
   - name: ntfy-relay-config
     namespace: monitoring
+    options:
+      disableNameSuffixHash: true
     files:
       - envoy.yaml=ntfy-relay-envoy.yaml
 patches:
@@ -65,34 +79,3 @@ patches:
         path: /spec/nodeSelector
         value:
           role.homelab/pool: platform
-  - target:
-      group: apps
-      version: v1
-      kind: Deployment
-      name: gatus
-      namespace: monitoring
-    patch: |
-      - op: add
-        path: /metadata/annotations
-        value:
-          secret.reloader.stakater.com/reload: "gatus-oidc,monitoring-db-gatus,monitoring-db-ca,ntfy-publisher"
-      - op: add
-        path: /spec/template/spec/nodeSelector
-        value:
-          role.homelab/pool: platform
-      - op: add
-        path: /spec/template/spec/containers/0/env/-
-        value:
-          name: GATUS_OIDC_CLIENT_ID
-          valueFrom:
-            secretKeyRef:
-              name: gatus-oidc
-              key: client_id
-      - op: add
-        path: /spec/template/spec/containers/0/env/-
-        value:
-          name: GATUS_OIDC_CLIENT_SECRET
-          valueFrom:
-            secretKeyRef:
-              name: gatus-oidc
-              key: client_secret

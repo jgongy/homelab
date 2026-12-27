@@ -6,7 +6,7 @@ resources:
   - openbao-ca.yaml
   - helmrelease.yaml
   - httproute.yaml
-  - dmz-mirror.yaml
+  - dmz-mirror-helmrelease.yaml
   - bootstrap-job.yaml
   - chart-mirror-job.yaml
   - grafana-plugin-mirror-job.yaml
@@ -19,6 +19,12 @@ configMapGenerator:
       disableNameSuffixHash: true
     files:
       - values.yaml
+  - name: harbor-dmz-mirror-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - values.yaml=dmz-mirror-values.yaml
   - name: harbor-bootstrap-script
     namespace: harbor
     options:
@@ -53,6 +59,7 @@ configMapGenerator:
   - name: harbor-dmz-mirror-config
     namespace: harbor
     options:
+      disableNameSuffixHash: true
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:

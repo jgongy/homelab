@@ -1,0 +1,26 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: gatus
+  namespace: flux-system
+spec:
+  interval: 30m
+  releaseName: gatus
+  targetNamespace: monitoring
+  storageNamespace: monitoring
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: gatus-base-values
+    - kind: ConfigMap
+      name: gatus-cluster-values

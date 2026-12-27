@@ -1,13 +1,26 @@
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: gatus-platform
-  namespace: monitoring
-spec:
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: gatus
+platformPool: true
+
+reloader:
+  secrets:
+    - gatus-oidc
+    - monitoring-db-gatus
+    - monitoring-db-ca
+    - ntfy-publisher
+
+containers:
+  gatus:
+    env:
+      GATUS_OIDC_CLIENT_ID:
+        secretKeyRef:
+          name: gatus-oidc
+          key: client_id
+      GATUS_OIDC_CLIENT_SECRET:
+        secretKeyRef:
+          name: gatus-oidc
+          key: client_secret
+
+networkPolicy:
+  enabled: true
   egress:
     - toCIDR:
         - fd0d:5283:9200:ca00::11/128

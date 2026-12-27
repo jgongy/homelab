@@ -1,0 +1,89 @@
+strategy:
+  type: Recreate
+
+serviceAccount:
+  create: true
+  automount: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  fsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+
+reloader:
+  configMaps:
+    - gatus-config
+
+containers:
+  gatus:
+    image:
+      repository: ghcr.io/twin/gatus
+      tag: v5.38.0
+    env:
+      GATUS_CONFIG_PATH: /config/config.yaml
+      GATUS_DB_PASSWORD:
+        secretKeyRef:
+          name: monitoring-db-gatus
+          key: password
+      GATUS_NTFY_TOKEN:
+        secretKeyRef:
+          name: ntfy-publisher
+          key: token
+    ports:
+      - name: http
+        containerPort: 8080
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /health
+        port: http
+      initialDelaySeconds: 10
+      periodSeconds: 15
+    readinessProbe:
+      httpGet:
+        path: /health
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 10
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: config
+        mountPath: /config
+        readOnly: true
+      - name: pg-ca
+        mountPath: /etc/gatus/pg-ca
+        readOnly: true
+
+volumes:
+  config:
+    configMap:
+      name: gatus-config
+  pg-ca:
+    secret:
+      secretName: monitoring-db-ca
+
+service:
+  ports:
+    http:
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+httpRoute:
+  enabled: true
+  hostnames:
+    - "gatus.${cluster_domain}"
+  servicePort: 8080
+
+serviceScrape:
+  enabled: true
+  port: http
+  path: /metrics

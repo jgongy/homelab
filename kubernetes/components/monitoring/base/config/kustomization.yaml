@@ -6,9 +6,16 @@ resources:
   - vlsingle-ha.yaml
   - ../node-exporter
   - ../scrapes/managed
-  - gatus.yaml
+  - gatus-helmrelease.yaml
   - httproute.yaml
   - rules.yaml
   - dashboards
 components:
   - ../tetragon-rules
+configMapGenerator:
+  - name: gatus-base-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - values.yaml=gatus-base-values.yaml
