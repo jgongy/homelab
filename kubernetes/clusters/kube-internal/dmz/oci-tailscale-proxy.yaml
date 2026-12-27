@@ -31,3 +31,23 @@ spec:
       - kind: Secret
         name: kube-oci-prowlarr-endpoint
         optional: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dmz-oci-tailscale-proxy-workloads
+  namespace: flux-dmz
+spec:
+  dependsOn:
+    - name: dmz-oci-tailscale-proxy
+    - name: dmz-reloader-release
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/oci-tailscale-proxy/clusters/kube-dmz/workloads
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-dmz-oci-tailscale-proxy
+    namespace: flux-system

@@ -72,3 +72,23 @@ spec:
       - kind: Secret
         name: kube-oci-prowlarr-proxy-endpoint
         optional: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr-proxy-workloads
+  namespace: flux-oci
+spec:
+  dependsOn:
+    - name: oci-prowlarr-proxy
+    - name: oci-reloader-release
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  wait: false
+  prune: true
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/proxy-workloads
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-oci-prowlarr
+    namespace: flux-system

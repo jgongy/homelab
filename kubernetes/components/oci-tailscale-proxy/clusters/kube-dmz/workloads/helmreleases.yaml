@@ -1,0 +1,172 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oci-tailscale-proxy
+  namespace: flux-dmz
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  interval: 30m
+  releaseName: oci-tailscale-proxy
+  targetNamespace: oci-tailscale-proxy
+  storageNamespace: oci-tailscale-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: oci-tailscale-proxy-defaults
+    - kind: ConfigMap
+      name: oci-tailscale-proxy-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oci-metrics-tailscale-proxy
+  namespace: flux-dmz
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  interval: 30m
+  releaseName: oci-metrics-tailscale-proxy
+  targetNamespace: oci-tailscale-proxy
+  storageNamespace: oci-tailscale-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: oci-tailscale-proxy-defaults
+    - kind: ConfigMap
+      name: oci-metrics-tailscale-proxy-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oci-zot-tailscale-proxy
+  namespace: flux-dmz
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  interval: 30m
+  releaseName: oci-zot-tailscale-proxy
+  targetNamespace: oci-tailscale-proxy
+  storageNamespace: oci-tailscale-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: oci-tailscale-proxy-defaults
+    - kind: ConfigMap
+      name: oci-zot-tailscale-proxy-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oci-vpn-egress-tailscale-proxy
+  namespace: flux-dmz
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  interval: 30m
+  releaseName: oci-vpn-egress-tailscale-proxy
+  targetNamespace: oci-tailscale-proxy
+  storageNamespace: oci-tailscale-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: oci-tailscale-proxy-defaults
+    - kind: ConfigMap
+      name: oci-vpn-egress-tailscale-proxy-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oci-prowlarr-tailscale-proxy
+  namespace: flux-dmz
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  interval: 30m
+  releaseName: oci-prowlarr-tailscale-proxy
+  targetNamespace: oci-tailscale-proxy
+  storageNamespace: oci-tailscale-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: oci-tailscale-proxy-defaults
+    - kind: ConfigMap
+      name: oci-prowlarr-tailscale-proxy-values
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prowlarr-egress-proxy
+  namespace: flux-dmz
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-dmz-kubeconfig
+  interval: 30m
+  releaseName: prowlarr-egress-proxy
+  targetNamespace: oci-tailscale-proxy
+  storageNamespace: oci-tailscale-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: prowlarr-egress-proxy-values

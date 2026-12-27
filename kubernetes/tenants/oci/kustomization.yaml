@@ -5,6 +5,7 @@ resources:
   - namespace.yaml
   - control-plane.yaml
   - tailscale-proxy.yaml
+  - tailscale-proxy-helmrelease.yaml
   - oci-zot-pull-sync.yaml
   - oci-edge-tailscale-sync.yaml
   - oci-dmz-tailscale-sync.yaml
@@ -21,6 +22,14 @@ configMapGenerator:
       - control-plane-values.yaml
   - name: kamaji-tailscale-proxy-config
     namespace: tenant-oci
+    options:
+      disableNameSuffixHash: true
     files:
       - serve.json=kamaji-tailscale-serve.json
       - envoy.yaml=kamaji-tailscale-envoy.yaml
+  - name: kamaji-tailscale-proxy-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - tailscale-proxy-values.yaml

@@ -1,0 +1,152 @@
+strategy:
+  type: Recreate
+
+nodeSelector:
+  storage.homelab/oci-data: "true"
+
+commonLabels:
+  app.kubernetes.io/part-of: prowlarr
+
+serviceAccount:
+  name: prowlarr-tailscale-proxy
+  automount: true
+
+reloader:
+  secrets:
+    - prowlarr-tailscale-auth
+  configMaps:
+    - prowlarr-tailscale-proxy-config
+
+containers:
+  tailscale:
+    image:
+      repository: ghcr.io/tailscale/tailscale
+      tag: v1.106.4
+    env:
+      TS_KUBE_SECRET: prowlarr-tailscale-state
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: oci-prowlarr
+      TS_ACCEPT_DNS: "false"
+      TS_EXTRA_ARGS: "--advertise-tags=tag:oci-prowlarr"
+      TS_SOCKET: "/tmp/tailscaled.sock"
+      TS_SERVE_CONFIG: "/config/serve.json"
+      TS_OUTBOUND_HTTP_PROXY_LISTEN: "[::1]:1055"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_ENABLE_METRICS: "true"
+      TS_LOCAL_ADDR_PORT: "[::]:9002"
+      HOME: "/tmp"
+      TS_AUTHKEY:
+        valueFrom:
+          secretKeyRef:
+            name: prowlarr-tailscale-auth
+            key: auth_key
+    ports:
+      - name: health
+        containerPort: 9002
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /livez
+        port: health
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 6
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    volumeMounts:
+      - name: config
+        mountPath: /config
+        readOnly: true
+      - name: tailscale-run
+        mountPath: /var/run/tailscale
+      - name: tailscale-lib
+        mountPath: /var/lib/tailscale
+  envoy:
+    image:
+      repository: docker.io/envoyproxy/envoy
+      tag: distroless-v1.40.2
+    args:
+      - -c
+      - /etc/envoy/envoy.yaml
+      - --concurrency
+      - "1"
+      - --log-level
+      - warn
+    ports:
+      - name: arr-sync
+        containerPort: 8443
+        protocol: TCP
+      - name: egress-proxy
+        containerPort: 3128
+        protocol: TCP
+      - name: envoy-health
+        containerPort: 8081
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: envoy-health
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: envoy-health
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 192Mi
+    volumeMounts:
+      - name: config
+        mountPath: /etc/envoy
+        readOnly: true
+
+volumes:
+  config:
+    configMap:
+      name: prowlarr-tailscale-proxy-config
+  tailscale-run:
+    emptyDir: {}
+  tailscale-lib:
+    emptyDir: {}
+
+service:
+  type: ClusterIP
+  clusterIP: "fd00:10:160::9696"
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  ports:
+    arr-sync:
+      port: 443
+      targetPort: arr-sync
+      protocol: TCP
+    egress-proxy:
+      port: 3128
+      targetPort: egress-proxy
+      protocol: TCP
+
+networkPolicy:
+  enabled: false

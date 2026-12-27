@@ -1,0 +1,123 @@
+tmpDir:
+  enabled: false
+
+podLabels:
+  network.homelab/l7-dns: "true"
+
+reloader:
+  configMaps:
+    - prowlarr-egress-proxy-config
+
+dnsPolicy: None
+dnsConfig:
+  nameservers:
+    - "fd00:10:160::53"
+
+containers:
+  envoy:
+    image:
+      repository: docker.io/envoyproxy/envoy
+      tag: distroless-v1.40.2
+    args:
+      - -c
+      - /etc/envoy/envoy.yaml
+      - --concurrency
+      - "1"
+      - --log-level
+      - warn
+    ports:
+      - name: proxy
+        containerPort: 3128
+        protocol: TCP
+      - name: health
+        containerPort: 8081
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      timeoutSeconds: 3
+      failureThreshold: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: health
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: config
+        mountPath: /etc/envoy
+        readOnly: true
+
+volumes:
+  config:
+    configMap:
+      name: prowlarr-egress-proxy-config
+
+service:
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  ports:
+    proxy:
+      port: 3128
+      targetPort: proxy
+      protocol: TCP
+
+networkPolicy:
+  enabled: true
+  description: Allow oci-prowlarr-tailscale-proxy to reach prowlarr-egress-proxy on TCP/3128 and restrict egress strictly to Unbound DNS64 and public HTTP/HTTPS.
+  l7Dns: false
+  allowHostIngress: true
+  ingressPorts:
+    - port: "8081"
+      protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: oci-prowlarr-tailscale-proxy
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: unbound
+            app.kubernetes.io/name: unbound
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: "2000::/3"
+        - cidr: "64:ff9b::/96"
+          except:
+            - "64:ff9b::/104"
+            - "64:ff9b::a00:0/104"
+            - "64:ff9b::6440:0/106"
+            - "64:ff9b::7f00:0/104"
+            - "64:ff9b::a9fe:0/112"
+            - "64:ff9b::ac10:0/108"
+            - "64:ff9b::c0a8:0/112"
+            - "64:ff9b::e000:0/100"
+            - "64:ff9b::f000:0/100"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

@@ -1,0 +1,27 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prowlarr-tailscale-proxy
+  namespace: flux-oci
+spec:
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  interval: 30m
+  releaseName: prowlarr-tailscale-proxy
+  targetNamespace: prowlarr
+  storageNamespace: prowlarr
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: prowlarr-tailscale-proxy-values
