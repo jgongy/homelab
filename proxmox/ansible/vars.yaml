@@ -16,14 +16,14 @@ proxmox_vm_cpuunits_rules:
   - prefix: "opnsense-"
     units: 500
   - prefix: "kube-platform-control-planes-"
-    units: 400
+    units: 200
   - prefix: "kube-platform-worker-"
-    units: 400
+    units: 100
   - prefix: "kube-platform-hosted-control-plane-"
-    units: 400
+    units: 200
   - prefix: "kube-platform-gateway-"
-    units: 400
+    units: 150
   - prefix: "kube-internal-worker-"
-    units: 50
+    units: 100
   - prefix: "kube-dmz-worker-"
-    units: 50
+    units: 100

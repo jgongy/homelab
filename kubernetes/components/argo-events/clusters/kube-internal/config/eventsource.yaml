@@ -6,6 +6,11 @@ metadata:
   namespace: argo-events
 spec:
   eventBusName: default
+  service:
+    ports:
+      - name: webhook
+        port: 12000
+        targetPort: 12000
   template:
     securityContext:
       runAsNonRoot: true
@@ -46,28 +51,26 @@ spec:
         method: POST
         port: "12000"
         url: https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg
-        serverCertSecret:
-          name: events-webhook-tls
-          key: tls.crt
-        serverKeySecret:
-          name: events-webhook-tls
-          key: tls.key
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: forgejo-artifacts-lb
   namespace: argo-events
+  labels:
+    app.kubernetes.io/name: events-webhook-proxy
   annotations:
     lbipam.cilium.io/ips: "fd0d:5283:9200:4101:ca00::25"
 spec:
   type: LoadBalancer
   ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  externalTrafficPolicy: Local
   selector:
-    controller: eventsource-controller
-    eventsource-name: forgejo-artifacts
+    app.kubernetes.io/name: events-webhook-proxy
   ports:
     - name: https
       port: 443
       protocol: TCP
-      targetPort: 12000
+      targetPort: https

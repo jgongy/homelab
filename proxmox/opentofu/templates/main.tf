@@ -36,7 +36,7 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
   cpu {
     cores = 2
     type  = "host"
-    units = 50
+    units = 100
   }
 
   memory {
@@ -127,7 +127,7 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud_igpu" {
   cpu {
     cores = 2
     type  = "host"
-    units = 50
+    units = 100
   }
 
   memory {

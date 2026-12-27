@@ -728,6 +728,14 @@ spec:
       capabilities = ["read", "list"]
     }
 
+    path "apps/data/harbor/artifacts-pull" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/harbor/artifacts-pull" {
+      capabilities = ["read", "list"]
+    }
+
     path "apps/data/forgejo/artifacts-ci" {
       capabilities = ["read"]
     }

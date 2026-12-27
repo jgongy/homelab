@@ -10,12 +10,6 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: argo-events
-    - fromCIDR:
-        - fd0d:5283:9200:4102::/64
-      toPorts:
-        - ports:
-            - port: "12000"
-              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:
@@ -37,4 +31,27 @@ spec:
             - port: "6443"
               protocol: TCP
             - port: "443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: events-webhook-proxy
+  namespace: argo-events
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: events-webhook-proxy
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200:4102::/64
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP

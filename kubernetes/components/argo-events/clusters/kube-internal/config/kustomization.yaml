@@ -4,4 +4,13 @@ kind: Kustomization
 resources:
   - eventbus.yaml
   - eventsource.yaml
+  - proxy.yaml
   - sensor.yaml
+configMapGenerator:
+  - name: events-webhook-proxy-config
+    namespace: argo-events
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - envoy.yaml

@@ -99,6 +99,7 @@ spec:
         - matchName: steamcdn-a.akamaihd.net
         - matchName: github.com
         - matchName: codeload.github.com
+        - matchName: files.pythonhosted.org
       toPorts:
         - ports:
             - port: "443"
