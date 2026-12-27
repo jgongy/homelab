@@ -14,6 +14,7 @@
 ## Validation & Secrets Hygiene
 - Run `(cd kubernetes && task lint)` before pushing Kubernetes/Flux/Helm changes, and `task lint:tofu` for OpenTofu edits.
 - Never print decoded OpenBao secrets, SOPS plaintexts, kubeconfigs, private keys, or Kubernetes `Secret` values to stdout or logs. Use `chmod 0700` temp directories (`chmod 0600` files) with cleanup traps when temporary kubeconfigs are needed.
+- Write plain `TODO:` comments without parenthetical tags (e.g. `# TODO: ...`, not `# TODO(tag): ...`).
 
 ## Cluster & Infrastructure Invariants
 - **No interactive Omni browser auth or `talosctl` via SideroV1:** Non-interactive access uses `./omni/scripts/omnictl-openbao.py` (`kubeconfig --service-account`, `get machines`, `machine-logs`) and Proxmox SSH (`pvesh`) when host/VM intervention is needed.

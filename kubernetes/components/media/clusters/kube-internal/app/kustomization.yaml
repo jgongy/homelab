@@ -18,13 +18,6 @@ configMapGenerator:
       - build-ca-bundle.py
       - nfs-watch.py
       - init-dirs.py
-  - name: bazarr-init-script
-    namespace: media
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - init-bazarr.py
   - name: jellyfin-init-script
     namespace: media
     options:

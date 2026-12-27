@@ -39,6 +39,9 @@ spec:
         app.kubernetes.io/part-of: media
     spec:
       automountServiceAccountToken: false
+      # TODO: Move imagePullSecrets to a dedicated Bazarr ServiceAccount if registry pulls repeat across workloads.
+      imagePullSecrets:
+        - name: harbor-artifacts-pull
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -93,12 +96,15 @@ spec:
             - name: custom-ca
               mountPath: /etc/ssl/custom
         - name: init-bazarr
-          image: docker.io/library/python:3.13-alpine
+          image: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-media-tools:v0.1.0
           imagePullPolicy: IfNotPresent
           command:
             - python3
             - -B
-            - /opt/init-scripts/init-bazarr.py
+            - -m
+            - homelab_media_tools.init_bazarr
+            - --install-tools
+            - /opt/homelab-tools
           env:
             - name: BAZARR_OIDC_ISSUER
               value: "https://authentik.{{ .Values.clusterDomain }}/application/o/bazarr/"
@@ -130,9 +136,8 @@ spec:
             limits:
               memory: 64Mi
           volumeMounts:
-            - name: init-script
-              mountPath: /opt/init-scripts
-              readOnly: true
+            - name: homelab-tools
+              mountPath: /opt/homelab-tools
             - name: bazarr-api
               mountPath: /run/secrets/bazarr-api
               readOnly: true
@@ -169,6 +174,8 @@ spec:
               value: "http://[fd0d:5283:9200:4102:ca00::13]:3128"
             - name: NO_PROXY
               value: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+            - name: PYTHONPATH
+              value: /opt/homelab-tools
           ports:
             - name: http
               containerPort: 6767
@@ -208,7 +215,7 @@ spec:
               cpu: 25m
               memory: 128Mi
             limits:
-              memory: 512Mi
+              memory: 768Mi
           volumeMounts:
             - name: bazarr-config
               mountPath: /config
@@ -220,6 +227,9 @@ spec:
             - name: custom-ca
               mountPath: /etc/ssl/custom
               readOnly: true
+            - name: homelab-tools
+              mountPath: /opt/homelab-tools
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -227,10 +237,8 @@ spec:
           configMap:
             name: media-scripts
             defaultMode: 0555
-        - name: init-script
-          configMap:
-            name: bazarr-init-script
-            defaultMode: 0555
+        - name: homelab-tools
+          emptyDir: {}
         - name: homelab-ca
           configMap:
             name: homelab-root-ca
