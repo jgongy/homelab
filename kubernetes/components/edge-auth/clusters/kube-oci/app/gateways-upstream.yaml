@@ -67,7 +67,7 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-auth-upstream c=envoy match_prefix=true
+              memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-auth-upstream c=envoy match_prefix=true
             limits:
               memory: 192Mi
         patch:
@@ -136,7 +136,7 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-jellyfin-upstream c=envoy match_prefix=true
+              memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-jellyfin-upstream c=envoy match_prefix=true
             limits:
               memory: 256Mi
         patch:
@@ -158,7 +158,7 @@ spec:
                       resources:
                         requests:
                           cpu: 10m
-                          memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-jellyfin-upstream c=shutdown-manager match_prefix=true
+                          memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-jellyfin-upstream c=shutdown-manager match_prefix=true
                         limits:
                           memory: 64Mi
 ---
@@ -205,7 +205,7 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-upstream c=envoy match_prefix=true
+              memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-upstream c=envoy match_prefix=true
             limits:
               memory: 192Mi
         patch:
@@ -227,7 +227,7 @@ spec:
                       resources:
                         requests:
                           cpu: 10m
-                          memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-upstream c=shutdown-manager match_prefix=true
+                          memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-upstream c=shutdown-manager match_prefix=true
                         limits:
                           memory: 64Mi
 ---
@@ -274,7 +274,7 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-ntfy-upstream c=envoy match_prefix=true
+              memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-ntfy-upstream c=envoy match_prefix=true
             limits:
               memory: 192Mi
         patch:
@@ -296,7 +296,7 @@ spec:
                       resources:
                         requests:
                           cpu: 10m
-                          memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-ntfy-upstream c=shutdown-manager match_prefix=true
+                          memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-ntfy-upstream c=shutdown-manager match_prefix=true
                         limits:
                           memory: 64Mi
 ---
