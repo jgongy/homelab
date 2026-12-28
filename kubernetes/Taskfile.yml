@@ -139,33 +139,51 @@ tasks:
       - kubectl wait --for=condition=Ready kustomization --all -n flux-system --timeout=10m
 
   kube-dmz:bootstrap:
-    desc: Wait for OpenBao kubeconfig sync and reconcile remote DMZ infrastructure from kube-internal
+    desc: Pre-seed scoped Flux RBAC on kube-dmz, wait for OpenBao kubeconfig sync, and reconcile remote DMZ infrastructure from kube-internal
     cmds:
       - task: kube-internal:with-kubeconfig
         vars:
-          WAIT_CMD: kubectl wait --for=condition=Ready pushsecret/push-kube-dmz-kubeconfig -n tenant-dmz --timeout=5m
+          WAIT_CMD: |
+            (
+              dmz_kc=$(mktemp)
+              trap 'rm -f "$dmz_kc"' EXIT
+              chmod 600 "$dmz_kc"
+              kubectl -n tenant-dmz get secret kube-dmz-admin-kubeconfig -o jsonpath='{.data.admin\.conf}' | base64 -d > "$dmz_kc"
+              kubectl --kubeconfig="$dmz_kc" apply -k components/flux-rbac/clusters/kube-dmz
+            )
+            kubectl wait --for=condition=Ready certificate/kube-dmz-flux-client certificate/kube-dmz-eso-client -n tenant-dmz --timeout=5m
+            kubectl wait --for=condition=Ready pushsecret/push-kube-dmz-kubeconfig pushsecret/push-kube-dmz-eso-kubeconfig -n tenant-dmz --timeout=5m
           TARGET: kube-dmz:bootstrap:apply
 
   kube-dmz:bootstrap:apply:
     cmds:
       - kubectl annotate --overwrite gitrepository/flux-system -n flux-system "reconcile.fluxcd.io/requestedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       - kubectl wait --for=condition=Ready kustomization/flux-system kustomization/platform-dmz -n flux-system --timeout=5m
-      - kubectl wait --for=condition=Ready externalsecret/kube-dmz-kubeconfig -n flux-dmz --timeout=5m
+      - kubectl wait --for=condition=Ready externalsecret/kube-dmz-kubeconfig externalsecret/kube-dmz-eso-kubeconfig -n flux-dmz --timeout=5m
       - kubectl wait --for=condition=Ready kustomization --all -n flux-dmz --timeout=15m
 
   kube-oci:bootstrap:
-    desc: Wait for OpenBao kubeconfig sync and reconcile remote OCI infrastructure from kube-internal
+    desc: Pre-seed scoped Flux RBAC on kube-oci, wait for OpenBao kubeconfig sync, and reconcile remote OCI infrastructure from kube-internal
     cmds:
       - task: kube-internal:with-kubeconfig
         vars:
-          WAIT_CMD: kubectl wait --for=condition=Ready pushsecret/push-kube-oci-kubeconfig -n tenant-oci --timeout=5m
+          WAIT_CMD: |
+            (
+              oci_kc=$(mktemp)
+              trap 'rm -f "$oci_kc"' EXIT
+              chmod 600 "$oci_kc"
+              kubectl -n tenant-oci get secret kube-oci-admin-kubeconfig -o jsonpath='{.data.admin\.conf}' | base64 -d > "$oci_kc"
+              kubectl --kubeconfig="$oci_kc" apply -k components/flux-rbac/clusters/kube-oci
+            )
+            kubectl wait --for=condition=Ready certificate/kube-oci-flux-client certificate/kube-oci-eso-client -n tenant-oci --timeout=5m
+            kubectl wait --for=condition=Ready pushsecret/push-kube-oci-kubeconfig pushsecret/push-kube-oci-eso-kubeconfig -n tenant-oci --timeout=5m
           TARGET: kube-oci:bootstrap:apply
 
   kube-oci:bootstrap:apply:
     cmds:
       - kubectl annotate --overwrite gitrepository/flux-system -n flux-system "reconcile.fluxcd.io/requestedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       - kubectl wait --for=condition=Ready kustomization/flux-system kustomization/platform-oci -n flux-system --timeout=5m
-      - kubectl wait --for=condition=Ready externalsecret/kube-oci-kubeconfig -n flux-oci --timeout=5m
+      - kubectl wait --for=condition=Ready externalsecret/kube-oci-kubeconfig externalsecret/kube-oci-eso-kubeconfig -n flux-oci --timeout=5m
       - kubectl wait --for=condition=Ready kustomization --all -n flux-oci --timeout=15m
 
   kube-internal:agy-usage:login:
