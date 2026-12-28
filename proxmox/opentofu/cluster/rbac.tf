@@ -127,11 +127,40 @@ resource "proxmox_virtual_environment_role" "omni_cluster_audit" {
   privileges = ["Sys.Audit"]
 }
 
+resource "proxmox_virtual_environment_role" "omni_vm_options" {
+  role_id    = "OmniVMOptions"
+  privileges = ["VM.Config.Options"]
+}
+
 resource "proxmox_acl" "omni_kube_platform_control_plane_root_audit" {
   path      = "/"
   token_id  = "${proxmox_virtual_environment_user.omni.user_id}!kube-platform-control-plane"
   role_id   = proxmox_virtual_environment_role.omni_cluster_audit.role_id
   propagate = false
+}
+
+# PVE::API2::Qemu::create_vm validates tags via assert_tag_permissions with
+# $pool = undef before assigning the VM to /pool/kubernetes, so Omni tokens need
+# VM.Config.Options (only) on /vms.
+resource "proxmox_acl" "omni_user_vms_options" {
+  path      = "/vms"
+  user_id   = proxmox_virtual_environment_user.omni.user_id
+  role_id   = proxmox_virtual_environment_role.omni_vm_options.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "omni_proxmox_vms_options" {
+  path      = "/vms"
+  token_id  = "${proxmox_virtual_environment_user.omni.user_id}!proxmox"
+  role_id   = proxmox_virtual_environment_role.omni_vm_options.role_id
+  propagate = true
+}
+
+resource "proxmox_acl" "omni_kube_platform_control_plane_vms_options" {
+  path      = "/vms"
+  token_id  = "${proxmox_virtual_environment_user.omni.user_id}!kube-platform-control-plane"
+  role_id   = proxmox_virtual_environment_role.omni_vm_options.role_id
+  propagate = true
 }
 
 locals {
