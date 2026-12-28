@@ -14,8 +14,6 @@ Declarative management for the 6-node Proxmox VE `9.1.7` cluster (`beelink-eq14-
   - Cluster options (`cluster.tf`), storage (`local` & `local-zfs` in `storage.tf`), HA resource & PVE 9.1 affinity rules (`ha.tf`), ZFS replication (`replication.tf`), 12-hour OPNsense backup jobs (`backups.tf`), Proxmox RBAC roles/groups/users/ACLs (`opentofu@pve`, `cert-sync@pve`, `omni@pve`, `admin@pve` in `rbac.tf`), and per-node DNS & timezone (`nodes.tf`).
 - **`proxmox/opentofu/network/`** manages host Linux bridges (`vmbr0` on all 6 nodes, `vmbr1` on `beelink-eq14-1` and `beelink-eq14-2` in `bridges.tf`) and management VLAN interfaces (`vmbr0.99` on VLAN 99 in `vlans.tf`) using `infra/proxmox/iac-cluster`.
   - Kept in a separate OpenTofu state from `cluster/` with `lifecycle { prevent_destroy = true }` so day-to-day cluster changes never risk touching or reloading live management/Corosync/WAN interfaces.
-- **`proxmox/opentofu/sdn/`** manages Proxmox SDN VXLAN zones (`vpczone` in `zones.tf`), VNets (`vpctrunk` in `vnets.tf`), and SDN controller application (`apply.tf`) using `infra/proxmox/iac-cluster`.
-  - Kept separate from `network/` so SDN changes never risk reloading live host `vmbr0`/`vmbr0.99` bridges.
 - **`proxmox/autoinstaller/`** reproducibly builds unattended Proxmox VE `9.3-1` ZFS installation ISOs (`pve-9.3-auto-nvme.iso` and `pve-9.3-auto-sata.iso`) plus a Ventoy config (`ventoy/ventoy.json`) that work offline and across both mini-PCs and laptops.
 - **`cert-sync/configs/proxmox-cert-sync.service.j2`** deploys TLS certificates to all 6 Proxmox nodes at runtime using the scoped `cert-sync@pve!tls` API token.
 

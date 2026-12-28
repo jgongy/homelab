@@ -541,7 +541,6 @@ locals {
     "/storage/${proxmox_storage_zfspool.zfs_kube_dmz.id}",
     "/storage/${proxmox_storage_zfspool.zfs_kube_home.id}",
     "/storage/local",
-    "/sdn/zones/vpczone",
     "/sdn/zones/localnetwork/vmbr0",
     "/nodes",
   ])
