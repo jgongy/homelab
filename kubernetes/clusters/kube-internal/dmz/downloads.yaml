@@ -5,6 +5,7 @@ metadata:
   name: dmz-downloads-prereqs
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-proxmox-csi-node
     - name: dmz-external-secrets-config

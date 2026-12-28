@@ -5,6 +5,7 @@ metadata:
   name: harbor-dmz-mirror
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 30m
   releaseName: harbor-dmz-mirror
   targetNamespace: harbor

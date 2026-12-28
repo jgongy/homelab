@@ -5,6 +5,7 @@ metadata:
   name: dmz-media-egress-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-unbound
     - name: dmz-external-secrets-config
@@ -34,6 +35,7 @@ metadata:
   name: dmz-media-egress-proxy-workloads
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-media-egress-proxy
     - name: dmz-reloader-release

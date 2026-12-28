@@ -5,6 +5,7 @@ metadata:
   name: platform-dmz
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-flux

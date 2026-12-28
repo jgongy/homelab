@@ -5,6 +5,7 @@ metadata:
   name: oci-cilium
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-gateway-api-crds
   interval: 30m
@@ -26,6 +27,7 @@ metadata:
   name: oci-cilium-config
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium
   interval: 30m

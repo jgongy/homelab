@@ -8,6 +8,7 @@ metadata:
   name: dmz-nfs-remount-controller
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-network-policies
   interval: 30m

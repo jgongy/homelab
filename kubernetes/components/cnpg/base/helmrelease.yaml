@@ -5,6 +5,7 @@ metadata:
   name: cloudnative-pg
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: cnpg
   targetNamespace: cnpg-system

@@ -5,6 +5,7 @@ metadata:
   name: forgejo
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: forgejo
   targetNamespace: forgejo

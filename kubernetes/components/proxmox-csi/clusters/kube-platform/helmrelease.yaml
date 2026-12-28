@@ -5,6 +5,7 @@ metadata:
   name: proxmox-csi
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: proxmox-csi
   targetNamespace: csi-proxmox

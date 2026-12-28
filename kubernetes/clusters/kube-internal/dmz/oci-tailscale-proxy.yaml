@@ -5,6 +5,7 @@ metadata:
   name: dmz-oci-tailscale-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-unbound
     - name: dmz-external-secrets-config
@@ -38,6 +39,7 @@ metadata:
   name: dmz-oci-tailscale-proxy-workloads
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-oci-tailscale-proxy
     - name: dmz-reloader-release

@@ -5,6 +5,7 @@ metadata:
   name: oci-reloader-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium-config
     - name: oci-network-policies
@@ -30,6 +31,7 @@ metadata:
   name: oci-reloader-release
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-reloader-prereqs
   interval: 30m

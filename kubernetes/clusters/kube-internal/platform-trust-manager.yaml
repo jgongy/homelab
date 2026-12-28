@@ -5,6 +5,7 @@ metadata:
   name: platform-trust-manager
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cert-manager
     - name: platform-cilium
@@ -24,6 +25,7 @@ metadata:
   name: platform-trust-manager-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-trust-manager
   interval: 30m

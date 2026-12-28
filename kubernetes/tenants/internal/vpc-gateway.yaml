@@ -5,6 +5,7 @@ metadata:
   name: vpc-internal-gateway
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: vpc-internal-gateway
   targetNamespace: vpc-gateways

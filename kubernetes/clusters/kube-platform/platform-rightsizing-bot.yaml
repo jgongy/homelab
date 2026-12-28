@@ -5,6 +5,7 @@ metadata:
   name: platform-rightsizing-bot-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-config
     - name: platform-external-secrets-config
@@ -28,6 +29,7 @@ metadata:
   name: platform-rightsizing-bot
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-rightsizing-bot-prereqs
     - name: platform-forgejo

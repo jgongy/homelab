@@ -5,6 +5,7 @@ metadata:
   name: authentik-internal-server
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 30m
   releaseName: authentik-server
   targetNamespace: authentik-internal
@@ -29,6 +30,7 @@ metadata:
   name: authentik-internal-worker
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 30m
   releaseName: authentik-worker
   targetNamespace: authentik-internal

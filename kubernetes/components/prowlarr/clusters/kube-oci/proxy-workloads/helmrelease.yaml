@@ -5,6 +5,7 @@ metadata:
   name: prowlarr-tailscale-proxy
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig

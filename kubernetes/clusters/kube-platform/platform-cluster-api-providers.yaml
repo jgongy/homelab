@@ -5,6 +5,7 @@ metadata:
   name: platform-cluster-api-providers
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cluster-api-operator
     - name: platform-external-secrets-config

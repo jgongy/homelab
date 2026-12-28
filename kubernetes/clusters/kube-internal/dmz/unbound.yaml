@@ -5,6 +5,7 @@ metadata:
   name: dmz-unbound-namespace
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   interval: 30m
   retryInterval: 1m
   timeout: 5m
@@ -25,6 +26,7 @@ metadata:
   name: dmz-unbound
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium
     - name: dmz-unbound-namespace

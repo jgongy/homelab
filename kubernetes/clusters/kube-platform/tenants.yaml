@@ -5,6 +5,7 @@ metadata:
   name: tenant-internal-openbao
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants-config
     - name: platform-external-secrets-config
@@ -31,6 +32,7 @@ metadata:
   name: tenant-internal
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-vpc-gateway
     - name: platform-kamaji
@@ -54,6 +56,7 @@ metadata:
   name: tenant-internal-workers
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: tenant-internal
   interval: 30m
@@ -72,6 +75,7 @@ metadata:
   name: tenant-dmz-openbao
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants-config
     - name: platform-external-secrets-config
@@ -98,6 +102,7 @@ metadata:
   name: tenant-dmz
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-vpc-gateway
     - name: platform-kamaji
@@ -121,6 +126,7 @@ metadata:
   name: tenant-dmz-workers
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-harbor
     - name: tenant-dmz
@@ -140,6 +146,7 @@ metadata:
   name: tenant-oci-tailnet
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-external-secrets-config
   interval: 30m
@@ -158,6 +165,7 @@ metadata:
   name: tenant-oci
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-kamaji
     - name: platform-cert-manager-config

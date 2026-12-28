@@ -5,6 +5,7 @@ metadata:
   name: platform-proxmox-csi
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-proxmox-ccm
   interval: 30m

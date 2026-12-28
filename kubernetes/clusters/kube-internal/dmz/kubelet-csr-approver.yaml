@@ -5,6 +5,7 @@ metadata:
   name: dmz-kubelet-csr-approver
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium
   interval: 30m
@@ -24,6 +25,7 @@ metadata:
   name: dmz-kubelet-csr-approver-config
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-kubelet-csr-approver
   interval: 30m

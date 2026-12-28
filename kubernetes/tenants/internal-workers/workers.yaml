@@ -5,6 +5,7 @@ metadata:
   name: kube-internal-workers
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: kube-internal-workers
   targetNamespace: tenant-internal

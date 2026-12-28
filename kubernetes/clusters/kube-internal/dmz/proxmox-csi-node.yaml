@@ -5,6 +5,7 @@ metadata:
   name: dmz-proxmox-csi-node
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium
   interval: 30m

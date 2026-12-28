@@ -5,6 +5,7 @@ metadata:
   name: victoria-metrics
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   timeout: 15m
   releaseName: vm

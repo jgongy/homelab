@@ -5,6 +5,7 @@ metadata:
   name: platform-kamaji
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-proxmox-csi

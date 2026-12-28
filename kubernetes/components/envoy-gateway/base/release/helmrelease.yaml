@@ -5,6 +5,7 @@ metadata:
   name: envoy-gateway
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: envoy-gateway
   targetNamespace: envoy-gateway-system

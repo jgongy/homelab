@@ -5,6 +5,7 @@ metadata:
   name: victoria-logs-collector
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   timeout: 10m
   releaseName: vl-collector

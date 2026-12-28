@@ -5,6 +5,7 @@ metadata:
   name: platform-admission-policies
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
   interval: 30m

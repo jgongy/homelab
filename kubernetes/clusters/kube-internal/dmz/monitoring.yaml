@@ -5,6 +5,7 @@ metadata:
   name: dmz-monitoring-prereqs
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-external-secrets-config
     - name: dmz-cert-manager-config
@@ -33,6 +34,7 @@ metadata:
   name: dmz-monitoring-release
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-monitoring-prereqs
     - name: dmz-proxmox-csi-node
@@ -54,6 +56,7 @@ metadata:
   name: dmz-monitoring-config
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-monitoring-release
   interval: 30m
@@ -76,6 +79,7 @@ metadata:
   name: dmz-monitoring-logs
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-monitoring-prereqs
     - name: dmz-monitoring-release

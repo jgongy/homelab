@@ -5,6 +5,7 @@ metadata:
   name: platform-argo-events-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-external-secrets-config
@@ -26,6 +27,7 @@ metadata:
   name: platform-argo-events-release
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-argo-events-prereqs
     - name: platform-admission-policies
@@ -45,6 +47,7 @@ metadata:
   name: platform-argo-events-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-argo-events-release
     - name: platform-proxmox-csi-node

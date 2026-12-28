@@ -5,6 +5,7 @@ metadata:
   name: platform-envoy-gateway-crds
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-gateway-api-crds
     - name: platform-cilium-config
@@ -25,6 +26,7 @@ metadata:
   name: platform-envoy-gateway-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-network-policies
     - name: platform-admission-policies
@@ -44,6 +46,7 @@ metadata:
   name: platform-envoy-gateway-release
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-envoy-gateway-crds
     - name: platform-envoy-gateway-prereqs
@@ -63,6 +66,7 @@ metadata:
   name: platform-envoy-gateway-monitoring
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-envoy-gateway-prereqs
     - name: platform-monitoring-release

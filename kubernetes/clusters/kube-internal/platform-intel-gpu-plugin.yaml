@@ -5,6 +5,7 @@ metadata:
   name: platform-intel-gpu-plugin
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-tetragon-policies
   interval: 30m

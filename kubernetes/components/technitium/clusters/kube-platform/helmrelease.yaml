@@ -5,6 +5,7 @@ metadata:
   name: technitium
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 30m
   releaseName: technitium
   targetNamespace: dns

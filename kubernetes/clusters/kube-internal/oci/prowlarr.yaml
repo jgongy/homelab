@@ -5,6 +5,7 @@ metadata:
   name: oci-prowlarr-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
@@ -29,6 +30,7 @@ metadata:
   name: oci-prowlarr-secrets-push
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-prowlarr-prereqs
     - name: platform-media-prereqs
@@ -51,6 +53,7 @@ metadata:
   name: oci-prowlarr-proxy
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-prowlarr-prereqs
     - name: oci-reloader-release
@@ -79,6 +82,7 @@ metadata:
   name: oci-prowlarr-proxy-workloads
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-prowlarr-proxy
     - name: oci-reloader-release

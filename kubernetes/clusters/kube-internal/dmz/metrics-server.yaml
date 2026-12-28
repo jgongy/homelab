@@ -5,6 +5,7 @@ metadata:
   name: dmz-metrics-server
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium-config
     - name: dmz-kubelet-csr-approver-config

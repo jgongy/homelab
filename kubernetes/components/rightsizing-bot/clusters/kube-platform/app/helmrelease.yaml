@@ -5,6 +5,7 @@ metadata:
   name: rightsizing-bot
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: rightsizing-bot
   targetNamespace: rightsizing-bot

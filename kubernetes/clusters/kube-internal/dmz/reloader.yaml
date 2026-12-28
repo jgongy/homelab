@@ -5,6 +5,7 @@ metadata:
   name: dmz-reloader-prereqs
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium-config
     - name: dmz-network-policies
@@ -30,6 +31,7 @@ metadata:
   name: dmz-reloader-release
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-reloader-prereqs
   interval: 30m

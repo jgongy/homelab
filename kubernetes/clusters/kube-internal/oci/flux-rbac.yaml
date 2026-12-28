@@ -5,6 +5,7 @@ metadata:
   name: oci-flux-rbac
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium-config
   interval: 30m

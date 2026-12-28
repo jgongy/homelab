@@ -5,6 +5,7 @@ metadata:
   name: dmz-agent-rbac
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium-config
   interval: 30m

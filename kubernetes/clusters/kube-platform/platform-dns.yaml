@@ -5,6 +5,7 @@ metadata:
   name: platform-technitium
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-proxmox-csi
     - name: platform-openbao-config
@@ -30,6 +31,7 @@ metadata:
   name: platform-external-dns
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-technitium
   interval: 30m

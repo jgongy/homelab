@@ -5,6 +5,7 @@ metadata:
   name: dmz-vpa-crds
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   interval: 30m
   retryInterval: 1m
   timeout: 5m
@@ -26,6 +27,7 @@ metadata:
   name: dmz-vpa
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-vpa-crds
     - name: dmz-cilium-config

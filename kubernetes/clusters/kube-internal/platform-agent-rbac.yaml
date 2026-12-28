@@ -5,6 +5,7 @@ metadata:
   name: platform-agent-rbac
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
   interval: 30m

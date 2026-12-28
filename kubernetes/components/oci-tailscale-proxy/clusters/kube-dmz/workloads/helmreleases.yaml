@@ -5,6 +5,7 @@ metadata:
   name: oci-tailscale-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
@@ -34,6 +35,7 @@ metadata:
   name: oci-metrics-tailscale-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
@@ -63,6 +65,7 @@ metadata:
   name: oci-zot-tailscale-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
@@ -92,6 +95,7 @@ metadata:
   name: oci-vpn-egress-tailscale-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
@@ -121,6 +125,7 @@ metadata:
   name: oci-prowlarr-tailscale-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig
@@ -150,6 +155,7 @@ metadata:
   name: prowlarr-egress-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig

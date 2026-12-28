@@ -5,6 +5,7 @@ metadata:
   name: platform-openbao
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-proxmox-csi
     - name: platform-external-secrets-config
@@ -28,6 +29,7 @@ metadata:
   name: platform-vault-config-operator
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cert-manager
     - name: platform-openbao
@@ -47,6 +49,7 @@ metadata:
   name: platform-openbao-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-vault-config-operator
     - name: platform-gateway-api-crds
@@ -70,6 +73,7 @@ metadata:
   name: platform-openbao-tenants
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-proxmox-csi
     - name: platform-openbao-config
@@ -91,6 +95,7 @@ metadata:
   name: platform-openbao-tenants-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants
     - name: platform-vault-config-operator

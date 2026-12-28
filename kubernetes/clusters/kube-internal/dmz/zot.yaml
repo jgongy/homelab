@@ -5,6 +5,7 @@ metadata:
   name: dmz-zot
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-gateway
     - name: dmz-external-secrets-config
@@ -35,6 +36,7 @@ metadata:
   name: dmz-zot-workloads
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-zot
     - name: dmz-reloader-release

@@ -5,6 +5,7 @@ metadata:
   name: victoria-logs-collector
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig

@@ -5,6 +5,7 @@ metadata:
   name: platform-homelab-mcp-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-agent-rbac
     - name: platform-cert-manager-config
@@ -30,6 +31,7 @@ metadata:
   name: platform-homelab-mcp
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-homelab-mcp-prereqs
     - name: platform-authentik-app

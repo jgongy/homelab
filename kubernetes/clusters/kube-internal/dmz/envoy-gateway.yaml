@@ -5,6 +5,7 @@ metadata:
   name: dmz-envoy-gateway-crds
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-gateway-api-crds
     - name: dmz-cilium-config
@@ -29,6 +30,7 @@ metadata:
   name: dmz-envoy-gateway-prereqs
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-network-policies
     - name: dmz-admission-policies
@@ -52,6 +54,7 @@ metadata:
   name: dmz-envoy-gateway-release
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-envoy-gateway-crds
     - name: dmz-envoy-gateway-prereqs
@@ -72,6 +75,7 @@ metadata:
   name: dmz-envoy-gateway-monitoring
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-envoy-gateway-prereqs
     - name: dmz-monitoring-release

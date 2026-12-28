@@ -5,6 +5,7 @@ metadata:
   name: oci-kubelet-csr-approver
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium
   interval: 30m
@@ -24,6 +25,7 @@ metadata:
   name: oci-kubelet-csr-approver-config
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-kubelet-csr-approver
   interval: 30m

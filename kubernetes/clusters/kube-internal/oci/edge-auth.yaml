@@ -5,6 +5,7 @@ metadata:
   name: oci-edge-auth-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
@@ -28,6 +29,7 @@ metadata:
   name: oci-edge-secrets-push
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-edge-auth-prereqs
     - name: platform-authentik-app
@@ -49,6 +51,7 @@ metadata:
   name: oci-edge-auth-workloads
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-edge-secrets-push
     - name: oci-local-path-provisioner
@@ -71,6 +74,7 @@ metadata:
   name: oci-edge-auth
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-edge-secrets-push
     - name: oci-edge-auth-workloads
@@ -100,6 +104,7 @@ metadata:
   name: oci-edge-auth-anubis
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-edge-auth
     - name: oci-reloader-release

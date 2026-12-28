@@ -5,6 +5,7 @@ metadata:
   name: dmz-vpn-egress-prereqs
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-network-policies
     - name: dmz-admission-policies
@@ -28,6 +29,7 @@ metadata:
   name: dmz-vpn-egress-secrets-push
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-vpn-egress-prereqs
   interval: 30m
@@ -48,6 +50,7 @@ metadata:
   name: dmz-vpn-egress
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-vpn-egress-prereqs
     - name: dmz-reloader-release
@@ -71,6 +74,7 @@ metadata:
   name: dmz-vpn-egress-workloads
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-vpn-egress
     - name: dmz-reloader-release

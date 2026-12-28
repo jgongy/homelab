@@ -5,6 +5,7 @@ metadata:
   name: platform-cilium
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-gateway-api-crds
   interval: 30m
@@ -25,6 +26,7 @@ metadata:
   name: platform-cilium-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium
   interval: 30m

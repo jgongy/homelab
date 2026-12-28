@@ -5,6 +5,7 @@ metadata:
   name: oci-local-path-provisioner
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium-config
     - name: oci-admission-policies

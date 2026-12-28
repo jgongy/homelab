@@ -5,6 +5,7 @@ metadata:
   name: kubelet-csr-approver
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: kubelet-csr-approver
   targetNamespace: kube-system

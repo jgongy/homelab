@@ -5,6 +5,7 @@ metadata:
   name: platform-argocd-agent
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-network-policies
     - name: platform-admission-policies

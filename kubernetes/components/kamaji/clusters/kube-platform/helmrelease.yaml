@@ -5,6 +5,7 @@ metadata:
   name: kamaji
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: kamaji
   targetNamespace: kamaji-system

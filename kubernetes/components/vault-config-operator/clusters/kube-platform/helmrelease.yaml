@@ -5,6 +5,7 @@ metadata:
   name: vault-config-operator
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: vault-config-operator
   targetNamespace: openbao

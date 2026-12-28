@@ -5,6 +5,7 @@ metadata:
   name: platform-monitoring-db
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-proxmox-csi-node
@@ -30,6 +31,7 @@ metadata:
   name: platform-monitoring-release
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-monitoring-db
     - name: platform-cert-manager-config
@@ -58,6 +60,7 @@ metadata:
   name: platform-monitoring-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-monitoring-release
   interval: 30m
@@ -81,6 +84,7 @@ metadata:
   name: platform-monitoring-logs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-monitoring-config
   interval: 30m

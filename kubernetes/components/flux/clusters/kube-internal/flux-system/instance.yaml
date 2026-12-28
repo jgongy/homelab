@@ -136,6 +136,13 @@ spec:
             value: |
               /*
               !/kubernetes
+      - target:
+          kind: Kustomization
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/serviceAccountName
+            value: flux-reconciler
   sync:
     kind: GitRepository
     interval: 30m

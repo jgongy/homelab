@@ -5,6 +5,7 @@ metadata:
   name: platform-reloader-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-network-policies
@@ -26,6 +27,7 @@ metadata:
   name: platform-reloader-release
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-reloader-prereqs
   interval: 30m

@@ -5,6 +5,7 @@ metadata:
   name: anubis-auth
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -34,6 +35,7 @@ metadata:
   name: anubis-jellyfin
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -63,6 +65,7 @@ metadata:
   name: anubis-ntfy
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -92,6 +95,7 @@ metadata:
   name: anubis-seerr
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig

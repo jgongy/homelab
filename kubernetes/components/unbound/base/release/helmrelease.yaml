@@ -5,6 +5,7 @@ metadata:
   name: unbound
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: unbound
   targetNamespace: unbound

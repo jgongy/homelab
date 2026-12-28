@@ -5,6 +5,7 @@ metadata:
   name: valkey
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -32,6 +33,7 @@ metadata:
   name: jellyfin-session-policy-enforcer
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -61,6 +63,7 @@ metadata:
   name: seerr-session-policy-enforcer
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig

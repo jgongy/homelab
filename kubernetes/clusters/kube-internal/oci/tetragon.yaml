@@ -5,6 +5,7 @@ metadata:
   name: oci-tetragon-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium-config
     - name: oci-network-policies
@@ -29,6 +30,7 @@ metadata:
   name: oci-tetragon-release
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-tetragon-prereqs
   interval: 30m
@@ -48,6 +50,7 @@ metadata:
   name: oci-tetragon-policies
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-tetragon-release
     - name: oci-monitoring-release

@@ -5,6 +5,7 @@ metadata:
   name: platform-external-dns
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-external-secrets-config
     - name: platform-gateway

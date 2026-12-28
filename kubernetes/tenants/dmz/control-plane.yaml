@@ -5,6 +5,7 @@ metadata:
   name: kube-dmz-control-plane
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   timeout: 10m
   releaseName: kube-dmz-control-plane

@@ -1,0 +1,24 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flux-oci-pushsecret-reconciler
+  namespace: authentik
+rules:
+  - apiGroups: ["external-secrets.io"]
+    resources: ["pushsecrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-oci-pushsecret-reconciler
+  namespace: authentik
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flux-oci-pushsecret-reconciler
+subjects:
+  - kind: ServiceAccount
+    name: flux-oci-reconciler
+    namespace: flux-oci

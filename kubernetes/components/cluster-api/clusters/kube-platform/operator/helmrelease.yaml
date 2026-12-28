@@ -5,6 +5,7 @@ metadata:
   name: capi-operator
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: capi-operator
   targetNamespace: capi-operator-system

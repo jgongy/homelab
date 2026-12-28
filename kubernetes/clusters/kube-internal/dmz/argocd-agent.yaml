@@ -5,6 +5,7 @@ metadata:
   name: dmz-argocd-agent
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-network-policies
     - name: dmz-admission-policies

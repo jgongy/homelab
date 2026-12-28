@@ -5,6 +5,7 @@ metadata:
   name: platform-vpa-crds
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 30m
   retryInterval: 1m
   timeout: 5m
@@ -22,6 +23,7 @@ metadata:
   name: platform-vpa
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-vpa-crds
     - name: platform-cilium-config

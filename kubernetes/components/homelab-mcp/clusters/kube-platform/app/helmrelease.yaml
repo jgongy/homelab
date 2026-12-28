@@ -5,6 +5,7 @@ metadata:
   name: homelab-mcp
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: homelab-mcp
   targetNamespace: homelab-mcp

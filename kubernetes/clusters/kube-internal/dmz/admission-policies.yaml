@@ -5,6 +5,7 @@ metadata:
   name: dmz-admission-policies
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium-config
   interval: 30m

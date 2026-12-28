@@ -5,6 +5,7 @@ metadata:
   name: oci-palworld-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
@@ -30,6 +31,7 @@ metadata:
   name: oci-palworld-secrets-push
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-palworld-prereqs
   interval: 30m

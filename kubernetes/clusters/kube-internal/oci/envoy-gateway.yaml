@@ -5,6 +5,7 @@ metadata:
   name: oci-envoy-gateway-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
@@ -29,6 +30,7 @@ metadata:
   name: oci-envoy-gateway-crds
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-gateway-api-crds
     - name: oci-cilium-config
@@ -53,6 +55,7 @@ metadata:
   name: oci-envoy-gateway-release
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-envoy-gateway-crds
     - name: oci-envoy-gateway-prereqs

@@ -5,6 +5,7 @@ metadata:
   name: dmz-cert-manager
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-gateway-api-crds
     - name: dmz-cilium
@@ -25,6 +26,7 @@ metadata:
   name: dmz-cert-manager-config
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cert-manager
   interval: 30m

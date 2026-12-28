@@ -5,6 +5,7 @@ metadata:
   name: dmz-cilium
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-gateway-api-crds
   interval: 30m
@@ -26,6 +27,7 @@ metadata:
   name: dmz-cilium-config
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium
   interval: 30m

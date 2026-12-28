@@ -5,6 +5,7 @@ metadata:
   name: cilium
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   # Restarting cilium-agent on 2-vCPU workers (~35+ pods/node on kube-internal) takes ~5-6m
   # to recompile BPF programs for restored endpoints, which queues new pod CNI sandboxes

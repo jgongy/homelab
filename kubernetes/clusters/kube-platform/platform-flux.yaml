@@ -5,6 +5,7 @@ metadata:
   name: platform-flux
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium
   interval: 30m
@@ -23,6 +24,7 @@ metadata:
   name: platform-flux-web
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-config
     - name: platform-gateway
@@ -47,6 +49,7 @@ metadata:
   name: platform-flux-source
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-flux
     - name: platform-openbao-config

@@ -5,6 +5,7 @@ metadata:
   name: platform-proxmox-media
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-proxmox-csi-node
   interval: 30m
@@ -23,6 +24,7 @@ metadata:
   name: platform-seaweedfs-db
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-proxmox-csi-node
@@ -48,6 +50,7 @@ metadata:
   name: platform-seaweedfs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-seaweedfs-db
     - name: platform-proxmox-media
@@ -67,6 +70,7 @@ metadata:
   name: platform-csi-seaweedfs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-seaweedfs
   interval: 30m
@@ -85,6 +89,7 @@ metadata:
   name: platform-nfs-ganesha
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-proxmox-media
     - name: platform-seaweedfs
@@ -111,6 +116,7 @@ metadata:
   name: platform-nfs-remount-controller
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-network-policies
   interval: 30m

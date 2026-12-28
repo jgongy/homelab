@@ -5,6 +5,7 @@ metadata:
   name: platform-apps
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-argocd-config
     - name: platform-dmz

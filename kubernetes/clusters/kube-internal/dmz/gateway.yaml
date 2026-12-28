@@ -5,6 +5,7 @@ metadata:
   name: dmz-gateway
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium-config
     - name: dmz-cert-manager-config

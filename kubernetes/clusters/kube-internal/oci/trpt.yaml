@@ -5,6 +5,7 @@ metadata:
   name: oci-trpt-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
@@ -35,6 +36,7 @@ metadata:
   name: oci-trpt-anubis-secrets-push
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-trpt-prereqs
   interval: 30m
@@ -54,6 +56,7 @@ metadata:
   name: oci-trpt-config-push
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-trpt-anubis-secrets-push
   interval: 30m

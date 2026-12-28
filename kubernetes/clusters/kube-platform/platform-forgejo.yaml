@@ -5,6 +5,7 @@ metadata:
   name: platform-forgejo-db
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-proxmox-csi
@@ -25,6 +26,7 @@ metadata:
   name: platform-forgejo
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-forgejo-db
     - name: platform-authentik-app

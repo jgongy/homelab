@@ -5,6 +5,7 @@ metadata:
   name: platform-pulp-db
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-proxmox-csi
@@ -25,6 +26,7 @@ metadata:
   name: platform-pulp
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-pulp-db
     - name: platform-gateway

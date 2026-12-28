@@ -5,6 +5,7 @@ metadata:
   name: tetragon
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   kubeConfig:
     secretRef:
       name: kube-dmz-kubeconfig

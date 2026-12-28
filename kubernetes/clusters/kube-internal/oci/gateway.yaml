@@ -5,6 +5,7 @@ metadata:
   name: oci-gateway
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-gateway-api-crds
     - name: oci-cilium

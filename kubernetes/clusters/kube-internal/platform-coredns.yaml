@@ -5,6 +5,7 @@ metadata:
   name: platform-coredns
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 30m
   retryInterval: 1m
   timeout: 5m

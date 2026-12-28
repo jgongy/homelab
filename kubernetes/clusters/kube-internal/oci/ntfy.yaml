@@ -5,6 +5,7 @@ metadata:
   name: oci-ntfy-prereqs
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
@@ -28,6 +29,7 @@ metadata:
   name: oci-ntfy
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-ntfy-prereqs
     - name: oci-gateway
@@ -54,6 +56,7 @@ metadata:
   name: oci-ntfy-workloads
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-ntfy
     - name: oci-reloader-release

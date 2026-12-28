@@ -5,6 +5,7 @@ metadata:
   name: platform-authentik-db
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-proxmox-csi-node
@@ -30,6 +31,7 @@ metadata:
   name: platform-authentik-app
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-authentik-db
     - name: platform-cert-manager-config
@@ -56,6 +58,7 @@ metadata:
   name: platform-authentik-internal-db
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-proxmox-csi-node
@@ -81,6 +84,7 @@ metadata:
   name: platform-authentik-internal-app
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-authentik-internal-db
     - name: platform-gateway

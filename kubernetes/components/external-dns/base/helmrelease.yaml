@@ -5,6 +5,7 @@ metadata:
   name: external-dns
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: external-dns
   targetNamespace: external-dns

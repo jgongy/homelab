@@ -5,6 +5,7 @@ metadata:
   name: reloader
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: reloader
   targetNamespace: reloader

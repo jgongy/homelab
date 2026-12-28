@@ -5,6 +5,7 @@ metadata:
   name: platform-argo-workflows-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-external-secrets-config
     - name: platform-gateway
@@ -30,6 +31,7 @@ metadata:
   name: platform-argo-workflows-release
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-argo-workflows-prereqs
     - name: platform-cilium-config
@@ -56,6 +58,7 @@ metadata:
   name: platform-argo-workflows-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-argo-workflows-release
     - name: platform-argo-events-config

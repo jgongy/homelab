@@ -5,6 +5,7 @@ metadata:
   name: openbao-tenants
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: openbao
   targetNamespace: openbao-tenants

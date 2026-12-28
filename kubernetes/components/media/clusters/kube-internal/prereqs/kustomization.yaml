@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - rbac.yaml
+  - flux-oci-rbac.yaml
   - secrets.yaml
   - storage.yaml
   - certificates.yaml

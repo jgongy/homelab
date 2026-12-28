@@ -5,6 +5,7 @@ metadata:
   name: platform-authentik-db
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-proxmox-csi
@@ -27,6 +28,7 @@ metadata:
   name: platform-authentik-app
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-authentik-db
     - name: platform-gateway

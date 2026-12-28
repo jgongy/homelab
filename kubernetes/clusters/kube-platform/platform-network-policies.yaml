@@ -5,6 +5,7 @@ metadata:
   name: platform-network-policies
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
   interval: 30m
@@ -23,6 +24,7 @@ metadata:
   name: platform-network-policies-default-deny
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-network-policies
     - name: platform-flux

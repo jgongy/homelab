@@ -5,6 +5,7 @@ metadata:
   name: platform-cert-manager
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-gateway-api-crds
     - name: platform-proxmox-ccm
@@ -24,6 +25,7 @@ metadata:
   name: platform-cert-manager-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cert-manager
     - name: platform-openbao-config

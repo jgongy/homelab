@@ -5,6 +5,7 @@ metadata:
   name: kube-dmz-workers
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: kube-dmz-workers
   targetNamespace: tenant-dmz

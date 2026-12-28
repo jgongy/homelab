@@ -5,6 +5,7 @@ metadata:
   name: vpc-dmz-gateway
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: vpc-dmz-gateway
   targetNamespace: vpc-gateways

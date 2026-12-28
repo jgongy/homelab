@@ -5,6 +5,7 @@ metadata:
   name: platform-argocd-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-external-secrets-config
     - name: platform-gateway
@@ -29,6 +30,7 @@ metadata:
   name: platform-argocd-release
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-argocd-prereqs
     - name: platform-cilium-config
@@ -55,6 +57,7 @@ metadata:
   name: platform-argocd-config
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-argocd-release
     - name: platform-cert-manager-config

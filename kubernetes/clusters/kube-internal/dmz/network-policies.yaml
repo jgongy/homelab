@@ -5,6 +5,7 @@ metadata:
   name: dmz-network-policies
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium-config
   interval: 30m
@@ -30,6 +31,7 @@ metadata:
   name: dmz-network-policies-default-deny
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-network-policies
     - name: dmz-kubelet-csr-approver-config

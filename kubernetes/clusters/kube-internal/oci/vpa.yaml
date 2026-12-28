@@ -5,6 +5,7 @@ metadata:
   name: oci-vpa-crds
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   interval: 30m
   retryInterval: 1m
   timeout: 5m
@@ -26,6 +27,7 @@ metadata:
   name: oci-vpa
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-vpa-crds
     - name: oci-cilium-config

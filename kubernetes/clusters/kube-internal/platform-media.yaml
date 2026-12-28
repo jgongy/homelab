@@ -5,6 +5,7 @@ metadata:
   name: platform-media-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-proxmox-csi-node
     - name: platform-csi-seaweedfs

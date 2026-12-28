@@ -5,6 +5,7 @@ metadata:
   name: platform-tetragon-prereqs
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-network-policies
@@ -25,6 +26,7 @@ metadata:
   name: platform-tetragon-release
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-tetragon-prereqs
   interval: 30m
@@ -43,6 +45,7 @@ metadata:
   name: platform-tetragon-policies
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-tetragon-release
     - name: platform-monitoring-release

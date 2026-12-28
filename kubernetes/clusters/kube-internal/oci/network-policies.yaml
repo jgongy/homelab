@@ -5,6 +5,7 @@ metadata:
   name: oci-network-policies
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium-config
   interval: 30m
@@ -27,6 +28,7 @@ metadata:
   name: oci-network-policies-default-deny
   namespace: flux-oci
 spec:
+  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-kubelet-csr-approver-config

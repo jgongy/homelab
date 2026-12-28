@@ -5,6 +5,7 @@ metadata:
   name: kamaji-tailscale-proxy
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 30m
   releaseName: kamaji-tailscale-proxy
   targetNamespace: tenant-oci

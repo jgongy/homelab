@@ -5,6 +5,7 @@ metadata:
   name: dmz-external-dns-config
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-external-secrets-config
     - name: dmz-gateway
@@ -33,6 +34,7 @@ metadata:
   name: dmz-external-dns
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-external-dns-config
   interval: 30m

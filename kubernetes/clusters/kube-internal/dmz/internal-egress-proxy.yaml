@@ -5,6 +5,7 @@ metadata:
   name: dmz-internal-egress-proxy
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-unbound
     - name: dmz-network-policies
@@ -31,6 +32,7 @@ metadata:
   name: dmz-internal-egress-proxy-workloads
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-internal-egress-proxy
     - name: dmz-reloader-release

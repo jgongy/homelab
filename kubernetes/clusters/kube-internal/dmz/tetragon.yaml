@@ -5,6 +5,7 @@ metadata:
   name: dmz-tetragon-prereqs
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-cilium-config
     - name: dmz-network-policies
@@ -29,6 +30,7 @@ metadata:
   name: dmz-tetragon-release
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-tetragon-prereqs
   interval: 30m
@@ -48,6 +50,7 @@ metadata:
   name: dmz-tetragon-policies
   namespace: flux-dmz
 spec:
+  serviceAccountName: flux-dmz-reconciler
   dependsOn:
     - name: dmz-tetragon-release
     - name: dmz-monitoring-release

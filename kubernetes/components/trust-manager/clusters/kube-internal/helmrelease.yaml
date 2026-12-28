@@ -5,6 +5,7 @@ metadata:
   name: trust-manager
   namespace: flux-system
 spec:
+  serviceAccountName: flux-reconciler
   interval: 5m
   releaseName: trust-manager
   targetNamespace: cert-manager
