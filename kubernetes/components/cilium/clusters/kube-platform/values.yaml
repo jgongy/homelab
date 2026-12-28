@@ -2,6 +2,13 @@ devices: "eth0"
 cluster:
   name: kube-platform
   id: 1
+cni:
+  exclusive: true
+encryption:
+  # TODO: Migrate from WireGuard to Cilium ztunnel once stable.
+  enabled: true
+  type: wireguard
+  nodeEncryption: true
 bgpControlPlane:
   routerIDAllocation:
     mode: ip-pool

@@ -34,6 +34,7 @@ metadata:
   name: platform-harbor-zot-replication
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-harbor

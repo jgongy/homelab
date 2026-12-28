@@ -5,6 +5,7 @@ metadata:
   name: tenant-internal-openbao
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants-config
@@ -32,9 +33,9 @@ metadata:
   name: tenant-internal
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
-    - name: platform-vpc-gateway
     - name: platform-kamaji
     - name: platform-cluster-api-providers
     - name: platform-external-secrets-config
@@ -56,6 +57,7 @@ metadata:
   name: tenant-internal-workers
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: tenant-internal
@@ -75,6 +77,7 @@ metadata:
   name: tenant-dmz-openbao
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants-config
@@ -102,9 +105,9 @@ metadata:
   name: tenant-dmz
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
-    - name: platform-vpc-gateway
     - name: platform-kamaji
     - name: platform-cluster-api-providers
     - name: platform-external-secrets-config
@@ -126,6 +129,7 @@ metadata:
   name: tenant-dmz-workers
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-harbor
@@ -146,6 +150,7 @@ metadata:
   name: tenant-oci-tailnet
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-external-secrets-config
@@ -165,6 +170,7 @@ metadata:
   name: tenant-oci
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-kamaji

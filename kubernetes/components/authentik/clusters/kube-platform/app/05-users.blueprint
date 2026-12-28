@@ -17,6 +17,7 @@ entries:
       username: jackie-admin
     attrs:
       name: "Jackie Admin"
+      email: "admin@platform.kube.internal.jackie.gg"
       is_active: true
       groups:
         - !Find [authentik_core.group, [name, admin]]

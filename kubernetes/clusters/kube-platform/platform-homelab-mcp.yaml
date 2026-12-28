@@ -5,6 +5,7 @@ metadata:
   name: platform-homelab-mcp-prereqs
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-agent-rbac
@@ -31,6 +32,7 @@ metadata:
   name: platform-homelab-mcp
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-homelab-mcp-prereqs

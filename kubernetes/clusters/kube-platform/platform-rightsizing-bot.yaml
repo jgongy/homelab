@@ -5,6 +5,7 @@ metadata:
   name: platform-rightsizing-bot-prereqs
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-config
@@ -29,6 +30,7 @@ metadata:
   name: platform-rightsizing-bot
   namespace: flux-system
 spec:
+  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-rightsizing-bot-prereqs

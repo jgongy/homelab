@@ -1,7 +1,7 @@
 apiVersion: "descheduler/v1alpha2"
 kind: "DeschedulerPolicy"
 # Scope descheduling to the platform worker pool so lightly-requested tainted pools
-# (control-plane, vpc-gateway, hcp-controller) do not drag down the LowNodeUtilization mean.
+# (control-plane, iap, hcp-controller) do not drag down the LowNodeUtilization mean.
 nodeSelector: "role.homelab/pool=platform"
 maxNoOfPodsToEvictPerNode: 5
 maxNoOfPodsToEvictPerNamespace: 5

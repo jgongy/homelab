@@ -44,6 +44,23 @@ spec:
             operator: NotIn
             values:
               - hcp-controller
+              - iap
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: kube-platform-iap-advertisement
+  labels:
+    bgp: kube-platform-iap
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchLabels:
+          network.homelab/pool: iap
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPAdvertisement
@@ -100,6 +117,25 @@ spec:
           bgp: kube-hcp
 ---
 apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: opnsense-iap-ipv6
+spec:
+  timers:
+    connectRetryTimeSeconds: 15
+    holdTimeSeconds: 9
+    keepAliveTimeSeconds: 3
+  gracefulRestart:
+    enabled: true
+    restartTimeSeconds: 120
+  families:
+    - afi: ipv6
+      safi: unicast
+      advertisements:
+        matchLabels:
+          bgp: kube-platform-iap
+---
+apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
 metadata:
   name: kube-platform-bgp
@@ -114,9 +150,28 @@ spec:
       peers:
         - name: opnsense-ipv6
           peerASN: 64864
-          peerAddress: fd0d:5283:9200:c101::1
+          peerAddress: fd0d:5283:9200:8800::1
           peerConfigRef:
             name: opnsense-ipv6
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: kube-platform-iap-bgp
+spec:
+  nodeSelector:
+    matchLabels:
+      network.homelab/iap-bgp-speaker: "true"
+  bgpInstances:
+    - name: kube-platform
+      localASN: 64865
+      localPort: 179
+      peers:
+        - name: opnsense-iap-ipv6
+          peerASN: 64864
+          peerAddress: fd0d:5283:9200:8800::1
+          peerConfigRef:
+            name: opnsense-iap-ipv6
 ---
 apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
@@ -133,6 +188,6 @@ spec:
       peers:
         - name: opnsense-hcp-ipv6
           peerASN: 64864
-          peerAddress: fd0d:5283:9200:c101::1
+          peerAddress: fd0d:5283:9200:8800::1
           peerConfigRef:
             name: opnsense-hcp-ipv6

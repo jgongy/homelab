@@ -58,6 +58,9 @@ spec:
             - name: rightsizing-bot
               mountPath: /run/secrets/forgejo-rightsizing-bot
               readOnly: true
+            - name: flux-reader
+              mountPath: /run/secrets/forgejo-flux-reader
+              readOnly: true
             - name: github-artifacts-push
               mountPath: /run/secrets/forgejo-github-artifacts-push
               readOnly: true
@@ -93,6 +96,9 @@ spec:
         - name: rightsizing-bot
           secret:
             secretName: forgejo-rightsizing-bot
+        - name: flux-reader
+          secret:
+            secretName: forgejo-flux-reader
         - name: github-artifacts-push
           secret:
             secretName: forgejo-github-artifacts-push

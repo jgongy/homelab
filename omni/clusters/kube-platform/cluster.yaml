@@ -73,15 +73,14 @@ patches:
       kind: KubeAPIServerConfig
       certExtraSANs:
         - api.kube-platform.talos.internal.jackie.gg
-        - fd0d:5283:9200:c100::10
-        - fd0d:5283:9200:c100::11
+        - fd0d:5283:9200:8800::10
   - name: controller-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:c100::/64
+          - fd0d:5283:9200:8800::/64
   - name: controller-network
     inline:
       machine:
@@ -94,7 +93,7 @@ patches:
     inline:
       apiVersion: v1alpha1
       kind: Layer2VIPConfig
-      name: fd0d:5283:9200:c100::10
+      name: fd0d:5283:9200:8800::10
       link: eth0
 ---
 kind: Workers
@@ -109,7 +108,7 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:c101::/64
+          - fd0d:5283:9200:8800::/64
       labels:
         network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
@@ -117,15 +116,11 @@ patches:
     inline:
       machine:
         sysctls:
-          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
-          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
-          # gateway and on-link GUA prefix route, while Cilium BPF masquerading (which
-          # picks a single IPv6 address per interface and prefers SLAAC GUA over static
-          # ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::11 for HAProxy
-          # and OpenBao CIDR rules; internet egress uses OPNsense NAT66.
+          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
+          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.accept_ra: "0"
           net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-00-network
     inline:
@@ -136,13 +131,13 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - fd0d:5283:9200:c101::11/64
+                - fd0d:5283:9200:8800::11/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:c101::1"
+                  gateway: "fd0d:5283:9200:8800::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:c101::1/128"
-                  source: "fd0d:5283:9200:c101::11"
+                - network: "fd0d:5283:9200:8800::1/128"
+                  source: "fd0d:5283:9200:8800::11"
 ---
 kind: Workers
 name: worker-01
@@ -156,7 +151,7 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:c101::/64
+          - fd0d:5283:9200:8800::/64
       labels:
         network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
@@ -164,15 +159,11 @@ patches:
     inline:
       machine:
         sysctls:
-          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
-          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
-          # gateway and on-link GUA prefix route, while Cilium BPF masquerading (which
-          # picks a single IPv6 address per interface and prefers SLAAC GUA over static
-          # ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::12 for HAProxy
-          # and OpenBao CIDR rules; internet egress uses OPNsense NAT66.
+          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
+          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.accept_ra: "0"
           net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-01-network
     inline:
@@ -183,13 +174,13 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - fd0d:5283:9200:c101::12/64
+                - fd0d:5283:9200:8800::12/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:c101::1"
+                  gateway: "fd0d:5283:9200:8800::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:c101::1/128"
-                  source: "fd0d:5283:9200:c101::12"
+                - network: "fd0d:5283:9200:8800::1/128"
+                  source: "fd0d:5283:9200:8800::12"
 ---
 kind: Workers
 name: worker-02
@@ -203,7 +194,7 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:c101::/64
+          - fd0d:5283:9200:8800::/64
       labels:
         network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
@@ -211,15 +202,11 @@ patches:
     inline:
       machine:
         sysctls:
-          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
-          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
-          # gateway and on-link GUA prefix route, while Cilium BPF masquerading (which
-          # picks a single IPv6 address per interface and prefers SLAAC GUA over static
-          # ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::13 for HAProxy
-          # and OpenBao CIDR rules; internet egress uses OPNsense NAT66.
+          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
+          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.accept_ra: "0"
           net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-02-network
     inline:
@@ -230,13 +217,13 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - fd0d:5283:9200:c101::13/64
+                - fd0d:5283:9200:8800::13/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:c101::1"
+                  gateway: "fd0d:5283:9200:8800::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:c101::1/128"
-                  source: "fd0d:5283:9200:c101::13"
+                - network: "fd0d:5283:9200:8800::1/128"
+                  source: "fd0d:5283:9200:8800::13"
 ---
 kind: Workers
 name: hosted-control-plane-00
@@ -253,7 +240,7 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:c101::/64
+          - fd0d:5283:9200:8800::/64
       labels:
         network.homelab/hcp-bgp-speaker: "true"
         role.homelab/pool: "hcp-controller"
@@ -264,19 +251,11 @@ patches:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
-          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
-          # gateway and on-link GUA prefix route (preventing asymmetric routing with
-          # sibling VLAN 23 workers that hold SLAAC GUAs), while Cilium BPF masquerading
-          # (which picks a single IPv6 address per interface and prefers SLAAC GUA over
-          # static ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::21 for
-          # OPNsense and vpc-internal /128 rules; internet egress uses OPNsense NAT66.
-          # Can be removed once Cilium supports IPv6-only underlays for
-          # CiliumEgressGatewayPolicy (v1.20.5 still requires an IPv4 underlay) or
-          # supports per-route source selection with BPF masquerading.
+          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
+          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.accept_ra: "0"
           net.ipv6.conf.eth0.autoconf: "0"
   - name: hosted-control-plane-00-gvisor-annotations
     inline:
@@ -300,13 +279,13 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - fd0d:5283:9200:c101::21/64
+                - fd0d:5283:9200:8800::21/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:c101::1"
+                  gateway: "fd0d:5283:9200:8800::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:c101::1/128"
-                  source: "fd0d:5283:9200:c101::21"
+                - network: "fd0d:5283:9200:8800::1/128"
+                  source: "fd0d:5283:9200:8800::21"
 ---
 kind: Workers
 name: hosted-control-plane-01
@@ -323,7 +302,7 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:c101::/64
+          - fd0d:5283:9200:8800::/64
       labels:
         network.homelab/hcp-bgp-speaker: "true"
         role.homelab/pool: "hcp-controller"
@@ -334,19 +313,11 @@ patches:
       machine:
         sysctls:
           user.max_user_namespaces: "11255"
-          # Disable SLAAC address generation (autoconf=0) while keeping RA acceptance
-          # (accept_ra=2, default accept_ra_pinfo=1) so eth0 still learns the RA default
-          # gateway and on-link GUA prefix route (preventing asymmetric routing with
-          # sibling VLAN 23 workers that hold SLAAC GUAs), while Cilium BPF masquerading
-          # (which picks a single IPv6 address per interface and prefers SLAAC GUA over
-          # static ULA) always SNATs egress to static ULA fd0d:5283:9200:c101::22 for
-          # OPNsense and vpc-internal /128 rules; internet egress uses OPNsense NAT66.
-          # Can be removed once Cilium supports IPv6-only underlays for
-          # CiliumEgressGatewayPolicy (v1.20.5 still requires an IPv4 underlay) or
-          # supports per-route source selection with BPF masquerading.
+          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
+          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "2"
+          net.ipv6.conf.eth0.accept_ra: "0"
           net.ipv6.conf.eth0.autoconf: "0"
   - name: hosted-control-plane-01-gvisor-annotations
     inline:
@@ -370,138 +341,53 @@ patches:
                 driver: virtio_net
               dhcp: false
               addresses:
-                - fd0d:5283:9200:c101::22/64
+                - fd0d:5283:9200:8800::22/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:c101::1"
+                  gateway: "fd0d:5283:9200:8800::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:c101::1/128"
-                  source: "fd0d:5283:9200:c101::22"
+                - network: "fd0d:5283:9200:8800::1/128"
+                  source: "fd0d:5283:9200:8800::22"
 ---
 kind: Workers
-name: gateway-00
+name: iap-00
 machineClass:
-  name: kube-platform-gateway-00
+  name: kube-platform-iap-00
   size: 1
 patches:
-  - name: gateway-00-kube-node
+  - name: iap-00-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:c101::/64
+          - fd0d:5283:9200:8800::/64
       labels:
-        network.homelab/vpc-gateway: "true"
-        role.homelab/pool: "vpc-gateway"
+        network.homelab/iap-bgp-speaker: "true"
+        role.homelab/pool: "iap"
       taints:
-        role.homelab/pool: "vpc-gateway:NoSchedule"
-  - name: gateway-00-kubelet
-    inline:
-      apiVersion: v1alpha1
-      kind: KubeletConfig
-      config:
-        allowedUnsafeSysctls:
-          - net.ipv6.conf.all.forwarding
-          - net.ipv6.conf.all.accept_ra
-          - net.ipv6.conf.default.accept_ra
-  - name: gateway-00-sysctls
+        role.homelab/pool: "iap:NoSchedule"
+  - name: iap-00-sysctls
     inline:
       machine:
         sysctls:
-          net.ipv6.conf.eth1.accept_ra: "0"
-          net.ipv6.conf.eth1.autoconf: "0"
-          net.ipv6.conf.eth2.accept_ra: "0"
-          net.ipv6.conf.eth2.autoconf: "0"
-  - name: gateway-00-network
+          net.ipv6.conf.all.autoconf: "0"
+          net.ipv6.conf.default.autoconf: "0"
+          net.ipv6.conf.eth0.accept_ra: "0"
+          net.ipv6.conf.eth0.autoconf: "0"
+  - name: iap-00-network
     inline:
       machine:
         network:
           interfaces:
-            - interface: eth0
+            - deviceSelector:
+                driver: virtio_net
               dhcp: false
               addresses:
-                - fd0d:5283:9200:c101::31/64
+                - fd0d:5283:9200:8800::41/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:c101::1"
+                  gateway: "fd0d:5283:9200:8800::1"
                   metric: 2048
-            - interface: eth1
-              dhcp: false
-            - interface: eth2
-              dhcp: false
-              mtu: 1426
-  # Wait for Multus on boot instead of starting gateway pods with Cilium alone.
-  # Paired with cniConfigDir in kubernetes/platform/multus/patch-configmap.yaml.
-  - name: gateway-00-multus-cni-dir
-    inline:
-      apiVersion: v1alpha1
-      kind: CRICustomizationConfig
-      name: 99-multus-cni-dir
-      content: |
-        [plugins."io.containerd.cri.v1.runtime".cni]
-          conf_dir = "/var/lib/cni/multus-cri-net.d"
----
-kind: Workers
-name: gateway-01
-machineClass:
-  name: kube-platform-gateway-01
-  size: 1
-patches:
-  - name: gateway-01-kube-node
-    inline:
-      apiVersion: v1alpha1
-      kind: KubeNodeConfig
-      nodeIP:
-        validSubnets:
-          - fd0d:5283:9200:c101::/64
-      labels:
-        network.homelab/vpc-gateway: "true"
-        role.homelab/pool: "vpc-gateway"
-      taints:
-        role.homelab/pool: "vpc-gateway:NoSchedule"
-  - name: gateway-01-kubelet
-    inline:
-      apiVersion: v1alpha1
-      kind: KubeletConfig
-      config:
-        allowedUnsafeSysctls:
-          - net.ipv6.conf.all.forwarding
-          - net.ipv6.conf.all.accept_ra
-          - net.ipv6.conf.default.accept_ra
-  - name: gateway-01-sysctls
-    inline:
-      machine:
-        sysctls:
-          net.ipv6.conf.eth1.accept_ra: "0"
-          net.ipv6.conf.eth1.autoconf: "0"
-          net.ipv6.conf.eth2.accept_ra: "0"
-          net.ipv6.conf.eth2.autoconf: "0"
-  - name: gateway-01-network
-    inline:
-      machine:
-        network:
-          interfaces:
-            - interface: eth0
-              dhcp: false
-              addresses:
-                - fd0d:5283:9200:c101::32/64
-              routes:
-                - network: "::/0"
-                  gateway: "fd0d:5283:9200:c101::1"
-                  metric: 2048
-            - interface: eth1
-              dhcp: false
-            - interface: eth2
-              dhcp: false
-              mtu: 1426
-  # Wait for Multus on boot instead of starting gateway pods with Cilium alone.
-  # Paired with cniConfigDir in kubernetes/platform/multus/patch-configmap.yaml.
-  - name: gateway-01-multus-cni-dir
-    inline:
-      apiVersion: v1alpha1
-      kind: CRICustomizationConfig
-      name: 99-multus-cni-dir
-      content: |
-        [plugins."io.containerd.cri.v1.runtime".cni]
-          conf_dir = "/var/lib/cni/multus-cri-net.d"
+                - network: "fd0d:5283:9200:8800::1/128"
+                  source: "fd0d:5283:9200:8800::41"

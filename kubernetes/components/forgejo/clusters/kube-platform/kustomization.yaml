@@ -48,6 +48,9 @@ configMapGenerator:
       - RIGHTSIZING_BOT_USERNAME_PATH=/run/secrets/forgejo-rightsizing-bot/username
       - RIGHTSIZING_BOT_PASSWORD_PATH=/run/secrets/forgejo-rightsizing-bot/password
       - RIGHTSIZING_BOT_EMAIL=rightsizing-bot@platform.kube.internal.jackie.gg
+      - FLUX_READER_USERNAME_PATH=/run/secrets/forgejo-flux-reader/username
+      - FLUX_READER_PASSWORD_PATH=/run/secrets/forgejo-flux-reader/password
+      - FLUX_READER_EMAIL=flux-reader@platform.kube.internal.jackie.gg
       - HOMELAB_PROTECTED_BRANCH=main
       - HOMELAB_PUSH_WHITELIST_TEAMS=Owners
       - ARTIFACTS_WEBHOOK_URL=https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg/forgejo/artifacts

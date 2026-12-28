@@ -1,6 +1,5 @@
 providerRegex: "^kube-platform-.*$"
 providerIpPrefixes:
-  - "fd0d:5283:9200:c100::/64"
-  - "fd0d:5283:9200:c101::/64"
+  - "fd0d:5283:9200:8800::/64"
 nodeSelector:
   role.homelab/pool: platform

@@ -41,6 +41,9 @@ class Config:
     rightsizing_bot_username: str
     rightsizing_bot_password: str
     rightsizing_bot_email: str
+    flux_reader_username: str
+    flux_reader_password: str
+    flux_reader_email: str
     homelab_protected_branch: str
     homelab_push_whitelist_teams: tuple[str, ...]
     artifacts_webhook_url: str
@@ -100,6 +103,9 @@ def load_config() -> Config:
         rightsizing_bot_username=read_secret(require_env("RIGHTSIZING_BOT_USERNAME_PATH")),
         rightsizing_bot_password=read_secret(require_env("RIGHTSIZING_BOT_PASSWORD_PATH")),
         rightsizing_bot_email=require_env("RIGHTSIZING_BOT_EMAIL"),
+        flux_reader_username=read_secret(require_env("FLUX_READER_USERNAME_PATH")),
+        flux_reader_password=read_secret(require_env("FLUX_READER_PASSWORD_PATH")),
+        flux_reader_email=require_env("FLUX_READER_EMAIL"),
         homelab_protected_branch=require_env("HOMELAB_PROTECTED_BRANCH"),
         homelab_push_whitelist_teams=tuple(
             part.strip() for part in require_env("HOMELAB_PUSH_WHITELIST_TEAMS").split(",") if part.strip()
@@ -254,8 +260,10 @@ def ensure_scoped_bot_user(
     password: str,
     email: str,
     full_name: str,
+    *,
+    permission: str = "write",
 ) -> None:
-    """Ensure a scoped non-admin bot user exists with write collaborator access on one repo."""
+    """Ensure a scoped non-admin bot user exists with collaborator access on one repo."""
     existing = client.request("GET", f"/api/v1/users/{username}", allow_404=True)
     if existing is None:
         client.request(
@@ -298,9 +306,9 @@ def ensure_scoped_bot_user(
     client.request(
         "PUT",
         f"/api/v1/repos/{org_name}/{repo_name}/collaborators/{username}",
-        {"permission": "write"},
+        {"permission": permission},
     )
-    print(f"Granted write collaborator access for {username} on {org_name}/{repo_name}", flush=True)
+    print(f"Granted {permission} collaborator access for {username} on {org_name}/{repo_name}", flush=True)
 
 
 def ensure_branch_protection(
@@ -510,7 +518,7 @@ def main() -> int:
         cfg.homelab_push_mirror_username,
         cfg.homelab_push_mirror_token,
         convert_pull_mirror=True,
-        private=False,
+        private=True,
     )
     ensure_primary_repo(
         client,
@@ -538,6 +546,16 @@ def main() -> int:
         cfg.rightsizing_bot_password,
         cfg.rightsizing_bot_email,
         "Rightsizing PR Bot",
+    )
+    ensure_scoped_bot_user(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.flux_reader_username,
+        cfg.flux_reader_password,
+        cfg.flux_reader_email,
+        "Flux GitOps Reader",
+        permission="read",
     )
     ensure_branch_protection(
         client,

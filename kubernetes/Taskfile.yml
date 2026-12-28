@@ -75,6 +75,7 @@ tasks:
             doc = yaml.safe_load(fh)
         doc["spec"]["sync"]["url"] = "{{.GITHUB_HOMELAB_URL}}"
         doc["spec"]["sync"]["interval"] = "1m"
+        doc["spec"]["sync"].pop("pullSecret", None)
         print(yaml.safe_dump(doc, sort_keys=False))
         ' | kubectl apply -f -
       - kubectl wait --for=condition=Ready fluxinstance/flux -n flux-system --timeout=5m
@@ -88,7 +89,7 @@ tasks:
       - |
         ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
           kubectl patch kustomization/platform-flux-source -n flux-system --type merge -p "{\"spec\":{\"suspend\":true}}"
-          kubectl patch fluxinstance/flux -n flux-system --type merge -p "{\"spec\":{\"sync\":{\"url\":\"{{.GITHUB_HOMELAB_URL}}\",\"interval\":\"1m\"}}}"
+          kubectl patch fluxinstance/flux -n flux-system --type merge -p "{\"spec\":{\"sync\":{\"url\":\"{{.GITHUB_HOMELAB_URL}}\",\"interval\":\"1m\",\"pullSecret\":null}}}"
           kubectl wait --for=condition=Ready fluxinstance/flux -n flux-system --timeout=5m
           kubectl annotate --overwrite gitrepository/flux-system -n flux-system "reconcile.fluxcd.io/requestedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
         '

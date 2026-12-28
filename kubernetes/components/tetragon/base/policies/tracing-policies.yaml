@@ -539,10 +539,6 @@ spec:
         operator: NotIn
         values:
           - "true"
-      - key: app
-        operator: NotIn
-        values:
-          - multus
   kprobes:
     # Observe-only setns detection for hostPID=true pods (which match host_ns Pid) via their distinct mount namespace.
     - call: sys_setns
