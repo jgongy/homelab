@@ -6,7 +6,7 @@ spec:
   autoprovision:
     providerid: kube-platform-control-plane
     kernelargs:
-      - "ip=:::::::[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
     providerdata: |
       placement_strategy: spread
       cores: 2
@@ -40,7 +40,7 @@ spec:
   autoprovision:
     providerid: proxmox
     kernelargs:
-      - "ip=:::::::[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
     providerdata: |
       node: hp-prodesk-600-1
       cores: 2
@@ -75,7 +75,7 @@ spec:
   autoprovision:
     providerid: proxmox
     kernelargs:
-      - "ip=:::::::[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
     providerdata: |
       node: hp-prodesk-600-2
       cores: 2
@@ -110,7 +110,7 @@ spec:
   autoprovision:
     providerid: proxmox
     kernelargs:
-      - "ip=:::::::[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
     providerdata: |
       node: hp-prodesk-600-3
       cores: 2
@@ -145,7 +145,7 @@ spec:
   autoprovision:
     providerid: proxmox
     kernelargs:
-      - "ip=:::::::[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
     providerdata: |
       node: hp-prodesk-600-1
       cores: 2
@@ -180,7 +180,7 @@ spec:
   autoprovision:
     providerid: proxmox
     kernelargs:
-      - "ip=:::::::[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
     providerdata: |
       node: hp-prodesk-600-2
       cores: 2
@@ -215,7 +215,7 @@ spec:
   autoprovision:
     providerid: proxmox
     kernelargs:
-      - "ip=:::::::[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
     providerdata: |
       node: hp-prodesk-600-1
       cores: 2
