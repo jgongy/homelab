@@ -60,7 +60,7 @@ containers:
     resources:
       requests:
         cpu: 15m
-        memory: 24Mi
+        memory: 32Mi
       limits:
         memory: 128Mi
     volumeMounts:

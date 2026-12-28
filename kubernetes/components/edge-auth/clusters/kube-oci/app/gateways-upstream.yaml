@@ -67,7 +67,7 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-auth-upstream c=envoy match_prefix=true
+              memory: 32Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-auth-upstream c=envoy match_prefix=true
             limits:
               memory: 192Mi
         patch:
