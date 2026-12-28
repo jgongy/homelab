@@ -234,6 +234,7 @@
         - "chrony"
         - "smartmontools"
 
+    # TODO: Enable an OpenBao Ed25519 SSH client CA and configure TrustedUserCAKeys to replace static SSH keys.
     - name: Harden OpenSSH daemon configuration
       vars:
         proxmox_ssh_match_addresses: >-

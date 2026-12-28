@@ -73,8 +73,8 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud" {
   }
 
   network_device {
-    bridge   = "vpctrunk"
-    vlan_id  = 10
+    bridge   = "vmbr0"
+    vlan_id  = 89
     model    = "virtio"
     firewall = false
   }
@@ -172,8 +172,8 @@ resource "proxmox_virtual_environment_vm" "talos_nocloud_igpu" {
   }
 
   network_device {
-    bridge   = "vpctrunk"
-    vlan_id  = 10
+    bridge   = "vmbr0"
+    vlan_id  = 89
     model    = "virtio"
     firewall = false
   }

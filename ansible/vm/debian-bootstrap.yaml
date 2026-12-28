@@ -193,6 +193,7 @@
   tags:
     - ssh_pqc
 
+# TODO: Enable an OpenBao Ed25519 SSH client CA and configure TrustedUserCAKeys to replace static SSH keys.
 - name: Enforce strict post-quantum SSH key exchange when sshd is installed
   become: true
   ansible.builtin.copy:

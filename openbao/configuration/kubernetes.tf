@@ -72,6 +72,10 @@ resource "vault_policy" "kube_platform_eso_rotator" {
       capabilities = ["create", "update"]
     }
 
+    path "auth/approle/role/kube-platform-tenant-home-proxmox/secret-id" {
+      capabilities = ["create", "update"]
+    }
+
     path "auth/approle/role/kube-platform-openbao-tenants-ca-signer/secret-id" {
       capabilities = ["create", "update"]
     }
@@ -156,11 +160,11 @@ resource "vault_policy" "kube_platform_openbao_ca_signer" {
       required_parameters = ["csr", "max_path_length", "permitted_dns_domains"]
       allowed_parameters = {
         "csr"                   = []
-        "common_name"           = ["kube-platform Workload Intermediate CA"]
+        "common_name"           = ["kube-platform Workload Intermediate CA", "kube-platform Zero Trust Device CA"]
         "format"                = ["pem"]
         "ttl"                   = ["26280h"]
         "max_path_length"       = [0, "0"]
-        "permitted_dns_domains" = ["platform.kube.internal.jackie.gg,cluster.local,svc"]
+        "permitted_dns_domains" = ["platform.kube.internal.jackie.gg,cluster.local,svc", "devices.platform.kube.internal.jackie.gg"]
         "use_csr_values"        = [false, "false"]
         "country"               = ["US"]
         "province"              = ["NY"]
@@ -341,6 +345,31 @@ resource "vault_approle_auth_backend_role" "kube_platform_tenant_dmz_proxmox" {
   backend               = "approle"
   role_name             = "kube-platform-tenant-dmz-proxmox"
   token_policies        = [vault_policy.kube_platform_tenant_dmz_proxmox.name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_platform_tenant_home_proxmox" {
+  name = "kube-platform-tenant-home-proxmox"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/kubernetes/kube-home/proxmox-ccm" {
+      capabilities = ["read"]
+    }
+
+    path "${vault_mount.infra.path}/data/kubernetes/kube-home/proxmox-csi" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_tenant_home_proxmox" {
+  backend               = "approle"
+  role_name             = "kube-platform-tenant-home-proxmox"
+  token_policies        = [vault_policy.kube_platform_tenant_home_proxmox.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs

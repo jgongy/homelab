@@ -42,6 +42,14 @@ resource "proxmox_storage_zfspool" "zfs_kube_internal" {
   thin_provision = false
 }
 
+resource "proxmox_storage_zfspool" "zfs_kube_home" {
+  id             = "zfs-kube-home"
+  zfs_pool       = "rpool/data/kube-home"
+  content        = ["images"]
+  nodes          = local.prodesk_nodes
+  thin_provision = false
+}
+
 resource "proxmox_storage_zfspool" "zfs_kube_dmz" {
   id             = "zfs-kube-dmz"
   zfs_pool       = "rpool/data/kube-dmz"

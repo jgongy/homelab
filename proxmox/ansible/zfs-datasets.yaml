@@ -108,6 +108,7 @@
   vars:
     proxmox_prodesk_datasets:
       - rpool/data/kube-internal
+      - rpool/data/kube-home
       - rpool/data/kube-dmz
       - rpool/data/templates
 

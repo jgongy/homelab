@@ -8,6 +8,11 @@ resource "proxmox_virtual_environment_pool" "kube_internal" {
   comment = "Tenant kube-internal Kubernetes worker VMs."
 }
 
+resource "proxmox_virtual_environment_pool" "kube_home" {
+  pool_id = "kube-home"
+  comment = "Tenant kube-home Kubernetes worker VMs."
+}
+
 resource "proxmox_virtual_environment_pool" "kube_dmz" {
   pool_id = "kube-dmz"
   comment = "Tenant kube-dmz Kubernetes worker VMs."

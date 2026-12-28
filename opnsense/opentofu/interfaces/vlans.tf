@@ -54,6 +54,7 @@ resource "opnsense_interfaces_vlan" "cloud_transit" {
   description = "vlan0.40, Cloud Tenant Transit"
 }
 
+# Relies on BGP anycast; do not merge with other VLANs without considering stateful pf return-path symmetry.
 resource "opnsense_interfaces_vlan" "dns" {
   parent      = "vtnet0"
   tag         = 53
@@ -62,12 +63,31 @@ resource "opnsense_interfaces_vlan" "dns" {
   description = "vlan0.53, DNS Network"
 }
 
+# Relies on BGP anycast; do not merge with other VLANs without considering stateful pf return-path symmetry.
 resource "opnsense_interfaces_vlan" "haproxy" {
   parent      = "vtnet0"
   tag         = 80
   priority    = 0
   device      = "vlan0.80"
   description = "vlan0.80, HAProxy Network"
+}
+
+# Relies on BGP anycast / LoadBalancer VIPs; do not merge with other VLANs without considering stateful pf return-path symmetry.
+resource "opnsense_interfaces_vlan" "k8s_platform" {
+  parent      = "vtnet0"
+  tag         = 88
+  priority    = 0
+  device      = "vlan0.88"
+  description = "vlan0.88, Unified Platform Kubernetes Network"
+}
+
+# Relies on BGP anycast / LoadBalancer VIPs; do not merge with other VLANs without considering stateful pf return-path symmetry.
+resource "opnsense_interfaces_vlan" "kube_home" {
+  parent      = "vtnet0"
+  tag         = 89
+  priority    = 0
+  device      = "vlan0.89"
+  description = "vlan0.89, Tenant kube-home Kubernetes Network"
 }
 
 resource "opnsense_interfaces_vlan" "management" {
