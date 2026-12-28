@@ -1,3 +1,6 @@
+# Proxmox VM tags are omitted because PVE::API2::Qemu::create_vm calls
+# assert_tag_permissions with pool=undef before adding the new VM to
+# /pool/kubernetes, which rejects pool-scoped Omni tokens.
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
@@ -25,10 +28,6 @@ spec:
       bios: ovmf
       balloon: false
       pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - controller
 ---
 metadata:
   namespace: default
@@ -57,11 +56,6 @@ spec:
       bios: ovmf
       balloon: false
       pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - platform
 ---
 metadata:
   namespace: default
@@ -90,11 +84,6 @@ spec:
       bios: ovmf
       balloon: false
       pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - platform
 ---
 metadata:
   namespace: default
@@ -123,11 +112,6 @@ spec:
       bios: ovmf
       balloon: false
       pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - platform
 ---
 metadata:
   namespace: default
@@ -156,11 +140,6 @@ spec:
       bios: ovmf
       balloon: false
       pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - hcp-controller
 ---
 metadata:
   namespace: default
@@ -189,11 +168,6 @@ spec:
       bios: ovmf
       balloon: false
       pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - hcp-controller
 ---
 metadata:
   namespace: default
@@ -222,8 +196,3 @@ spec:
       bios: ovmf
       balloon: false
       pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - iap
