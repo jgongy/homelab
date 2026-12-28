@@ -30,30 +30,6 @@ resource "opnsense_interfaces_vlan" "software" {
   description = "vlan0.14, Software Network"
 }
 
-resource "opnsense_interfaces_vlan" "k8s_platform_control_plane" {
-  parent      = "vtnet0"
-  tag         = 22
-  priority    = 0
-  device      = "vlan0.22"
-  description = "vlan0.22, Platform Kubernetes Control Plane"
-}
-
-resource "opnsense_interfaces_vlan" "k8s_platform_worker" {
-  parent      = "vtnet0"
-  tag         = 23
-  priority    = 0
-  device      = "vlan0.23"
-  description = "vlan0.23, Platform Kubernetes Worker Nodes"
-}
-
-resource "opnsense_interfaces_vlan" "cloud_transit" {
-  parent      = "vtnet0"
-  tag         = 40
-  priority    = 0
-  device      = "vlan0.40"
-  description = "vlan0.40, Cloud Tenant Transit"
-}
-
 # Relies on BGP anycast; do not merge with other VLANs without considering stateful pf return-path symmetry.
 resource "opnsense_interfaces_vlan" "dns" {
   parent      = "vtnet0"
