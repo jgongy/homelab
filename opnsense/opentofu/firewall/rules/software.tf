@@ -165,3 +165,31 @@ resource "opnsense_firewall_filter" "software_to_haproxy" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "software_to_kube_platform_auth" {
+  enabled     = true
+  sequence    = 698
+  description = "Software OIDC Clients to Platform Auth Gateway (HTTPS)."
+
+  interface = {
+    interface = [var.interfaces.software]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = "${var.aliases.openbao},${var.aliases.omni}"
+    }
+
+    destination = {
+      net  = var.aliases.kube_platform_auth
+      port = "443"
+    }
+  }
+}

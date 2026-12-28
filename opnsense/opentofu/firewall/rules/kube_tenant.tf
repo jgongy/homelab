@@ -1,7 +1,7 @@
 resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bgp" {
   enabled     = true
   sequence    = 350
-  description = "Tenant VPC Transit to Gateway eBGP."
+  description = "Tenant Kubernetes BGP Speakers to Gateway (BGP)."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -16,7 +16,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bgp" {
     log         = false
 
     source = {
-      net = var.aliases.kube_tenant_vpc_gateways
+      net = var.aliases.kube_home_bgp_speakers
     }
 
     destination = {
@@ -29,7 +29,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bgp" {
 resource "opnsense_firewall_filter" "kube_tenant_to_gateway_icmp6" {
   enabled     = true
   sequence    = 352
-  description = "Tenant VPC Transit to Gateway ICMPv6."
+  description = "Tenant Kubernetes to Gateway (ICMPv6)."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -53,38 +53,10 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_icmp6" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_tenant_to_gateway_bfd" {
-  enabled     = true
-  sequence    = 353
-  description = "Tenant VPC Transit to Gateway BFD."
-
-  interface = {
-    interface = [var.interfaces.kube_tenant]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "UDP"
-    log         = false
-
-    source = {
-      net = var.aliases.kube_tenant_vpc_gateways
-    }
-
-    destination = {
-      net  = var.interface_ips.kube_tenant
-      port = "3784"
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "kube_tenant_to_gateway_ntp" {
   enabled     = true
   sequence    = 354
-  description = "Tenant VPCs to Gateway NTP."
+  description = "Tenant Kubernetes to Gateway (NTP)."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -99,7 +71,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_ntp" {
     log         = false
 
     source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
+      net = var.interfaces.kube_tenant
     }
 
     destination = {
@@ -112,7 +84,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_gateway_ntp" {
 resource "opnsense_firewall_filter" "kube_tenant_to_hcp_apiserver" {
   enabled     = true
   sequence    = 355
-  description = "Tenant VPCs to Kamaji Hosted Control Plane API Server."
+  description = "Tenant Kubernetes to Hosted Control Plane API Server."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -127,7 +99,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_apiserver" {
     log         = false
 
     source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
+      net = var.interfaces.kube_tenant
     }
 
     destination = {
@@ -140,7 +112,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_apiserver" {
 resource "opnsense_firewall_filter" "kube_tenant_to_hcp_konnectivity" {
   enabled     = true
   sequence    = 356
-  description = "Tenant VPCs to Kamaji Hosted Control Plane Konnectivity."
+  description = "Tenant Kubernetes to Hosted Control Plane Konnectivity."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -155,7 +127,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_konnectivity" {
     log         = false
 
     source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
+      net = var.interfaces.kube_tenant
     }
 
     destination = {
@@ -168,7 +140,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_konnectivity" {
 resource "opnsense_firewall_filter" "kube_tenant_to_hcp_talos_csr" {
   enabled     = true
   sequence    = 357
-  description = "Tenant VPCs to Kamaji Talos CSR Signer."
+  description = "Tenant Kubernetes to Hosted Control Plane CSR Signer."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -183,7 +155,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_talos_csr" {
     log         = false
 
     source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
+      net = var.interfaces.kube_tenant
     }
 
     destination = {
@@ -196,7 +168,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_hcp_talos_csr" {
 resource "opnsense_firewall_filter" "kube_tenant_to_platform_api" {
   enabled     = true
   sequence    = 358
-  description = "Tenant VPCs to Platform Tenant API Gateway."
+  description = "Tenant Kubernetes to Platform Tenant API Gateway."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -211,7 +183,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_api" {
     log         = false
 
     source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
+      net = var.interfaces.kube_tenant
     }
 
     destination = {
@@ -224,7 +196,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_api" {
 resource "opnsense_firewall_filter" "kube_tenant_to_platform_dns" {
   enabled     = true
   sequence    = 360
-  description = "Tenant VPCs to Platform Technitium DNS."
+  description = "Tenant Kubernetes to Platform DNS."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -239,7 +211,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_dns" {
     log         = false
 
     source = {
-      net = "${var.interfaces.kube_tenant},${var.aliases.kube_tenant_vpc_ula}"
+      net = var.interfaces.kube_tenant
     }
 
     destination = {
@@ -249,37 +221,10 @@ resource "opnsense_firewall_filter" "kube_tenant_to_platform_dns" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_tenant_to_tenant_ipv6" {
-  enabled     = true
-  sequence    = 362
-  description = "Tenant VPC to Tenant VPC IPv6 Transit."
-
-  interface = {
-    interface = [var.interfaces.kube_tenant]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = var.aliases.kube_tenant_vpc_ula
-    }
-
-    destination = {
-      net = var.aliases.kube_tenant_vpc_ula
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "kube_tenant_to_internet_ipv6" {
   enabled     = true
   sequence    = 366
-  description = "Tenant VPCs to Internet (IPv6 TCP/UDP)."
+  description = "Tenant Kubernetes Egress Gateways to Internet (IPv6 TCP/UDP)."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -294,7 +239,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_internet_ipv6" {
     log         = false
 
     source = {
-      net = var.aliases.kube_tenant_vpc_ula
+      net = var.aliases.kube_home_egress_gateways
     }
 
     destination = {
@@ -308,7 +253,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_internet_ipv6" {
 resource "opnsense_firewall_filter" "kube_tenant_to_internet_icmp6" {
   enabled     = true
   sequence    = 366
-  description = "Tenant VPCs to Internet (ICMPv6)."
+  description = "Tenant Kubernetes Egress Gateways to Internet (ICMPv6)."
 
   interface = {
     interface = [var.interfaces.kube_tenant]
@@ -323,7 +268,7 @@ resource "opnsense_firewall_filter" "kube_tenant_to_internet_icmp6" {
     log         = false
 
     source = {
-      net = var.aliases.kube_tenant_vpc_ula
+      net = var.aliases.kube_home_egress_gateways
     }
 
     destination = {

@@ -97,7 +97,9 @@
           - "'ssl-default-server-options ssl-min-ver TLSv1.3' in haproxy_cfg_text"
           - "'ssl-default-server-curves X25519MLKEM768:SecP384r1MLKEM1024' in haproxy_cfg_text"
           - "'2000::/3' not in haproxy_cfg_text"
-          - "'acl from_kube_worker src fd0d:5283:9200:c101::/64' in haproxy_cfg_text"
+          - "'acl from_kube_platform src fd0d:5283:9200:8800::/64' in haproxy_cfg_text"
+          - "'acl from_kube_worker src fd0d:5283:9200:8800::11 fd0d:5283:9200:8800::12 fd0d:5283:9200:8800::13' in haproxy_cfg_text"
+          - "'acl from_kube_iap src fd0d:5283:9200:8800::41' in haproxy_cfg_text"
           - "(haproxy_cfg_text | regex_findall('send-proxy-v2 check-send-proxy') | length) == 2"
           - "(haproxy_cfg_text | regex_findall('send-proxy-v2') | length) == 3"
 

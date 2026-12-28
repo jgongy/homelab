@@ -222,3 +222,31 @@ resource "opnsense_firewall_filter" "management_ruckus_broadcast" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "proxmox_to_kube_platform_auth" {
+  enabled     = true
+  sequence    = 548
+  description = "Management OIDC Clients to Platform Auth Gateway (HTTPS)."
+
+  interface = {
+    interface = [var.interfaces.management]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.proxmox
+    }
+
+    destination = {
+      net  = var.aliases.kube_platform_auth
+      port = "443"
+    }
+  }
+}

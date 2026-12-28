@@ -6,14 +6,18 @@ locals {
   kube_platform_bgp_asn = 64865
 
   kube_platform_ipv6_peers = {
-    worker_00 = { ip = "fd0d:5283:9200:c101::11", description = "kube-platform worker-00 IPv6" }
-    worker_01 = { ip = "fd0d:5283:9200:c101::12", description = "kube-platform worker-01 IPv6" }
-    worker_02 = { ip = "fd0d:5283:9200:c101::13", description = "kube-platform worker-02 IPv6" }
+    worker_00 = { ip = "fd0d:5283:9200:8800::11", description = "kube-platform worker-00 IPv6" }
+    worker_01 = { ip = "fd0d:5283:9200:8800::12", description = "kube-platform worker-01 IPv6" }
+    worker_02 = { ip = "fd0d:5283:9200:8800::13", description = "kube-platform worker-02 IPv6" }
   }
 
   kube_hcp_ipv6_peers = {
-    hosted_control_plane_00 = { ip = "fd0d:5283:9200:c101::21", description = "kube-platform hosted-control-plane-00 IPv6." }
-    hosted_control_plane_01 = { ip = "fd0d:5283:9200:c101::22", description = "kube-platform hosted-control-plane-01 IPv6." }
+    hosted_control_plane_00 = { ip = "fd0d:5283:9200:8800::21", description = "kube-platform hosted-control-plane-00 IPv6." }
+    hosted_control_plane_01 = { ip = "fd0d:5283:9200:8800::22", description = "kube-platform hosted-control-plane-01 IPv6." }
+  }
+
+  kube_platform_iap_ipv6_peers = {
+    iap_00 = { ip = "fd0d:5283:9200:8800::41", description = "kube-platform iap-00 IPv6." }
   }
 
   dns_anycast_bgp_asn = 64853
@@ -40,31 +44,12 @@ locals {
     haproxy_01 = { ip = "fd0d:5283:9200:8000::3", description = "network-routing-01 HAProxy and Jool NAT64 IPv6." }
   }
 
-  vpc_gateway_ipv6_peers = {
-    vpc_internal_0 = {
-      ip             = "fd0d:5283:9200:4000::11"
-      asn            = 65101
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_int_v6_in.id
-      description    = "vpc-internal-0 IPv6."
-    }
-    vpc_internal_1 = {
-      ip             = "fd0d:5283:9200:4000::12"
-      asn            = 65101
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_int_v6_in.id
-      description    = "vpc-internal-1 IPv6."
-    }
-    vpc_dmz_0 = {
-      ip             = "fd0d:5283:9200:4000::21"
-      asn            = 65102
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_dmz_v6_in.id
-      description    = "vpc-dmz-0 IPv6."
-    }
-    vpc_dmz_1 = {
-      ip             = "fd0d:5283:9200:4000::22"
-      asn            = 65102
-      prefix_list_in = opnsense_quagga_bgp_prefixlist.vpc_dmz_v6_in.id
-      description    = "vpc-dmz-1 IPv6."
-    }
+  kube_home_bgp_asn = 65201
+
+  kube_home_ipv6_peers = {
+    worker_00 = { ip = "fd0d:5283:9200:8900::11", description = "kube-home worker-00 IPv6." }
+    worker_01 = { ip = "fd0d:5283:9200:8900::12", description = "kube-home worker-01 IPv6." }
+    worker_02 = { ip = "fd0d:5283:9200:8900::13", description = "kube-home worker-02 IPv6." }
   }
 }
 
@@ -91,6 +76,19 @@ resource "opnsense_quagga_bgp_neighbor" "kube_hcp_v6" {
   keep_alive      = 3
   hold_down       = 9
   prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_hcp_v6_in.id
+  prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
+}
+
+resource "opnsense_quagga_bgp_neighbor" "kube_platform_iap_v6" {
+  for_each = local.kube_platform_iap_ipv6_peers
+
+  enabled         = true
+  description     = each.value.description
+  peer_ip         = each.value.ip
+  remote_as       = local.kube_platform_bgp_asn
+  keep_alive      = 3
+  hold_down       = 9
+  prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_platform_iap_v6_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
 }
 
@@ -123,17 +121,16 @@ resource "opnsense_quagga_bgp_neighbor" "dns_anycast_v6" {
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
 }
 
-resource "opnsense_quagga_bgp_neighbor" "vpc_gateway_v6" {
-  for_each = local.vpc_gateway_ipv6_peers
+resource "opnsense_quagga_bgp_neighbor" "kube_home_v6" {
+  for_each = local.kube_home_ipv6_peers
 
   enabled         = true
   description     = each.value.description
   peer_ip         = each.value.ip
-  remote_as       = each.value.asn
-  keep_alive      = 10
-  hold_down       = 30
-  bfd             = true
-  prefix_list_in  = each.value.prefix_list_in
+  remote_as       = local.kube_home_bgp_asn
+  keep_alive      = 3
+  hold_down       = 9
+  prefix_list_in  = opnsense_quagga_bgp_prefixlist.kube_home_lb_v6_in.id
   prefix_list_out = opnsense_quagga_bgp_prefixlist.deny_all_v6_out.id
 }
 

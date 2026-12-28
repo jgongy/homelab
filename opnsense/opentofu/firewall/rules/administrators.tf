@@ -1182,3 +1182,31 @@ resource "opnsense_firewall_filter" "administrators_to_kube_oci_icmp6" {
     }
   }
 }
+
+resource "opnsense_firewall_filter" "administrators_to_kube_platform_api" {
+  enabled     = true
+  sequence    = 267
+  description = "Administrators to Platform Kubernetes API VIP."
+
+  interface = {
+    interface = [var.interfaces.wireguard, var.interfaces.tailscale]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.aliases.administrators
+    }
+
+    destination = {
+      net  = var.aliases.kube_platform_api
+      port = "6443"
+    }
+  }
+}

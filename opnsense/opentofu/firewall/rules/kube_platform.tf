@@ -1,33 +1,10 @@
-locals {
-  kube_platform_interfaces = {
-    control_plane = {
-      iface           = var.interfaces.kube_platform_control_plane
-      gateway_ip      = var.interface_ips.kube_platform_control_plane
-      peer_iface      = var.interfaces.kube_platform_worker
-      peer_gateway_ip = var.interface_ips.kube_platform_worker
-      label           = "Platform Kubernetes Control Plane"
-      peer_label      = "Platform Kubernetes Workers"
-    }
-    worker = {
-      iface           = var.interfaces.kube_platform_worker
-      gateway_ip      = var.interface_ips.kube_platform_worker
-      peer_iface      = var.interfaces.kube_platform_control_plane
-      peer_gateway_ip = var.interface_ips.kube_platform_control_plane
-      label           = "Platform Kubernetes Workers"
-      peer_label      = "Platform Kubernetes Control Plane"
-    }
-  }
-}
-
 resource "opnsense_firewall_filter" "kube_platform_to_gateway_icmp6" {
-  for_each = local.kube_platform_interfaces
-
   enabled     = true
   sequence    = 300
-  description = "${each.value.label} to Gateway (ICMPv6)"
+  description = "Platform Kubernetes to Gateway (ICMPv6)"
 
   interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -39,24 +16,22 @@ resource "opnsense_firewall_filter" "kube_platform_to_gateway_icmp6" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.interfaces.kube_platform
     }
 
     destination = {
-      net = each.value.gateway_ip
+      net = var.interface_ips.kube_platform
     }
   }
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_gateway_ntp" {
-  for_each = local.kube_platform_interfaces
-
   enabled     = true
   sequence    = 301
-  description = "${each.value.label} to Gateway (NTP)"
+  description = "Platform Kubernetes to Gateway (NTP)"
 
   interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -68,23 +43,23 @@ resource "opnsense_firewall_filter" "kube_platform_to_gateway_ntp" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.interfaces.kube_platform
     }
 
     destination = {
-      net  = each.value.gateway_ip
+      net  = var.interface_ips.kube_platform
       port = "123"
     }
   }
 }
 
-resource "opnsense_firewall_filter" "kube_platform_worker_to_gateway_bgp" {
+resource "opnsense_firewall_filter" "kube_platform_to_gateway_bgp" {
   enabled     = true
   sequence    = 302
-  description = "Platform Kubernetes Workers to Gateway (BGP)"
+  description = "Platform Kubernetes BGP Speakers to Gateway (BGP)"
 
   interface = {
-    interface = [var.interfaces.kube_platform_worker]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -100,50 +75,19 @@ resource "opnsense_firewall_filter" "kube_platform_worker_to_gateway_bgp" {
     }
 
     destination = {
-      net  = var.interface_ips.kube_platform_worker
+      net  = var.interface_ips.kube_platform
       port = "179"
     }
   }
 }
 
-resource "opnsense_firewall_filter" "kube_platform_node_peering" {
-  for_each = local.kube_platform_interfaces
-
+resource "opnsense_firewall_filter" "kube_platform_iap_to_opnsense_https" {
   enabled     = true
-  sequence    = 310
-  description = "${each.value.label} to ${each.value.peer_label}"
+  sequence    = 305
+  description = "Platform Kubernetes IAP Workers to OPNsense WebGUI (HTTPS)."
 
   interface = {
-    interface = [each.value.iface]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "any"
-    log         = false
-
-    source = {
-      net = each.value.iface
-    }
-
-    destination = {
-      net = each.value.peer_iface
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
-  for_each = local.kube_platform_interfaces
-
-  enabled     = true
-  sequence    = 320
-  description = "${each.value.label} to Omni HTTPS"
-
-  interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -155,7 +99,35 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.aliases.kube_platform_iap_workers
+    }
+
+    destination = {
+      net  = var.interface_ips.management
+      port = "443"
+    }
+  }
+}
+
+resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
+  enabled     = true
+  sequence    = 320
+  description = "Platform Kubernetes to Omni HTTPS"
+
+  interface = {
+    interface = [var.interfaces.kube_platform]
+  }
+
+  filter = {
+    action      = "pass"
+    direction   = "in"
+    quick       = true
+    ip_protocol = "inet6"
+    protocol    = "TCP"
+    log         = false
+
+    source = {
+      net = var.interfaces.kube_platform
     }
 
     destination = {
@@ -166,14 +138,12 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_https" {
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_omni_machine_api" {
-  for_each = local.kube_platform_interfaces
-
   enabled     = true
   sequence    = 325
-  description = "${each.value.label} to Omni Machine API"
+  description = "Platform Kubernetes to Omni Machine API"
 
   interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -185,7 +155,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_machine_api" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.interfaces.kube_platform
     }
 
     destination = {
@@ -196,14 +166,12 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_machine_api" {
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_omni_siderolink" {
-  for_each = local.kube_platform_interfaces
-
   enabled     = true
   sequence    = 330
-  description = "${each.value.label} to Omni SideroLink WireGuard"
+  description = "Platform Kubernetes to Omni SideroLink WireGuard"
 
   interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -215,7 +183,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_siderolink" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.interfaces.kube_platform
     }
 
     destination = {
@@ -226,14 +194,12 @@ resource "opnsense_firewall_filter" "kube_platform_to_omni_siderolink" {
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
-  for_each = local.kube_platform_interfaces
-
   enabled     = true
   sequence    = 335
-  description = "${each.value.label} to HAProxy HTTPS"
+  description = "Platform Kubernetes to HAProxy HTTPS"
 
   interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -245,7 +211,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.interfaces.kube_platform
     }
 
     destination = {
@@ -255,13 +221,13 @@ resource "opnsense_firewall_filter" "kube_platform_to_haproxy_https" {
   }
 }
 
-resource "opnsense_firewall_filter" "kube_platform_workers_to_dmz_zot" {
+resource "opnsense_firewall_filter" "kube_platform_workers_to_kube_tenant_vip_pool" {
   enabled     = true
   sequence    = 341
-  description = "Platform Kubernetes Worker Nodes to DMZ Zot Registry."
+  description = "Platform Kubernetes Worker Nodes to Tenant LoadBalancer VIP Pool (HTTPS)."
 
   interface = {
-    interface = [var.interfaces.kube_platform_worker]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -277,49 +243,19 @@ resource "opnsense_firewall_filter" "kube_platform_workers_to_dmz_zot" {
     }
 
     destination = {
-      net  = var.aliases.kube_dmz_zot
-      port = "443"
-    }
-  }
-}
-
-resource "opnsense_firewall_filter" "kube_platform_workers_to_dmz_webhooks" {
-  enabled     = true
-  sequence    = 343
-  description = "Platform Kubernetes Worker Nodes to DMZ Webhook Proxy."
-
-  interface = {
-    interface = [var.interfaces.kube_platform_worker]
-  }
-
-  filter = {
-    action      = "pass"
-    direction   = "in"
-    quick       = true
-    ip_protocol = "inet6"
-    protocol    = "TCP"
-    log         = false
-
-    source = {
-      net = var.aliases.kube_platform_workers
-    }
-
-    destination = {
-      net  = var.aliases.kube_dmz_webhooks
+      net  = var.aliases.kube_tenant_vip_pool
       port = "443"
     }
   }
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv6" {
-  for_each = local.kube_platform_interfaces
-
   enabled     = true
   sequence    = 346
-  description = "${each.value.label} to Internet (IPv6 TCP/UDP)"
+  description = "Platform Kubernetes to Internet (IPv6 TCP/UDP)"
 
   interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -331,7 +267,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv6" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.interfaces.kube_platform
     }
 
     destination = {
@@ -343,14 +279,12 @@ resource "opnsense_firewall_filter" "kube_platform_to_internet_ipv6" {
 }
 
 resource "opnsense_firewall_filter" "kube_platform_to_internet_icmp6" {
-  for_each = local.kube_platform_interfaces
-
   enabled     = true
   sequence    = 346
-  description = "${each.value.label} to Internet (ICMPv6)"
+  description = "Platform Kubernetes to Internet (ICMPv6)"
 
   interface = {
-    interface = [each.value.iface]
+    interface = [var.interfaces.kube_platform]
   }
 
   filter = {
@@ -362,7 +296,7 @@ resource "opnsense_firewall_filter" "kube_platform_to_internet_icmp6" {
     log         = false
 
     source = {
-      net = each.value.iface
+      net = var.interfaces.kube_platform
     }
 
     destination = {

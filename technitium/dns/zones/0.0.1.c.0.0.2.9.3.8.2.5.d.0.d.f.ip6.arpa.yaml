@@ -1,4 +1,0 @@
----
-'0.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
-  type: PTR
-  value: api.kube-platform.talos.internal.jackie.gg.

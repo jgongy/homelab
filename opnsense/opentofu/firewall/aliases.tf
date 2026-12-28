@@ -140,15 +140,22 @@ resource "opnsense_firewall_alias" "kube_hcp_pool" {
 resource "opnsense_firewall_alias" "kube_tenant_vip_pool" {
   name        = "Kube_Tenant_VIP_Pool"
   type        = "network"
-  content     = ["fd0d:5283:9200:4100::/56"]
-  description = "Tenant VPC Routed IPv6 ULA Subnets."
+  content     = ["fd0d:5283:9200:8900:ca00::/112"]
+  description = "Tenant kube-home LoadBalancer VIP Pool."
 }
 
-resource "opnsense_firewall_alias" "kube_tenant_vpc_ula" {
-  name        = "Kube_Tenant_VPC_ULA"
-  type        = "network"
-  content     = ["fd0d:5283:9200:4100::/56"]
-  description = "Tenant VPC IPv6 ULA Subnets."
+resource "opnsense_firewall_alias" "kube_platform_api" {
+  name        = "Kube_Platform_API"
+  type        = "host"
+  content     = ["fd0d:5283:9200:8800::10"]
+  description = "Platform Kubernetes Control Plane API VIP (VLAN 88)."
+}
+
+resource "opnsense_firewall_alias" "kube_platform_auth" {
+  name        = "Kube_Platform_Auth"
+  type        = "host"
+  content     = ["fd0d:5283:9200:ca00::14"]
+  description = "Platform Kubernetes Auth Gateway VIP."
 }
 
 resource "opnsense_firewall_alias" "kube_platform_tenant_api" {
@@ -162,50 +169,54 @@ resource "opnsense_firewall_alias" "kube_platform_workers" {
   name = "Kube_Platform_Workers"
   type = "host"
   content = [
-    "fd0d:5283:9200:c101::11",
-    "fd0d:5283:9200:c101::12",
-    "fd0d:5283:9200:c101::13",
+    "fd0d:5283:9200:8800::11",
+    "fd0d:5283:9200:8800::12",
+    "fd0d:5283:9200:8800::13",
   ]
-  description = "Platform Kubernetes Worker Nodes."
+  description = "Platform Kubernetes Worker Nodes (VLAN 88)."
+}
+
+resource "opnsense_firewall_alias" "kube_platform_iap_workers" {
+  name = "Kube_Platform_IAP_Workers"
+  type = "host"
+  content = [
+    "fd0d:5283:9200:8800::41",
+  ]
+  description = "Platform Kubernetes Tainted IAP Worker Nodes (VLAN 88)."
 }
 
 resource "opnsense_firewall_alias" "kube_platform_bgp_speakers" {
   name = "Kube_Platform_BGP_Speakers"
   type = "host"
   content = [
-    "fd0d:5283:9200:c101::11",
-    "fd0d:5283:9200:c101::12",
-    "fd0d:5283:9200:c101::13",
-    "fd0d:5283:9200:c101::21",
-    "fd0d:5283:9200:c101::22",
+    "fd0d:5283:9200:8800::11",
+    "fd0d:5283:9200:8800::12",
+    "fd0d:5283:9200:8800::13",
+    "fd0d:5283:9200:8800::21",
+    "fd0d:5283:9200:8800::22",
+    "fd0d:5283:9200:8800::41",
   ]
-  description = "Platform Kubernetes Worker and HCP BGP Speakers (VLAN 23)"
+  description = "Platform Kubernetes Worker, HCP, and IAP BGP Speakers (VLAN 88)."
 }
 
-resource "opnsense_firewall_alias" "kube_tenant_vpc_gateways" {
-  name = "Kube_Tenant_VPC_Gateways"
+resource "opnsense_firewall_alias" "kube_home_bgp_speakers" {
+  name = "Kube_Home_BGP_Speakers"
   type = "host"
   content = [
-    "fd0d:5283:9200:4000::11",
-    "fd0d:5283:9200:4000::12",
-    "fd0d:5283:9200:4000::21",
-    "fd0d:5283:9200:4000::22",
+    "fd0d:5283:9200:8900::11",
+    "fd0d:5283:9200:8900::12",
+    "fd0d:5283:9200:8900::13",
   ]
-  description = "Tenant VPC Gateway BGP and BFD Speakers (VLAN 40)"
+  description = "Tenant kube-home BGP Speaker Worker Nodes (VLAN 89)."
 }
 
-resource "opnsense_firewall_alias" "kube_dmz_zot" {
-  name        = "Kube_DMZ_Zot"
-  type        = "host"
-  content     = ["fd0d:5283:9200:4102:ca00::11"]
-  description = "DMZ Kubernetes Private OCI Artifact Registry (zot) VIP."
-}
-
-resource "opnsense_firewall_alias" "kube_dmz_webhooks" {
-  name        = "Kube_DMZ_Webhooks"
-  type        = "host"
-  content     = ["fd0d:5283:9200:4102:ca00::12"]
-  description = "DMZ Kubernetes Stateless CI Webhook Proxy VIP."
+resource "opnsense_firewall_alias" "kube_home_egress_gateways" {
+  name = "Kube_Home_Egress_Gateways"
+  type = "host"
+  content = [
+    "fd0d:5283:9200:8900::21",
+  ]
+  description = "Tenant kube-home Egress Gateway Nodes (VLAN 89)."
 }
 
 resource "opnsense_firewall_alias" "kube_oci_wireguard" {

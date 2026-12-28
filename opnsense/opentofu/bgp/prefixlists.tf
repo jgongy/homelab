@@ -8,6 +8,16 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_platform_lb_v6_in" {
   description = "Permit kube-platform worker IPv6 LoadBalancer VIPs"
 }
 
+resource "opnsense_quagga_bgp_prefixlist" "kube_platform_iap_v6_in" {
+  enabled     = true
+  name        = "KUBE_PLATFORM_IAP_V6_IN"
+  number      = 10
+  ip_version  = "IPv6"
+  action      = "permit"
+  network     = "fd0d:5283:9200:ca00::10/128"
+  description = "Permit kube-platform IAP Gateway IPv6 VIP."
+}
+
 resource "opnsense_quagga_bgp_prefixlist" "deny_all_v4_out" {
   enabled     = true
   name        = "DENY_ALL_V4_OUT"
@@ -58,24 +68,14 @@ resource "opnsense_quagga_bgp_prefixlist" "kube_hcp_v6_in" {
   description = "Permit Kamaji hosted control plane IPv6 LoadBalancer VIPs."
 }
 
-resource "opnsense_quagga_bgp_prefixlist" "vpc_int_v6_in" {
+resource "opnsense_quagga_bgp_prefixlist" "kube_home_lb_v6_in" {
   enabled     = true
-  name        = "VPC_INT_V6_IN"
+  name        = "KUBE_HOME_LB_V6_IN"
   number      = 10
   ip_version  = "IPv6"
   action      = "permit"
-  network     = "fd0d:5283:9200:4101::/64 le 128"
-  description = "Permit vpcint IPv6 ULA subnet."
-}
-
-resource "opnsense_quagga_bgp_prefixlist" "vpc_dmz_v6_in" {
-  enabled     = true
-  name        = "VPC_DMZ_V6_IN"
-  number      = 10
-  ip_version  = "IPv6"
-  action      = "permit"
-  network     = "fd0d:5283:9200:4102::/64 le 128"
-  description = "Permit vpcdmz IPv6 ULA subnet."
+  network     = "fd0d:5283:9200:8900:ca00::/112 le 128"
+  description = "Permit kube-home worker IPv6 LoadBalancer VIPs."
 }
 
 resource "opnsense_quagga_bgp_prefixlist" "haproxy_anycast_v4_in" {

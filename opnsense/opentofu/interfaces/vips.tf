@@ -19,18 +19,16 @@ resource "opnsense_interfaces_vip" "software_ipv6_ula" {
   description = "IPv6 ULA Subnet"
 }
 
-resource "opnsense_interfaces_vip" "kube_platform_control_plane_ipv6_ula" {
-  mode        = "ipalias"
-  interface   = "opt5"
-  network     = "fd0d:5283:9200:c100::1/64"
-  description = "IPv6 ULA Subnet"
+moved {
+  from = opnsense_interfaces_vip.kube_platform_worker_ipv6_ula
+  to   = opnsense_interfaces_vip.kube_platform_ipv6_ula
 }
 
-resource "opnsense_interfaces_vip" "kube_platform_worker_ipv6_ula" {
+resource "opnsense_interfaces_vip" "kube_platform_ipv6_ula" {
   mode        = "ipalias"
   interface   = "opt6"
-  network     = "fd0d:5283:9200:c101::1/64"
-  description = "IPv6 ULA Subnet"
+  network     = "fd0d:5283:9200:8800::1/64"
+  description = "Platform Kubernetes IPv6 ULA Subnet"
 }
 
 resource "opnsense_interfaces_vip" "dns_ipv6_ula" {
@@ -43,8 +41,8 @@ resource "opnsense_interfaces_vip" "dns_ipv6_ula" {
 resource "opnsense_interfaces_vip" "kube_tenant_ipv6_ula" {
   mode        = "ipalias"
   interface   = "opt10"
-  network     = "fd0d:5283:9200:4000::1/64"
-  description = "IPv6 ULA Subnet"
+  network     = "fd0d:5283:9200:8900::1/64"
+  description = "Tenant kube-home IPv6 ULA Subnet"
 }
 
 resource "opnsense_interfaces_vip" "haproxy_ipv6_ula" {
