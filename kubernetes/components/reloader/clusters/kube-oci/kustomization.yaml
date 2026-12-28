@@ -13,3 +13,6 @@ patches:
         value:
           secretRef:
             name: kube-oci-kubeconfig
+      - op: replace
+        path: /spec/serviceAccountName
+        value: flux-oci-reconciler

@@ -22,6 +22,9 @@ patches:
         value:
           secretRef:
             name: kube-oci-kubeconfig
+      - op: replace
+        path: /spec/serviceAccountName
+        value: flux-oci-reconciler
       # TODO(ipv4-dual-stack): Remove this valuesFrom entry once values-ipv4.yaml is deleted.
       - op: add
         path: /spec/valuesFrom/-

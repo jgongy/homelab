@@ -13,6 +13,9 @@ patches:
         value:
           secretRef:
             name: kube-dmz-kubeconfig
+      - op: replace
+        path: /spec/serviceAccountName
+        value: flux-dmz-reconciler
       - op: add
         path: /spec/values
         value:

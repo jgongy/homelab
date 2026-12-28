@@ -13,6 +13,9 @@ patches:
         value:
           secretRef:
             name: kube-oci-kubeconfig
+      - op: replace
+        path: /spec/serviceAccountName
+        value: flux-oci-reconciler
       # TODO: Remove enableEnvoyPatchPolicy once Envoy Gateway guards
       # len(fingerprints) > 0 with !isQUICListener in
       # internal/xds/translator/listener.go (addServerNamesMatch) and
