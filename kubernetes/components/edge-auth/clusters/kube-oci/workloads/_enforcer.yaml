@@ -12,7 +12,7 @@ containers:
   enforcer:
     image:
       repository: zot.dmz.tenants.platform.kube.internal.jackie.gg/artifacts/envoy-session-policy-enforcer
-      tag: v0.1.0
+      tag: v0.1.1
     env:
       GRPC_ADDR: "[::]:9002"
       METRICS_ADDR: "[::]:9090"
