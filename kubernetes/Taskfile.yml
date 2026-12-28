@@ -65,6 +65,7 @@ tasks:
       - |
         helm status cilium -n kube-system 2>/dev/null | grep -qx 'STATUS: deployed' || helm upgrade --install cilium cilium --repo https://helm.cilium.io/ --version {{.CILIUM_VERSION}} --namespace kube-system -f components/cilium/base/values.yaml -f components/cilium/clusters/kube-platform/values.yaml --wait
       - kubectl get ciliumbgpclusterconfig kube-platform-bgp > /dev/null 2>&1 || kubectl apply -f components/cilium/clusters/kube-platform/config/bgp.yaml
+      - kubectl apply -f components/cilium/clusters/kube-platform/config/vip-source-fix.yaml
       - |
         helm status flux-operator -n flux-system 2>/dev/null | grep -qx 'STATUS: deployed' || helm upgrade --install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator --version {{.FLUX_OPERATOR_VERSION}} --namespace flux-system --create-namespace -f components/flux/base/values.yaml --wait
       - kubectl apply -f clusters/kube-platform/flux-reconciler-rbac.yaml

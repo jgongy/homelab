@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - bgp.yaml
   - allow-coredns-egress.yaml
+  - vip-source-fix.yaml
