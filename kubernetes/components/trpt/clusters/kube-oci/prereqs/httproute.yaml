@@ -9,6 +9,9 @@ spec:
     - name: public
       namespace: gateway-system
       sectionName: https-trpt-data
+    - name: public
+      namespace: gateway-system
+      sectionName: https
   hostnames:
     - trpt-data.apps.jackie.gg
   rules:

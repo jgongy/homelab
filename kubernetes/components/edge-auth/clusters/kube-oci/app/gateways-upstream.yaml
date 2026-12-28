@@ -330,6 +330,10 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: auth-upstream
+  clientIPDetection:
+    xForwardedFor:
+      numTrustedHops: 1
+      disableXForwardedForAppend: true
   path:
     disableMergeSlashes: false
     escapedSlashesAction: RejectRequest
@@ -374,6 +378,12 @@ spec:
         - path:
             type: Exact
             value: /ws/client/
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: x-forwarded-proto
+                value: https
       timeouts:
         request: "0s"
         backendRequest: "0s"
@@ -418,6 +428,12 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: x-forwarded-proto
+                value: https
       timeouts:
         request: "60s"
         backendRequest: "60s"
@@ -501,6 +517,10 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: jellyfin-upstream
+  clientIPDetection:
+    xForwardedFor:
+      numTrustedHops: 1
+      disableXForwardedForAppend: true
   path:
     disableMergeSlashes: false
     escapedSlashesAction: RejectRequest
@@ -912,6 +932,10 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: seerr-upstream
+  clientIPDetection:
+    xForwardedFor:
+      numTrustedHops: 1
+      disableXForwardedForAppend: true
   path:
     disableMergeSlashes: false
     escapedSlashesAction: RejectRequest
@@ -1136,6 +1160,10 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: ntfy-upstream
+  clientIPDetection:
+    xForwardedFor:
+      numTrustedHops: 1
+      disableXForwardedForAppend: true
   path:
     disableMergeSlashes: false
     escapedSlashesAction: RejectRequest
@@ -1185,6 +1213,12 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: x-forwarded-proto
+                value: https
       timeouts:
         request: "0s"
         backendRequest: "0s"
