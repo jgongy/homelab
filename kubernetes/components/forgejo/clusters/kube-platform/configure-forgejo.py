@@ -53,6 +53,8 @@ class Config:
     flux_internal_webhook_secret: str
     argocd_webhook_url: str
     argocd_webhook_secret: str
+    rightsizing_webhook_url: str
+    rightsizing_webhook_secret: str
     ready_attempts: int
     ready_interval_seconds: int
 
@@ -112,6 +114,8 @@ def load_config() -> Config:
         flux_internal_webhook_secret=read_secret(require_env("FLUX_INTERNAL_WEBHOOK_SECRET_PATH")),
         argocd_webhook_url=require_env("ARGOCD_WEBHOOK_URL"),
         argocd_webhook_secret=read_secret(require_env("ARGOCD_WEBHOOK_SECRET_PATH")),
+        rightsizing_webhook_url=require_env("RIGHTSIZING_WEBHOOK_URL"),
+        rightsizing_webhook_secret=read_secret(require_env("RIGHTSIZING_WEBHOOK_SECRET_PATH")),
         ready_attempts=int(require_env("READY_ATTEMPTS")),
         ready_interval_seconds=int(require_env("READY_INTERVAL_SECONDS")),
     )
@@ -602,6 +606,13 @@ def main() -> int:
         cfg.homelab_repo_name,
         cfg.argocd_webhook_url,
         cfg.argocd_webhook_secret,
+    )
+    ensure_push_webhook(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.rightsizing_webhook_url,
+        cfg.rightsizing_webhook_secret,
     )
     delete_push_webhook(
         client,

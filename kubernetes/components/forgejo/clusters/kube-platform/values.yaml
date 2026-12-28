@@ -148,7 +148,7 @@ gitea:
     repository:
       DISABLE_HTTP_GIT: false
     webhook:
-      ALLOWED_HOST_LIST: webhooks.dmz.tenants.platform.kube.internal.jackie.gg,webhook-receiver.flux-system.svc.cluster.local
+      ALLOWED_HOST_LIST: webhooks.dmz.tenants.platform.kube.internal.jackie.gg,webhook-receiver.flux-system.svc.cluster.local,rightsizing-bot.rightsizing-bot.svc.cluster.local
       SKIP_TLS_VERIFY: false
     packages:
       ENABLED: false

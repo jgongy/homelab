@@ -1,0 +1,125 @@
+fullnameOverride: rightsizing-bot
+
+platformPool: true
+
+strategy:
+  type: Recreate
+
+selectorLabels:
+  app.kubernetes.io/name: rightsizing-bot
+
+serviceAccount:
+  create: false
+  name: rightsizing-bot
+  automount: true
+
+imagePullSecrets:
+  - name: harbor-artifacts-pull
+
+tmpDir:
+  enabled: true
+  mountPath: /tmp
+  sizeLimit: 256Mi
+
+reloader:
+  secrets:
+    - forgejo-rightsizing-bot
+    - forgejo-rightsizing-webhook
+    - ntfy-publisher
+    - kube-internal-rightsizing-bot-tls
+
+service:
+  enabled: true
+  ports:
+    http:
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+containers:
+  bot:
+    image:
+      repository: harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot
+      tag: v0.4.0
+      pullPolicy: IfNotPresent
+    args:
+      - serve
+    env:
+      DRY_RUN: "false"
+      DRIFT_THRESHOLD: "0.15"
+      VPA_MIN_DAYS: "7"
+      RAM_WARNING_PCT: "85.0"
+      RAM_TARGET_PCT: "75.0"
+      IGNORED_NAMESPACES: ""
+      CLUSTER_PROFILES: "{}"
+      FORGEJO_API_BASE: "http://forgejo-http.forgejo.svc.cluster.local:3000"
+      FORGEJO_OWNER: "homelab"
+      FORGEJO_REPO: "homelab"
+      FORGEJO_BASE_BRANCH: "main"
+      PR_BRANCH_PREFIX: "rightsizing/"
+      MAX_OPEN_PRS: "3"
+      MAX_NEW_PRS_PER_DAY: "3"
+      FORGEJO_USERNAME_PATH: "/run/secrets/forgejo/username"
+      FORGEJO_PASSWORD_PATH: "/run/secrets/forgejo/password"
+      FORGEJO_GIT_EMAIL: "rightsizing-bot@platform.kube.internal.jackie.gg"
+      NTFY_URL: "http://envoy-ntfy-relay.envoy-gateway-system.svc.cluster.local:8080/homelab-info"
+      NTFY_TOKEN_PATH: "/run/secrets/ntfy/token"
+      PLATFORM_VM_URL: "http://vmauth-vm-query.monitoring.svc.cluster.local:8427"
+      INTERNAL_API_BASE: "https://kube-internal.tenant-internal.svc.cluster.local:6443"
+      INTERNAL_TLS_DIR: "/run/secrets/kube-internal-tls"
+      HELM_CACHE_HOME: "/tmp/helm/cache"
+      HELM_CONFIG_HOME: "/tmp/helm/config"
+      HELM_DATA_HOME: "/tmp/helm/data"
+      WEBHOOK_LISTEN_ADDR: ":8080"
+      WEBHOOK_SECRET_PATH: "/run/secrets/webhook/secret"
+      WEBHOOK_DEBOUNCE_SECONDS: "15"
+      DAILY_RUN_TIME_UTC: "13:00"
+    ports:
+      - name: http
+        containerPort: 8080
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      periodSeconds: 15
+      timeoutSeconds: 3
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: http
+      periodSeconds: 5
+      timeoutSeconds: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 512Mi
+    volumeMounts:
+      - name: forgejo
+        mountPath: /run/secrets/forgejo
+        readOnly: true
+      - name: webhook
+        mountPath: /run/secrets/webhook
+        readOnly: true
+      - name: ntfy
+        mountPath: /run/secrets/ntfy
+        readOnly: true
+      - name: internal-tls
+        mountPath: /run/secrets/kube-internal-tls
+        readOnly: true
+
+volumes:
+  forgejo:
+    secret:
+      secretName: forgejo-rightsizing-bot
+  webhook:
+    secret:
+      secretName: forgejo-rightsizing-webhook
+  ntfy:
+    secret:
+      secretName: ntfy-publisher
+  internal-tls:
+    secret:
+      secretName: kube-internal-rightsizing-bot-tls

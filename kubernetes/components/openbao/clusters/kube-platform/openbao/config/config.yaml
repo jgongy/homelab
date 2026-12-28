@@ -678,6 +678,14 @@ spec:
       capabilities = ["read", "list"]
     }
 
+    path "apps/data/forgejo/rightsizing-webhook" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/rightsizing-webhook" {
+      capabilities = ["read", "list"]
+    }
+
     path "apps/data/monitoring/ntfy-publisher" {
       capabilities = ["read"]
     }

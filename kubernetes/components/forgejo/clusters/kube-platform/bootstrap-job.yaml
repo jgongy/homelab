@@ -76,6 +76,9 @@ spec:
             - name: argocd-webhook
               mountPath: /run/secrets/forgejo-argocd-webhook
               readOnly: true
+            - name: rightsizing-webhook
+              mountPath: /run/secrets/forgejo-rightsizing-webhook
+              readOnly: true
       volumes:
         - name: script
           configMap:
@@ -108,3 +111,6 @@ spec:
         - name: argocd-webhook
           secret:
             secretName: forgejo-argocd-webhook
+        - name: rightsizing-webhook
+          secret:
+            secretName: forgejo-rightsizing-webhook
