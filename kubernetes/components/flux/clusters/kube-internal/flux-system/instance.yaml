@@ -110,6 +110,12 @@ spec:
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --concurrent=12
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --default-service-account=default
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --no-remote-bases=true
       - target:
           kind: Deployment
           name: helm-controller
@@ -120,6 +126,9 @@ spec:
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --concurrent=8
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --default-service-account=default
       - target:
           kind: Deployment
           name: source-controller

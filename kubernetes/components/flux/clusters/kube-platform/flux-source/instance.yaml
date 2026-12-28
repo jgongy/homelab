@@ -20,7 +20,7 @@ spec:
   cluster:
     type: kubernetes
     domain: cluster.local
-    multitenant: false
+    multitenant: true
     networkPolicy: false
     tenantDefaultServiceAccount: default
   kustomize:
