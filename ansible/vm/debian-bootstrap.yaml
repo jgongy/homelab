@@ -1,4 +1,10 @@
 ---
+- name: Check whether QEMU guest agent virtio port is present
+  become: true
+  ansible.builtin.stat:
+    path: /dev/virtio-ports/org.qemu.guest_agent.0
+  register: vm_qemu_guest_agent_port
+
 - name: Install packages for Debian bootstrapping
   become: true
   ansible.builtin.apt:
@@ -8,6 +14,7 @@
   vars:
     packages:
       - qemu-guest-agent
+  when: vm_qemu_guest_agent_port.stat.exists | default(false)
 
 - name: Start QEMU Guest Agent
   become: true
@@ -15,6 +22,7 @@
     name: qemu-guest-agent
     state: "started"
     enabled: true
+  when: vm_qemu_guest_agent_port.stat.exists | default(false)
 
 # Band-aid fix for systemd-networkd-wait-online hanging.
 - name: Create the directory for systemd-networkd-wait-online.service override
