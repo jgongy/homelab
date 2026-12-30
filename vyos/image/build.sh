@@ -4,8 +4,8 @@ set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 OUT_DIR="${OUT_DIR:-${SCRIPT_DIR}/build}"
 VYOS_BUILD_REPO="${VYOS_BUILD_REPO:-https://github.com/vyos/vyos-build.git}"
-VYOS_BUILD_REF="${VYOS_BUILD_REF:-current}"
-BUILDER_IMAGE="${BUILDER_IMAGE:-docker.io/vyos/vyos-build:current}"
+VYOS_BUILD_REF="${VYOS_BUILD_REF:-rolling}"
+BUILDER_IMAGE="${BUILDER_IMAGE:-docker.io/vyos/vyos-build:rolling}"
 BUILD_BY="${BUILD_BY:-homelab@internal.jackie.gg}"
 
 WORK_DIR=""
