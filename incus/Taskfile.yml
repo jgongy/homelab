@@ -42,6 +42,5 @@ tasks:
         EOF
         tar -czf "${tmp_dir}/metadata.tar.gz" -C "${tmp_dir}" metadata.yaml
         incus image alias delete "{{.INCUS_REMOTE}}:{{.VYOS_IMAGE_ALIAS}}" >/dev/null 2>&1 || true
-        incus image import "${tmp_dir}/metadata.tar.gz" "{{.QCOW2}}" \
-          --target "{{.INCUS_REMOTE}}" \
+        incus image import "${tmp_dir}/metadata.tar.gz" "{{.QCOW2}}" "{{.INCUS_REMOTE}}:" \
           --alias "{{.VYOS_IMAGE_ALIAS}}"
