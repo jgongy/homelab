@@ -25,7 +25,6 @@ vyos_nat64_prefix: "64:ff9b::/96"
 vyos_ula_prefix: "fd0d:5283:9200::/48"
 vyos_ddns_hostname: "wireguard.vpn.apps.jackie.gg"
 vyos_ddns_zone: "jackie.gg"
-vyos_wan_pd_sla_id: "255"
 
 vyos_vlans:
   - id: 99

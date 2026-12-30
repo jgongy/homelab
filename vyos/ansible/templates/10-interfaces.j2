@@ -10,8 +10,6 @@ set interfaces ethernet eth1 address 'dhcp'
 set interfaces ethernet eth1 ipv6 address autoconf
 set interfaces ethernet eth1 dhcpv6-options no-release
 set interfaces ethernet eth1 dhcpv6-options pd 0 length '56'
-set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth1 sla-id '{{ vyos_wan_pd_sla_id }}'
-set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth1 address '1'
 {% for vlan in vyos_vlans if vlan.pd_sla_id is defined %}
 set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth0.{{ vlan.id }} sla-id '{{ vlan.pd_sla_id }}'
 set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth0.{{ vlan.id }} address '1'
