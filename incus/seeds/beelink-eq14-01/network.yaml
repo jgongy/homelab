@@ -10,9 +10,10 @@ dns:
     - fd0d:5283:9200:53::53
 time:
   ntp_servers:
-    - 10.0.0.1
-    - fd0d:5283:9200:1000::1
-  timezone: America/New_York
+    - 0.pool.ntp.org
+    - 1.pool.ntp.org
+    - 2.pool.ntp.org
+  timezone: UTC
 interfaces:
   - name: enp1s0
     hwaddr: "e8:ff:1e:dd:ba:40"
