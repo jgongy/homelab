@@ -33,4 +33,16 @@ terraform {
 provider "incus" {
   config_dir     = var.incus_config_dir != "" ? var.incus_config_dir : null
   default_remote = var.incus_default_remote
+
+  remote {
+    name    = var.incus_default_remote
+    address = var.incus_remote_address
+  }
+
+  remote {
+    name     = "images"
+    address  = "https://images.linuxcontainers.org"
+    protocol = "simplestreams"
+    public   = true
+  }
 }

@@ -52,10 +52,31 @@
   ansible.builtin.command: update-ca-certificates
   changed_when: true
 
+- name: Check whether cloud-init systemd-networkd unit exists for primary interface
+  become: true
+  ansible.builtin.stat:
+    path: "/etc/systemd/network/10-cloud-init-{{ vm_dns_interface | default(ansible_facts['default_ipv4']['interface'] | default('eth0')) }}.network"
+  register: vm_dns_cloud_init_network_stat
+  when: (vm_dns_servers | default([])) | length > 0
+  tags:
+    - vm_dns
+
+- name: Determine systemd-networkd unit name for VM DNS drop-in
+  ansible.builtin.set_fact:
+    vm_dns_network_unit: >-
+      {{
+        ('10-cloud-init-' ~ (vm_dns_interface | default(ansible_facts['default_ipv4']['interface'] | default('eth0'))))
+        if (vm_dns_cloud_init_network_stat.stat.exists | default(false))
+        else ('10-netplan-' ~ (vm_dns_interface | default('eth0')))
+      }}
+  when: (vm_dns_servers | default([])) | length > 0
+  tags:
+    - vm_dns
+
 - name: Create systemd-networkd drop-in directory for VM DNS configuration
   become: true
   ansible.builtin.file:
-    path: "/etc/systemd/network/10-netplan-{{ vm_dns_interface | default('eth0') }}.network.d"
+    path: "/etc/systemd/network/{{ vm_dns_network_unit }}.network.d"
     state: directory
     owner: root
     group: root
@@ -67,7 +88,7 @@
 - name: Configure declarative DNS servers via systemd-networkd drop-in
   become: true
   ansible.builtin.copy:
-    dest: "/etc/systemd/network/10-netplan-{{ vm_dns_interface | default('eth0') }}.network.d/10-dns.conf"
+    dest: "/etc/systemd/network/{{ vm_dns_network_unit }}.network.d/10-dns.conf"
     owner: root
     group: root
     mode: "0644"

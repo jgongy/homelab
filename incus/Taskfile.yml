@@ -4,6 +4,11 @@ version: "3"
 vars:
   INCUS_REMOTE: '{{.INCUS_REMOTE | default "beelink-eq14-01"}}'
   VYOS_IMAGE_ALIAS: '{{.VYOS_IMAGE_ALIAS | default "vyos-rolling-cloud-init"}}'
+  INCUS_CONF:
+    sh: >-
+      if [ -n "${INCUS_CONF:-}" ]; then printf '%s' "$INCUS_CONF";
+      elif [ -d "$HOME/Library/Application Support/incus" ]; then printf '%s' "$HOME/Library/Application Support/incus";
+      else printf '%s' "$HOME/.config/incus"; fi
 
 tasks:
   lint:
@@ -39,11 +44,15 @@ tasks:
 
   plan:
     desc: Plan Incus infrastructure resources via OpenTofu.
+    env:
+      INCUS_CONF: "{{.INCUS_CONF}}"
     cmds:
       - ../scripts/tofu.py -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:
     desc: Apply Incus infrastructure resources via OpenTofu.
+    env:
+      INCUS_CONF: "{{.INCUS_CONF}}"
     cmds:
       - ../scripts/tofu.py -chdir=opentofu apply {{.CLI_ARGS}}
 

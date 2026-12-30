@@ -1,7 +1,7 @@
 # TODO: Add vyos-00 on beelink-eq14-00 once the second IncusOS host is provisioned.
 
 locals {
-  vyos_admin_ssh_public_key = trimspace(file(pathexpand(var.vyos_admin_ssh_public_key_file)))
+  vyos_admin_ssh_public_key = trimspace(file(pathexpand(var.admin_ssh_public_key_file)))
 
   vyos_01_cloud_init_user_data = "#cloud-config\n${yamlencode({
     hostname = "vyos-01"
@@ -48,6 +48,7 @@ resource "incus_instance" "vyos_01" {
   name    = "vyos-01"
   image   = var.vyos_image_alias
   type    = "virtual-machine"
+  target  = "beelink-eq14-01"
   running = true
 
   config = {
