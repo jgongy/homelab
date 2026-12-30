@@ -7,11 +7,35 @@ vars:
 
 tasks:
   lint:
-    desc: Check Incus OpenTofu formatting and configuration validity.
+    desc: Check Incus OpenTofu formatting, configuration validity, and helper scripts.
     cmds:
       - tofu fmt -check -recursive opentofu
       - tofu -chdir=opentofu init -backend=false -input=false >/dev/null
       - tofu -chdir=opentofu validate
+      - python3 -m py_compile scripts/cluster.py
+      - ./scripts/cluster.py --help >/dev/null
+
+  cluster:init:
+    desc: Initialize an IncusOS cluster on the bootstrap remote (idempotent).
+    cmds:
+      - >-
+        ./scripts/cluster.py init
+        --remote "{{.INCUS_REMOTE}}"
+        {{if .HOST}}--name "{{.HOST}}"{{end}}
+        {{if .ADDRESS}}--address "{{.ADDRESS}}"{{end}}
+        {{.CLI_ARGS}}
+
+  cluster:join:
+    desc: Join an IncusOS node to the cluster and configure its local system volumes (pass HOST=<node>).
+    requires:
+      vars: [HOST]
+    cmds:
+      - >-
+        ./scripts/cluster.py join
+        --cluster-remote "{{.INCUS_REMOTE}}"
+        --name "{{.HOST}}"
+        {{if .ADDRESS}}--address "{{.ADDRESS}}"{{end}}
+        {{.CLI_ARGS}}
 
   plan:
     desc: Plan Incus infrastructure resources via OpenTofu.
