@@ -91,10 +91,11 @@ resource "incus_instance" "vyos_01" {
     name = "eth0"
     type = "nic"
     properties = {
-      nictype       = "bridged"
-      parent        = "enp1s0"
-      vlan          = "none"
-      "vlan.tagged" = "2,4,8,53,90,99"
+      nictype = "bridged"
+      parent  = "enp1s0"
+      vlan    = "none"
+      # TODO: Remove transitional Proxmox VLANs 14, 80, and 3478 after migrating workloads to Incus OVN.
+      "vlan.tagged" = "2,4,8,14,53,80,90,99,3478"
     }
   }
 

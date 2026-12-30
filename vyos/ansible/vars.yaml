@@ -1,5 +1,6 @@
 ---
 vyos_secrets_file: "{{ playbook_dir }}/../secrets.sops.yaml"
+vyos_cutover_active: true
 
 vyos_node_offset: "{{ ansible_host.split('.')[-1] }}"
 vyos_router_id: "{{ ansible_host }}"
@@ -17,8 +18,14 @@ vyos_ntp_servers:
 
 vyos_dns_anycast_v4: "10.16.0.53"
 vyos_dns_anycast_v6: "fd0d:5283:9200:53::53"
+# TODO: Remove transitional HAProxy Anycast VIPs and NAT64 prefix after migrating workloads to Incus OVN.
+vyos_haproxy_anycast_v4: "10.16.0.80"
+vyos_haproxy_anycast_v6: "fd0d:5283:9200:80::80"
+vyos_nat64_prefix: "64:ff9b::/96"
 vyos_ula_prefix: "fd0d:5283:9200::/48"
 vyos_ddns_hostname: "wireguard.vpn.apps.jackie.gg"
+vyos_ddns_zone: "jackie.gg"
+vyos_wan_pd_sla_id: "255"
 
 vyos_vlans:
   - id: 99
@@ -55,11 +62,21 @@ vyos_vlans:
     description: "Guest VLAN."
     v4_net3: "10.0.8"
     v4_prefix: 23
-    v6_prefix: "fd0d:5283:9200:8000"
+    v6_prefix: "fd0d:5283:9200:0800"
     pd_sla_id: "2"
     vrrp_v4_id: 8
     vrrp_v6_id: 108
     ra_enabled: true
+  # TODO: Remove transitional Proxmox VLANs 14, 80, and 3478 after migrating workloads to Incus OVN.
+  - id: 14
+    name: "software"
+    description: "Software VLAN (transitional)."
+    v4_net3: "10.0.14"
+    v4_prefix: 24
+    v6_prefix: "fd0d:5283:9200:a000"
+    vrrp_v4_id: 14
+    vrrp_v6_id: 114
+    ra_enabled: false
   - id: 53
     name: "dns-anycast"
     description: "DNS Anycast VLAN."
@@ -69,6 +86,15 @@ vyos_vlans:
     vrrp_v4_id: 53
     vrrp_v6_id: 153
     ra_enabled: false
+  - id: 80
+    name: "haproxy"
+    description: "HAProxy and NAT64 VLAN (transitional)."
+    v4_net3: "10.0.80"
+    v4_prefix: 24
+    v6_prefix: "fd0d:5283:9200:8000"
+    vrrp_v4_id: 80
+    vrrp_v6_id: 180
+    ra_enabled: false
   - id: 90
     name: "sdn-transit"
     description: "SDN transit VLAN."
@@ -77,6 +103,15 @@ vyos_vlans:
     v6_prefix: "fd0d:5283:9200:9000"
     vrrp_v4_id: 90
     vrrp_v6_id: 190
+    ra_enabled: false
+  - id: 3478
+    name: "tailscale"
+    description: "Tailscale VLAN (transitional)."
+    v4_net3: "10.0.34"
+    v4_prefix: 24
+    v6_prefix: "fd0d:5283:9200:3478"
+    vrrp_v4_id: 34
+    vrrp_v6_id: 134
     ra_enabled: false
 
 vyos_dhcp_subnets:
@@ -120,13 +155,15 @@ vyos_dhcp_subnets:
         stop: "10.0.9.254"
     static_mappings: []
 
-# TODO: Add SDN transit BGP peers on VLAN 90 once OVN is deployed.
+# TODO: Add SDN transit BGP peers on VLAN 90 once OVN is deployed, and remove transitional HAProxy peers after Proxmox migration.
 vyos_bgp:
   local_as: 64864
   maximum_paths: 4
   bfd_interval_ms: 300
   bfd_multiplier: 3
   dns_anycast_as: 64853
+  dns_v4_source: "10.0.53.1"
+  dns_v6_source: "fd0d:5283:9200:5300::1"
   dns_ipv4_peers:
     - address: "10.0.53.5"
       description: "technitium-00 DNS Anycast IPv4."
@@ -137,6 +174,15 @@ vyos_bgp:
       description: "technitium-00 DNS Anycast IPv6."
     - address: "fd0d:5283:9200:5300::6"
       description: "technitium-01 DNS Anycast IPv6."
+  haproxy_anycast_as: 64880
+  haproxy_v4_source: "10.0.80.1"
+  haproxy_v6_source: "fd0d:5283:9200:8000::1"
+  haproxy_ipv4_peers:
+    - address: "10.0.80.2"
+      description: "network-routing-00 HAProxy Anycast IPv4."
+  haproxy_ipv6_peers:
+    - address: "fd0d:5283:9200:8000::2"
+      description: "network-routing-00 HAProxy Anycast IPv6."
 
 # TODO: Consider switching wg1 transport from IPv4 to IPv6 once cloud workers support private IPv6 egress without a public GUA.
 vyos_wireguard:

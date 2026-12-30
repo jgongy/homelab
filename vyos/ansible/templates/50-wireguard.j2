@@ -5,6 +5,9 @@ set interfaces wireguard {{ wg_name }} mtu '{{ wg.mtu }}'
 {% for addr in wg.addresses %}
 set interfaces wireguard {{ wg_name }} address '{{ addr }}'
 {% endfor %}
+{% if not (vyos_cutover_active | bool) %}
+set interfaces wireguard {{ wg_name }} disable
+{% endif %}
 {% for peer in wg.peers %}
 set interfaces wireguard {{ wg_name }} peer {{ peer.name }} description '{{ peer.description }}'
 {% for allowed in peer.allowed_ips %}

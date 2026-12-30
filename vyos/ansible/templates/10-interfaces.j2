@@ -7,21 +7,34 @@ set interfaces ethernet eth0 vif {{ vlan.id }} address '{{ vlan.v6_prefix }}::{{
 
 set interfaces ethernet eth1 description 'WAN uplink interface.'
 set interfaces ethernet eth1 address 'dhcp'
+set interfaces ethernet eth1 ipv6 address autoconf
+set interfaces ethernet eth1 dhcpv6-options no-release
 set interfaces ethernet eth1 dhcpv6-options pd 0 length '56'
+set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth1 sla-id '{{ vyos_wan_pd_sla_id }}'
+set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth1 address '1'
 {% for vlan in vyos_vlans if vlan.pd_sla_id is defined %}
 set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth0.{{ vlan.id }} sla-id '{{ vlan.pd_sla_id }}'
 set interfaces ethernet eth1 dhcpv6-options pd 0 interface eth0.{{ vlan.id }} address '1'
 {% endfor %}
+{% if not (vyos_cutover_active | bool) %}
+set interfaces ethernet eth1 disable
+{% endif %}
 
 {% for vlan in vyos_vlans %}
 set high-availability vrrp group v4-{{ vlan.name }} description '{{ vlan.description }}'
 set high-availability vrrp group v4-{{ vlan.name }} vrid '{{ vlan.vrrp_v4_id }}'
 set high-availability vrrp group v4-{{ vlan.name }} interface 'eth0.{{ vlan.id }}'
 set high-availability vrrp group v4-{{ vlan.name }} address '{{ vlan.v4_net3 }}.1/{{ vlan.v4_prefix }}'
+{% if not (vyos_cutover_active | bool) %}
+set high-availability vrrp group v4-{{ vlan.name }} disable
+{% endif %}
 
 set high-availability vrrp group v6-{{ vlan.name }} description '{{ vlan.description }}'
 set high-availability vrrp group v6-{{ vlan.name }} vrid '{{ vlan.vrrp_v6_id }}'
 set high-availability vrrp group v6-{{ vlan.name }} interface 'eth0.{{ vlan.id }}'
 set high-availability vrrp group v6-{{ vlan.name }} address '{{ vlan.v6_prefix }}::1/64'
 set high-availability vrrp group v6-{{ vlan.name }} address 'fe80::1/64'
+{% if not (vyos_cutover_active | bool) %}
+set high-availability vrrp group v6-{{ vlan.name }} disable
+{% endif %}
 {% endfor %}

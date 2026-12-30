@@ -37,8 +37,7 @@
         vyos_config_lines: >-
           {{
             (vyos_config_lines | default([])) + (
-              lookup('ansible.builtin.template', playbook_dir ~ '/templates/' ~ item)
-              | split('\n')
+              lookup('ansible.builtin.template', playbook_dir ~ '/templates/' ~ item).splitlines()
               | map('trim')
               | select('match', '^set ')
               | list
@@ -50,7 +49,6 @@
         - 20-services.j2
         - 30-nat.j2
         - 40-routing.j2
-        - 50-wireguard.j2
         - 60-firewall.j2
 
     - name: Apply non-secret VyOS configuration
@@ -61,21 +59,73 @@
         confirm_timeout: 5
         save: true
 
+    - name: Render secret VyOS WireGuard and dynamic DNS templates
+      ansible.builtin.set_fact:
+        vyos_secret_config_lines: >-
+          {{
+            (vyos_secret_config_lines | default([])) + (
+              lookup('ansible.builtin.template', playbook_dir ~ '/templates/' ~ item).splitlines()
+              | map('trim')
+              | select('match', '^set ')
+              | list
+            )
+          }}
+      loop:
+        - 50-wireguard.j2
+        - secrets.j2
+      no_log: true
+
     - name: Apply secret VyOS WireGuard and dynamic DNS configuration
       vyos.vyos.vyos_config:
-        lines: >-
-          {{
-            lookup('ansible.builtin.template', playbook_dir ~ '/templates/secrets.j2')
-            | split('\n')
-            | map('trim')
-            | select('match', '^set ')
-            | list
-          }}
+        lines: "{{ vyos_secret_config_lines }}"
         match: line
         confirm: automatic
         confirm_timeout: 5
         save: true
       no_log: true
+
+    - name: Read current VyOS configuration commands for cutover guard cleanup
+      vyos.vyos.vyos_command:
+        commands:
+          - show configuration commands
+      when: vyos_cutover_active | bool
+      changed_when: false
+      check_mode: false
+      register: vyos_running_commands
+      no_log: true
+
+    - name: Compute staging guard lines to remove upon cutover activation
+      ansible.builtin.set_fact:
+        vyos_staging_guards_to_delete: >-
+          {{
+            vyos_running_commands.stdout_lines[0] | default([])
+            | select('match', '^set (' ~ (vyos_staging_guard_patterns | join('|')) ~ ')$')
+            | map('regex_replace', '^set ', 'delete ')
+            | list
+          }}
+      vars:
+        vyos_staging_guard_patterns:
+          - 'interfaces ethernet eth1 disable'
+          - 'interfaces wireguard wg\S+ disable'
+          - 'high-availability vrrp group \S+ disable'
+          - 'service dhcp-server disable'
+          - 'service router-advert interface \S+ no-send-advert'
+          - 'service mdns repeater disable'
+          - 'protocols bgp neighbor \S+ shutdown'
+          - 'protocols bfd peer \S+ shutdown'
+      when: vyos_cutover_active | bool
+      no_log: true
+
+    - name: Remove pre-staging guards when cutover is active
+      vyos.vyos.vyos_config:
+        lines: "{{ vyos_staging_guards_to_delete }}"
+        match: none
+        confirm: automatic
+        confirm_timeout: 5
+        save: true
+      when:
+        - vyos_cutover_active | bool
+        - (vyos_staging_guards_to_delete | default([]) | length) > 0
 
 - name: Ensure persistent Incus VM agent is active
   ansible.builtin.import_playbook: incus_agent.yaml

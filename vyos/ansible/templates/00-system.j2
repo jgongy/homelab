@@ -8,6 +8,11 @@ set system option reboot-on-upgrade-failure '5'
 set system login user {{ vyos_admin_ssh_user }} authentication public-keys {{ vyos_admin_ssh_key_name }} type '{{ vyos_admin_ssh_key_type }}'
 set system login user {{ vyos_admin_ssh_user }} authentication public-keys {{ vyos_admin_ssh_key_name }} key '{{ vyos_admin_ssh_key_data }}'
 
+set service ntp allow-client address '127.0.0.0/8'
+set service ntp allow-client address '10.0.0.0/8'
+set service ntp allow-client address '::1/128'
+set service ntp allow-client address 'fe80::/10'
+set service ntp allow-client address 'fc00::/7'
 {% for ntp_server in vyos_ntp_servers %}
 set service ntp server {{ ntp_server }}
 {% endfor %}

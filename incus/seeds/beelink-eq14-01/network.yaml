@@ -20,13 +20,17 @@ interfaces:
     required_for_online: "no"
     roles:
       - instances
+    # TODO: Remove transitional Proxmox VLANs 14, 80, and 3478 after migrating workloads to Incus OVN.
     vlan_tags:
       - 2
       - 4
       - 8
+      - 14
       - 53
+      - 80
       - 90
       - 99
+      - 3478
   - name: enp2s0
     hwaddr: "e8:ff:1e:dd:ba:41"
     required_for_online: "no"
