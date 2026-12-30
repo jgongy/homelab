@@ -20,9 +20,15 @@ resource "incus_instance" "technitium" {
       hostname         = each.key
       fqdn             = "${each.key}.dns.internal.jackie.gg"
       manage_etc_hosts = true
-      ssh_pwauth       = false
       package_update   = true
       packages         = ["openssh-server"]
+      write_files = [
+        {
+          path        = "/etc/ssh/sshd_config.d/99-homelab.conf"
+          permissions = "0644"
+          content     = "PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n"
+        }
+      ]
       users = [
         {
           name                = "admin"
