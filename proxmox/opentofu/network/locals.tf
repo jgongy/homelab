@@ -18,18 +18,6 @@ locals {
       mgmt_cidr   = "10.0.1.203/23"
       mgmt_cidr6  = "fd0d:5283:9200:1000::203/64"
     }
-    "hp-prodesk-600-2" = {
-      lan_port    = "eno1"
-      lan_comment = null
-      mgmt_cidr   = "10.0.1.204/23"
-      mgmt_cidr6  = "fd0d:5283:9200:1000::204/64"
-    }
-    "hp-prodesk-600-3" = {
-      lan_port    = "eno1"
-      lan_comment = null
-      mgmt_cidr   = "10.0.1.205/23"
-      mgmt_cidr6  = "fd0d:5283:9200:1000::205/64"
-    }
   }
 
   wan_nodes = {

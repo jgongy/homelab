@@ -20,8 +20,6 @@ variable "template_nodes" {
   type = map(number)
   default = {
     "hp-prodesk-600-1" = 9101
-    "hp-prodesk-600-2" = 9102
-    "hp-prodesk-600-3" = 9103
   }
   description = "Map of Proxmox host name to standard Talos NoCloud VM template ID for local ZFS cloning."
 }
@@ -42,8 +40,6 @@ variable "igpu_template_nodes" {
   type = map(number)
   default = {
     "hp-prodesk-600-1" = 9111
-    "hp-prodesk-600-2" = 9112
-    "hp-prodesk-600-3" = 9113
   }
   description = "Map of Proxmox host name to Intel HD 630 iGPU-enabled Talos NoCloud VM template ID for local ZFS cloning."
 }

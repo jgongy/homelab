@@ -19,10 +19,10 @@
   value: hp-prodesk-600-1.proxmox.internal.jackie.gg.
 '4.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: hp-prodesk-600-2.proxmox.internal.jackie.gg.
+  value: hp-prodesk-600-01.incus.internal.jackie.gg.
 '5.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: hp-prodesk-600-3.proxmox.internal.jackie.gg.
+  value: hp-prodesk-600-02.incus.internal.jackie.gg.
 '6.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: hp-envy.proxmox.internal.jackie.gg.

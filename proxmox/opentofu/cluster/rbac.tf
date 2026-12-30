@@ -167,8 +167,6 @@ locals {
   omni_user_acl_paths = toset([
     "/nodes/beelink-eq14-1",
     "/nodes/hp-prodesk-600-1",
-    "/nodes/hp-prodesk-600-2",
-    "/nodes/hp-prodesk-600-3",
     "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
     "/storage/local",
     "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",
@@ -177,8 +175,6 @@ locals {
 
   omni_proxmox_token_acl_paths = toset([
     "/nodes/hp-prodesk-600-1",
-    "/nodes/hp-prodesk-600-2",
-    "/nodes/hp-prodesk-600-3",
     "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
     "/storage/local",
     "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",
@@ -187,7 +183,6 @@ locals {
 
   omni_kube_platform_control_plane_acl_paths = toset([
     "/nodes/beelink-eq14-1",
-    "/nodes/hp-prodesk-600-3",
     "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
     "/storage/local",
     "/storage/${proxmox_storage_zfspool.zfs_kube_platform.id}",

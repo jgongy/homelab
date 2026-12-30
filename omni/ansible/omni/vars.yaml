@@ -19,7 +19,6 @@ omni_proxmox_api_url: "{{ omni_proxmox_upstream_base_url }}/api2/json"
 omni_proxmox_node_filter_listen: "127.0.0.1:8006"
 omni_proxmox_control_plane_allowed_nodes:
   - "beelink-eq14-1"
-  - "hp-prodesk-600-3"
 omni_proxmox_node_filter_routes:
   kube-platform-control-plane:
     allowed_nodes: "{{ omni_proxmox_control_plane_allowed_nodes }}"

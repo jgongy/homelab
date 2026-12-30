@@ -6,8 +6,6 @@ cert_sync_proxmox_endpoint: "https://proxmox.internal.jackie.gg"
 cert_sync_proxmox_nodes:
   - beelink-eq14-1
   - hp-prodesk-600-1
-  - hp-prodesk-600-2
-  - hp-prodesk-600-3
   - hp-envy
 cert_sync_proxmox_tls_dir: "/var/lib/cert-sync/proxmox"
 cert_sync_proxmox_config_dir: "/etc/cert-sync/proxmox"
