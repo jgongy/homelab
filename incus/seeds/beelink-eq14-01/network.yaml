@@ -17,7 +17,7 @@ time:
 interfaces:
   - name: enp1s0
     hwaddr: "e8:ff:1e:dd:ba:40"
-    required_for_online: "yes"
+    required_for_online: "no"
     roles:
       - instances
     vlan_tags:
@@ -36,7 +36,7 @@ vlans:
   - name: enp1s0.99
     parent: enp1s0
     id: 99
-    required_for_online: "yes"
+    required_for_online: "both"
     roles:
       - management
       - cluster
