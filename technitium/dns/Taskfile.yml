@@ -18,6 +18,7 @@ tasks:
       - sh: command -v {{.UV}}
         msg: uv must be installed
     cmds:
+      - "{{.UV}} run python -m py_compile bootstrap.py"
       - "{{.UV}} run octodns-validate --config-file={{.CONFIG}}"
 
   plan:
@@ -40,6 +41,31 @@ tasks:
         msg: uv must be installed
     cmds:
       - sops exec-env {{.SECRETS}} '{{.UV}} run octodns-sync --config-file={{.CONFIG}} --doit {{.CLI_ARGS}}'
+
+  bootstrap:
+    desc: Bootstrap zones on one Technitium node over an SSH tunnel to localhost HTTP (0-DNS cold start).
+    vars:
+      TARGET: '{{.TARGET | default "technitium-00"}}'
+      HOST: '{{.HOST | default ""}}'
+      SSH_USER: '{{.SSH_USER | default "admin"}}'
+      SSH_KEY: '{{.SSH_KEY | default "~/.ssh/id_rsa"}}'
+    preconditions:
+      - sh: command -v sops
+        msg: sops must be installed
+      - sh: command -v {{.UV}}
+        msg: uv must be installed
+      - sh: command -v ssh
+        msg: ssh must be installed
+    cmds:
+      - >-
+        sops exec-env {{.SECRETS}}
+        '{{.UV}} run python bootstrap.py
+        --config-file={{.CONFIG}}
+        --target={{.TARGET}}
+        {{if .HOST}}--host={{.HOST}}{{end}}
+        --ssh-user={{.SSH_USER}}
+        --ssh-key={{.SSH_KEY}}
+        {{.CLI_ARGS}}'
 
   dump:
     desc: Dump live zones from technitium-00 into ./zones (overwrites existing files)

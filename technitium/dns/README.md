@@ -45,6 +45,17 @@ Server installation, `Query Logs (MySQL)`, Hagezi PRO blocklist, `octodns` user/
   task dns:dump
   ```
 
+## Cold-Start Bootstrap (Zero DNS)
+
+When rebuilding all DNS nodes from scratch before `openbao-agent` can resolve `mtls.openbao.internal.jackie.gg`, bootstrap zones on the first node over an SSH tunnel to localhost HTTP (`127.0.0.1:5380`) using its raw IP (`10.0.53.5` for `technitium-00` or `10.0.53.6` for `technitium-01`):
+
+```bash
+task dns:bootstrap TARGET=technitium-00
+task dns:bootstrap TARGET=technitium-00 -- --doit
+```
+
+Once the first node has zones populated, run `technitium/ansible/technitium/tls.yaml` and resume normal HTTPS `task dns:plan` and `task dns:apply`.
+
 ## Adding a New Zone
 
 1. Add the zone's YAML file under [`./zones/`](./zones/) (apex record `''`, `ALIAS` maps to Technitium `ANAME`).
