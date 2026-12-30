@@ -1,0 +1,24 @@
+{% for subnet in vyos_dhcp_subnets %}
+set service dhcp-server shared-network-name {{ subnet.name }} authoritative
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} subnet-id '{{ subnet.subnet_id }}'
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} option default-router '{{ subnet.gateway }}'
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} option name-server '{{ vyos_dns_anycast_v4 }}'
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} lease '86400'
+{% for range in subnet.ranges %}
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} range {{ loop.index0 }} start '{{ range.start }}'
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} range {{ loop.index0 }} stop '{{ range.stop }}'
+{% endfor %}
+{% for mapping in subnet.static_mappings %}
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} static-mapping {{ mapping.name }} ip-address '{{ mapping.ip }}'
+set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} static-mapping {{ mapping.name }} mac '{{ mapping.mac }}'
+{% endfor %}
+{% endfor %}
+
+{% for vlan in vyos_vlans if vlan.ra_enabled %}
+set service router-advert interface eth0.{{ vlan.id }} name-server '{{ vyos_dns_anycast_v6 }}'
+{% if vlan.pd_sla_id is defined %}
+set service router-advert interface eth0.{{ vlan.id }} prefix ::/64
+{% else %}
+set service router-advert interface eth0.{{ vlan.id }} prefix {{ vlan.v6_prefix }}::/64
+{% endif %}
+{% endfor %}

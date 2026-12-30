@@ -1,0 +1,46 @@
+set protocols bfd profile homelab-fast interval transmit '{{ vyos_bgp.bfd_interval_ms }}'
+set protocols bfd profile homelab-fast interval receive '{{ vyos_bgp.bfd_interval_ms }}'
+set protocols bfd profile homelab-fast interval multiplier '{{ vyos_bgp.bfd_multiplier }}'
+
+set policy prefix-list dns-anycast-v4-in description 'Allow DNS Anycast IPv4 VIP from resolver peers.'
+set policy prefix-list dns-anycast-v4-in rule 10 action 'permit'
+set policy prefix-list dns-anycast-v4-in rule 10 prefix '{{ vyos_dns_anycast_v4 }}/32'
+
+set policy prefix-list deny-all-v4-out description 'Deny all outbound IPv4 routes to BGP peers.'
+set policy prefix-list deny-all-v4-out rule 10 action 'deny'
+set policy prefix-list deny-all-v4-out rule 10 prefix '0.0.0.0/0'
+set policy prefix-list deny-all-v4-out rule 10 le '32'
+
+set policy prefix-list6 dns-anycast-v6-in description 'Allow DNS Anycast IPv6 VIP from resolver peers.'
+set policy prefix-list6 dns-anycast-v6-in rule 10 action 'permit'
+set policy prefix-list6 dns-anycast-v6-in rule 10 prefix '{{ vyos_dns_anycast_v6 }}/128'
+
+set policy prefix-list6 deny-all-v6-out description 'Deny all outbound IPv6 routes to BGP peers.'
+set policy prefix-list6 deny-all-v6-out rule 10 action 'deny'
+set policy prefix-list6 deny-all-v6-out rule 10 prefix '::/0'
+set policy prefix-list6 deny-all-v6-out rule 10 le '128'
+
+set protocols bgp system-as '{{ vyos_bgp.local_as }}'
+set protocols bgp parameters router-id '{{ vyos_router_id }}'
+set protocols bgp address-family ipv4-unicast maximum-paths ebgp '{{ vyos_bgp.maximum_paths }}'
+set protocols bgp address-family ipv6-unicast maximum-paths ebgp '{{ vyos_bgp.maximum_paths }}'
+
+{% for peer in vyos_bgp.dns_ipv4_peers %}
+set protocols bgp neighbor {{ peer.address }} description '{{ peer.description }}'
+set protocols bgp neighbor {{ peer.address }} remote-as '{{ vyos_bgp.dns_anycast_as }}'
+set protocols bgp neighbor {{ peer.address }} timers keepalive '3'
+set protocols bgp neighbor {{ peer.address }} timers holdtime '9'
+set protocols bgp neighbor {{ peer.address }} bfd profile 'homelab-fast'
+set protocols bgp neighbor {{ peer.address }} address-family ipv4-unicast prefix-list import 'dns-anycast-v4-in'
+set protocols bgp neighbor {{ peer.address }} address-family ipv4-unicast prefix-list export 'deny-all-v4-out'
+{% endfor %}
+
+{% for peer in vyos_bgp.dns_ipv6_peers %}
+set protocols bgp neighbor {{ peer.address }} description '{{ peer.description }}'
+set protocols bgp neighbor {{ peer.address }} remote-as '{{ vyos_bgp.dns_anycast_as }}'
+set protocols bgp neighbor {{ peer.address }} timers keepalive '3'
+set protocols bgp neighbor {{ peer.address }} timers holdtime '9'
+set protocols bgp neighbor {{ peer.address }} bfd profile 'homelab-fast'
+set protocols bgp neighbor {{ peer.address }} address-family ipv6-unicast prefix-list import 'dns-anycast-v6-in'
+set protocols bgp neighbor {{ peer.address }} address-family ipv6-unicast prefix-list export 'deny-all-v6-out'
+{% endfor %}

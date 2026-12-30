@@ -1,0 +1,20 @@
+set nat source rule 100 description 'Masquerade RFC1918 traffic on WAN.'
+set nat source rule 100 outbound-interface name 'eth1'
+set nat source rule 100 source address '10.0.0.0/8'
+set nat source rule 100 translation address 'masquerade'
+
+set nat66 source rule 100 description 'Masquerade ULA IPv6 egress to non-local destinations on WAN.'
+set nat66 source rule 100 outbound-interface name 'eth1'
+set nat66 source rule 100 source prefix '{{ vyos_ula_prefix }}'
+set nat66 source rule 100 destination prefix '!fc00::/7'
+set nat66 source rule 100 translation address 'masquerade'
+
+{% for vlan in vyos_vlans if vlan.ra_enabled %}
+set nat destination rule {{ 200 + loop.index0 }} description 'Redirect hardcoded 8.8.8.8 DNS queries on VLAN {{ vlan.id }} to internal DNS.'
+set nat destination rule {{ 200 + loop.index0 }} inbound-interface name 'eth0.{{ vlan.id }}'
+set nat destination rule {{ 200 + loop.index0 }} protocol 'tcp_udp'
+set nat destination rule {{ 200 + loop.index0 }} destination address '8.8.8.8'
+set nat destination rule {{ 200 + loop.index0 }} destination port '53'
+set nat destination rule {{ 200 + loop.index0 }} translation address '{{ vyos_dns_anycast_v4 }}'
+set nat destination rule {{ 200 + loop.index0 }} translation port '53'
+{% endfor %}

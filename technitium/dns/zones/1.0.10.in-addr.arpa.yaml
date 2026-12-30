@@ -4,7 +4,7 @@
   value: beelink-eq14-1.proxmox.internal.jackie.gg.
 '202':
   type: PTR
-  value: beelink-eq14-2.proxmox.internal.jackie.gg.
+  value: beelink-eq14-01.incus.internal.jackie.gg.
 '203':
   type: PTR
   value: hp-prodesk-600-1.proxmox.internal.jackie.gg.

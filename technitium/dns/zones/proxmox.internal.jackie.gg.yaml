@@ -7,11 +7,6 @@ beelink-eq14-1:
     value: 10.0.1.201
   - type: AAAA
     value: fd0d:5283:9200:1000::201
-beelink-eq14-2:
-  - type: A
-    value: 10.0.1.202
-  - type: AAAA
-    value: fd0d:5283:9200:1000::202
 hp-envy:
   - type: A
     value: 10.0.1.206

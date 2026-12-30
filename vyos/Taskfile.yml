@@ -1,0 +1,70 @@
+---
+version: "3"
+
+vars:
+  ANSIBLE_VENV: "{{.HOME}}/.venv/ansible/bin"
+
+tasks:
+  lint:
+    desc: Lint VyOS Ansible playbooks and cloud-init image builder assets.
+    cmds:
+      - task: lint:ansible
+      - task: lint:image
+
+  lint:ansible:
+    desc: Lint VyOS Ansible playbooks and Jinja2 templates.
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+
+  lint:image:
+    desc: Validate VyOS image flavor TOML and shell scripts.
+    cmds:
+      - bash -n image/build.sh
+      - bash -n ansible/files/incus-agent.sh
+      - python3 -c "import tomllib; tomllib.load(open('image/cloud-init.toml', 'rb'))"
+
+  check:
+    desc: Dry-run VyOS configuration playbook with diff output.
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml --check --diff configure.yaml {{.CLI_ARGS}}
+
+  configure:
+    desc: Apply declarative VyOS router configuration via Ansible.
+    prompt: Apply VyOS router configuration to managed routers?
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml configure.yaml {{.CLI_ARGS}}
+
+  incus-agent:
+    desc: Install and start the persistent Incus VM agent script on managed VyOS routers.
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml incus_agent.yaml {{.CLI_ARGS}}
+
+  image:build:
+    desc: Build the hypervisor-agnostic VyOS Rolling cloud-init QCOW2 image locally on x86_64 Linux.
+    cmds:
+      - bash image/build.sh
+
+  image:build:remote:
+    desc: Build the VyOS Rolling cloud-init QCOW2 image via SSH on an x86_64 Linux host (pass BUILD_HOST=user@host).
+    requires:
+      vars: [BUILD_HOST]
+    cmds:
+      - |
+        set -euo pipefail
+        remote_dir=$(ssh "{{.BUILD_HOST}}" 'mktemp -d /tmp/vyos-image-build.XXXXXX')
+        trap 'ssh "{{.BUILD_HOST}}" "rm -rf '\''$remote_dir'\''" >/dev/null 2>&1 || true' EXIT
+        scp -q image/cloud-init.toml image/build.sh "{{.BUILD_HOST}}:$remote_dir/"
+        ssh "{{.BUILD_HOST}}" "chmod +x '$remote_dir/build.sh' && '$remote_dir/build.sh'"
+        mkdir -p image/build
+        scp -q "{{.BUILD_HOST}}:$remote_dir/build/vyos-*-cloud-init-amd64.qcow2" \
+          "{{.BUILD_HOST}}:$remote_dir/build/vyos-*-cloud-init-amd64.qcow2.sha256" image/build/
+        sha_file=$(ls -t image/build/vyos-*-cloud-init-amd64.qcow2.sha256 | head -n 1)
+        if command -v sha256sum >/dev/null 2>&1; then
+          (cd image/build && sha256sum -c "$(basename "$sha_file")")
+        else
+          (cd image/build && shasum -a 256 -c "$(basename "$sha_file")")
+        fi

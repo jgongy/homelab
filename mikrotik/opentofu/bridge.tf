@@ -21,20 +21,20 @@ locals {
       bpdu_guard        = true
     }
     ether3 = {
-      comment           = "IoT"
+      comment           = "Management"
       frame_types       = "admit-only-untagged-and-priority-tagged"
       ingress_filtering = true
-      pvid              = 4
+      pvid              = 99
       hw                = true
       trusted           = false
       edge              = "yes"
       bpdu_guard        = true
     }
     ether4 = {
-      comment           = "Guest"
+      comment           = "Management"
       frame_types       = "admit-only-untagged-and-priority-tagged"
       ingress_filtering = true
-      pvid              = 8
+      pvid              = 99
       hw                = true
       trusted           = false
       edge              = "yes"
@@ -63,19 +63,19 @@ locals {
       comment  = "IoT"
       vlan_ids = ["4"]
       tagged   = ["ether1", "ether5"]
-      untagged = ["ether3"]
+      untagged = []
     }
     guest = {
       comment  = "Guest"
       vlan_ids = ["8"]
       tagged   = ["ether1", "ether5"]
-      untagged = ["ether4"]
+      untagged = []
     }
     management = {
       comment  = "Management"
       vlan_ids = ["99"]
       tagged   = ["ether1"]
-      untagged = ["bridge", "ether5"]
+      untagged = ["bridge", "ether3", "ether4", "ether5"]
     }
   }
 }

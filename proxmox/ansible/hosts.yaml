@@ -10,11 +10,6 @@ desktops:
       proxmox_ipv4_address: "10.0.1.201"
       proxmox_ipv6_address: "fd0d:5283:9200:1000::201"
       proxmox_zfs_arc_max_bytes: 1652555776
-    beelink-eq14-2:
-      ansible_host: "fd0d:5283:9200:1000::202"
-      proxmox_ipv4_address: "10.0.1.202"
-      proxmox_ipv6_address: "fd0d:5283:9200:1000::202"
-      proxmox_zfs_arc_max_bytes: 1652555776
     hp-prodesk-600-1:
       ansible_host: "fd0d:5283:9200:1000::203"
       proxmox_ipv4_address: "10.0.1.203"
@@ -40,7 +35,6 @@ laptops:
 wan_bridge:
   hosts:
     beelink-eq14-1:
-    beelink-eq14-2:
 media_storage:
   hosts:
     hp-prodesk-600-1:

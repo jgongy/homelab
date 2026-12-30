@@ -32,6 +32,12 @@ includes:
   omni:
     taskfile: ./omni/Taskfile.yml
     dir: ./omni
+  incus:
+    taskfile: ./incus/Taskfile.yml
+    dir: ./incus
+  vyos:
+    taskfile: ./vyos/Taskfile.yml
+    dir: ./vyos
   mikrotik:
     taskfile: ./mikrotik/Taskfile.yml
     dir: ./mikrotik
@@ -51,6 +57,7 @@ tasks:
     desc: Check OpenTofu formatting across standalone infrastructure stacks
     cmds:
       - tofu fmt -check -recursive opentofu/vm/cloud-init
+      - tofu fmt -check -recursive incus/opentofu
       - tofu fmt -check -recursive openbao/opentofu
       - tofu fmt -check -recursive openbao/configuration
       - tofu fmt -check -recursive certmate/opentofu
@@ -93,6 +100,8 @@ tasks:
       - task: tailscale:lint
       - task: opnsense:lint
       - task: proxmox:lint
+      - task: incus:lint
+      - task: vyos:lint
       - task: omni:lint
       - task: mikrotik:lint
       - task: oci:lint

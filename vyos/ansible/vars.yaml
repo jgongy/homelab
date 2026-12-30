@@ -1,0 +1,176 @@
+---
+vyos_secrets_file: "{{ playbook_dir }}/../secrets.sops.yaml"
+
+vyos_node_offset: "{{ ansible_host.split('.')[-1] }}"
+vyos_router_id: "{{ ansible_host }}"
+
+vyos_admin_ssh_user: "admin"
+vyos_admin_ssh_key_name: "admin"
+vyos_admin_ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.ssh/id_rsa.pub"
+
+vyos_domain_name: "router.internal.jackie.gg"
+vyos_timezone: "UTC"
+vyos_ntp_servers:
+  - "0.pool.ntp.org"
+  - "1.pool.ntp.org"
+  - "2.pool.ntp.org"
+
+vyos_dns_anycast_v4: "10.16.0.53"
+vyos_dns_anycast_v6: "fd0d:5283:9200:53::53"
+vyos_ula_prefix: "fd0d:5283:9200::/48"
+vyos_ddns_hostname: "wireguard.vpn.apps.jackie.gg"
+
+vyos_vlans:
+  - id: 99
+    name: "management"
+    description: "Management VLAN."
+    v4_net3: "10.0.0"
+    v4_prefix: 23
+    v6_prefix: "fd0d:5283:9200:1000"
+    vrrp_v4_id: 99
+    vrrp_v6_id: 199
+    ra_enabled: true
+  - id: 2
+    name: "primary"
+    description: "Primary LAN VLAN."
+    v4_net3: "10.0.2"
+    v4_prefix: 23
+    v6_prefix: "fd0d:5283:9200:2000"
+    pd_sla_id: "0"
+    vrrp_v4_id: 2
+    vrrp_v6_id: 102
+    ra_enabled: true
+  - id: 4
+    name: "iot"
+    description: "IoT VLAN."
+    v4_net3: "10.0.4"
+    v4_prefix: 23
+    v6_prefix: "fd0d:5283:9200:4000"
+    pd_sla_id: "1"
+    vrrp_v4_id: 4
+    vrrp_v6_id: 104
+    ra_enabled: true
+  - id: 8
+    name: "guest"
+    description: "Guest VLAN."
+    v4_net3: "10.0.8"
+    v4_prefix: 23
+    v6_prefix: "fd0d:5283:9200:8000"
+    pd_sla_id: "2"
+    vrrp_v4_id: 8
+    vrrp_v6_id: 108
+    ra_enabled: true
+  - id: 53
+    name: "dns-anycast"
+    description: "DNS Anycast VLAN."
+    v4_net3: "10.0.53"
+    v4_prefix: 24
+    v6_prefix: "fd0d:5283:9200:5300"
+    vrrp_v4_id: 53
+    vrrp_v6_id: 153
+    ra_enabled: false
+  - id: 90
+    name: "sdn-transit"
+    description: "SDN transit VLAN."
+    v4_net3: "10.0.90"
+    v4_prefix: 24
+    v6_prefix: "fd0d:5283:9200:9000"
+    vrrp_v4_id: 90
+    vrrp_v6_id: 190
+    ra_enabled: false
+
+vyos_dhcp_subnets:
+  - name: "management"
+    subnet_id: 99
+    cidr: "10.0.0.0/23"
+    gateway: "10.0.0.1"
+    ranges:
+      - start: "10.0.0.11"
+        stop: "10.0.0.14"
+      - start: "10.0.0.21"
+        stop: "10.0.1.200"
+      - start: "10.0.1.211"
+        stop: "10.0.1.254"
+    static_mappings: []
+  - name: "primary"
+    subnet_id: 2
+    cidr: "10.0.2.0/23"
+    gateway: "10.0.2.1"
+    ranges:
+      - start: "10.0.2.11"
+        stop: "10.0.3.254"
+    static_mappings:
+      - name: "pc-windows"
+        ip: "10.0.2.2"
+        mac: "2c:f0:5d:0e:33:61"
+  - name: "iot"
+    subnet_id: 4
+    cidr: "10.0.4.0/23"
+    gateway: "10.0.4.1"
+    ranges:
+      - start: "10.0.4.11"
+        stop: "10.0.5.254"
+    static_mappings: []
+  - name: "guest"
+    subnet_id: 8
+    cidr: "10.0.8.0/23"
+    gateway: "10.0.8.1"
+    ranges:
+      - start: "10.0.8.11"
+        stop: "10.0.9.254"
+    static_mappings: []
+
+# TODO: Add SDN transit BGP peers on VLAN 90 once OVN is deployed.
+vyos_bgp:
+  local_as: 64864
+  maximum_paths: 4
+  bfd_interval_ms: 300
+  bfd_multiplier: 3
+  dns_anycast_as: 64853
+  dns_ipv4_peers:
+    - address: "10.0.53.5"
+      description: "technitium-00 DNS Anycast IPv4."
+    - address: "10.0.53.6"
+      description: "technitium-01 DNS Anycast IPv4."
+  dns_ipv6_peers:
+    - address: "fd0d:5283:9200:5300::5"
+      description: "technitium-00 DNS Anycast IPv6."
+    - address: "fd0d:5283:9200:5300::6"
+      description: "technitium-01 DNS Anycast IPv6."
+
+# TODO: Consider switching wg1 transport from IPv4 to IPv6 once cloud workers support private IPv6 egress without a public GUA.
+vyos_wireguard:
+  wg0:
+    description: "Road-warrior WireGuard VPN."
+    port: 51820
+    mtu: 1280
+    addresses:
+      - "10.0.30.1/24"
+      - "fd0d:5283:9200:3000::1/64"
+    peers:
+      - name: "macbook"
+        description: "MacBook."
+        allowed_ips:
+          - "10.0.30.2/32"
+          - "fd0d:5283:9200:3000::2/128"
+  wg1:
+    description: "kube-oci site-to-site WireGuard tunnel."
+    port: 51821
+    mtu: 1280
+    addresses:
+      - "fd0d:5283:9200:3001::1/64"
+    peers:
+      - name: "kube-oci-worker-00"
+        secret_key: "worker_00"
+        description: "kube-oci worker-00."
+        port: 51821
+        keepalive: 25
+        allowed_ips:
+          - "fd0d:5283:9200:3001::10/128"
+      - name: "kube-oci-worker-01"
+        secret_key: "worker_01"
+        description: "kube-oci worker-01."
+        port: 51821
+        keepalive: 25
+        allowed_ips:
+          - "fd0d:5283:9200:3001::11/128"

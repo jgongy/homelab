@@ -166,7 +166,6 @@ resource "proxmox_acl" "omni_kube_platform_control_plane_vms_options" {
 locals {
   omni_user_acl_paths = toset([
     "/nodes/beelink-eq14-1",
-    "/nodes/beelink-eq14-2",
     "/nodes/hp-prodesk-600-1",
     "/nodes/hp-prodesk-600-2",
     "/nodes/hp-prodesk-600-3",
@@ -188,7 +187,6 @@ locals {
 
   omni_kube_platform_control_plane_acl_paths = toset([
     "/nodes/beelink-eq14-1",
-    "/nodes/beelink-eq14-2",
     "/nodes/hp-prodesk-600-3",
     "/pool/${proxmox_virtual_environment_pool.kubernetes.pool_id}",
     "/storage/local",

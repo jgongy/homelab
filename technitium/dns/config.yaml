@@ -47,6 +47,9 @@ zones:
   haproxy.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]
+  incus.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
   openbao.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]

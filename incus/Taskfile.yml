@@ -1,0 +1,47 @@
+---
+version: "3"
+
+vars:
+  INCUS_REMOTE: '{{.INCUS_REMOTE | default "beelink-eq14-01"}}'
+  VYOS_IMAGE_ALIAS: '{{.VYOS_IMAGE_ALIAS | default "vyos-rolling-cloud-init"}}'
+
+tasks:
+  lint:
+    desc: Check Incus OpenTofu formatting and configuration validity.
+    cmds:
+      - tofu fmt -check -recursive opentofu
+      - tofu -chdir=opentofu init -backend=false -input=false >/dev/null
+      - tofu -chdir=opentofu validate
+
+  plan:
+    desc: Plan Incus infrastructure resources via OpenTofu.
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:
+    desc: Apply Incus infrastructure resources via OpenTofu.
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu apply {{.CLI_ARGS}}
+
+  vyos:image:import:
+    desc: Import a VyOS cloud-init QCOW2 image into Incus (pass QCOW2=/path/to/image.qcow2).
+    requires:
+      vars: [QCOW2]
+    cmds:
+      - |
+        set -euo pipefail
+        tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/vyos-incus-import-XXXXXX")
+        trap 'rm -rf "$tmp_dir"' EXIT
+        cat >"${tmp_dir}/metadata.yaml" <<EOF
+        architecture: x86_64
+        creation_date: $(date +%s)
+        properties:
+          description: VyOS Rolling amd64 (cloud-init)
+          os: VyOS
+          release: rolling
+        EOF
+        tar -czf "${tmp_dir}/metadata.tar.gz" -C "${tmp_dir}" metadata.yaml
+        incus image alias delete "{{.INCUS_REMOTE}}:{{.VYOS_IMAGE_ALIAS}}" >/dev/null 2>&1 || true
+        incus image import "${tmp_dir}/metadata.tar.gz" "{{.QCOW2}}" \
+          --target "{{.INCUS_REMOTE}}" \
+          --alias "{{.VYOS_IMAGE_ALIAS}}"

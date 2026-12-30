@@ -1,0 +1,6 @@
+---
+beelink-eq14-01:
+  - type: A
+    value: 10.0.1.202
+  - type: AAAA
+    value: fd0d:5283:9200:1000::202

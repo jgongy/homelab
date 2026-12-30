@@ -1,0 +1,41 @@
+---
+- name: Install and enable persistent Incus VM agent on VyOS routers
+  hosts: vyos
+  connection: ansible.builtin.ssh
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Install persistent Incus agent helper script
+      ansible.builtin.copy:
+        src: files/incus-agent.sh
+        dest: /config/scripts/incus-agent.sh
+        owner: root
+        group: vyattacfg
+        mode: "0755"
+
+    - name: Ensure VyOS post-config bootup script exists
+      ansible.builtin.copy:
+        content: "#!/bin/sh\n"
+        dest: /config/scripts/vyos-postconfig-bootup.script
+        force: false
+        owner: root
+        group: vyattacfg
+        mode: "0775"
+
+    - name: Hook Incus agent helper into VyOS post-config bootup script
+      ansible.builtin.blockinfile:
+        path: /config/scripts/vyos-postconfig-bootup.script
+        marker: "# {mark} ANSIBLE MANAGED INCUS AGENT"
+        block: |
+          if [ -x /config/scripts/incus-agent.sh ]; then
+              /config/scripts/incus-agent.sh >/run/incus-agent-install.log 2>&1 &
+          fi
+
+    - name: Install and start Incus agent when attached
+      ansible.builtin.command:
+        argv:
+          - /config/scripts/incus-agent.sh
+      register: incus_agent_run
+      when: not ansible_check_mode
+      changed_when: "'CHANGED' in incus_agent_run.stdout"

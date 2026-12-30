@@ -1,0 +1,81 @@
+---
+- name: Configure VyOS routers declaratively
+  hosts: vyos
+  connection: ansible.netcommon.network_cli
+  gather_facts: false
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Parse local administrator SSH public key
+      ansible.builtin.set_fact:
+        vyos_admin_ssh_key_type: "{{ vyos_admin_ssh_parts[0] }}"
+        vyos_admin_ssh_key_data: "{{ vyos_admin_ssh_parts[1] }}"
+      vars:
+        vyos_admin_ssh_parts: "{{ lookup('ansible.builtin.file', vyos_admin_ssh_public_key_file) | trim | split(' ') }}"
+
+    - name: Decrypt VyOS SOPS secrets
+      ansible.builtin.command:
+        argv:
+          - sops
+          - -d
+          - "{{ vyos_secrets_file }}"
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
+      register: vyos_secrets_raw
+      no_log: true
+
+    - name: Parse decrypted VyOS SOPS secrets
+      ansible.builtin.set_fact:
+        vyos_secrets: "{{ vyos_secrets_raw.stdout | from_yaml }}"
+      no_log: true
+
+    - name: Render non-secret VyOS configuration templates
+      ansible.builtin.set_fact:
+        vyos_config_lines: >-
+          {{
+            (vyos_config_lines | default([])) + (
+              lookup('ansible.builtin.template', playbook_dir ~ '/templates/' ~ item)
+              | split('\n')
+              | map('trim')
+              | select('match', '^set ')
+              | list
+            )
+          }}
+      loop:
+        - 00-system.j2
+        - 10-interfaces.j2
+        - 20-services.j2
+        - 30-nat.j2
+        - 40-routing.j2
+        - 50-wireguard.j2
+        - 60-firewall.j2
+
+    - name: Apply non-secret VyOS configuration
+      vyos.vyos.vyos_config:
+        lines: "{{ vyos_config_lines }}"
+        match: line
+        confirm: automatic
+        confirm_timeout: 5
+        save: true
+
+    - name: Apply secret VyOS WireGuard and dynamic DNS configuration
+      vyos.vyos.vyos_config:
+        lines: >-
+          {{
+            lookup('ansible.builtin.template', playbook_dir ~ '/templates/secrets.j2')
+            | split('\n')
+            | map('trim')
+            | select('match', '^set ')
+            | list
+          }}
+        match: line
+        confirm: automatic
+        confirm_timeout: 5
+        save: true
+      no_log: true
+
+- name: Ensure persistent Incus VM agent is active
+  ansible.builtin.import_playbook: incus_agent.yaml

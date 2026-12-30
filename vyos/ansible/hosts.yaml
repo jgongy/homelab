@@ -1,0 +1,7 @@
+---
+vyos:
+  vars:
+    ansible_network_os: vyos.vyos.vyos
+  hosts:
+    vyos-01:
+      ansible_host: "10.0.0.3"

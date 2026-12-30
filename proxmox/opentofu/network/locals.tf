@@ -6,12 +6,6 @@ locals {
       mgmt_cidr   = "10.0.1.201/23"
       mgmt_cidr6  = "fd0d:5283:9200:1000::201/64"
     }
-    "beelink-eq14-2" = {
-      lan_port    = "enp1s0"
-      lan_comment = "LAN Bridge, Right Port"
-      mgmt_cidr   = "10.0.1.202/23"
-      mgmt_cidr6  = "fd0d:5283:9200:1000::202/64"
-    }
     "hp-envy" = {
       lan_port    = "enxa0cec8b8cdd4"
       lan_comment = null
@@ -40,10 +34,6 @@ locals {
 
   wan_nodes = {
     "beelink-eq14-1" = {
-      wan_port    = "enp2s0"
-      wan_comment = "WAN Bridge, Left Port"
-    }
-    "beelink-eq14-2" = {
       wan_port    = "enp2s0"
       wan_comment = "WAN Bridge, Left Port"
     }

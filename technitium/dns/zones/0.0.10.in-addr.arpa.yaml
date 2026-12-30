@@ -1,7 +1,10 @@
 ---
 '1':
   type: PTR
-  value: opnsense-00.router.internal.jackie.gg.
+  value: router.internal.jackie.gg.
+'3':
+  type: PTR
+  value: vyos-01.router.internal.jackie.gg.
 '10':
   type: PTR
   value: crs304.switches.internal.jackie.gg.

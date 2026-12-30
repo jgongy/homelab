@@ -1,0 +1,21 @@
+version: "1"
+apply_defaults: true
+preseed:
+  certificates:
+    - name: homelab-admin
+      type: client
+      description: Admin workstation Incus client certificate
+      certificate: |
+        -----BEGIN CERTIFICATE-----
+        MIIB4jCCAWigAwIBAgIQFqgFNIhBG88cizf8wAB+pDAKBggqhkjOPQQDAzA5MRkw
+        FwYDVQQKExBMaW51eCBDb250YWluZXJzMRwwGgYDVQQDDBNqYWNraWVAZ29uZy1t
+        YWNib29rMB4XDTI2MTIzMDAyMDU1MFoXDTM2MTIyNzAyMDU1MFowOTEZMBcGA1UE
+        ChMQTGludXggQ29udGFpbmVyczEcMBoGA1UEAwwTamFja2llQGdvbmctbWFjYm9v
+        azB2MBAGByqGSM49AgEGBSuBBAAiA2IABHZuX4P0gRaq0983960ZedWWfzBWUOx/
+        8vCb8zsbLCcO+R6Bg+bkcRk1VHB+rQlTmwac+2NbXs2Yx+bhmdjx5kAUOuIY/JKn
+        hqBCtOHprvqWMS5TFfbZAlYXQ1NRv+NcT6M1MDMwDgYDVR0PAQH/BAQDAgWgMBMG
+        A1UdJQQMMAoGCCsGAQUFBwMCMAwGA1UdEwEB/wQCMAAwCgYIKoZIzj0EAwMDaAAw
+        ZQIwJ31hKfuqz+OQC9SLU5MVhr9PSSBHTDfQSpg6EPleYOTN8E+18+deOtzbEJyG
+        Z1U0AjEArPbZzzpBTla8rVsMoxIQr6hTMRHmXk9QUK8DNWT7K2B5uFsMi6BSRsrn
+        PchgzqRM
+        -----END CERTIFICATE-----

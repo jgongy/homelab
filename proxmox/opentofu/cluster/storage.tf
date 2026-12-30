@@ -26,7 +26,6 @@ resource "proxmox_storage_zfspool" "zfs_kube_platform" {
   content  = ["images"]
   nodes = toset([
     "beelink-eq14-1",
-    "beelink-eq14-2",
     "hp-prodesk-600-1",
     "hp-prodesk-600-2",
     "hp-prodesk-600-3",

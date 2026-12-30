@@ -1,0 +1,20 @@
+{% for wg_name, wg in vyos_wireguard.items() %}
+set interfaces wireguard {{ wg_name }} description '{{ wg.description }}'
+set interfaces wireguard {{ wg_name }} port '{{ wg.port }}'
+set interfaces wireguard {{ wg_name }} mtu '{{ wg.mtu }}'
+{% for addr in wg.addresses %}
+set interfaces wireguard {{ wg_name }} address '{{ addr }}'
+{% endfor %}
+{% for peer in wg.peers %}
+set interfaces wireguard {{ wg_name }} peer {{ peer.name }} description '{{ peer.description }}'
+{% for allowed in peer.allowed_ips %}
+set interfaces wireguard {{ wg_name }} peer {{ peer.name }} allowed-ips '{{ allowed }}'
+{% endfor %}
+{% if peer.port is defined %}
+set interfaces wireguard {{ wg_name }} peer {{ peer.name }} port '{{ peer.port }}'
+{% endif %}
+{% if peer.keepalive is defined %}
+set interfaces wireguard {{ wg_name }} peer {{ peer.name }} persistent-keepalive '{{ peer.keepalive }}'
+{% endif %}
+{% endfor %}
+{% endfor %}

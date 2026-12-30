@@ -1,0 +1,18 @@
+set system host-name '{{ inventory_hostname }}'
+set system domain-name '{{ vyos_domain_name }}'
+set system time-zone '{{ vyos_timezone }}'
+set system name-server '{{ vyos_dns_anycast_v4 }}'
+set system name-server '{{ vyos_dns_anycast_v6 }}'
+set system option reboot-on-upgrade-failure '5'
+
+set system login user {{ vyos_admin_ssh_user }} authentication public-keys {{ vyos_admin_ssh_key_name }} type '{{ vyos_admin_ssh_key_type }}'
+set system login user {{ vyos_admin_ssh_user }} authentication public-keys {{ vyos_admin_ssh_key_name }} key '{{ vyos_admin_ssh_key_data }}'
+
+{% for ntp_server in vyos_ntp_servers %}
+set service ntp server {{ ntp_server }}
+{% endfor %}
+
+set service ssh port '22'
+set service ssh listen-address '10.0.0.{{ vyos_node_offset }}'
+set service ssh listen-address 'fd0d:5283:9200:1000::{{ vyos_node_offset }}'
+set service ssh disable-password-authentication

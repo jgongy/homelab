@@ -1,0 +1,7 @@
+image_format = ["qcow2"]
+image_opts = "-c"
+packages = ["cloud-init"]
+
+[[includes_chroot]]
+path = "etc/cloud/cloud.cfg.d/90_dpkg.cfg"
+data = "datasource_list: [ NoCloud ]\n"

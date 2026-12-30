@@ -5,7 +5,6 @@ cert_sync_proxmox_common_name: "proxmox.cert-sync.openbao.internal.jackie.gg"
 cert_sync_proxmox_endpoint: "https://proxmox.internal.jackie.gg"
 cert_sync_proxmox_nodes:
   - beelink-eq14-1
-  - beelink-eq14-2
   - hp-prodesk-600-1
   - hp-prodesk-600-2
   - hp-prodesk-600-3

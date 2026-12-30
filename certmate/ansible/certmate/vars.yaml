@@ -40,7 +40,6 @@ certmate_managed_certs:
   - domain: "proxmox.internal.jackie.gg"
     san_domains:
       - "beelink-eq14-1.proxmox.internal.jackie.gg"
-      - "beelink-eq14-2.proxmox.internal.jackie.gg"
       - "hp-prodesk-600-1.proxmox.internal.jackie.gg"
       - "hp-prodesk-600-2.proxmox.internal.jackie.gg"
       - "hp-prodesk-600-3.proxmox.internal.jackie.gg"

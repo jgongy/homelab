@@ -1,7 +1,1 @@
-resource "proxmox_replication" "opnsense" {
-  id       = "125-0"
-  type     = "local"
-  target   = "beelink-eq14-2"
-  schedule = "*/10"
-  comment  = "OPNSense Replica for HA"
-}
+# Active Proxmox ZFS replication removed during beelink-eq14-2 migration to IncusOS.
