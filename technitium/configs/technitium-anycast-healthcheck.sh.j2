@@ -8,6 +8,7 @@ PASS_THRESHOLD="{{ technitium_anycast_healthcheck_pass_threshold }}"
 LOCAL_ASN="{{ technitium_anycast_local_asn }}"
 ANYCAST_V4="{{ technitium_anycast_ipv4 }}"
 ANYCAST_V6="{{ technitium_anycast_ipv6 }}"
+UNICAST_V6="{{ technitium_unicast_ipv6 }}"
 
 pass_v4=0
 fail_v4=0
@@ -41,7 +42,7 @@ while true; do
     fi
   fi
 
-  if check_dns_v6 "::1"; then
+  if check_dns_v6 "${UNICAST_V6}"; then
     fail_v6=0
     if (( pass_v6 < PASS_THRESHOLD )); then
       pass_v6=$(( pass_v6 + 1 ))

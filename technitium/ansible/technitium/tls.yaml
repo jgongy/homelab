@@ -59,6 +59,29 @@
           - "{{ technitium_tls_dir }}/privkey.pem"
           - "{{ technitium_tls_dir }}/fullchain.pem"
 
+    - name: Wait for OpenBao Agent to replace self-signed bootstrap certificate
+      become: true
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - x509
+          - -in
+          - "{{ technitium_tls_dir }}/fullchain.pem"
+          - -noout
+          - -issuer
+          - -subject
+      register: technitium_synced_cert_dn
+      until: >-
+        technitium_synced_cert_dn.rc == 0
+        and (technitium_synced_cert_dn.stdout_lines | length) >= 2
+        and (
+          (technitium_synced_cert_dn.stdout_lines[0] | regex_replace('^issuer=', ''))
+          != (technitium_synced_cert_dn.stdout_lines[1] | regex_replace('^subject=', ''))
+        )
+      retries: 15
+      delay: 2
+      changed_when: false
+
     - name: Stop legacy Technitium PKCS#12 sync systemd user units
       become: true
       become_user: "{{ technitium_user }}"
