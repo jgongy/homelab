@@ -40,6 +40,16 @@ provider "incus" {
   }
 
   remote {
+    name    = "control"
+    address = var.incus_control_address
+  }
+
+  remote {
+    name    = "compute"
+    address = var.incus_compute_address
+  }
+
+  remote {
     name     = "images"
     address  = "https://images.linuxcontainers.org"
     protocol = "simplestreams"

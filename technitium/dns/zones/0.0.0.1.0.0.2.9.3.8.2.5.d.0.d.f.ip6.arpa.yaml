@@ -4,10 +4,13 @@
   value: router.internal.jackie.gg.
 '1.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: beelink-eq14-1.proxmox.internal.jackie.gg.
+  value: beelink-eq14-00.incus.internal.jackie.gg.
 '1.8.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: crs304.switches.internal.jackie.gg.
+'2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: vyos-00.router.internal.jackie.gg.
 '2.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: beelink-eq14-01.incus.internal.jackie.gg.
@@ -16,13 +19,13 @@
   value: vyos-01.router.internal.jackie.gg.
 '3.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: hp-prodesk-600-1.proxmox.internal.jackie.gg.
+  value: hp-prodesk-600-00.incus.internal.jackie.gg.
 '4.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: hp-prodesk-600-01.incus.internal.jackie.gg.
+'4.5.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: operations-center.incus.internal.jackie.gg.
 '5.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: hp-prodesk-600-02.incus.internal.jackie.gg.
-'6.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
-  type: PTR
-  value: hp-envy.proxmox.internal.jackie.gg.

@@ -1,9 +1,39 @@
 ---
+beelink-eq14-00:
+  - type: A
+    value: 10.0.1.201
+  - type: AAAA
+    value: fd0d:5283:9200:1000::201
 beelink-eq14-01:
   - type: A
     value: 10.0.1.202
   - type: AAAA
     value: fd0d:5283:9200:1000::202
+compute.cluster:
+  - type: A
+    values:
+      - 10.0.1.203
+      - 10.0.1.204
+      - 10.0.1.205
+  - type: AAAA
+    values:
+      - fd0d:5283:9200:1000::203
+      - fd0d:5283:9200:1000::204
+      - fd0d:5283:9200:1000::205
+control.cluster:
+  - type: A
+    values:
+      - 10.0.1.201
+      - 10.0.1.202
+  - type: AAAA
+    values:
+      - fd0d:5283:9200:1000::201
+      - fd0d:5283:9200:1000::202
+hp-prodesk-600-00:
+  - type: A
+    value: 10.0.1.203
+  - type: AAAA
+    value: fd0d:5283:9200:1000::203
 hp-prodesk-600-01:
   - type: A
     value: 10.0.1.204
@@ -14,3 +44,8 @@ hp-prodesk-600-02:
     value: 10.0.1.205
   - type: AAAA
     value: fd0d:5283:9200:1000::205
+operations-center:
+  - type: A
+    value: 10.0.1.254
+  - type: AAAA
+    value: fd0d:5283:9200:1000::254

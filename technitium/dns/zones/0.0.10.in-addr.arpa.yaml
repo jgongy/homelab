@@ -2,6 +2,9 @@
 '1':
   type: PTR
   value: router.internal.jackie.gg.
+'2':
+  type: PTR
+  value: vyos-00.router.internal.jackie.gg.
 '3':
   type: PTR
   value: vyos-01.router.internal.jackie.gg.

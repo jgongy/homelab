@@ -1,6 +1,11 @@
 {% if not (vyos_cutover_active | bool) %}
 set service dhcp-server disable
 {% endif %}
+set service dhcp-server high-availability mode 'active-passive'
+set service dhcp-server high-availability name '{{ vyos_ha_peer_name }}'
+set service dhcp-server high-availability source-address '10.0.0.{{ vyos_node_offset }}'
+set service dhcp-server high-availability remote '{{ vyos_ha_peer_v4 }}'
+set service dhcp-server high-availability status '{{ vyos_kea_ha_role }}'
 {% for subnet in vyos_dhcp_subnets %}
 set service dhcp-server shared-network-name {{ subnet.name }} authoritative
 set service dhcp-server shared-network-name {{ subnet.name }} subnet {{ subnet.cidr }} subnet-id '{{ subnet.subnet_id }}'
@@ -29,6 +34,12 @@ set service router-advert interface eth0.{{ vlan.id }} prefix {{ vlan.v6_prefix 
 set service router-advert interface eth0.{{ vlan.id }} no-send-advert
 {% endif %}
 {% endfor %}
+
+set service router-advert interface eth0 name-server '{{ vyos_dns_anycast_v6 }}'
+set service router-advert interface eth0 prefix {{ vyos_onboarding.v6_prefix }}::/64
+{% if not (vyos_cutover_active | bool) %}
+set service router-advert interface eth0 no-send-advert
+{% endif %}
 
 set service mdns repeater interface 'eth0.2'
 set service mdns repeater interface 'eth0.4'

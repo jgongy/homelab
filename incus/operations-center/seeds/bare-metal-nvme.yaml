@@ -1,0 +1,16 @@
+applications:
+  version: "1"
+  applications:
+    - name: incus
+install:
+  version: "1"
+  force_install: true
+  force_reboot: false
+  target:
+    bus: nvme
+network:
+  version: "1"
+  time:
+    ntp_servers:
+      - "fd0d:5283:9200:9800::1"
+    timezone: UTC

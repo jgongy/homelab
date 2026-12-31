@@ -1,0 +1,15 @@
+---
+- name: Enforce VRRP HA standby interface state after configuration commits
+  hosts: vyos
+  connection: ansible.builtin.ssh
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Sync standby WAN and WireGuard state
+      ansible.builtin.command:
+        argv:
+          - /config/scripts/vrrp-ha-transition.sh
+          - sync
+      when: not ansible_check_mode
+      changed_when: false

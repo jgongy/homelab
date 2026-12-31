@@ -6,10 +6,6 @@ set policy prefix-list dns-anycast-v4-in description 'Allow DNS Anycast IPv4 VIP
 set policy prefix-list dns-anycast-v4-in rule 10 action 'permit'
 set policy prefix-list dns-anycast-v4-in rule 10 prefix '{{ vyos_dns_anycast_v4 }}/32'
 
-set policy prefix-list haproxy-anycast-v4-in description 'Allow transitional HAProxy Anycast IPv4 VIP.'
-set policy prefix-list haproxy-anycast-v4-in rule 10 action 'permit'
-set policy prefix-list haproxy-anycast-v4-in rule 10 prefix '{{ vyos_haproxy_anycast_v4 }}/32'
-
 set policy prefix-list deny-all-v4-out description 'Deny all outbound IPv4 routes to BGP peers.'
 set policy prefix-list deny-all-v4-out rule 10 action 'deny'
 set policy prefix-list deny-all-v4-out rule 10 prefix '0.0.0.0/0'
@@ -18,12 +14,6 @@ set policy prefix-list deny-all-v4-out rule 10 le '32'
 set policy prefix-list6 dns-anycast-v6-in description 'Allow DNS Anycast IPv6 VIP from resolver peers.'
 set policy prefix-list6 dns-anycast-v6-in rule 10 action 'permit'
 set policy prefix-list6 dns-anycast-v6-in rule 10 prefix '{{ vyos_dns_anycast_v6 }}/128'
-
-set policy prefix-list6 haproxy-anycast-v6-in description 'Allow transitional HAProxy Anycast IPv6 VIP and NAT64 prefix.'
-set policy prefix-list6 haproxy-anycast-v6-in rule 10 action 'permit'
-set policy prefix-list6 haproxy-anycast-v6-in rule 10 prefix '{{ vyos_haproxy_anycast_v6 }}/128'
-set policy prefix-list6 haproxy-anycast-v6-in rule 20 action 'permit'
-set policy prefix-list6 haproxy-anycast-v6-in rule 20 prefix '{{ vyos_nat64_prefix }}'
 
 set policy prefix-list6 deny-all-v6-out description 'Deny all outbound IPv6 routes to BGP peers.'
 set policy prefix-list6 deny-all-v6-out rule 10 action 'deny'
@@ -35,11 +25,12 @@ set protocols bgp parameters router-id '{{ vyos_router_id }}'
 set protocols bgp address-family ipv4-unicast maximum-paths ebgp '{{ vyos_bgp.maximum_paths }}'
 set protocols bgp address-family ipv6-unicast maximum-paths ebgp '{{ vyos_bgp.maximum_paths }}'
 
+set protocols static route 10.0.30.0/24 next-hop 10.0.0.1 distance '200'
+set protocols static route6 fd0d:5283:9200:3000::/64 next-hop fd0d:5283:9200:1000::1 distance '200'
+
 {% set peer_groups = [
   {'peers': vyos_bgp.dns_ipv4_peers, 'asn': vyos_bgp.dns_anycast_as, 'source': vyos_bgp.dns_v4_source, 'vlan': 53, 'af': 'ipv4-unicast', 'import': 'dns-anycast-v4-in', 'export': 'deny-all-v4-out'},
-  {'peers': vyos_bgp.haproxy_ipv4_peers, 'asn': vyos_bgp.haproxy_anycast_as, 'source': vyos_bgp.haproxy_v4_source, 'vlan': 80, 'af': 'ipv4-unicast', 'import': 'haproxy-anycast-v4-in', 'export': 'deny-all-v4-out'},
   {'peers': vyos_bgp.dns_ipv6_peers, 'asn': vyos_bgp.dns_anycast_as, 'source': vyos_bgp.dns_v6_source, 'vlan': 53, 'af': 'ipv6-unicast', 'import': 'dns-anycast-v6-in', 'export': 'deny-all-v6-out'},
-  {'peers': vyos_bgp.haproxy_ipv6_peers, 'asn': vyos_bgp.haproxy_anycast_as, 'source': vyos_bgp.haproxy_v6_source, 'vlan': 80, 'af': 'ipv6-unicast', 'import': 'haproxy-anycast-v6-in', 'export': 'deny-all-v6-out'},
 ] %}
 {% for grp in peer_groups %}
 {% for peer in grp.peers %}

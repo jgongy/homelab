@@ -1,4 +1,7 @@
 ---
+- name: Install VRRP HA transition script and systemd guards
+  ansible.builtin.import_playbook: ha_scripts.yaml
+
 - name: Configure VyOS routers declaratively
   hosts: vyos
   connection: ansible.netcommon.network_cli
@@ -126,6 +129,9 @@
       when:
         - vyos_cutover_active | bool
         - (vyos_staging_guards_to_delete | default([]) | length) > 0
+
+- name: Enforce VRRP HA standby interface state
+  ansible.builtin.import_playbook: ha_sync.yaml
 
 - name: Ensure persistent Incus VM agent is active
   ansible.builtin.import_playbook: incus_agent.yaml

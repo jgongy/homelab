@@ -6,6 +6,7 @@ resource "incus_instance" "technitium" {
   for_each = var.technitium_nodes
 
   name    = each.key
+  remote  = "compute"
   image   = var.debian_cloud_image
   type    = "virtual-machine"
   target  = each.value.target

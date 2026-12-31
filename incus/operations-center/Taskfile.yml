@@ -1,0 +1,50 @@
+---
+version: "3"
+
+vars:
+  INCUS_REMOTE: '{{.INCUS_REMOTE | default "beelink-eq14-01"}}'
+
+tasks:
+  lint:
+    desc: Check Operations Center helper scripts.
+    cmds:
+      - python3 -m py_compile scripts/install.py
+      - ./scripts/install.py --help >/dev/null
+      - python3 -m py_compile scripts/provision.py
+      - ./scripts/provision.py --help >/dev/null
+
+  install-arm64-cli:
+    desc: Install SHA-256 verified Operations Center ARM64 CLI on macOS and sync Incus client certs.
+    cmds:
+      - ./scripts/install.py cli {{.CLI_ARGS}}
+
+  install:
+    desc: Provision Operations Center IncusOS VM on an Incus host and register CLI remote (pass HOST=<member> on clusters).
+    cmds:
+      - >-
+        ./scripts/install.py vm
+        --remote "{{.INCUS_REMOTE}}"
+        {{if .HOST}}--target "{{.HOST}}"{{end}}
+        {{.CLI_ARGS}}
+
+  save-recovery:
+    desc: Fetch Operations Center IncusOS recovery keys, encrypt with SOPS, and mark retrieved.
+    cmds:
+      - ./scripts/install.py save-recovery {{.CLI_ARGS}}
+
+  image:
+    desc: Sync trusted client certificate and download raw Operations Center USB provisioning image.
+    cmds:
+      - ./scripts/provision.py image {{if .OUT}}--output "{{.OUT}}"{{end}} {{.CLI_ARGS}}
+
+  server:configure:
+    desc: Rename an onboarded IncusOS server, apply its VLAN 99 network config, confirm, and save recovery keys (pass HOST=<name>).
+    requires:
+      vars: [HOST]
+    cmds:
+      - >-
+        ./scripts/provision.py configure
+        --host "{{.HOST}}"
+        {{if .SERVER}}--server "{{.SERVER}}"{{end}}
+        {{if .ADDRESS}}--address "{{.ADDRESS}}"{{end}}
+        {{.CLI_ARGS}}

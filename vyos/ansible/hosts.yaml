@@ -3,5 +3,11 @@ vyos:
   vars:
     ansible_network_os: vyos.vyos.vyos
   hosts:
+    # Kea DHCPv4 hot-standby requires distinct primary/secondary roles to sync leases;
+    # VRRP uses equal priority + no-preempt, and LAN IPv6 uses stateless SLAAC.
+    vyos-00:
+      ansible_host: "10.0.0.2"
+      vyos_kea_ha_role: "primary"
     vyos-01:
       ansible_host: "10.0.0.3"
+      vyos_kea_ha_role: "secondary"

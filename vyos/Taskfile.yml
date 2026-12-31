@@ -22,6 +22,7 @@ tasks:
     cmds:
       - bash -n image/build.sh
       - bash -n ansible/files/incus-agent.sh
+      - bash -n ansible/files/vrrp-ha-transition.sh
       - python3 -c "import tomllib; tomllib.load(open('image/cloud-init.toml', 'rb'))"
 
   check:

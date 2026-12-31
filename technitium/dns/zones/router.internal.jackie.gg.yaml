@@ -4,6 +4,11 @@
     value: 10.0.0.1
   - type: AAAA
     value: fd0d:5283:9200:1000::1
+vyos-00:
+  - type: A
+    value: 10.0.0.2
+  - type: AAAA
+    value: fd0d:5283:9200:1000::2
 vyos-01:
   - type: A
     value: 10.0.0.3

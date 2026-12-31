@@ -1,6 +1,11 @@
 ---
 version: "3"
 
+includes:
+  oc:
+    taskfile: ./operations-center/Taskfile.yml
+    dir: ./operations-center
+
 vars:
   INCUS_REMOTE: '{{.INCUS_REMOTE | default "beelink-eq14-01"}}'
   VYOS_IMAGE_ALIAS: '{{.VYOS_IMAGE_ALIAS | default "vyos-rolling-cloud-init"}}'
@@ -19,6 +24,7 @@ tasks:
       - tofu -chdir=opentofu validate
       - python3 -m py_compile scripts/cluster.py
       - ./scripts/cluster.py --help >/dev/null
+      - task: oc:lint
 
   cluster:init:
     desc: Initialize an IncusOS cluster on the bootstrap remote (idempotent).

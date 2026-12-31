@@ -1,0 +1,42 @@
+---
+- name: Install VRRP HA transition script and systemd guards on VyOS routers
+  hosts: vyos
+  connection: ansible.builtin.ssh
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Install VRRP HA transition script
+      ansible.builtin.copy:
+        src: files/vrrp-ha-transition.sh
+        dest: /config/scripts/vrrp-ha-transition.sh
+        owner: root
+        group: vyattacfg
+        mode: "0755"
+
+    - name: Ensure VyOS post-config bootup script exists
+      ansible.builtin.copy:
+        content: "#!/bin/sh\n"
+        dest: /config/scripts/vyos-postconfig-bootup.script
+        force: false
+        owner: root
+        group: vyattacfg
+        mode: "0775"
+
+    - name: Hook VRRP HA boot guard into VyOS post-config bootup script
+      ansible.builtin.blockinfile:
+        path: /config/scripts/vyos-postconfig-bootup.script
+        marker: "# {mark} ANSIBLE MANAGED VRRP HA"
+        block: |
+          if [ -x /config/scripts/vrrp-ha-transition.sh ]; then
+              /config/scripts/vrrp-ha-transition.sh boot >/run/vrrp-ha-boot.log 2>&1
+          fi
+
+    - name: Install VRRP HA systemd guards on WAN and IPv6 RA services
+      ansible.builtin.command:
+        argv:
+          - /config/scripts/vrrp-ha-transition.sh
+          - install-guards
+      register: vrrp_ha_guards_run
+      when: not ansible_check_mode
+      changed_when: "'CHANGED' in vrrp_ha_guards_run.stdout"
