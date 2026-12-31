@@ -59,7 +59,7 @@
         lines: "{{ vyos_config_lines }}"
         match: line
         confirm: automatic
-        confirm_timeout: 5
+        confirm_timeout: 1
         save: true
 
     - name: Render secret VyOS WireGuard and dynamic DNS templates
@@ -83,7 +83,7 @@
         lines: "{{ vyos_secret_config_lines }}"
         match: line
         confirm: automatic
-        confirm_timeout: 5
+        confirm_timeout: 1
         save: true
       no_log: true
 
@@ -124,7 +124,7 @@
         lines: "{{ vyos_staging_guards_to_delete }}"
         match: none
         confirm: automatic
-        confirm_timeout: 5
+        confirm_timeout: 1
         save: true
       when:
         - vyos_cutover_active | bool

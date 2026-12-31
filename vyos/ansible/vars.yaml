@@ -23,6 +23,23 @@ vyos_dns_anycast_v4: "10.16.0.53"
 vyos_dns_anycast_v6: "fd0d:5283:9200:53::53"
 vyos_operations_center_v4: "10.0.1.254"
 vyos_operations_center_v6: "fd0d:5283:9200:1000::254"
+# Native VyOS Jool NAT64 paired with Technitium DNS64 lets IPv6-only infrastructure,
+# OVN, and Kubernetes workloads reach IPv4-only upstreams (e.g., GitHub, GHCR)
+# without assigning private IPv4 addresses or running a separate NAT64 VM.
+vyos_nat64:
+  dummy_interface: "dum0"
+  pool4_address: "10.16.0.64"
+  pool4_port_range: "1024-32767"
+  pool6_prefix: "64:ff9b::/96"
+vyos_infrastructure_prefix_v6: "fd0d:5283:9200:a000::/64"
+vyos_compute_infra_prefix_v6: "fd0d:5283:9200:a100::/64"
+vyos_service_lb_prefix_v6: "fd0d:5283:9200:80::/64"
+vyos_talos_prefix_v6: "fd0d:5283:9200:ca00::/56"
+vyos_openbao_tls_vip_v6: "fd0d:5283:9200:80::10"
+vyos_openbao_mtls_vip_v6: "fd0d:5283:9200:80::11"
+vyos_openbao_operator_v6: "fd0d:5283:9200:a000::17"
+vyos_certmate_v6: "fd0d:5283:9200:a000::24"
+vyos_omni_v6: "fd0d:5283:9200:a000::80"
 vyos_ula_prefix: "fd0d:5283:9200::/48"
 vyos_ddns_hostname: "wireguard.vpn.apps.jackie.gg"
 vyos_ddns_zone: "jackie.gg"
@@ -76,13 +93,19 @@ vyos_vlans:
     vrrp_v4_id: 53
     vrrp_v6_id: 153
     ra_enabled: false
-  - id: 90
+  - id: 88
     name: "sdn-transit"
     description: "SDN transit VLAN."
-    v4_net3: "10.0.90"
+    v4_net3: "10.0.88"
     v4_prefix: 24
-    v6_prefix: "fd0d:5283:9200:9000"
-    vrrp_v4_id: 90
+    v6_prefix: "fd0d:5283:9200:8800"
+    vrrp_v4_id: 88
+    vrrp_v6_id: 188
+    ra_enabled: false
+  - id: 90
+    name: "infrastructure"
+    description: "Infrastructure VLAN."
+    v6_prefix: "fd0d:5283:9200:a000"
     vrrp_v6_id: 190
     ra_enabled: false
 
@@ -130,7 +153,6 @@ vyos_dhcp_subnets:
         stop: "10.0.9.254"
     static_mappings: []
 
-# TODO: Add SDN transit BGP peers on VLAN 90 once OVN is deployed.
 vyos_bgp:
   local_as: 64864
   maximum_paths: 4
@@ -149,6 +171,15 @@ vyos_bgp:
       description: "technitium-00 DNS Anycast IPv6."
     - address: "fd0d:5283:9200:5300::6"
       description: "technitium-01 DNS Anycast IPv6."
+  incus_v6_source: "fd0d:5283:9200:1000::1"
+  incus_compute_as: 64890
+  incus_compute_ipv6_peers:
+    - address: "fd0d:5283:9200:1000::203"
+      description: "hp-prodesk-600-00 Incus GoBGP."
+    - address: "fd0d:5283:9200:1000::204"
+      description: "hp-prodesk-600-01 Incus GoBGP."
+    - address: "fd0d:5283:9200:1000::205"
+      description: "hp-prodesk-600-02 Incus GoBGP."
 
 # TODO: Consider switching wg1 transport from IPv4 to IPv6 once cloud workers support private IPv6 egress without a public GUA.
 vyos_wireguard:

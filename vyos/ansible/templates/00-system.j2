@@ -20,4 +20,6 @@ set service ntp server {{ ntp_server }}
 set service ssh port '22'
 set service ssh listen-address '10.0.0.{{ vyos_node_offset }}'
 set service ssh listen-address 'fd0d:5283:9200:1000::{{ vyos_node_offset }}'
+set service ssh listen-address '10.0.30.1'
+set service ssh listen-address 'fd0d:5283:9200:3000::1'
 set service ssh disable-password-authentication

@@ -41,7 +41,7 @@ technitium_split_horizon_app_name: "Split Horizon"
 technitium_split_horizon_network_group_map:
   "10.0.4.0/23": "vlan4"
   "10.0.8.0/23": "vlan8"
-  "fd0d:5283:9200:a000::/64": "vlan14"
+  "fd0d:5283:9200:a000::/64": "infrastructure"
 technitium_split_horizon_groups:
   - name: "vlan4"
     enabled: true
@@ -53,7 +53,7 @@ technitium_split_horizon_groups:
     translateReverseLookups: true
     externalToInternalTranslation:
       "10.0.0.1": "10.0.8.1"
-  - name: "vlan14"
+  - name: "infrastructure"
     enabled: true
     translateReverseLookups: true
     externalToInternalTranslation:
@@ -73,12 +73,11 @@ technitium_dns64_config:
   networkGroupMap:
     "fd0d:5283:9200:1000::/64": "ipv6_only"
     "fd0d:5283:9200:3000::/64": "ipv6_only"
-    "fd0d:5283:9200:3478::/64": "ipv6_only"
     "fd0d:5283:9200:5300::/64": "ipv6_only"
-    "fd0d:5283:9200:8000::/64": "ipv6_only"
     "fd0d:5283:9200:8800::/64": "ipv6_only"
     "fd0d:5283:9200:8900::/64": "ipv6_only"
     "fd0d:5283:9200:a000::/64": "ipv6_only"
+    "fd0d:5283:9200:a100::/64": "ipv6_only"
     "fd0d:5283:9200:ca00::/56": "ipv6_only"
   groups:
     - name: "ipv6_only"

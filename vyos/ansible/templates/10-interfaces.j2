@@ -1,8 +1,13 @@
+set interfaces dummy {{ vyos_nat64.dummy_interface }} description 'NAT64 Jool pool4 address.'
+set interfaces dummy {{ vyos_nat64.dummy_interface }} address '{{ vyos_nat64.pool4_address }}/32'
+
 set interfaces ethernet eth0 description 'LAN VLAN trunk interface.'
 set interfaces ethernet eth0 address '{{ vyos_onboarding.v6_prefix }}::{{ vyos_node_offset }}/64'
 {% for vlan in vyos_vlans %}
 set interfaces ethernet eth0 vif {{ vlan.id }} description '{{ vlan.description }}'
+{% if vlan.v4_net3 is defined %}
 set interfaces ethernet eth0 vif {{ vlan.id }} address '{{ vlan.v4_net3 }}.{{ vyos_node_offset }}/{{ vlan.v4_prefix }}'
+{% endif %}
 set interfaces ethernet eth0 vif {{ vlan.id }} address '{{ vlan.v6_prefix }}::{{ vyos_node_offset }}/64'
 {% endfor %}
 
@@ -21,6 +26,7 @@ set interfaces ethernet eth1 disable
 {% endif %}
 
 {% for vlan in vyos_vlans %}
+{% if vlan.v4_net3 is defined %}
 set high-availability vrrp group v4-{{ vlan.name }} description '{{ vlan.description }}'
 set high-availability vrrp group v4-{{ vlan.name }} vrid '{{ vlan.vrrp_v4_id }}'
 set high-availability vrrp group v4-{{ vlan.name }} no-preempt
@@ -28,6 +34,7 @@ set high-availability vrrp group v4-{{ vlan.name }} interface 'eth0.{{ vlan.id }
 set high-availability vrrp group v4-{{ vlan.name }} address '{{ vlan.v4_net3 }}.1/{{ vlan.v4_prefix }}'
 {% if not (vyos_cutover_active | bool) %}
 set high-availability vrrp group v4-{{ vlan.name }} disable
+{% endif %}
 {% endif %}
 
 set high-availability vrrp group v6-{{ vlan.name }} description '{{ vlan.description }}'
@@ -52,7 +59,9 @@ set high-availability vrrp group v6-onboarding disable
 {% endif %}
 
 {% for vlan in vyos_vlans %}
+{% if vlan.v4_net3 is defined %}
 set high-availability vrrp sync-group homelab member 'v4-{{ vlan.name }}'
+{% endif %}
 set high-availability vrrp sync-group homelab member 'v6-{{ vlan.name }}'
 {% endfor %}
 set high-availability vrrp sync-group homelab member 'v6-onboarding'

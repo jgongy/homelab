@@ -15,6 +15,17 @@ set policy prefix-list6 dns-anycast-v6-in description 'Allow DNS Anycast IPv6 VI
 set policy prefix-list6 dns-anycast-v6-in rule 10 action 'permit'
 set policy prefix-list6 dns-anycast-v6-in rule 10 prefix '{{ vyos_dns_anycast_v6 }}/128'
 
+set policy prefix-list6 incus-compute-v6-in description 'Allow compute Incus OVN workloads, service VIPs, and Kubernetes subnets.'
+set policy prefix-list6 incus-compute-v6-in rule 10 action 'permit'
+set policy prefix-list6 incus-compute-v6-in rule 10 prefix '{{ vyos_compute_infra_prefix_v6 }}'
+set policy prefix-list6 incus-compute-v6-in rule 10 le '128'
+set policy prefix-list6 incus-compute-v6-in rule 20 action 'permit'
+set policy prefix-list6 incus-compute-v6-in rule 20 prefix '{{ vyos_service_lb_prefix_v6 }}'
+set policy prefix-list6 incus-compute-v6-in rule 20 le '128'
+set policy prefix-list6 incus-compute-v6-in rule 30 action 'permit'
+set policy prefix-list6 incus-compute-v6-in rule 30 prefix '{{ vyos_talos_prefix_v6 }}'
+set policy prefix-list6 incus-compute-v6-in rule 30 le '128'
+
 set policy prefix-list6 deny-all-v6-out description 'Deny all outbound IPv6 routes to BGP peers.'
 set policy prefix-list6 deny-all-v6-out rule 10 action 'deny'
 set policy prefix-list6 deny-all-v6-out rule 10 prefix '::/0'
@@ -54,4 +65,17 @@ set protocols bgp neighbor {{ peer.address }} address-family {{ grp.af }} prefix
 set protocols bgp neighbor {{ peer.address }} shutdown
 {% endif %}
 {% endfor %}
+{% endfor %}
+
+{% for peer in vyos_bgp.incus_compute_ipv6_peers %}
+set protocols bgp neighbor {{ peer.address }} description '{{ peer.description }}'
+set protocols bgp neighbor {{ peer.address }} remote-as '{{ vyos_bgp.incus_compute_as }}'
+set protocols bgp neighbor {{ peer.address }} update-source '{{ vyos_bgp.incus_v6_source }}'
+set protocols bgp neighbor {{ peer.address }} timers keepalive '10'
+set protocols bgp neighbor {{ peer.address }} timers holdtime '30'
+set protocols bgp neighbor {{ peer.address }} address-family ipv6-unicast prefix-list import 'incus-compute-v6-in'
+set protocols bgp neighbor {{ peer.address }} address-family ipv6-unicast prefix-list export 'deny-all-v6-out'
+{% if not (vyos_cutover_active | bool) %}
+set protocols bgp neighbor {{ peer.address }} shutdown
+{% endif %}
 {% endfor %}

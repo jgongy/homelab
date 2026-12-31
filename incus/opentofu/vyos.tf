@@ -93,7 +93,7 @@ resource "incus_instance" "vyos" {
     properties = {
       nictype       = "bridged"
       parent        = "lan0"
-      "vlan.tagged" = "2,4,8,53,90,99"
+      "vlan.tagged" = "2,4,8,53,88,90,99"
     }
   }
 
