@@ -12,7 +12,7 @@ vyos_admin_ssh_user: "admin"
 vyos_admin_ssh_key_name: "admin"
 vyos_admin_ssh_public_key_file: "{{ lookup('env', 'HOME') }}/.ssh/id_rsa.pub"
 
-vyos_domain_name: "router.internal.jackie.gg"
+vyos_domain_name: "vyos.internal.jackie.gg"
 vyos_timezone: "UTC"
 vyos_ntp_servers:
   - "0.pool.ntp.org"

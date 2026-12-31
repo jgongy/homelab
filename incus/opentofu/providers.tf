@@ -35,11 +35,6 @@ provider "incus" {
   default_remote = var.incus_default_remote
 
   remote {
-    name    = var.incus_default_remote
-    address = var.incus_remote_address
-  }
-
-  remote {
     name    = "control"
     address = var.incus_control_address
   }

@@ -1,7 +1,7 @@
 ---
 '1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: router.internal.jackie.gg.
+  value: vyos.internal.jackie.gg.
 '1.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: beelink-eq14-00.incus.internal.jackie.gg.
@@ -10,13 +10,13 @@
   value: crs304.switches.internal.jackie.gg.
 '2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: vyos-00.router.internal.jackie.gg.
+  value: vyos-00.vyos.internal.jackie.gg.
 '2.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: beelink-eq14-01.incus.internal.jackie.gg.
 '3.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: vyos-01.router.internal.jackie.gg.
+  value: vyos-01.vyos.internal.jackie.gg.
 '3.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: hp-prodesk-600-00.incus.internal.jackie.gg.

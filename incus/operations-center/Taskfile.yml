@@ -2,7 +2,7 @@
 version: "3"
 
 vars:
-  INCUS_REMOTE: '{{.INCUS_REMOTE | default "beelink-eq14-01"}}'
+  INCUS_REMOTE: '{{.INCUS_REMOTE | default "control"}}'
 
 tasks:
   lint:

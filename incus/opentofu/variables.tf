@@ -4,17 +4,10 @@ variable "incus_config_dir" {
   default     = ""
 }
 
-# TODO: Switch default remote and address to beelink-eq14-00 (https://10.0.1.201:8443) once migrated from Proxmox.
 variable "incus_default_remote" {
   description = "Default Incus remote used when creating instances and volumes."
   type        = string
-  default     = "beelink-eq14-01"
-}
-
-variable "incus_remote_address" {
-  description = "HTTPS API endpoint URL for the default Incus cluster remote."
-  type        = string
-  default     = "https://10.0.1.202:8443"
+  default     = "control"
 }
 
 variable "incus_control_address" {

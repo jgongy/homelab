@@ -8,9 +8,6 @@ includes:
   opnsense:
     taskfile: ./opnsense/Taskfile.yml
     dir: ./opnsense
-  proxmox:
-    taskfile: ./proxmox/Taskfile.yml
-    dir: ./proxmox
   technitium:
     taskfile: ./technitium/ansible/Taskfile.yml
     dir: ./technitium/ansible
@@ -63,7 +60,6 @@ tasks:
       - tofu fmt -check -recursive certmate/opentofu
       - tofu fmt -check -recursive cert-sync/opentofu
       - tofu fmt -check -recursive network-routing/opentofu
-      - tofu fmt -check -recursive technitium/opentofu
       - tofu fmt -check -recursive tailscale/opentofu
       - tofu fmt -check -recursive tailscale/configuration
 
@@ -99,7 +95,6 @@ tasks:
       - task: network-routing:lint
       - task: tailscale:lint
       - task: opnsense:lint
-      - task: proxmox:lint
       - task: incus:lint
       - task: vyos:lint
       - task: omni:lint

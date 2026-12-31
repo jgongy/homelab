@@ -30,12 +30,12 @@ set firewall group ipv6-network-group nat64-non-global network '64:ff9b::c0a8:0/
 set firewall group ipv6-network-group nat64-non-global network '64:ff9b::e000:0/100'
 set firewall group ipv6-network-group nat64-non-global network '64:ff9b::f000:0/100'
 
-set firewall group address-group hypervisors-v4 description 'Proxmox and IncusOS management IPv4 addresses.'
+set firewall group address-group hypervisors-v4 description 'IncusOS management IPv4 addresses.'
 {% for offset in range(201, 207) %}
 set firewall group address-group hypervisors-v4 address '10.0.1.{{ offset }}'
 {% endfor %}
 
-set firewall group ipv6-address-group hypervisors-v6 description 'Proxmox and IncusOS management IPv6 addresses.'
+set firewall group ipv6-address-group hypervisors-v6 description 'IncusOS management IPv6 addresses.'
 {% for offset in range(201, 207) %}
 set firewall group ipv6-address-group hypervisors-v6 address 'fd0d:5283:9200:1000::{{ offset }}'
 {% endfor %}
@@ -353,7 +353,7 @@ set firewall ipv4 forward filter rule 125 description 'Allow Primary LAN to reac
 set firewall ipv4 forward filter rule 125 inbound-interface name 'eth0.2'
 set firewall ipv4 forward filter rule 125 protocol 'tcp'
 set firewall ipv4 forward filter rule 125 destination group address-group 'hypervisors-v4'
-set firewall ipv4 forward filter rule 125 destination port '22,8006,8443'
+set firewall ipv4 forward filter rule 125 destination port '8443'
 set firewall ipv4 forward filter rule 126 action 'accept'
 set firewall ipv4 forward filter rule 126 description 'Allow Primary LAN to reach MikroTik management ports.'
 set firewall ipv4 forward filter rule 126 inbound-interface name 'eth0.2'
@@ -441,7 +441,7 @@ set firewall ipv6 forward filter rule 125 description 'Allow Primary LAN to reac
 set firewall ipv6 forward filter rule 125 inbound-interface name 'eth0.2'
 set firewall ipv6 forward filter rule 125 protocol 'tcp'
 set firewall ipv6 forward filter rule 125 destination group address-group 'hypervisors-v6'
-set firewall ipv6 forward filter rule 125 destination port '22,8006,8443'
+set firewall ipv6 forward filter rule 125 destination port '8443'
 set firewall ipv6 forward filter rule 126 action 'accept'
 set firewall ipv6 forward filter rule 126 description 'Allow Primary LAN to reach MikroTik management ports.'
 set firewall ipv6 forward filter rule 126 inbound-interface name 'eth0.2'

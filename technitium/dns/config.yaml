@@ -53,16 +53,13 @@ zones:
   openbao.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]
-  proxmox.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  router.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
   switches.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]
   talos.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  vyos.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]
   0.0.10.in-addr.arpa.:

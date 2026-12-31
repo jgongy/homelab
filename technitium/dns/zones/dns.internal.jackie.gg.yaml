@@ -2,6 +2,11 @@
 ? ''
 : type: ALIAS
   value: haproxy.internal.jackie.gg.
+anycast:
+  - type: A
+    value: 10.16.0.53
+  - type: AAAA
+    value: fd0d:5283:9200:53::53
 technitium-00:
   - type: A
     value: 10.0.53.5

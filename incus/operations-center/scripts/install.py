@@ -24,7 +24,7 @@ from typing import Any, Callable, TypeVar
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
 
-from cluster import (  # noqa: E402
+from incus_client import (  # noqa: E402
     INCUS_ROOT,
     build_mtls_context,
     find_incus_client_certs,
@@ -430,7 +430,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p_cli.add_argument("--config-dir", default=DEFAULT_OC_CONFIG_DIR)
 
     p_vm = subparsers.add_parser("vm", help="Provision and verify Operations Center IncusOS VM.")
-    p_vm.add_argument("--remote", default="beelink-eq14-01")
+    p_vm.add_argument("--remote", default="control")
     p_vm.add_argument("--target", default=None)
     p_vm.add_argument("--name", default="operations-center")
     p_vm.add_argument("--pool", default="local")

@@ -20,7 +20,7 @@ OC_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(OC_ROOT.parent / "scripts"))
 sys.path.insert(0, str(OC_ROOT / "scripts"))
 
-from cluster import INCUS_ROOT, build_mtls_context, find_incus_client_certs, incus_api, normalize_address  # noqa: E402
+from incus_client import INCUS_ROOT, build_mtls_context, find_incus_client_certs, incus_api, normalize_address  # noqa: E402
 from install import GZIP_MAGIC_BYTES, encrypt_recovery_keys, poll_until  # noqa: E402
 
 DEFAULT_OC_ADDR = "[fd0d:5283:9200:1000::254]:8443"

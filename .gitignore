@@ -15,7 +15,6 @@ terraform.tfstate.*.backup
 
 output/
 /secrets/
-proxmox/autoinstaller/build/
 vyos/image/build/
 
 *.swp
