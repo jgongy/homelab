@@ -51,3 +51,7 @@ provider "incus" {
     public   = true
   }
 }
+
+locals {
+  admin_ssh_public_key = trimspace(file(pathexpand(var.admin_ssh_public_key_file)))
+}

@@ -1,7 +1,3 @@
-locals {
-  vyos_admin_ssh_public_key = trimspace(file(pathexpand(var.admin_ssh_public_key_file)))
-}
-
 resource "incus_instance" "vyos" {
   for_each = var.vyos_nodes
 
@@ -23,7 +19,7 @@ resource "incus_instance" "vyos" {
       users = [
         {
           name                = "admin"
-          ssh_authorized_keys = [local.vyos_admin_ssh_public_key]
+          ssh_authorized_keys = [local.admin_ssh_public_key]
         }
       ]
       vyos_config_commands = [

@@ -5,9 +5,6 @@ includes:
   dns:
     taskfile: ./technitium/dns/Taskfile.yml
     dir: ./technitium/dns
-  opnsense:
-    taskfile: ./opnsense/Taskfile.yml
-    dir: ./opnsense
   technitium:
     taskfile: ./technitium/ansible/Taskfile.yml
     dir: ./technitium/ansible
@@ -94,7 +91,6 @@ tasks:
       - task: cert-sync:lint
       - task: network-routing:lint
       - task: tailscale:lint
-      - task: opnsense:lint
       - task: incus:lint
       - task: vyos:lint
       - task: omni:lint

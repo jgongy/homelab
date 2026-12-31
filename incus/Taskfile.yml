@@ -22,7 +22,6 @@ tasks:
       - tofu fmt -check -recursive opentofu
       - tofu -chdir=opentofu init -backend=false -input=false >/dev/null
       - tofu -chdir=opentofu validate
-      - python3 -m py_compile scripts/incus_client.py
       - task: oc:lint
 
   plan:

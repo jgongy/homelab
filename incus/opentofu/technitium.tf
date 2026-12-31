@@ -1,7 +1,3 @@
-locals {
-  technitium_admin_ssh_public_key = trimspace(file(pathexpand(var.admin_ssh_public_key_file)))
-}
-
 resource "incus_instance" "technitium" {
   for_each = var.technitium_nodes
 
@@ -37,7 +33,7 @@ resource "incus_instance" "technitium" {
           shell               = "/bin/bash"
           sudo                = "ALL=(ALL) NOPASSWD:ALL"
           lock_passwd         = true
-          ssh_authorized_keys = [local.technitium_admin_ssh_public_key]
+          ssh_authorized_keys = [local.admin_ssh_public_key]
         }
       ]
     })}"
@@ -98,7 +94,7 @@ resource "incus_instance" "technitium" {
     type = "nic"
     properties = {
       nictype = "bridged"
-      parent  = each.value.bridge_parent
+      parent  = "lan0"
       vlan    = "53"
     }
   }

@@ -6,23 +6,36 @@ vars:
 
 tasks:
   lint:
-    desc: Check Operations Center helper scripts.
+    desc: Check Operations Center CLI script and validate cold-start bootstrap seed generation.
     cmds:
-      - python3 -m py_compile scripts/install.py
-      - ./scripts/install.py --help >/dev/null
-      - python3 -m py_compile scripts/provision.py
-      - ./scripts/provision.py --help >/dev/null
+      - python3 -m py_compile scripts/oc.py
+      - ./scripts/oc.py --help >/dev/null
+      - |
+        python3 - <<'PY'
+        import json, pathlib, subprocess
+        for net_file in sorted(pathlib.Path("servers").glob("*/network.yaml")):
+            host = net_file.parent.name
+            out = subprocess.check_output(["./scripts/oc.py", "bootstrap-image", "--host", host, "--print-seed"], text=True)
+            data = json.loads(out)
+            net = data["seeds"]["network"]
+            assert data["type"] == "raw", host
+            assert net["version"] == "1", host
+            assert net["vlans"][0]["id"] == 99, host
+            tags = net["interfaces"][0]["vlan_tags"]
+            assert isinstance(tags, list) and all(isinstance(t, int) for t in tags), (host, tags)
+            assert data["seeds"]["incus"]["apply_defaults"] is True, host
+        PY
 
   install-arm64-cli:
     desc: Install SHA-256 verified Operations Center ARM64 CLI on macOS and sync Incus client certs.
     cmds:
-      - ./scripts/install.py cli {{.CLI_ARGS}}
+      - ./scripts/oc.py cli {{.CLI_ARGS}}
 
   install:
     desc: Provision Operations Center IncusOS VM on an Incus host and register CLI remote (pass HOST=<member> on clusters).
     cmds:
       - >-
-        ./scripts/install.py vm
+        ./scripts/oc.py vm
         --remote "{{.INCUS_REMOTE}}"
         {{if .HOST}}--target "{{.HOST}}"{{end}}
         {{.CLI_ARGS}}
@@ -30,12 +43,19 @@ tasks:
   save-recovery:
     desc: Fetch Operations Center IncusOS recovery keys, encrypt with SOPS, and mark retrieved.
     cmds:
-      - ./scripts/install.py save-recovery {{.CLI_ARGS}}
+      - ./scripts/oc.py save-recovery {{.CLI_ARGS}}
+
+  bootstrap-image:
+    desc: Download a cold-start seeded raw USB installer image for a bootstrap host (pass HOST=<name>).
+    requires:
+      vars: [HOST]
+    cmds:
+      - ./scripts/oc.py bootstrap-image --host "{{.HOST}}" {{if .OUT}}--output "{{.OUT}}"{{end}} {{.CLI_ARGS}}
 
   image:
     desc: Sync trusted client certificate and download raw Operations Center USB provisioning image.
     cmds:
-      - ./scripts/provision.py image {{if .OUT}}--output "{{.OUT}}"{{end}} {{.CLI_ARGS}}
+      - ./scripts/oc.py image {{if .OUT}}--output "{{.OUT}}"{{end}} {{.CLI_ARGS}}
 
   server:configure:
     desc: Rename an onboarded IncusOS server, apply its VLAN 99 network config, confirm, and save recovery keys (pass HOST=<name>).
@@ -43,7 +63,7 @@ tasks:
       vars: [HOST]
     cmds:
       - >-
-        ./scripts/provision.py configure
+        ./scripts/oc.py configure
         --host "{{.HOST}}"
         {{if .SERVER}}--server "{{.SERVER}}"{{end}}
         {{if .ADDRESS}}--address "{{.ADDRESS}}"{{end}}

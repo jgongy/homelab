@@ -427,7 +427,7 @@
       loop:
         - "haproxy.internal.jackie.gg"
         - "certmate.internal.jackie.gg"
-        - "router.internal.jackie.gg"
+        - "vyos.internal.jackie.gg"
         - "14.0.10.in-addr.arpa"
         - "0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
         - "0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
@@ -463,21 +463,21 @@
           type: "AAAA"
           ttl: 3600
           ipAddress: "fd0d:5283:9200:a000::24"
-        - domain: "opnsense-00.router.internal.jackie.gg"
-          zone: "router.internal.jackie.gg"
+        - domain: "vyos-00.vyos.internal.jackie.gg"
+          zone: "vyos.internal.jackie.gg"
           type: "A"
           ttl: 3600
           ipAddress: "10.0.0.1"
-        - domain: "opnsense-00.router.internal.jackie.gg"
-          zone: "router.internal.jackie.gg"
+        - domain: "vyos-00.vyos.internal.jackie.gg"
+          zone: "vyos.internal.jackie.gg"
           type: "AAAA"
           ttl: 3600
           ipAddress: "fd0d:5283:9200:1000::1"
-        - domain: "router.internal.jackie.gg"
-          zone: "router.internal.jackie.gg"
+        - domain: "vyos.internal.jackie.gg"
+          zone: "vyos.internal.jackie.gg"
           type: "ANAME"
           ttl: 3600
-          aname: "opnsense-00.router.internal.jackie.gg"
+          aname: "vyos-00.vyos.internal.jackie.gg"
         - domain: "24.14.0.10.in-addr.arpa"
           zone: "14.0.10.in-addr.arpa"
           type: "PTR"
@@ -487,7 +487,7 @@
           zone: "0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
           type: "PTR"
           ttl: 3600
-          ptrName: "opnsense-00.router.internal.jackie.gg"
+          ptrName: "vyos-00.vyos.internal.jackie.gg"
         - domain: "4.2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
           zone: "0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa"
           type: "PTR"
@@ -508,23 +508,23 @@
         - name: node_ptr
           argv: ["dig", "+short", "@127.0.0.1", "-x", "10.0.14.24"]
         - name: split_router_a
-          argv: ["dig", "+short", "@127.0.0.1", "opnsense-00.router.internal.jackie.gg", "A"]
+          argv: ["dig", "+short", "@127.0.0.1", "vyos-00.vyos.internal.jackie.gg", "A"]
         - name: split_router_aname
-          argv: ["dig", "+short", "@127.0.0.1", "router.internal.jackie.gg", "A"]
+          argv: ["dig", "+short", "@127.0.0.1", "vyos.internal.jackie.gg", "A"]
         - name: node_aaaa
           argv: ["dig", "+short", "@127.0.0.1", "node-00.certmate.internal.jackie.gg", "AAAA"]
         - name: node_ptr_v6
           argv: ["dig", "+short", "@127.0.0.1", "-x", "fd0d:5283:9200:a000::24"]
         - name: split_router_aaaa
-          argv: ["dig", "+short", "@127.0.0.1", "opnsense-00.router.internal.jackie.gg", "AAAA"]
+          argv: ["dig", "+short", "@127.0.0.1", "vyos-00.vyos.internal.jackie.gg", "AAAA"]
         - name: split_router_aname_aaaa
-          argv: ["dig", "+short", "@127.0.0.1", "router.internal.jackie.gg", "AAAA"]
+          argv: ["dig", "+short", "@127.0.0.1", "vyos.internal.jackie.gg", "AAAA"]
         - name: split_router_ptr_v6
           argv: ["dig", "+short", "@127.0.0.1", "-x", "fd0d:5283:9200:a000::1"]
         - name: split_router_v6_src_a
-          argv: ["dig", "+short", "@::1", "router.internal.jackie.gg", "A"]
+          argv: ["dig", "+short", "@::1", "vyos.internal.jackie.gg", "A"]
         - name: split_router_v6_src_aaaa
-          argv: ["dig", "+short", "@::1", "router.internal.jackie.gg", "AAAA"]
+          argv: ["dig", "+short", "@::1", "vyos.internal.jackie.gg", "AAAA"]
       register: dig_results
       changed_when: false
 
@@ -544,7 +544,7 @@
           - "'fd0d:5283:9200:1000::1' not in (dig_results.results[7].stdout_lines)"
           - "'fd0d:5283:9200:a000::1' in (dig_results.results[8].stdout_lines)"
           - "'fd0d:5283:9200:1000::1' not in (dig_results.results[8].stdout_lines)"
-          - "'opnsense-00.router.internal.jackie.gg.' in (dig_results.results[9].stdout_lines)"
+          - "'vyos-00.vyos.internal.jackie.gg.' in (dig_results.results[9].stdout_lines)"
           - "'10.0.14.1' in (dig_results.results[10].stdout_lines)"
           - "'10.0.0.1' not in (dig_results.results[10].stdout_lines)"
           - "'fd0d:5283:9200:a000::1' in (dig_results.results[11].stdout_lines)"

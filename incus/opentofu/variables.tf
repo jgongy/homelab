@@ -67,26 +67,23 @@ variable "debian_cloud_image" {
 variable "technitium_nodes" {
   description = "Map of Technitium Anycast DNS VM definitions keyed by instance name."
   type = map(object({
-    target        = string
-    bridge_parent = string
-    ipv4_address  = string
-    ipv6_address  = string
-    peer_dns_v6   = string
+    target       = string
+    ipv4_address = string
+    ipv6_address = string
+    peer_dns_v6  = string
   }))
   default = {
     "technitium-00" = {
-      target        = "hp-prodesk-600-00"
-      bridge_parent = "lan0"
-      ipv4_address  = "10.0.53.5/24"
-      ipv6_address  = "fd0d:5283:9200:5300::5/64"
-      peer_dns_v6   = "fd0d:5283:9200:5300::6"
+      target       = "hp-prodesk-600-00"
+      ipv4_address = "10.0.53.5/24"
+      ipv6_address = "fd0d:5283:9200:5300::5/64"
+      peer_dns_v6  = "fd0d:5283:9200:5300::6"
     }
     "technitium-01" = {
-      target        = "hp-prodesk-600-01"
-      bridge_parent = "lan0"
-      ipv4_address  = "10.0.53.6/24"
-      ipv6_address  = "fd0d:5283:9200:5300::6/64"
-      peer_dns_v6   = "fd0d:5283:9200:5300::5"
+      target       = "hp-prodesk-600-01"
+      ipv4_address = "10.0.53.6/24"
+      ipv6_address = "fd0d:5283:9200:5300::6/64"
+      peer_dns_v6  = "fd0d:5283:9200:5300::5"
     }
   }
 }
