@@ -1,56 +1,17 @@
-module "debian" {
-  source = "../../opentofu/vm/cloud-init"
-
-  providers = {
-    proxmox = proxmox
-  }
-
-  network = {
-    ipv6_gateway = "fd0d:5283:9200:a000::1"
-    vlan         = 14
-    bridge       = "vmbr0"
-    dns_servers  = ["fd0d:5283:9200:53::53"]
-  }
+module "vm" {
+  source = "../../opentofu/vm/incus"
 
   nodes = {
     "certmate-00" = {
-      host_node   = "hp-envy"
-      description = "CertMate ACME Certificate Manager"
-      datastore   = "local-zfs"
-      vm_id       = 14024
-      migrate     = true
-
-      cpu_cores = 1
-      cpu_type  = "x86-64-v2-AES"
-
-      ram = {
-        dedicated = 1024
-        floating  = 1024
-      }
-
-      ipv6_address        = "fd0d:5283:9200:a000::24"
-      ipv6_mask           = 64
-      install_guest_agent = true
-
-      display = {
-        device = "socket"
-        vga    = "serial0"
-      }
-
-      disk = {
-        interface = "virtio0"
-        size      = 16 # in GiB
-      }
+      remote             = "control"
+      target             = "beelink-eq14-01"
+      fqdn               = "node-00.certmate.internal.jackie.gg"
+      cpu                = 1
+      memory             = "1GiB"
+      disk_size          = "16GiB"
+      autostart_priority = 85
+      ipv6_address       = "fd0d:5283:9200:a000::24/64"
+      ipv6_gateway       = "fd0d:5283:9200:a000::1"
     }
-  }
-
-  image = {
-    username           = "admin"
-    datastore          = "local"
-    content_type       = "import"
-    url                = "https://cloud.debian.org/images/cloud/trixie/20250811-2201/debian-13-genericcloud-amd64-20250811-2201.qcow2"
-    file_name          = "debian-13-genericcloud-amd64-for_certmate.qcow2"
-    checksum           = "3a49caa6824dc4d567ab604ebddba34dfd3224b972ee6d10703e31f32d0262ae87d775fb8a952e3f0938962d316ce2f228ae52a8732bbe4def7869dd1b5e4e33"
-    checksum_algorithm = "sha512"
   }
 }

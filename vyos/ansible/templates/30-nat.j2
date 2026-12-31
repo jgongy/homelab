@@ -1,10 +1,17 @@
-{# Translate RFC 6052 DNS64 traffic (64:ff9b::/96) to an internal pool4 IP subsequently masqueraded on WAN so IPv6-only infrastructure/OVN/Kubernetes workloads can reach IPv4-only upstreams such as GitHub and GHCR. #}
+{# Translate RFC 6052 DNS64 traffic (64:ff9b::/96) via Jool pool4 ports 1024-32767 (placeholder overridden dynamically to eth1's live DHCP WAN IPv4 by vrrp-ha-transition.sh) so IPv6-only infrastructure/OVN/Kubernetes workloads can reach IPv4-only upstreams such as GitHub and GHCR. #}
 set nat64 source rule 100 description 'RFC 6052 NAT64 well-known prefix.'
 set nat64 source rule 100 source prefix '{{ vyos_nat64.pool6_prefix }}'
 set nat64 source rule 100 translation pool 10 address '{{ vyos_nat64.pool4_address }}'
 set nat64 source rule 100 translation pool 10 port '{{ vyos_nat64.pool4_port_range }}'
 
-set nat source rule 100 description 'Masquerade RFC1918 traffic on WAN.'
+set nat source rule 95 description 'Masquerade RFC1918 TCP/UDP traffic on WAN using ports disjoint from Jool pool4.'
+set nat source rule 95 outbound-interface name 'eth1'
+set nat source rule 95 protocol 'tcp_udp'
+set nat source rule 95 source address '10.0.0.0/8'
+set nat source rule 95 translation address 'masquerade'
+set nat source rule 95 translation port '32768-65535'
+
+set nat source rule 100 description 'Masquerade non-TCP/UDP RFC1918 traffic on WAN.'
 set nat source rule 100 outbound-interface name 'eth1'
 set nat source rule 100 source address '10.0.0.0/8'
 set nat source rule 100 translation address 'masquerade'

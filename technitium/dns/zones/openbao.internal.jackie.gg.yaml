@@ -1,28 +1,28 @@
 ---
 ? ''
-: type: ALIAS
-  value: haproxy.internal.jackie.gg.
+: type: AAAA
+  value: fd0d:5283:9200:80::10
 cert-sync:
   type: AAAA
   value: fd0d:5283:9200:a000::25
 mtls:
-  type: CNAME
-  value: haproxy.internal.jackie.gg.
+  type: AAAA
+  value: fd0d:5283:9200:80::11
 node-00:
   type: AAAA
-  value: fd0d:5283:9200:a000::10
+  value: fd0d:5283:9200:a100::10
 node-00.operator:
   type: AAAA
   value: fd0d:5283:9200:a000::17
 node-01:
   type: AAAA
-  value: fd0d:5283:9200:a000::11
+  value: fd0d:5283:9200:a100::11
 node-02:
   type: AAAA
-  value: fd0d:5283:9200:a000::12
+  value: fd0d:5283:9200:a100::12
 operator:
   type: CNAME
-  value: haproxy.internal.jackie.gg.
+  value: node-00.operator.openbao.internal.jackie.gg.
 opnsense.cert-sync:
   type: CNAME
   value: cert-sync.openbao.internal.jackie.gg.

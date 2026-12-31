@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.11.0"
+  required_version = "1.13.14"
 
   backend "s3" {
     key                         = "openbao/vm/terraform.tfstate"
@@ -23,31 +23,30 @@ terraform {
   }
 
   required_providers {
-    proxmox = {
-      source  = "bpg/proxmox"
-      version = ">= 0.99.0"
-    }
-    sops = {
-      source  = "carlpett/sops"
-      version = "~> 1.4"
+    incus = {
+      source  = "lxc/incus"
+      version = "1.2.1"
     }
   }
 }
 
-provider "sops" {}
+provider "incus" {
+  default_remote = "compute"
 
-data "sops_file" "proxmox" {
-  source_file = "${path.module}/../../opentofu/proxmox.sops.yaml"
-}
+  remote {
+    name    = "control"
+    address = "https://control.cluster.incus.internal.jackie.gg:8443"
+  }
 
-provider "proxmox" {
-  endpoint  = data.sops_file.proxmox.data["endpoint"]
-  api_token = data.sops_file.proxmox.data["api_token"]
-  insecure  = tobool(data.sops_file.proxmox.data["insecure"])
+  remote {
+    name    = "compute"
+    address = "https://compute.cluster.incus.internal.jackie.gg:8443"
+  }
 
-  ssh {
-    agent       = false
-    private_key = file("~/.ssh/id_rsa")
-    username    = data.sops_file.proxmox.data["username"]
+  remote {
+    name     = "images"
+    address  = "https://images.linuxcontainers.org"
+    protocol = "simplestreams"
+    public   = true
   }
 }

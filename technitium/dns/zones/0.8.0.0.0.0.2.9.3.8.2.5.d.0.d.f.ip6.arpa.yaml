@@ -1,0 +1,7 @@
+---
+'0.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: openbao.internal.jackie.gg.
+'1.1.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: mtls.openbao.internal.jackie.gg.

@@ -65,7 +65,7 @@ variable "debian_cloud_image" {
 }
 
 variable "technitium_nodes" {
-  description = "Map of Technitium Anycast DNS VM definitions keyed by instance name."
+  description = "Map of Technitium Anycast DNS VM definitions deployed onto the control Incus cluster."
   type = map(object({
     target       = string
     ipv4_address = string
@@ -74,13 +74,13 @@ variable "technitium_nodes" {
   }))
   default = {
     "technitium-00" = {
-      target       = "hp-prodesk-600-00"
+      target       = "beelink-eq14-00"
       ipv4_address = "10.0.53.5/24"
       ipv6_address = "fd0d:5283:9200:5300::5/64"
       peer_dns_v6  = "fd0d:5283:9200:5300::6"
     }
     "technitium-01" = {
-      target       = "hp-prodesk-600-01"
+      target       = "beelink-eq14-01"
       ipv4_address = "10.0.53.6/24"
       ipv6_address = "fd0d:5283:9200:5300::6/64"
       peer_dns_v6  = "fd0d:5283:9200:5300::5"

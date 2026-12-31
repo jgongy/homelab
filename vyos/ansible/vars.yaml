@@ -6,6 +6,8 @@ vyos_node_offset: "{{ ansible_host.split('.')[-1] }}"
 vyos_router_id: "{{ ansible_host }}"
 vyos_ha_peer_name: "{{ (groups['vyos'] | difference([inventory_hostname])) | first }}"
 vyos_ha_peer_v4: "{{ hostvars[vyos_ha_peer_name].ansible_host }}"
+vyos_ha_peer_offset: "{{ vyos_ha_peer_v4.split('.')[-1] }}"
+vyos_ha_peer_v6: "fd0d:5283:9200:1000::{{ vyos_ha_peer_offset }}"
 vyos_wan_dhcpv6_duid: "00:04:c0:ae:e0:33:44:47:41:44:86:29:c2:3f:91:96:45:3e"
 
 vyos_admin_ssh_user: "admin"
@@ -102,12 +104,6 @@ vyos_vlans:
     vrrp_v4_id: 88
     vrrp_v6_id: 188
     ra_enabled: false
-  - id: 90
-    name: "infrastructure"
-    description: "Infrastructure VLAN."
-    v6_prefix: "fd0d:5283:9200:a000"
-    vrrp_v6_id: 190
-    ra_enabled: false
 
 vyos_onboarding:
   description: "Untagged IncusOS IPv6 onboarding network."
@@ -172,7 +168,13 @@ vyos_bgp:
     - address: "fd0d:5283:9200:5300::6"
       description: "technitium-01 DNS Anycast IPv6."
   incus_v6_source: "fd0d:5283:9200:1000::1"
-  incus_compute_as: 64890
+  incus_control_as: 64888
+  incus_control_ipv6_peers:
+    - address: "fd0d:5283:9200:1000::201"
+      description: "beelink-eq14-00 Incus GoBGP."
+    - address: "fd0d:5283:9200:1000::202"
+      description: "beelink-eq14-01 Incus GoBGP."
+  incus_compute_as: 64889
   incus_compute_ipv6_peers:
     - address: "fd0d:5283:9200:1000::203"
       description: "hp-prodesk-600-00 Incus GoBGP."

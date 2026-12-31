@@ -49,3 +49,27 @@ set service mdns repeater vrrp-disable
 {% if not (vyos_cutover_active | bool) %}
 set service mdns repeater disable
 {% endif %}
+
+set service conntrack-sync accept-protocol 'tcp'
+set service conntrack-sync accept-protocol 'udp'
+set service conntrack-sync accept-protocol 'icmp'
+set service conntrack-sync accept-protocol 'icmp6'
+set service conntrack-sync failover-mechanism vrrp sync-group 'homelab'
+set service conntrack-sync interface eth0.99 peer '{{ vyos_ha_peer_v4 }}'
+set service conntrack-sync interface eth0.99 port '3780'
+set service conntrack-sync listen-address '10.0.0.{{ vyos_node_offset }}'
+set service conntrack-sync ignore-address '127.0.0.0/8'
+set service conntrack-sync ignore-address '224.0.0.0/4'
+set service conntrack-sync ignore-address '::1/128'
+set service conntrack-sync ignore-address 'fe80::/10'
+set service conntrack-sync ignore-address 'ff00::/8'
+{% for offset in [vyos_node_offset, vyos_ha_peer_offset] %}
+set service conntrack-sync ignore-address '{{ vyos_onboarding.v6_prefix }}::{{ offset }}'
+{% for vlan in vyos_vlans %}
+{% if vlan.v4_net3 is defined %}
+set service conntrack-sync ignore-address '{{ vlan.v4_net3 }}.{{ offset }}'
+{% endif %}
+set service conntrack-sync ignore-address '{{ vlan.v6_prefix }}::{{ offset }}'
+{% endfor %}
+{% endfor %}
+set service conntrack-sync startup-resync

@@ -159,10 +159,10 @@ def cmd_cli(args: argparse.Namespace) -> int:
 
 
 def cmd_vm(args: argparse.Namespace) -> int:
-    cli, cert_path, name, pool = oc_cli(args.cli_path), find_client_certs()[0], "operations-center", "local"
+    cli, cert_path, name, pool, pargs = oc_cli(args.cli_path), find_client_certs()[0], "operations-center", "local", ["--project", args.project]
 
     def find_inst() -> dict[str, Any] | None:
-        return next((i for i in json.loads(run("incus", "list", f"{args.remote}:", f"^{name}$", "--format", "json", capture=True).stdout) if isinstance(i, dict) and i.get("name") == name), None)
+        return next((i for i in json.loads(run("incus", "list", f"{args.remote}:", f"^{name}$", *pargs, "--format", "json", capture=True).stdout) if isinstance(i, dict) and i.get("name") == name), None)
 
     inst, target = find_inst(), args.target
     if (cl := run("incus", "cluster", "list", f"{args.remote}:", "--format", "json", capture=True, check=False)).returncode == 0 and (members := json.loads(cl.stdout or "[]")):
@@ -173,8 +173,8 @@ def cmd_vm(args: argparse.Namespace) -> int:
     targs, iso_vol = (["--target", target] if target else []), f"{name}-install.iso"
 
     def del_iso(p: str, v: str) -> None:
-        if run("incus", "storage", "volume", "show", f"{args.remote}:{p}", v, *targs, capture=True, check=False).returncode == 0:
-            run("incus", "storage", "volume", "delete", f"{args.remote}:{p}", v, *targs)
+        if run("incus", "storage", "volume", "show", f"{args.remote}:{p}", v, *pargs, *targs, capture=True, check=False).returncode == 0:
+            run("incus", "storage", "volume", "delete", f"{args.remote}:{p}", v, *pargs, *targs)
 
     if inst is None:
         payload = {"type": "iso", "architecture": "x86_64", "seeds": {"install": {"version": "1", "force_install": True, "force_reboot": False}, "applications": {"version": "1", "applications": [{"name": "operations-center"}]}, "operations-center": {"version": "1", "trusted_client_certificates": [cert_path.read_text()], "apply_defaults": True}, "network": {"version": "1", "dns": {"hostname": name, "domain": "incus.internal.jackie.gg", "search_domains": ["incus.internal.jackie.gg", "internal.jackie.gg"], "nameservers": ["10.16.0.53", "fd0d:5283:9200:53::53"]}, "time": {"ntp_servers": ["0.pool.ntp.org", "1.pool.ntp.org", "2.pool.ntp.org"], "timezone": "UTC"}, "interfaces": [{"name": "enp5s0", "hwaddr": "10:66:6a:00:02:10", "required_for_online": "both", "roles": ["management"], "addresses": ["10.0.1.254/23", "fd0d:5283:9200:1000::254/64"], "routes": [{"to": "0.0.0.0/0", "via": "10.0.0.1"}, {"to": "::/0", "via": "fd0d:5283:9200:1000::1"}]}]}}}
@@ -182,21 +182,21 @@ def cmd_vm(args: argparse.Namespace) -> int:
             iso_path = pathlib.Path(tmp_dir) / iso_vol
             request_customizer_image(payload, iso_path, "Operations Center ISO")
             del_iso(pool, iso_vol)
-            run("incus", "storage", "volume", "import", f"{args.remote}:{pool}", str(iso_path), iso_vol, "--type=iso", *targs)
-        run("incus", "init", "--empty", "--vm", f"{args.remote}:{name}", *targs, "-c", "security.secureboot=false", "-c", "boot.autostart=true", "-c", "boot.autostart.priority=80", "-c", "limits.cpu=1", "-c", "limits.memory=4GiB", "-d", "root,size=50GiB", "-d", "root,boot.priority=10")
+            run("incus", "storage", "volume", "import", f"{args.remote}:{pool}", str(iso_path), iso_vol, "--type=iso", *pargs, *targs)
+        run("incus", "init", "--empty", "--vm", f"{args.remote}:{name}", *pargs, *targs, "-c", "security.secureboot=false", "-c", "boot.autostart=true", "-c", "boot.autostart.priority=80", "-c", "limits.cpu=1", "-c", "limits.memory=4GiB", "-d", "root,size=50GiB", "-d", "root,boot.priority=10")
         for dev in (("eth0", "nic", "nictype=bridged", f"parent={args.bridge}", "vlan=99", "hwaddr=10:66:6a:00:02:10"), ("vtpm", "tpm"), ("boot-media", "disk", f"pool={pool}", f"source={iso_vol}", "boot.priority=5")):
-            run("incus", "config", "device", "add", f"{args.remote}:{name}", *dev)
-        run("incus", "start", f"{args.remote}:{name}")
+            run("incus", "config", "device", "add", f"{args.remote}:{name}", *dev, *pargs)
+        run("incus", "start", f"{args.remote}:{name}", *pargs)
     elif str(inst.get("status") or "").lower() != "running":
-        run("incus", "start", f"{args.remote}:{name}")
+        run("incus", "start", f"{args.remote}:{name}", *pargs)
     inst = find_inst() or {}
     if isinstance(boot := (inst.get("devices") or {}).get("boot-media"), dict):
-        poll_until(args.wait_timeout, f"IncusOS install on {args.remote}:{name}", lambda: (p := run("incus", "console", "--show-log", f"{args.remote}:{name}", capture=True, check=False)).returncode == 0 and any(k in re.sub(r"\s+", "", ANSI_CSI_RE.sub("", p.stdout)).lower() for k in ("incusoswassuccessfullyinstalled", "pleaseremovetheinstallmedia")))
+        poll_until(args.wait_timeout, f"IncusOS install on {args.remote}:{args.project}/{name}", lambda: (p := run("incus", "console", "--show-log", f"{args.remote}:{name}", *pargs, capture=True, check=False)).returncode == 0 and any(k in re.sub(r"\s+", "", ANSI_CSI_RE.sub("", p.stdout)).lower() for k in ("incusoswassuccessfullyinstalled", "pleaseremovetheinstallmedia")))
         if str(inst.get("status") or "").lower() != "stopped":
-            run("incus", "stop", "--force", f"{args.remote}:{name}")
-        run("incus", "config", "device", "remove", f"{args.remote}:{name}", "boot-media")
+            run("incus", "stop", "--force", f"{args.remote}:{name}", *pargs)
+        run("incus", "config", "device", "remove", f"{args.remote}:{name}", "boot-media", *pargs)
         del_iso(str(boot.get("pool") or pool), str(boot.get("source") or iso_vol))
-        run("incus", "start", f"{args.remote}:{name}")
+        run("incus", "start", f"{args.remote}:{name}", *pargs)
     else:
         del_iso(pool, iso_vol)
     poll_until(args.wait_timeout, OC_URL, lambda: (run(cli, "--force-local", "remote", "remove", "homelab", capture=True, check=False), run(cli, "--force-local", "remote", "add", "homelab", OC_URL, "--auth-type", "tls", "--accept-certificate", capture=True, check=False).returncode == 0)[1])
@@ -287,7 +287,7 @@ def cmd_configure(args: argparse.Namespace) -> int:
 
 COMMANDS: list[tuple[str, Any, list[tuple[str, dict[str, Any]]]]] = [
     ("cli", cmd_cli, [("--version", {"default": "v0.12.0"}), ("--install-path", {"default": "~/.local/bin/operations-center"}), ("--config-dir", {"default": "~/Library/Application Support/operations-center"})]),
-    ("vm", cmd_vm, [("--remote", {"default": "control"}), ("--target", {"default": None}), ("--bridge", {"default": "lan0"}), ("--cli-path", {"default": None}), ("--wait-timeout", {"type": int, "default": 600})]),
+    ("vm", cmd_vm, [("--remote", {"default": "control"}), ("--project", {"default": "underlay"}), ("--target", {"default": None}), ("--bridge", {"default": "lan0"}), ("--cli-path", {"default": None}), ("--wait-timeout", {"type": int, "default": 600})]),
     ("save-recovery", cmd_save_recovery, [("--hostname", {"default": "operations-center"}), ("--output", {"default": str(INCUS_ROOT / "recovery" / "operations-center.sops.yaml")}), ("--cli-path", {"default": None})]),
     ("bootstrap-image", cmd_bootstrap_image, [("--host", {"required": True}), ("--output", {"default": None}), ("--channel", {"default": "stable"}), ("--print-seed", {"action": "store_true"})]),
     ("image", cmd_image, [("--cli-path", {"default": None}), ("--seed", {"default": str(OC_ROOT / "seeds" / "bare-metal-nvme.yaml")}), ("--output", {"default": str(pathlib.Path(tempfile.gettempdir()) / "incusos-oc-bare-metal-nvme.img")}), ("--token-description", {"default": "homelab-bare-metal"}), ("--uses", {"type": int, "default": 10})]),

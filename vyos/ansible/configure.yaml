@@ -52,7 +52,10 @@
         - 20-services.j2
         - 30-nat.j2
         - 40-routing.j2
-        - 60-firewall.j2
+        - 60-firewall-groups.j2
+        - 61-firewall-ipv4.j2
+        - 62-firewall-ipv6-input.j2
+        - 63-firewall-ipv6-forward.j2
 
     - name: Apply non-secret VyOS configuration
       vyos.vyos.vyos_config:

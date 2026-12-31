@@ -19,7 +19,7 @@ node-00.omni:
   value: fd0d:5283:9200:a000::80
 omni:
   type: CNAME
-  value: haproxy.internal.jackie.gg.
+  value: node-00.omni.talos.internal.jackie.gg.
 worker-00.kube-home:
   type: AAAA
   value: fd0d:5283:9200:8900::11

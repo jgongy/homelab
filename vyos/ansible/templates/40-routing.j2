@@ -15,6 +15,11 @@ set policy prefix-list6 dns-anycast-v6-in description 'Allow DNS Anycast IPv6 VI
 set policy prefix-list6 dns-anycast-v6-in rule 10 action 'permit'
 set policy prefix-list6 dns-anycast-v6-in rule 10 prefix '{{ vyos_dns_anycast_v6 }}/128'
 
+set policy prefix-list6 incus-control-v6-in description 'Allow control Incus OVN infrastructure workloads.'
+set policy prefix-list6 incus-control-v6-in rule 10 action 'permit'
+set policy prefix-list6 incus-control-v6-in rule 10 prefix '{{ vyos_infrastructure_prefix_v6 }}'
+set policy prefix-list6 incus-control-v6-in rule 10 le '128'
+
 set policy prefix-list6 incus-compute-v6-in description 'Allow compute Incus OVN workloads, service VIPs, and Kubernetes subnets.'
 set policy prefix-list6 incus-compute-v6-in rule 10 action 'permit'
 set policy prefix-list6 incus-compute-v6-in rule 10 prefix '{{ vyos_compute_infra_prefix_v6 }}'
@@ -36,8 +41,8 @@ set protocols bgp parameters router-id '{{ vyos_router_id }}'
 set protocols bgp address-family ipv4-unicast maximum-paths ebgp '{{ vyos_bgp.maximum_paths }}'
 set protocols bgp address-family ipv6-unicast maximum-paths ebgp '{{ vyos_bgp.maximum_paths }}'
 
-set protocols static route 10.0.30.0/24 next-hop 10.0.0.1 distance '200'
-set protocols static route6 fd0d:5283:9200:3000::/64 next-hop fd0d:5283:9200:1000::1 distance '200'
+set protocols static route 10.0.30.0/24 next-hop {{ vyos_ha_peer_v4 }} distance '200'
+set protocols static route6 fd0d:5283:9200:3000::/64 next-hop {{ vyos_ha_peer_v6 }} distance '200'
 
 {% set peer_groups = [
   {'peers': vyos_bgp.dns_ipv4_peers, 'asn': vyos_bgp.dns_anycast_as, 'source': vyos_bgp.dns_v4_source, 'vlan': 53, 'af': 'ipv4-unicast', 'import': 'dns-anycast-v4-in', 'export': 'deny-all-v4-out'},
@@ -67,15 +72,21 @@ set protocols bgp neighbor {{ peer.address }} shutdown
 {% endfor %}
 {% endfor %}
 
-{% for peer in vyos_bgp.incus_compute_ipv6_peers %}
+{% set incus_peer_groups = [
+  {'peers': vyos_bgp.incus_control_ipv6_peers, 'asn': vyos_bgp.incus_control_as, 'import': 'incus-control-v6-in'},
+  {'peers': vyos_bgp.incus_compute_ipv6_peers, 'asn': vyos_bgp.incus_compute_as, 'import': 'incus-compute-v6-in'},
+] %}
+{% for grp in incus_peer_groups %}
+{% for peer in grp.peers %}
 set protocols bgp neighbor {{ peer.address }} description '{{ peer.description }}'
-set protocols bgp neighbor {{ peer.address }} remote-as '{{ vyos_bgp.incus_compute_as }}'
+set protocols bgp neighbor {{ peer.address }} remote-as '{{ grp.asn }}'
 set protocols bgp neighbor {{ peer.address }} update-source '{{ vyos_bgp.incus_v6_source }}'
 set protocols bgp neighbor {{ peer.address }} timers keepalive '10'
 set protocols bgp neighbor {{ peer.address }} timers holdtime '30'
-set protocols bgp neighbor {{ peer.address }} address-family ipv6-unicast prefix-list import 'incus-compute-v6-in'
+set protocols bgp neighbor {{ peer.address }} address-family ipv6-unicast prefix-list import '{{ grp.import }}'
 set protocols bgp neighbor {{ peer.address }} address-family ipv6-unicast prefix-list export 'deny-all-v6-out'
 {% if not (vyos_cutover_active | bool) %}
 set protocols bgp neighbor {{ peer.address }} shutdown
 {% endif %}
+{% endfor %}
 {% endfor %}

@@ -96,6 +96,7 @@ install_guards() {
 
 demote_local() {
   rm -f "${SENTINEL}"
+  /config/scripts/nat64-pool4-sync.sh flush || true
   systemctl stop ddclient.service radvd.service dhcp6c@eth1.service dhclient@eth1.service 2>/dev/null || true
   for vif in eth0.2 eth0.4 eth0.8; do
     while IFS= read -r cidr; do
@@ -126,6 +127,8 @@ case "${action}" in
     install_guards 0 >/dev/null
     if [[ ! -f "${SENTINEL}" ]] && ! has_vrrp_vip; then
       demote_local
+    elif has_vrrp_vip; then
+      /config/scripts/nat64-pool4-sync.sh sync
     fi
     ;;
   sync)
@@ -133,6 +136,8 @@ case "${action}" in
     flock 9
     if [[ ! -f "${SENTINEL}" ]] && ! has_vrrp_vip; then
       demote_local
+    elif has_vrrp_vip; then
+      /config/scripts/nat64-pool4-sync.sh sync
     fi
     ;;
   master)
@@ -140,6 +145,7 @@ case "${action}" in
     flock 9
     touch "${SENTINEL}"
     if is_master_active; then
+      /config/scripts/nat64-pool4-sync.sh sync
       ip link set dev wg0 up 2>/dev/null || true
       ip link set dev wg1 up 2>/dev/null || true
       exit 0
@@ -171,6 +177,7 @@ case "${action}" in
       has_wan_v4 && has_pd_v6 && break
       sleep 0.5
     done
+    /config/scripts/nat64-pool4-sync.sh sync
     systemctl restart radvd.service ddclient.service || true
     ip link set dev wg0 up 2>/dev/null || true
     ip link set dev wg1 up 2>/dev/null || true

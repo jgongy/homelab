@@ -1,0 +1,146 @@
+set firewall global-options state-policy established action 'accept'
+set firewall global-options state-policy related action 'accept'
+set firewall global-options state-policy invalid action 'drop'
+
+set firewall group network-group ipv4-non-global description 'Non-global IPv4 prefixes excluded from WAN internet forwarding.'
+set firewall group network-group ipv4-non-global network '0.0.0.0/8'
+set firewall group network-group ipv4-non-global network '10.0.0.0/8'
+set firewall group network-group ipv4-non-global network '100.64.0.0/10'
+set firewall group network-group ipv4-non-global network '127.0.0.0/8'
+set firewall group network-group ipv4-non-global network '169.254.0.0/16'
+set firewall group network-group ipv4-non-global network '172.16.0.0/12'
+set firewall group network-group ipv4-non-global network '192.168.0.0/16'
+set firewall group network-group ipv4-non-global network '224.0.0.0/4'
+set firewall group network-group ipv4-non-global network '240.0.0.0/4'
+
+set firewall group ipv6-network-group ipv6-non-global description 'Non-global IPv6 prefixes excluded from WAN internet forwarding.'
+set firewall group ipv6-network-group ipv6-non-global network 'fc00::/7'
+set firewall group ipv6-network-group ipv6-non-global network 'fe80::/10'
+set firewall group ipv6-network-group ipv6-non-global network 'ff00::/8'
+set firewall group ipv6-network-group ipv6-non-global network '::1/128'
+
+set firewall group ipv6-network-group nat64-non-global description 'RFC 6052 64:ff9b::/96 embeddings of non-global IPv4 ranges.'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::/104'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::a00:0/104'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::6440:0/106'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::7f00:0/104'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::a9fe:0/112'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::ac10:0/108'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::c0a8:0/112'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::e000:0/100'
+set firewall group ipv6-network-group nat64-non-global network '64:ff9b::f000:0/100'
+
+set firewall group address-group hypervisors-v4 description 'IncusOS management IPv4 addresses.'
+{% for offset in range(201, 207) %}
+set firewall group address-group hypervisors-v4 address '10.0.1.{{ offset }}'
+{% endfor %}
+
+set firewall group ipv6-address-group hypervisors-v6 description 'IncusOS management IPv6 addresses.'
+{% for offset in range(201, 207) %}
+set firewall group ipv6-address-group hypervisors-v6 address 'fd0d:5283:9200:1000::{{ offset }}'
+{% endfor %}
+
+set firewall group address-group mikrotik-v4 description 'MikroTik CRS304 management IPv4 address.'
+set firewall group address-group mikrotik-v4 address '10.0.0.10'
+
+set firewall group ipv6-address-group mikrotik-v6 description 'MikroTik CRS304 management IPv6 address.'
+set firewall group ipv6-address-group mikrotik-v6 address 'fd0d:5283:9200:1000::81'
+
+set firewall group address-group ruckus-v4 description 'Ruckus AP and Unleashed master IPv4 addresses.'
+set firewall group address-group ruckus-v4 address '10.0.0.15'
+set firewall group address-group ruckus-v4 address '10.0.0.16'
+
+set firewall group address-group technitium-v4 description 'Technitium DNS server IPv4 addresses.'
+set firewall group address-group technitium-v4 address '10.0.53.5'
+set firewall group address-group technitium-v4 address '10.0.53.6'
+
+set firewall group ipv6-address-group technitium-v6 description 'Technitium DNS server IPv6 addresses.'
+set firewall group ipv6-address-group technitium-v6 address 'fd0d:5283:9200:5300::5'
+set firewall group ipv6-address-group technitium-v6 address 'fd0d:5283:9200:5300::6'
+
+set firewall group ipv6-address-group openbao-vips-v6 description 'OpenBao OVN L4 load balancer IPv6 VIP addresses.'
+set firewall group ipv6-address-group openbao-vips-v6 address '{{ vyos_openbao_tls_vip_v6 }}'
+set firewall group ipv6-address-group openbao-vips-v6 address '{{ vyos_openbao_mtls_vip_v6 }}'
+
+set firewall group ipv6-address-group openbao-cluster-v6 description 'OpenBao Raft cluster node IPv6 addresses.'
+set firewall group ipv6-address-group openbao-cluster-v6 address 'fd0d:5283:9200:a100::10'
+set firewall group ipv6-address-group openbao-cluster-v6 address 'fd0d:5283:9200:a100::11'
+set firewall group ipv6-address-group openbao-cluster-v6 address 'fd0d:5283:9200:a100::12'
+
+set firewall group ipv6-address-group infrastructure-https-v6 description 'Control infrastructure OVN HTTPS targets reachable from Primary LAN.'
+set firewall group ipv6-address-group infrastructure-https-v6 address '{{ vyos_certmate_v6 }}'
+set firewall group ipv6-address-group infrastructure-https-v6 address '{{ vyos_openbao_operator_v6 }}'
+
+set firewall group address-group primary-icmp-v4 description 'Internal IPv4 targets reachable via ICMP from Primary LAN.'
+{% for offset in range(201, 207) %}
+set firewall group address-group primary-icmp-v4 address '10.0.1.{{ offset }}'
+{% endfor %}
+set firewall group address-group primary-icmp-v4 address '10.0.0.10'
+set firewall group address-group primary-icmp-v4 address '10.0.0.15'
+set firewall group address-group primary-icmp-v4 address '10.0.0.16'
+set firewall group address-group primary-icmp-v4 address '10.0.53.5'
+set firewall group address-group primary-icmp-v4 address '10.0.53.6'
+set firewall group address-group primary-icmp-v4 address '{{ vyos_operations_center_v4 }}'
+
+set firewall group ipv6-address-group primary-icmp-v6 description 'Internal IPv6 targets reachable via ICMPv6 from Primary LAN.'
+{% for offset in range(201, 207) %}
+set firewall group ipv6-address-group primary-icmp-v6 address 'fd0d:5283:9200:1000::{{ offset }}'
+{% endfor %}
+set firewall group ipv6-address-group primary-icmp-v6 address 'fd0d:5283:9200:1000::81'
+set firewall group ipv6-address-group primary-icmp-v6 address 'fd0d:5283:9200:5300::5'
+set firewall group ipv6-address-group primary-icmp-v6 address 'fd0d:5283:9200:5300::6'
+set firewall group ipv6-address-group primary-icmp-v6 address '{{ vyos_operations_center_v6 }}'
+set firewall group ipv6-address-group primary-icmp-v6 address '{{ vyos_openbao_tls_vip_v6 }}'
+set firewall group ipv6-address-group primary-icmp-v6 address '{{ vyos_openbao_mtls_vip_v6 }}'
+set firewall group ipv6-address-group primary-icmp-v6 address '{{ vyos_openbao_operator_v6 }}'
+set firewall group ipv6-address-group primary-icmp-v6 address '{{ vyos_certmate_v6 }}'
+set firewall group ipv6-address-group primary-icmp-v6 address '{{ vyos_omni_v6 }}'
+
+set firewall group interface-group admin-if description 'Administrative interfaces.'
+set firewall group interface-group admin-if interface 'eth0.99'
+set firewall group interface-group admin-if interface 'wg0'
+
+set firewall group interface-group internal-if description 'All internal router interfaces.'
+set firewall group interface-group internal-if interface 'eth0.99'
+set firewall group interface-group internal-if interface 'eth0.2'
+set firewall group interface-group internal-if interface 'eth0.4'
+set firewall group interface-group internal-if interface 'eth0.8'
+set firewall group interface-group internal-if interface 'eth0.53'
+set firewall group interface-group internal-if interface 'eth0.88'
+set firewall group interface-group internal-if interface 'wg0'
+set firewall group interface-group internal-if interface 'wg1'
+
+set firewall group interface-group dhcp-if description 'Interfaces running Kea DHCPv4.'
+set firewall group interface-group dhcp-if interface 'eth0.99'
+set firewall group interface-group dhcp-if interface 'eth0.2'
+set firewall group interface-group dhcp-if interface 'eth0.4'
+set firewall group interface-group dhcp-if interface 'eth0.8'
+
+set firewall group interface-group mdns-if description 'Interfaces participating in mDNS repeater.'
+set firewall group interface-group mdns-if interface 'eth0.2'
+set firewall group interface-group mdns-if interface 'eth0.4'
+set firewall group interface-group mdns-if interface 'eth0.8'
+
+set firewall group interface-group bgp-if description 'Underlay BGP and BFD peering interfaces.'
+set firewall group interface-group bgp-if interface 'eth0.53'
+set firewall group interface-group bgp-if interface 'eth0.88'
+
+set firewall group interface-group dns-client-if description 'Interfaces allowed to query DNS Anycast VIPs.'
+set firewall group interface-group dns-client-if interface 'eth0.2'
+set firewall group interface-group dns-client-if interface 'eth0.4'
+set firewall group interface-group dns-client-if interface 'eth0.8'
+set firewall group interface-group dns-client-if interface 'eth0.88'
+set firewall group interface-group dns-client-if interface 'wg1'
+
+set firewall group interface-group client-non-dns-egress-if description 'Interfaces blocked from direct port 53 WAN egress.'
+set firewall group interface-group client-non-dns-egress-if interface 'eth0.2'
+set firewall group interface-group client-non-dns-egress-if interface 'eth0.4'
+set firewall group interface-group client-non-dns-egress-if interface 'eth0.8'
+set firewall group interface-group client-non-dns-egress-if interface 'eth0.88'
+
+set firewall group interface-group internet-egress-if description 'Interfaces permitted to egress to global internet.'
+set firewall group interface-group internet-egress-if interface 'eth0.2'
+set firewall group interface-group internet-egress-if interface 'eth0.4'
+set firewall group interface-group internet-egress-if interface 'eth0.8'
+set firewall group interface-group internet-egress-if interface 'eth0.53'
+set firewall group interface-group internet-egress-if interface 'eth0.88'

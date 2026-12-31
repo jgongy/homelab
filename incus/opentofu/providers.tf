@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.11.0"
+  required_version = "1.13.14"
 
   backend "s3" {
     key                         = "incus/terraform.tfstate"
@@ -27,8 +27,14 @@ terraform {
       source  = "lxc/incus"
       version = "1.2.1"
     }
+    sops = {
+      source  = "carlpett/sops"
+      version = "1.4.1"
+    }
   }
 }
+
+provider "sops" {}
 
 provider "incus" {
   config_dir     = var.incus_config_dir != "" ? var.incus_config_dir : null

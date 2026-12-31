@@ -1,0 +1,65 @@
+---
+- name: Check whether systemd-resolved stub-resolv.conf is available
+  become: true
+  ansible.builtin.stat:
+    path: /run/systemd/resolve/stub-resolv.conf
+  register: vm_dns_resolved_stub_stat
+  when: vm_dns_use_resolved_stub | default(true) | bool
+
+- name: Ensure systemd-resolved drop-in directory exists for IPv6 loopback stub
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - vm_dns_use_resolved_stub | default(true) | bool
+    - vm_dns_ipv6_stub_listener | default(true) | bool
+    - vm_dns_resolved_stub_stat.stat.exists | default(false)
+
+- name: Enable systemd-resolved DNS stub listener on IPv6 loopback (::1)
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/10-ipv6-stub.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Resolve]
+      DNSStubListenerExtra=::1
+  register: vm_dns_ipv6_stub_dropin
+  when:
+    - vm_dns_use_resolved_stub | default(true) | bool
+    - vm_dns_ipv6_stub_listener | default(true) | bool
+    - vm_dns_resolved_stub_stat.stat.exists | default(false)
+
+- name: Remove systemd-resolved IPv6 loopback stub listener when disabled
+  become: true
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d/10-ipv6-stub.conf
+    state: absent
+  register: vm_dns_ipv6_stub_removed
+  when:
+    - not (vm_dns_ipv6_stub_listener | default(true) | bool)
+
+- name: Restart systemd-resolved when IPv6 stub listener drop-in changed
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    state: restarted
+  when:
+    - vm_dns_use_resolved_stub | default(true) | bool
+    - (vm_dns_ipv6_stub_dropin is changed) or (vm_dns_ipv6_stub_removed is changed)
+
+- name: Point /etc/resolv.conf at systemd-resolved local stub (127.0.0.53)
+  become: true
+  ansible.builtin.file:
+    src: /run/systemd/resolve/stub-resolv.conf
+    dest: /etc/resolv.conf
+    state: link
+    force: true
+  when:
+    - vm_dns_use_resolved_stub | default(true) | bool
+    - vm_dns_resolved_stub_stat.stat.exists | default(false)

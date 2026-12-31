@@ -6,13 +6,40 @@
   become: true
 
   tasks:
-    - name: Install VRRP HA transition script
+    - name: Install VRRP HA transition and NAT64 pool4 sync scripts
       ansible.builtin.copy:
-        src: files/vrrp-ha-transition.sh
-        dest: /config/scripts/vrrp-ha-transition.sh
+        src: "files/{{ item }}"
+        dest: "/config/scripts/{{ item }}"
         owner: root
         group: vyattacfg
         mode: "0755"
+      loop:
+        - vrrp-ha-transition.sh
+        - nat64-pool4-sync.sh
+
+    - name: Ensure VyOS DHCP client post-hook directory exists
+      ansible.builtin.file:
+        path: /config/scripts/dhcp-client/post-hooks.d
+        state: directory
+        owner: root
+        group: vyattacfg
+        mode: "0775"
+
+    - name: Install NAT64 pool4 DHCP client post-hook
+      ansible.builtin.copy:
+        content: |
+          [ "${interface:-}" = "eth1" ] && /config/scripts/nat64-pool4-sync.sh sync >/dev/null 2>&1 || true
+        dest: /config/scripts/dhcp-client/post-hooks.d/99-nat64-pool4-sync
+        owner: root
+        group: vyattacfg
+        mode: "0755"
+
+    - name: Hook NAT64 pool4 sync into VyOS commit post-hooks
+      ansible.builtin.file:
+        src: /config/scripts/nat64-pool4-sync.sh
+        dest: /config/scripts/commit/post-hooks.d/99-nat64-pool4-sync
+        state: link
+        force: true
 
     - name: Ensure VyOS post-config bootup script exists
       ansible.builtin.copy:
