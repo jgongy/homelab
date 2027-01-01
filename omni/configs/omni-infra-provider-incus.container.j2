@@ -5,7 +5,7 @@ After=network-online.target omni.service
 
 [Container]
 Image={{ omni_incus_provider_image }}
-Exec=--id={{ item.id }} --provider-name={{ item.display_name }} --config-file=/etc/omni-incus/config.yaml --omni-api-endpoint=https://{{ omni_node_domain }}:443
+Exec=--id={{ item.id }} "--provider-name={{ item.display_name }}" --config-file=/etc/omni-incus/config.yaml --omni-api-endpoint=https://{{ omni_node_domain }}:443
 Network=host
 User=65532:65532
 ReadOnly=true

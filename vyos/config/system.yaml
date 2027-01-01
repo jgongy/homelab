@@ -63,4 +63,4 @@ prefixes:
   talos_v6: "fd0d:5283:9200:ca00::/56"
   kube_platform_lb_v6: "fd0d:5283:9200:ca00::/60"
   kube_platform_workers_v6: "fd0d:5283:9200:ca10::/64"
-  kube_platform_cp_v6: "fd0d:5283:9200:ca20::/63"
+  kube_platform_controllers_v6: "fd0d:5283:9200:ca20::/63"

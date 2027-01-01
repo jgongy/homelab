@@ -11,7 +11,7 @@ locals {
   }
 
   kube_platform_api_backends = {
-    "cp-00" = "fd0d:5283:9200:ca20::11"
+    "controller-00" = "fd0d:5283:9200:ca20::11"
   }
 }
 
@@ -29,12 +29,11 @@ resource "incus_network" "kube_platform" {
   description = "Platform Kubernetes OVN VPC on ${each.key}."
 
   config = {
-    "ipv4.address"       = "none"
-    "ipv6.address"       = each.value.vpc_cidr_v6
-    "ipv6.dhcp"          = "true"
-    "ipv6.dhcp.stateful" = "true"
-    "ipv6.nat"           = "false"
-    "network"            = incus_network.uplink_vlan88[each.key].name
+    "ipv4.address" = "none"
+    "ipv6.address" = each.value.vpc_cidr_v6
+    "ipv6.dhcp"    = "false"
+    "ipv6.nat"     = "false"
+    "network"      = incus_network.uplink_vlan88[each.key].name
   }
 }
 

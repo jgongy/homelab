@@ -515,6 +515,9 @@
                 path "infra/data/omni/incus" {
                   capabilities = ["read"]
                 }
+                path "infra/data/omni/incus-control" {
+                  capabilities = ["read"]
+                }
                 path "infra/data/omni/etcd" {
                   capabilities = ["read", "create", "update"]
                 }
@@ -643,6 +646,11 @@
                 client_id: "molecule-omni-client"
                 client_secret: "molecule-omni-client-secret"
             - path: "omni/incus"
+              data:
+                client_cert: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/servers/mtls-server.fullchain.pem') }}"
+                client_key: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/servers/mtls-server.privkey.pem') }}"
+                server_cert: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/root/ca.crt') }}"
+            - path: "omni/incus-control"
               data:
                 client_cert: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/servers/mtls-server.fullchain.pem') }}"
                 client_key: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/servers/mtls-server.privkey.pem') }}"

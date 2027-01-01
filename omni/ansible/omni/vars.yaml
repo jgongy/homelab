@@ -1,7 +1,7 @@
 ---
 omni_version: "1.14.1"
 omni_image: "ghcr.io/siderolabs/omni:v{{ omni_version }}"
-omni_incus_provider_image: "ghcr.io/jgongy/omni-infra-provider-incus:v0.1.0"
+omni_incus_provider_image: "ghcr.io/jgongy/omni-infra-provider-incus:v0.2.0"
 omni_omnictl_url: "https://github.com/siderolabs/omni/releases/download/v{{ omni_version }}/omnictl-linux-amd64"
 omni_omnictl_sha256: "9ca176d8e0330d0041e8fdb4ef55f5d1bdf6ed8b850c0decc319567c1d0a38b3"
 
@@ -48,42 +48,40 @@ omni_key_rotator_sa_renew_before_hours: 168
 omni_incus_providers:
   - id: "incus"
     display_name: "Incus"
-    openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus"
-    urls:
-      - "https://hp-prodesk-600-00.incus.internal.jackie.gg:8443"
-      - "https://hp-prodesk-600-01.incus.internal.jackie.gg:8443"
-      - "https://hp-prodesk-600-02.incus.internal.jackie.gg:8443"
-    default_project: "kube-platform"
-    allowed_projects:
-      - "kube-platform"
-      - "kube-home"
-    default_storage_pool: "local"
-    member_memory_reserve_mib: 2048
-    image_cleanup_min_age: "24h"
+    default_cluster: "compute"
     config_dir: "incus"
     env_file: "incus-provider.env"
     quadlet_name: "omni-infra-provider-incus"
     service_name: "omni-infra-provider-incus.service"
     ttl_hours: 720
     renew_before_hours: 360
-  - id: "incus-control"
-    display_name: "Incus Control"
-    openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus-control"
-    urls:
-      - "https://beelink-eq14-00.incus.internal.jackie.gg:8443"
-      - "https://beelink-eq14-01.incus.internal.jackie.gg:8443"
-    default_project: "kube-platform"
-    allowed_projects:
-      - "kube-platform"
-    default_storage_pool: "local"
-    member_memory_reserve_mib: 2048
-    image_cleanup_min_age: "24h"
-    config_dir: "incus-control"
-    env_file: "incus-control-provider.env"
-    quadlet_name: "omni-infra-provider-incus-control"
-    service_name: "omni-infra-provider-incus-control.service"
-    ttl_hours: 720
-    renew_before_hours: 360
+    clusters:
+      - name: "compute"
+        openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus"
+        urls:
+          - "https://hp-prodesk-600-00.incus.internal.jackie.gg:8443"
+          - "https://hp-prodesk-600-01.incus.internal.jackie.gg:8443"
+          - "https://hp-prodesk-600-02.incus.internal.jackie.gg:8443"
+        default_project: "kube-platform"
+        allowed_projects:
+          - "kube-platform"
+          - "kube-home"
+        default_storage_pool: "local"
+        member_memory_reserve_mib: 2048
+        image_cleanup_min_age: "24h"
+      - name: "control"
+        openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus-control"
+        urls:
+          - "https://beelink-eq14-00.incus.internal.jackie.gg:8443"
+          - "https://beelink-eq14-01.incus.internal.jackie.gg:8443"
+        default_project: "kube-platform"
+        allowed_projects:
+          - "kube-platform"
+        default_storage_pool: "local"
+        # Incus /1.0/resources counts reclaimable ZFS ARC in memory.used on 16 GiB control nodes,
+        # and control-plane MachineClasses explicitly pin their target member.
+        member_memory_reserve_mib: 0
+        image_cleanup_min_age: "24h"
 
 omni_managed_service_accounts:
   - name: "ansible"

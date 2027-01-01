@@ -2,7 +2,7 @@
 api.kube-platform:
   type: AAAA
   value: fd0d:5283:9200:ca21::10
-cp-00.kube-platform:
+controller-00.kube-platform:
   type: AAAA
   value: fd0d:5283:9200:ca20::11
 egress-gateway-00.kube-home:

@@ -1,16 +1,22 @@
-incus:
-  urls:
-{% for url in item.urls %}
-    - {{ url | to_json }}
+{% if item.default_cluster is defined and item.default_cluster %}
+defaultCluster: {{ item.default_cluster | to_json }}
+{% endif %}
+clusters:
+{% for cluster in item.clusters %}
+  - name: {{ cluster.name | to_json }}
+    urls:
+{% for url in cluster.urls %}
+      - {{ url | to_json }}
 {% endfor %}
-  clientCertFile: /etc/omni-incus/client.crt
-  clientKeyFile: /etc/omni-incus/client.key
-  serverCertFile: /etc/omni-incus/server.crt
-  defaultProject: {{ item.default_project | to_json }}
-  allowedProjects:
-{% for project in item.allowed_projects %}
-    - {{ project | to_json }}
+    clientCertFile: /etc/omni-incus/{{ cluster.name }}-client.crt
+    clientKeyFile: /etc/omni-incus/{{ cluster.name }}-client.key
+    serverCertFile: /etc/omni-incus/{{ cluster.name }}-server.crt
+    defaultProject: {{ cluster.default_project | to_json }}
+    allowedProjects:
+{% for project in cluster.allowed_projects %}
+      - {{ project | to_json }}
 {% endfor %}
-  defaultStoragePool: {{ item.default_storage_pool | to_json }}
-  memberMemoryReserveMiB: {{ item.member_memory_reserve_mib | int }}
-  imageCleanupMinAge: {{ item.image_cleanup_min_age | to_json }}
+    defaultStoragePool: {{ cluster.default_storage_pool | to_json }}
+    memberMemoryReserveMiB: {{ cluster.member_memory_reserve_mib | int }}
+    imageCleanupMinAge: {{ cluster.image_cleanup_min_age | to_json }}
+{% endfor %}

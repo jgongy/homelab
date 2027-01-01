@@ -35,7 +35,7 @@ prefix_lists6:
         le: 128
       - rule: 20
         action: "permit"
-        prefix: "@prefixes.kube_platform_cp_v6"
+        prefix: "@prefixes.kube_platform_controllers_v6"
         le: 128
   incus-compute-v6-in:
     description: "Allow compute Incus OVN workloads, service VIPs, and Kubernetes worker/LB prefixes."

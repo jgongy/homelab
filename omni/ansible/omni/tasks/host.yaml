@@ -176,42 +176,42 @@
 - name: Write Incus infrastructure provider mTLS client certificates
   become: true
   ansible.builtin.copy:
-    content: "{{ omni_incus_secrets[item.id].client_cert }}"
-    dest: "{{ omni_config_dir }}/{{ item.config_dir }}/client.crt"
+    content: "{{ omni_incus_secrets[item.1.openbao_secret_path].client_cert }}"
+    dest: "{{ omni_config_dir }}/{{ item.0.config_dir }}/{{ item.1.name }}-client.crt"
     owner: "65532"
     group: "65532"
     mode: "0600"
-  loop: "{{ omni_incus_providers }}"
+  loop: "{{ omni_incus_providers | subelements('clusters') }}"
   loop_control:
-    label: "{{ item.id }}"
+    label: "{{ item.0.id }}/{{ item.1.name }}"
   register: omni_incus_cert_results
   no_log: true
 
 - name: Write Incus infrastructure provider mTLS client private keys
   become: true
   ansible.builtin.copy:
-    content: "{{ omni_incus_secrets[item.id].client_key }}"
-    dest: "{{ omni_config_dir }}/{{ item.config_dir }}/client.key"
+    content: "{{ omni_incus_secrets[item.1.openbao_secret_path].client_key }}"
+    dest: "{{ omni_config_dir }}/{{ item.0.config_dir }}/{{ item.1.name }}-client.key"
     owner: "65532"
     group: "65532"
     mode: "0600"
-  loop: "{{ omni_incus_providers }}"
+  loop: "{{ omni_incus_providers | subelements('clusters') }}"
   loop_control:
-    label: "{{ item.id }}"
+    label: "{{ item.0.id }}/{{ item.1.name }}"
   register: omni_incus_key_results
   no_log: true
 
 - name: Write Incus infrastructure provider pinned cluster server certificates
   become: true
   ansible.builtin.copy:
-    content: "{{ omni_incus_secrets[item.id].server_cert }}"
-    dest: "{{ omni_config_dir }}/{{ item.config_dir }}/server.crt"
+    content: "{{ omni_incus_secrets[item.1.openbao_secret_path].server_cert }}"
+    dest: "{{ omni_config_dir }}/{{ item.0.config_dir }}/{{ item.1.name }}-server.crt"
     owner: "65532"
     group: "65532"
     mode: "0600"
-  loop: "{{ omni_incus_providers }}"
+  loop: "{{ omni_incus_providers | subelements('clusters') }}"
   loop_control:
-    label: "{{ item.id }}"
+    label: "{{ item.0.id }}/{{ item.1.name }}"
   register: omni_incus_server_cert_results
   no_log: true
 

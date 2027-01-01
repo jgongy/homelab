@@ -172,23 +172,29 @@
     _cert_changed: >-
       {{
         omni_incus_cert_results.results
-        | selectattr('item.id', 'equalto', item.id)
+        | selectattr('item.0.id', 'equalto', item.id)
         | map(attribute='changed')
-        | first | default(false)
+        | select
+        | list
+        | length > 0
       }}
     _key_changed: >-
       {{
         omni_incus_key_results.results
-        | selectattr('item.id', 'equalto', item.id)
+        | selectattr('item.0.id', 'equalto', item.id)
         | map(attribute='changed')
-        | first | default(false)
+        | select
+        | list
+        | length > 0
       }}
     _server_cert_changed: >-
       {{
         omni_incus_server_cert_results.results
-        | selectattr('item.id', 'equalto', item.id)
+        | selectattr('item.0.id', 'equalto', item.id)
         | map(attribute='changed')
-        | first | default(false)
+        | select
+        | list
+        | length > 0
       }}
     _quadlet_changed: >-
       {{

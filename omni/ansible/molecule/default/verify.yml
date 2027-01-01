@@ -105,9 +105,12 @@
         - { path: "{{ omni_config_dir }}/key-rotator.json", owner_uid: 0 }
         - { path: "{{ omni_key_rotator_cert_path }}", owner_uid: 0 }
         - { path: "{{ omni_config_dir }}/incus/config.yaml", owner_uid: 65532 }
-        - { path: "{{ omni_config_dir }}/incus/client.crt", owner_uid: 65532 }
-        - { path: "{{ omni_config_dir }}/incus/client.key", owner_uid: 65532 }
-        - { path: "{{ omni_config_dir }}/incus/server.crt", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/compute-client.crt", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/compute-client.key", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/compute-server.crt", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/control-client.crt", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/control-client.key", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/control-server.crt", owner_uid: 65532 }
         - { path: "{{ omni_config_dir }}/incus-provider.env", owner_uid: 0 }
         - { path: "{{ omni_tls_dir }}/privkey.pem", owner: "{{ omni_tls_user }}" }
       loop_control:

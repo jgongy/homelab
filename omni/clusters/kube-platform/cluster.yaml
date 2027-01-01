@@ -4,8 +4,6 @@ kubernetes:
   version: v1.37.3
 talos:
   version: v1.14.9
-systemExtensions:
-  - siderolabs/qemu-guest-agent
 patches:
   - name: cluster-external-cloud-provider
     inline:
@@ -39,8 +37,18 @@ patches:
           # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
           net.ipv6.conf.all.accept_ra: "0"
           net.ipv6.conf.default.accept_ra: "0"
+          net.ipv6.conf.eth0.accept_ra: "0"
           net.ipv6.conf.all.autoconf: "0"
           net.ipv6.conf.default.autoconf: "0"
+          net.ipv6.conf.eth0.autoconf: "0"
+          # Incus OVN rejects static ipv6.address on NICs when ipv4.address is unset (even on
+          # ipv4.address=none networks), so switch ports default to dynamic EUI-64 entries and
+          # OVN routers must learn static guest IPs via Neighbor Discovery into MAC_Binding.
+          # Broadcast unsolicited Neighbor Advertisements when addresses are assigned so OVN
+          # learns static IPs immediately even if early boot resolves the gateway via link-local before DAD.
+          net.ipv6.conf.all.ndisc_notify: "1"
+          net.ipv6.conf.default.ndisc_notify: "1"
+          net.ipv6.conf.eth0.ndisc_notify: "1"
           net.ipv6.conf.all.forwarding: "1"
           net.ipv6.conf.default.forwarding: "1"
   - name: cluster-kubelet-serving-certs
@@ -58,7 +66,7 @@ patches:
 ---
 kind: ControlPlane
 machineClass:
-  name: kube-platform-cp-00
+  name: kube-platform-controller-00
   size: 1
 patches:
   - name: disable-flannel

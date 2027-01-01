@@ -1,22 +1,37 @@
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-cp-00
+  id: kube-platform-controller-00
 spec:
   autoprovision:
-    providerid: incus-control
+    providerid: incus
     providerdata: |
+      cluster: control
       project: kube-platform
       node: beelink-eq14-01
-      name_prefix: kube-platform-cp-00
+      name_prefix: kube-platform-controller-00
       cores: 2
       memory: 4096
       disk_size: 24
       storage_pool: local
       network: kube-platform
-      ipv6_address: fd0d:5283:9200:ca20::11
       secure_boot: true
       tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca20::11/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca20::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
       tags:
         - kube-platform
         - talos
@@ -30,6 +45,7 @@ spec:
   autoprovision:
     providerid: incus
     providerdata: |
+      cluster: compute
       project: kube-platform
       node: hp-prodesk-600-00
       name_prefix: kube-platform-worker-00
@@ -38,9 +54,23 @@ spec:
       disk_size: 40
       storage_pool: local
       network: kube-platform
-      ipv6_address: fd0d:5283:9200:ca10::11
       secure_boot: true
       tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca10::11/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca10::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
       tags:
         - kube-platform
         - talos
@@ -55,6 +85,7 @@ spec:
   autoprovision:
     providerid: incus
     providerdata: |
+      cluster: compute
       project: kube-platform
       node: hp-prodesk-600-01
       name_prefix: kube-platform-worker-01
@@ -63,9 +94,23 @@ spec:
       disk_size: 40
       storage_pool: local
       network: kube-platform
-      ipv6_address: fd0d:5283:9200:ca10::12
       secure_boot: true
       tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca10::12/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca10::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
       tags:
         - kube-platform
         - talos
@@ -80,6 +125,7 @@ spec:
   autoprovision:
     providerid: incus
     providerdata: |
+      cluster: compute
       project: kube-platform
       node: hp-prodesk-600-02
       name_prefix: kube-platform-worker-02
@@ -88,9 +134,23 @@ spec:
       disk_size: 40
       storage_pool: local
       network: kube-platform
-      ipv6_address: fd0d:5283:9200:ca10::13
       secure_boot: true
       tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca10::13/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca10::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
       tags:
         - kube-platform
         - talos
@@ -105,6 +165,7 @@ spec:
   autoprovision:
     providerid: incus
     providerdata: |
+      cluster: compute
       project: kube-platform
       node: hp-prodesk-600-00
       name_prefix: kube-platform-iap-00
@@ -113,9 +174,23 @@ spec:
       disk_size: 24
       storage_pool: local
       network: kube-platform
-      ipv6_address: fd0d:5283:9200:ca10::41
       secure_boot: true
       tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca10::41/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca10::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
       tags:
         - kube-platform
         - talos
@@ -130,6 +205,7 @@ spec:
   autoprovision:
     providerid: incus
     providerdata: |
+      cluster: compute
       project: kube-platform
       node: hp-prodesk-600-01
       name_prefix: kube-platform-iap-01
@@ -138,9 +214,23 @@ spec:
       disk_size: 24
       storage_pool: local
       network: kube-platform
-      ipv6_address: fd0d:5283:9200:ca10::42
       secure_boot: true
       tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca10::42/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca10::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
       tags:
         - kube-platform
         - talos
