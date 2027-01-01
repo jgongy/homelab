@@ -1,0 +1,23 @@
+[Unit]
+Description=Sidero Omni Incus infrastructure provider ({{ item.id }})
+Wants=network-online.target
+After=network-online.target omni.service
+
+[Container]
+Image={{ omni_incus_provider_image }}
+Exec=--id={{ item.id }} --provider-name={{ item.display_name }} --config-file=/etc/omni-incus/config.yaml --omni-api-endpoint=https://{{ omni_node_domain }}:443
+Network=host
+User=65532:65532
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+EnvironmentFile={{ omni_config_dir }}/{{ item.env_file }}
+Volume={{ omni_config_dir }}/{{ item.config_dir }}:/etc/omni-incus:ro
+Volume=/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+
+[Service]
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

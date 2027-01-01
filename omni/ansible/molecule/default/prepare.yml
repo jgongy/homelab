@@ -9,7 +9,6 @@
     server_certs:
       - { name: "mtls-server", cn: "mtls.openbao.test" }
       - { name: "oidc-server", cn: "mocks.omni.test" }
-      - { name: "proxmox-server", cn: "proxmox.test" }
     leaf_certs:
       - { name: "omni-v1", cn: "omni.test", prefix: "v1" }
       - { name: "omni-v2", cn: "omni.test", prefix: "v2" }
@@ -260,11 +259,9 @@
         - { src: "{{ test_root }}/pki/servers/mtls-server.privkey.pem", dest: "/etc/molecule-mocks/mtls-server.privkey.pem", mode: "0600" }
         - { src: "{{ test_root }}/pki/servers/oidc-server.fullchain.pem", dest: "/etc/molecule-mocks/oidc-server.fullchain.pem", mode: "0644" }
         - { src: "{{ test_root }}/pki/servers/oidc-server.privkey.pem", dest: "/etc/molecule-mocks/oidc-server.privkey.pem", mode: "0600" }
-        - { src: "{{ test_root }}/pki/servers/proxmox-server.fullchain.pem", dest: "/etc/molecule-mocks/proxmox-server.fullchain.pem", mode: "0644" }
-        - { src: "{{ test_root }}/pki/servers/proxmox-server.privkey.pem", dest: "/etc/molecule-mocks/proxmox-server.privkey.pem", mode: "0600" }
       no_log: true
 
-    - name: Install mock OIDC and Proxmox HTTPS server scripts
+    - name: Install mock OIDC HTTPS server script
       become: true
       ansible.builtin.copy:
         src: "{{ item }}"
@@ -274,7 +271,6 @@
         mode: "0755"
       loop:
         - mock_oidc.py
-        - mock_proxmox.py
 
     - name: Write ephemeral OpenBao mock server configuration
       become: true
@@ -341,23 +337,8 @@
 
             [Install]
             WantedBy=multi-user.target
-        - name: molecule-mock-proxmox.service
-          content: |
-            [Unit]
-            Description=Mock Proxmox VE HTTPS API for Omni Molecule tests
-            After=network-online.target
 
-            [Service]
-            ExecStart=/usr/bin/python3 /usr/local/bin/mock_proxmox.py \
-              /etc/molecule-mocks/proxmox-server.fullchain.pem \
-              /etc/molecule-mocks/proxmox-server.privkey.pem
-            Restart=always
-            RestartSec=2
-
-            [Install]
-            WantedBy=multi-user.target
-
-    - name: Reload systemd and start OpenBao and HTTPS mock services
+    - name: Reload systemd and start OpenBao and OIDC mock services
       become: true
       ansible.builtin.systemd_service:
         name: "{{ item }}"
@@ -367,7 +348,6 @@
       loop:
         - molecule-openbao.service
         - molecule-mock-oidc.service
-        - molecule-mock-proxmox.service
 
     - name: Wait for mock ports inside omni-mocks container
       ansible.builtin.wait_for:
@@ -532,10 +512,7 @@
                 path "infra/data/omni/oidc" {
                   capabilities = ["read"]
                 }
-                path "infra/data/omni/proxmox" {
-                  capabilities = ["read"]
-                }
-                path "infra/data/omni/proxmox-kube-platform-control-plane" {
+                path "infra/data/omni/incus" {
                   capabilities = ["read"]
                 }
                 path "infra/data/omni/etcd" {
@@ -665,14 +642,11 @@
               data:
                 client_id: "molecule-omni-client"
                 client_secret: "molecule-omni-client-secret"
-            - path: "omni/proxmox"
+            - path: "omni/incus"
               data:
-                token_id: "omni@pve!provider"
-                token_secret: "molecule-proxmox-secret"
-            - path: "omni/proxmox-kube-platform-control-plane"
-              data:
-                token_id: "omni-cp@pve!provider"
-                token_secret: "molecule-proxmox-cp-secret"
+                client_cert: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/servers/mtls-server.fullchain.pem') }}"
+                client_key: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/servers/mtls-server.privkey.pem') }}"
+                server_cert: "{{ lookup('ansible.builtin.file', test_root ~ '/pki/root/ca.crt') }}"
 
         - name: Seed initial v1 Omni TLS certificate into OpenBao KV v2
           ansible.builtin.uri:
@@ -724,7 +698,7 @@
         marker: "# {mark} MOLECULE OMNI HOSTS."
         block: |
           {{ ansible_facts['default_ipv4']['address'] }} omni.test
-          {{ hostvars['omni-mocks']['ansible_facts']['default_ipv4']['address'] }} mocks.omni.test mtls.openbao.test proxmox.test
+          {{ hostvars['omni-mocks']['ansible_facts']['default_ipv4']['address'] }} mocks.omni.test mtls.openbao.test
 
     - name: Install Molecule test Root CA into Omni container trust store
       become: true

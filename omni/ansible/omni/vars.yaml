@@ -1,7 +1,7 @@
 ---
 omni_version: "1.14.1"
 omni_image: "ghcr.io/siderolabs/omni:v{{ omni_version }}"
-omni_proxmox_provider_image: "ghcr.io/siderolabs/omni-infra-provider-proxmox:v0.4.0"
+omni_incus_provider_image: "ghcr.io/jgongy/omni-infra-provider-incus:v0.1.0"
 omni_omnictl_url: "https://github.com/siderolabs/omni/releases/download/v{{ omni_version }}/omnictl-linux-amd64"
 omni_omnictl_sha256: "9ca176d8e0330d0041e8fdb4ef55f5d1bdf6ed8b850c0decc319567c1d0a38b3"
 
@@ -13,15 +13,11 @@ omni_eula_email: "admin@internal.jackie.gg"
 omni_domain: "omni.talos.internal.jackie.gg"
 omni_node_domain: "node-00.omni.talos.internal.jackie.gg"
 omni_wireguard_advertised_endpoint: "[fd0d:5283:9200:a000::80]:50180"
-omni_oidc_provider_url: "https://openbao.internal.jackie.gg/v1/identity/oidc/provider/homelab"
-omni_proxmox_upstream_base_url: "https://proxmox.internal.jackie.gg"
-omni_proxmox_api_url: "{{ omni_proxmox_upstream_base_url }}/api2/json"
-omni_proxmox_node_filter_listen: "127.0.0.1:8006"
-omni_proxmox_control_plane_allowed_nodes:
-  - "beelink-eq14-1"
-omni_proxmox_node_filter_routes:
-  kube-platform-control-plane:
-    allowed_nodes: "{{ omni_proxmox_control_plane_allowed_nodes }}"
+omni_oidc_mode: "bootstrap"
+omni_oidc_bootstrap_listen: "127.0.0.1:8443"
+omni_oidc_bootstrap_url: "http://{{ omni_oidc_bootstrap_listen }}/oidc"
+omni_oidc_authentik_url: "https://authentik.platform.kube.internal.jackie.gg/application/o/omni/"
+omni_oidc_provider_url: "{{ omni_oidc_bootstrap_url if omni_oidc_mode == 'bootstrap' else omni_oidc_authentik_url }}"
 
 omni_tls_user: "omni-tls"
 omni_config_dir: "/etc/omni"
@@ -49,25 +45,25 @@ omni_key_rotator_sa_name: "key-rotator"
 omni_key_rotator_sa_ttl_hours: 336
 omni_key_rotator_sa_renew_before_hours: 168
 
-omni_proxmox_providers:
-  - id: "proxmox"
-    display_name: "Proxmox"
-    openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/proxmox"
-    api_url: "{{ omni_proxmox_api_url }}"
-    config_file: "proxmox-provider.yaml"
-    env_file: "proxmox-provider.env"
-    quadlet_name: "omni-infra-provider-proxmox"
-    service_name: "omni-infra-provider-proxmox.service"
-    ttl_hours: 720
-    renew_before_hours: 360
-  - id: "kube-platform-control-plane"
-    display_name: "kube-platform-control-plane"
-    openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/proxmox-kube-platform-control-plane"
-    api_url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json"
-    config_file: "proxmox-kube-platform-control-plane.yaml"
-    env_file: "proxmox-kube-platform-control-plane.env"
-    quadlet_name: "omni-infra-provider-kube-platform-control-plane"
-    service_name: "omni-infra-provider-kube-platform-control-plane.service"
+omni_incus_providers:
+  - id: "incus"
+    display_name: "Incus"
+    openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus"
+    urls:
+      - "https://hp-prodesk-600-00.incus.internal.jackie.gg:8443"
+      - "https://hp-prodesk-600-01.incus.internal.jackie.gg:8443"
+      - "https://hp-prodesk-600-02.incus.internal.jackie.gg:8443"
+    default_project: "kube-platform"
+    allowed_projects:
+      - "kube-platform"
+      - "kube-home"
+    default_storage_pool: "local"
+    member_memory_reserve_mib: 2048
+    image_cleanup_min_age: "24h"
+    config_dir: "incus"
+    env_file: "incus-provider.env"
+    quadlet_name: "omni-infra-provider-incus"
+    service_name: "omni-infra-provider-incus.service"
     ttl_hours: 720
     renew_before_hours: 360
 

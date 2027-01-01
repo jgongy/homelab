@@ -91,6 +91,10 @@ resource "vault_policy" "kube_platform_eso_rotator" {
     path "auth/approle/role/kube-platform-oci-apps-tls/secret-id" {
       capabilities = ["create", "update"]
     }
+
+    path "auth/approle/role/kube-platform-authentik-infra-oidc/secret-id" {
+      capabilities = ["create", "update"]
+    }
   EOT
 }
 
@@ -435,6 +439,31 @@ resource "vault_approle_auth_backend_role" "kube_platform_kube_oci_bootstrap" {
   backend               = "approle"
   role_name             = "kube-platform-kube-oci-bootstrap"
   token_policies        = [vault_policy.kube_platform_kube_oci_bootstrap.name]
+  token_ttl             = 30
+  token_max_ttl         = 60
+  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
+  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
+  secret_id_ttl         = 172800
+}
+
+resource "vault_policy" "kube_platform_authentik_infra_oidc" {
+  name = "kube-platform-authentik-infra-oidc"
+
+  policy = <<-EOT
+    path "${vault_mount.infra.path}/data/openbao/oidc" {
+      capabilities = ["read"]
+    }
+
+    path "${vault_mount.infra.path}/data/omni/oidc" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform_authentik_infra_oidc" {
+  backend               = "approle"
+  role_name             = "kube-platform-authentik-infra-oidc"
+  token_policies        = [vault_policy.kube_platform_authentik_infra_oidc.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs

@@ -1,5 +1,5 @@
 {%- set ns = namespace(infra_providers=[]) -%}
-{%- for provider in omni_proxmox_providers -%}
+{%- for provider in omni_incus_providers -%}
 {%- set _ = ns.infra_providers.append({
   "name": provider.id,
   "env_path": omni_config_dir ~ "/" ~ provider.env_file,

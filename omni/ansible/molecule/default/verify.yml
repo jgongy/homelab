@@ -18,9 +18,7 @@
           - systemctl
           - is-active
           - omni.service
-          - omni-proxmox-node-filter.service
-          - omni-infra-provider-proxmox.service
-          - omni-infra-provider-kube-platform-control-plane.service
+          - omni-infra-provider-incus.service
           - omni-cert-reload.path
           - omni-key-renew.timer
       changed_when: false
@@ -31,7 +29,6 @@
         argv:
           - systemctl
           - is-enabled
-          - omni-proxmox-node-filter.service
           - omni-cert-reload.path
           - omni-key-renew.timer
       changed_when: false
@@ -101,16 +98,17 @@
       ansible.builtin.stat:
         path: "{{ item.path }}"
       loop:
-        - { path: "{{ omni_config_dir }}/config.yaml", owner: "root" }
-        - { path: "{{ omni_config_dir }}/omni.asc", owner: "root" }
-        - { path: "{{ omni_config_dir }}/omni.env", owner: "root" }
-        - { path: "{{ omni_config_dir }}/key-rotator.env", owner: "root" }
-        - { path: "{{ omni_config_dir }}/key-rotator.json", owner: "root" }
-        - { path: "{{ omni_key_rotator_cert_path }}", owner: "root" }
-        - { path: "{{ omni_config_dir }}/proxmox-provider.yaml", owner: "root" }
-        - { path: "{{ omni_config_dir }}/proxmox-provider.env", owner: "root" }
-        - { path: "{{ omni_config_dir }}/proxmox-kube-platform-control-plane.yaml", owner: "root" }
-        - { path: "{{ omni_config_dir }}/proxmox-kube-platform-control-plane.env", owner: "root" }
+        - { path: "{{ omni_config_dir }}/config.yaml", owner_uid: 0 }
+        - { path: "{{ omni_config_dir }}/omni.asc", owner_uid: 0 }
+        - { path: "{{ omni_config_dir }}/omni.env", owner_uid: 0 }
+        - { path: "{{ omni_config_dir }}/key-rotator.env", owner_uid: 0 }
+        - { path: "{{ omni_config_dir }}/key-rotator.json", owner_uid: 0 }
+        - { path: "{{ omni_key_rotator_cert_path }}", owner_uid: 0 }
+        - { path: "{{ omni_config_dir }}/incus/config.yaml", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/client.crt", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/client.key", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus/server.crt", owner_uid: 65532 }
+        - { path: "{{ omni_config_dir }}/incus-provider.env", owner_uid: 0 }
         - { path: "{{ omni_tls_dir }}/privkey.pem", owner: "{{ omni_tls_user }}" }
       loop_control:
         label: "{{ item.path }}"
@@ -121,7 +119,9 @@
         that:
           - item.stat.exists
           - item.stat.mode == '0600'
-          - item.stat.pw_name == item.item.owner
+          - >-
+            (item.item.owner is defined and item.stat.pw_name == item.item.owner)
+            or (item.item.owner_uid is defined and (item.stat.uid | int) == (item.item.owner_uid | int))
       loop: "{{ sensitive_file_stats.results }}"
       loop_control:
         label: "{{ item.item.path }}"
@@ -222,11 +222,10 @@
       changed_when: false
       no_log: true
 
-    - name: Assert both proxmox and kube-platform-control-plane providers are registered
+    - name: Assert incus infrastructure provider is registered
       ansible.builtin.assert:
         that:
-          - verify_infraproviders_cmd.stdout is search('"id"\s*:\s*"proxmox"')
-          - verify_infraproviders_cmd.stdout is search('"id"\s*:\s*"kube-platform-control-plane"')
+          - verify_infraproviders_cmd.stdout is search('"id"\s*:\s*"incus"')
 
     - name: Verify temporary bootstrap-admin service account has been destroyed
       become: false
@@ -328,174 +327,9 @@
     - name: Assert OpenBao-synced ansible key authenticates cleanly to Omni
       ansible.builtin.assert:
         that:
-          - verify_ansible_auth_cmd.stdout is search('"id"\s*:\s*"proxmox"')
+          - verify_ansible_auth_cmd.stdout is search('"id"\s*:\s*"incus"')
 
-    - name: Query Proxmox API loopback node-allowlist proxy
-      vars:
-        cp_auth_header: "PVEAPIToken=omni-cp@pve!provider=molecule-proxmox-cp-secret"
-        cross_node_task_upid: "UPID:hp-prodesk-600-1:00000001:00000001:00000001:imgcopy::omni-cp@pve!provider:"
-      no_log: true
-      block:
-        - name: Query filtered /nodes list through kube-platform-control-plane route
-          ansible.builtin.uri:
-            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes"
-            method: GET
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            return_content: true
-            status_code: 200
-          register: filter_nodes_resp
-
-        - name: Query filtered /cluster/resources through kube-platform-control-plane route
-          ansible.builtin.uri:
-            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/cluster/resources"
-            method: GET
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            return_content: true
-            status_code: 200
-          register: filter_resources_resp
-
-        - name: Query allowed node path through kube-platform-control-plane route
-          ansible.builtin.uri:
-            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/beelink-eq14-1/qemu"
-            method: GET
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            status_code: 200
-
-        - name: Query blocked non-control-plane node path through kube-platform-control-plane route
-          ansible.builtin.uri:
-            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/qemu"
-            method: GET
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            status_code: 403
-
-        - name: Query cross-node UPID task status through kube-platform-control-plane route
-          ansible.builtin.uri:
-            url: >-
-              http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks/{{ cross_node_task_upid }}/status
-            method: GET
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            status_code: 200
-
-        - name: Reject write method on cross-node UPID task status through kube-platform-control-plane route
-          ansible.builtin.uri:
-            url: >-
-              http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks/{{ cross_node_task_upid }}/status
-            method: DELETE
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            status_code: 403
-
-        - name: Reject node tasks listing on non-allowlisted node through kube-platform-control-plane route
-          ansible.builtin.uri:
-            url: "http://{{ omni_proxmox_node_filter_listen }}/kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks"
-            method: GET
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            status_code: 403
-
-        - name: Query unknown provider route on proxmox-node-filter
-          ansible.builtin.uri:
-            url: "http://{{ omni_proxmox_node_filter_listen }}/unknown-route/api2/json/nodes"
-            method: GET
-            headers:
-              Authorization: "{{ cp_auth_header }}"
-            status_code: 404
-
-        - name: Reject path traversal and obfuscated node paths on proxmox-node-filter
-          ansible.builtin.command:
-            argv:
-              - curl
-              - -sS
-              - --path-as-is
-              - -o
-              - /dev/null
-              - -w
-              - "%{http_code}"
-              - -H
-              - "Authorization: {{ cp_auth_header }}"
-              - "http://{{ omni_proxmox_node_filter_listen }}{{ item.path }}"
-          loop:
-            - { path: "/kube-platform-control-plane/api2/json/nodes/beelink-eq14-1/../hp-prodesk-600-1/qemu", status: "400" }
-            - { path: "/kube-platform-control-plane/api2/json/version/../nodes/hp-prodesk-600-1/qemu", status: "400" }
-            - { path: "/kube-platform-control-plane/api2/json/%6eodes/hp-prodesk-600-1/qemu", status: "403" }
-            - { path: "/kube-platform-control-plane/api2/json/nodes/beelink-eq14-1/%2e%2e/hp-prodesk-600-1/qemu", status: "400" }
-            - { path: "/kube-platform-control-plane/api2/json//nodes", status: "400" }
-            - { path: "/kube-platform-control-plane/api2/json/nodes/.", status: "400" }
-          register: filter_bypass_cmds
-          changed_when: false
-
-        - name: Assert all traversal and obfuscated requests returned expected denial status
-          ansible.builtin.assert:
-            that:
-              - item.stdout == item.item.status
-          loop: "{{ filter_bypass_cmds.results }}"
-
-        - name: Allow percent-encoded cross-node UPID task status through kube-platform-control-plane route
-          vars:
-            encoded_upid_path: >-
-              /kube-platform-control-plane/api2/json/nodes/hp-prodesk-600-1/tasks/UPID%3Ahp-prodesk-600-1%3A00000001%3A00000001%3A00000001%3Aimgcopy%3A%3Aomni-cp%40pve%21provider%3A/status
-          ansible.builtin.command:
-            argv:
-              - curl
-              - -sS
-              - --path-as-is
-              - -o
-              - /dev/null
-              - -w
-              - "%{http_code}"
-              - -H
-              - "Authorization: {{ cp_auth_header }}"
-              - "http://{{ omni_proxmox_node_filter_listen }}{{ encoded_upid_path }}"
-          register: filter_encoded_upid_cmd
-          changed_when: false
-
-        - name: Assert percent-encoded UPID task status succeeded
-          ansible.builtin.assert:
-            that:
-              - filter_encoded_upid_cmd.stdout == '200'
-
-    - name: Read MainPID of omni-proxmox-node-filter.service
-      become: true
-      ansible.builtin.command:
-        argv:
-          - systemctl
-          - show
-          - -p
-          - MainPID
-          - --value
-          - omni-proxmox-node-filter.service
-      register: filter_pid_cmd
-      changed_when: false
-
-    - name: Read runtime UID of omni-proxmox-node-filter process
-      become: true
-      ansible.builtin.command:
-        argv:
-          - ps
-          - -o
-          - uid=
-          - -p
-          - "{{ filter_pid_cmd.stdout | trim }}"
-      register: filter_uid_cmd
-      changed_when: false
-
-    - name: Assert proxmox-node-filter runs as non-root UID
-      ansible.builtin.assert:
-        that:
-          - (filter_uid_cmd.stdout | trim | int) > 0
-
-    - name: Assert proxmox-node-filter strips disallowed nodes from /nodes and /cluster/resources
-      ansible.builtin.assert:
-        that:
-          - (filter_nodes_resp.json.data | map(attribute='node') | sort) == ['beelink-eq14-1', 'beelink-eq14-2', 'hp-prodesk-600-3']
-          - (filter_resources_resp.json.data | selectattr('node', 'equalto', 'hp-prodesk-600-1') | list | length) == 0
-
-    - name: Force renew mTLS cert, control-plane provider key, and ansible SA key via omni-key-renew
+    - name: Force renew mTLS cert, Incus provider key, and ansible SA key via omni-key-renew
       become: true
       ansible.builtin.command:
         argv:
@@ -503,7 +337,7 @@
           - --force-renew
           - ansible
           - --force-renew
-          - kube-platform-control-plane
+          - incus
           - --force-renew
           - mtls
       register: force_renew_cmd
@@ -516,16 +350,16 @@
         that:
           - renew_result.changed | bool
           - "'renewed:mtls' in renew_result.actions"
-          - "'renewed:infra-provider:kube-platform-control-plane' in renew_result.actions"
+          - "'renewed:infra-provider:incus' in renew_result.actions"
           - "'renewed:ansible' in renew_result.actions"
 
-    - name: Verify control-plane Proxmox provider service remains active after key renewal restart
+    - name: Verify Incus provider service remains active after key renewal restart
       become: true
       ansible.builtin.command:
         argv:
           - systemctl
           - is-active
-          - omni-infra-provider-kube-platform-control-plane.service
+          - omni-infra-provider-incus.service
       changed_when: false
 
     - name: Check OpenBao KV metadata version incremented for renewed ansible key

@@ -149,7 +149,9 @@
   until: (job_poll_results.json.status | default('')) in ['succeeded', 'failed']
   retries: 90
   delay: 5
-  failed_when: (job_poll_results.json.status | default('')) != 'succeeded'
+  failed_when: >-
+    (job_poll_results.json.status | default('')) != 'succeeded'
+    and not (item.item.allow_failure | default(false) | bool)
   no_log: true
 
 - name: Sync certificate deployment port metadata

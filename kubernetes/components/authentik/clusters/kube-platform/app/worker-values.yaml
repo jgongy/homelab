@@ -20,6 +20,7 @@ reloader:
     - authentik-db-app
     - authentik-env
     - authentik-oidc-blueprints
+    - authentik-infra-oidc-blueprints
   configMaps:
     - authentik-blueprints
 
@@ -146,6 +147,8 @@ volumes:
             name: authentik-blueprints
         - secret:
             name: authentik-oidc-blueprints
+        - secret:
+            name: authentik-infra-oidc-blueprints
   shm:
     emptyDir:
       medium: Memory

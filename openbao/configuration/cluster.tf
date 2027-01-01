@@ -4,86 +4,11 @@ resource "vault_policy" "cluster_admin" {
   policy = file("${path.module}/../configs/policies/cluster-admin.hcl")
 }
 
-# Human admin auth via Userpass + Identity group + TOTP MFA.
-resource "vault_auth_backend" "cluster_userpass" {
-  type        = "userpass"
-  description = "Human admin login backend."
-}
-
-resource "vault_generic_endpoint" "cluster_admin_user" {
-  depends_on = [vault_auth_backend.cluster_userpass]
-
-  path                 = "auth/${vault_auth_backend.cluster_userpass.path}/users/${var.admin_username}"
-  ignore_absent_fields = true
-
-  data_json = jsonencode({
-    password = data.sops_file.openbao.data["cluster_admin_password"]
-  })
-}
-
-resource "vault_identity_entity" "cluster_admin" {
-  name     = var.admin_username
-  policies = []
-
-  metadata = {
-    email = "${var.admin_username}@internal.jackie.gg"
-  }
-}
-
-resource "vault_identity_entity_alias" "cluster_admin_userpass" {
-  name           = var.admin_username
-  mount_accessor = vault_auth_backend.cluster_userpass.accessor
-  canonical_id   = vault_identity_entity.cluster_admin.id
-}
-
-resource "vault_identity_group" "cluster_admins" {
-  name              = "admins"
-  type              = "internal"
-  policies          = [vault_policy.cluster_admin.name]
-  member_entity_ids = [vault_identity_entity.cluster_admin.id]
-}
-
-resource "vault_identity_mfa_totp" "cluster_totp" {
-  issuer                  = "OpenBao Homelab"
-  algorithm               = "SHA1"
-  digits                  = 6
-  period                  = 30
-  key_size                = 20
-  max_validation_attempts = 5
-  skew                    = 1
-}
-
-resource "vault_identity_mfa_login_enforcement" "cluster_userpass_totp" {
-  count = var.enable_userpass_mfa ? 1 : 0
-
-  name                  = "enforce-userpass-totp"
-  mfa_method_ids        = [vault_identity_mfa_totp.cluster_totp.method_id]
-  auth_method_accessors = [vault_auth_backend.cluster_userpass.accessor]
-}
-
-# Rate limit Userpass login attempts to mitigate brute-force attacks on passwords and TOTP.
-resource "vault_quota_rate_limit" "cluster_userpass_login" {
-  name     = "userpass-login"
-  path     = "auth/${vault_auth_backend.cluster_userpass.path}/login"
-  rate     = 0.5
-  interval = 60
-}
-
 # KV v2 secrets engines separated by Kubernetes trust zone.
-resource "vault_mount" "kube_dmz" {
-  path        = "kube-dmz"
+resource "vault_mount" "kube_home" {
+  path        = "kube-home"
   type        = "kv"
-  description = "KV v2 secrets engine for DMZ Kubernetes workloads."
-
-  options = {
-    version = "2"
-  }
-}
-
-resource "vault_mount" "kube_internal" {
-  path        = "kube-internal"
-  type        = "kv"
-  description = "KV v2 secrets engine for internal LAN Kubernetes workloads."
+  description = "KV v2 secrets engine for home Kubernetes cluster workloads."
 
   options = {
     version = "2"
@@ -281,27 +206,6 @@ resource "vault_pki_secret_backend_role" "bao_client_openbao_operator" {
   ou                 = ["Homelab mTLS"]
 }
 
-resource "vault_pki_secret_backend_role" "bao_client_proxmox" {
-  backend = vault_mount.pki_mtls.path
-  name    = "bao-client-proxmox"
-  allowed_domains = [
-    "proxmox.cert-sync.openbao.internal.jackie.gg",
-  ]
-  allow_subdomains   = false
-  allow_bare_domains = true
-  server_flag        = false
-  client_flag        = true
-  max_ttl            = "2592000"
-  ttl                = "2592000"
-  key_type           = "ec"
-  key_bits           = 384
-  country            = ["US"]
-  province           = ["NY"]
-  locality           = ["NY"]
-  organization       = ["Homelab"]
-  ou                 = ["Homelab mTLS"]
-}
-
 resource "vault_pki_secret_backend_role" "bao_client_technitium" {
   backend = vault_mount.pki_mtls.path
   name    = "bao-client-technitium"
@@ -478,20 +382,6 @@ resource "vault_policy" "cert_reader_openbao_operator" {
   EOT
 }
 
-resource "vault_policy" "cert_reader_proxmox" {
-  name = "cert-reader-proxmox"
-
-  policy = <<-EOT
-    path "certmate/data/certmate/certificates/proxmox.internal.jackie.gg" {
-      capabilities = ["read"]
-    }
-
-    path "infra/data/cert-sync/proxmox" {
-      capabilities = ["read"]
-    }
-  EOT
-}
-
 resource "vault_policy" "cert_reader_technitium" {
   name = "cert-reader-technitium"
 
@@ -551,16 +441,6 @@ resource "vault_policy" "pki_mtls_renew_openbao_operator" {
 
   policy = <<-EOT
     path "pki-mtls/issue/bao-client-openbao-operator" {
-      capabilities = ["create", "update"]
-    }
-  EOT
-}
-
-resource "vault_policy" "pki_mtls_renew_proxmox" {
-  name = "pki-mtls-renew-proxmox"
-
-  policy = <<-EOT
-    path "pki-mtls/issue/bao-client-proxmox" {
       capabilities = ["create", "update"]
     }
   EOT
@@ -690,9 +570,9 @@ resource "vault_cert_auth_backend_role" "openbao_cluster_cert_reader" {
     "node-02.openbao.internal.jackie.gg",
   ]
   token_bound_cidrs = [
-    "fd0d:5283:9200:a000::10/128",
-    "fd0d:5283:9200:a000::11/128",
-    "fd0d:5283:9200:a000::12/128",
+    "fd0d:5283:9200:a100::10/128",
+    "fd0d:5283:9200:a100::11/128",
+    "fd0d:5283:9200:a100::12/128",
   ]
   token_policies        = [vault_policy.cert_reader_openbao_cluster.name, vault_policy.pki_mtls_renew_openbao_cluster.name]
   token_ttl             = 3600
@@ -709,22 +589,6 @@ resource "vault_cert_auth_backend_role" "openbao_operator_cert_reader" {
   allowed_common_names  = ["node-00.operator.openbao.internal.jackie.gg"]
   token_bound_cidrs     = ["fd0d:5283:9200:a000::17/128"]
   token_policies        = [vault_policy.cert_reader_openbao_operator.name, vault_policy.pki_mtls_renew_openbao_operator.name]
-  token_ttl             = 3600
-  token_max_ttl         = 14400
-  ocsp_enabled          = true
-  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
-  ocsp_fail_open        = false
-}
-
-resource "vault_cert_auth_backend_role" "proxmox_cert_reader" {
-  backend     = vault_auth_backend.cert.path
-  name        = "proxmox-cert-reader"
-  certificate = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
-  allowed_common_names = [
-    "proxmox.cert-sync.openbao.internal.jackie.gg",
-  ]
-  token_bound_cidrs     = ["fd0d:5283:9200:a000::25/128"]
-  token_policies        = [vault_policy.cert_reader_proxmox.name, vault_policy.pki_mtls_renew_proxmox.name]
   token_ttl             = 3600
   token_max_ttl         = 14400
   ocsp_enabled          = true
@@ -831,10 +695,6 @@ resource "vault_policy" "pki_mtls_enroll" {
     }
 
     path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_openbao_operator.name}" {
-      capabilities = ["create", "update"]
-    }
-
-    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_proxmox.name}" {
       capabilities = ["create", "update"]
     }
 

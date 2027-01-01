@@ -1,7 +1,7 @@
 [Unit]
 Description=Sidero Omni Talos and Kubernetes control plane
-Wants=network-online.target
-After=network-online.target
+Wants=network-online.target{{ ' omni-oidc-bootstrap-stub.service' if omni_oidc_mode == 'bootstrap' else '' }}
+After=network-online.target{{ ' omni-oidc-bootstrap-stub.service' if omni_oidc_mode == 'bootstrap' else '' }}
 
 [Container]
 Image={{ omni_image }}

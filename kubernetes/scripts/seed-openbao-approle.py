@@ -75,6 +75,11 @@ TARGETS = (
         namespace="external-secrets",
         secret_name="openbao-approle-oci-apps-tls",
     ),
+    AppRoleTarget(
+        role_suffix="authentik-infra-oidc",
+        namespace="external-secrets",
+        secret_name="openbao-approle-authentik-infra-oidc",
+    ),
 )
 
 

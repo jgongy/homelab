@@ -29,11 +29,10 @@ resource "incus_instance" "vm" {
     "limits.cpu"              = tostring(each.value.cpu)
     "limits.memory"           = each.value.memory
     "cloud-init.user-data" = "#cloud-config\n${yamlencode({
-      hostname         = each.key
-      fqdn             = each.value.fqdn
-      manage_etc_hosts = true
-      package_update   = true
-      packages         = ["openssh-server"]
+      hostname       = each.key
+      fqdn           = each.value.fqdn
+      package_update = true
+      packages       = ["openssh-server"]
       write_files = [
         {
           path        = "/etc/ssh/sshd_config.d/99-homelab.conf"

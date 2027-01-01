@@ -131,3 +131,14 @@
   when:
     - (vm_dns_servers | default([])) | length > 0
     - vm_homelab_network_dropin is changed
+
+- name: Keep /etc/hosts 127.0.1.1 bound only to short hostname on IPv6-only VMs
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s+.*$'
+    line: "127.0.1.1 {{ ansible_facts.hostname }}"
+    state: present
+  when:
+    - (ansible_facts.all_ipv4_addresses | default([])) | length == 0
+    - (ansible_facts.hostname | default('') | length) > 0

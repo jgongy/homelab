@@ -1,0 +1,16 @@
+incus:
+  urls:
+{% for url in item.urls %}
+    - {{ url | to_json }}
+{% endfor %}
+  clientCertFile: /etc/omni-incus/client.crt
+  clientKeyFile: /etc/omni-incus/client.key
+  serverCertFile: /etc/omni-incus/server.crt
+  defaultProject: {{ item.default_project | to_json }}
+  allowedProjects:
+{% for project in item.allowed_projects %}
+    - {{ project | to_json }}
+{% endfor %}
+  defaultStoragePool: {{ item.default_storage_pool | to_json }}
+  memberMemoryReserveMiB: {{ item.member_memory_reserve_mib | int }}
+  imageCleanupMinAge: {{ item.image_cleanup_min_age | to_json }}

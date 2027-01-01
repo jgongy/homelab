@@ -1,5 +1,5 @@
 ---
-- name: Install and configure Sidero Omni and Proxmox provider
+- name: Install and configure Sidero Omni and Incus provider
   hosts: omni
   gather_facts: true
 
@@ -18,12 +18,6 @@
         name: omni.service
         state: restarted
 
-    - name: Restart Proxmox node filter
-      become: true
-      ansible.builtin.systemd_service:
-        name: omni-proxmox-node-filter.service
-        state: restarted
-
   tasks:
     - name: Fetch Omni runtime secrets and issue key-rotator mTLS certificate
       ansible.builtin.import_tasks: tasks/secrets.yaml
@@ -31,7 +25,7 @@
     - name: Prepare Omni host packages, TLS sync agent, and core Quadlets
       ansible.builtin.import_tasks: tasks/host.yaml
 
-    - name: Register Proxmox provider and key-rotator service accounts on fresh etcd
+    - name: Register Incus provider and key-rotator service accounts on fresh etcd
       ansible.builtin.import_tasks: tasks/bootstrap-etcd.yaml
 
     - name: Configure steady-state Omni services, timers, and bootstrap cleanup

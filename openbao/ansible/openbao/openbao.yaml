@@ -29,6 +29,7 @@
       vars:
         podman_user: "{{ openbao_user }}"
         podman_user_group: "{{ openbao_tls_group }}"
+        podman_unprivileged_port_start: "{{ '443' if 'operators' in group_names else '' }}"
 
     - name: Pre-pull missing OpenBao container image
       ansible.builtin.import_tasks:

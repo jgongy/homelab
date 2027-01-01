@@ -9,6 +9,9 @@ ContainerName=openbao
 Exec=server -config=/etc/openbao/openbao.hcl
 Network=pasta
 PublishPort=8200:8200
+{% if 'operators' in group_names %}
+PublishPort=443:8200
+{% endif %}
 {% if 'nodes' in group_names %}
 PublishPort=8201:8201
 PublishPort=8202:8202
