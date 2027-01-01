@@ -37,20 +37,10 @@ spec:
           headers:
             - type: Exact
               name: X-Vault-Namespace
-              value: kube-internal
+              value: homelab
         - path:
             type: PathPrefix
-            value: /v1/kube-internal/
-        - path:
-            type: PathPrefix
-            value: /v1/
-          headers:
-            - type: Exact
-              name: X-Vault-Namespace
-              value: kube-dmz
-        - path:
-            type: PathPrefix
-            value: /v1/kube-dmz/
+            value: /v1/homelab/
         - path:
             type: PathPrefix
             value: /ui

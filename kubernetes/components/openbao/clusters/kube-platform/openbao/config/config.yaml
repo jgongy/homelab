@@ -918,19 +918,11 @@ spec:
       name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "apps/data/technitium/tsig-internal" {
+    path "apps/data/technitium/tsig-homelab-home" {
       capabilities = ["read"]
     }
 
-    path "apps/metadata/technitium/tsig-internal" {
-      capabilities = ["read", "list"]
-    }
-
-    path "apps/data/technitium/tsig-dmz" {
-      capabilities = ["read"]
-    }
-
-    path "apps/metadata/technitium/tsig-dmz" {
+    path "apps/metadata/technitium/tsig-homelab-home" {
       capabilities = ["read", "list"]
     }
 ---

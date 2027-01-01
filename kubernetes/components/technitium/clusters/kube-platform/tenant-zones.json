@@ -1,17 +1,9 @@
 [
   {
-    "zone": "internal.tenants.${cluster_domain}",
-    "tsig_key_name": "external-dns.internal.tenants.${cluster_domain}",
-    "tsig_secret_path": "/run/secrets/technitium/tsig-internal-secret",
+    "zone": "home.homelab.tenants.${cluster_domain}",
+    "tsig_key_name": "external-dns.home.homelab.tenants.${cluster_domain}",
+    "tsig_secret_path": "/run/secrets/technitium/tsig-homelab-home-secret",
     "api_ipv6": "fd0d:5283:9200:ca01::10",
     "tenant_network_acl": "fd0d:5283:9200:8900::/64"
-  },
-  {
-    "zone": "dmz.tenants.${cluster_domain}",
-    "tsig_key_name": "external-dns.dmz.tenants.${cluster_domain}",
-    "tsig_secret_path": "/run/secrets/technitium/tsig-dmz-secret",
-    "api_ipv6": "fd0d:5283:9200:ca01::11",
-    "tenant_network_acl": "fd0d:5283:9200:8900::/64",
-    "extra_query_acl": "fd0d:5283:9200:8900::/64"
   }
 ]

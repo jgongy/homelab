@@ -29,6 +29,7 @@ spec:
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-pulp-db
+    - name: platform-forgejo
     - name: platform-gateway
     - name: platform-network-policies
   interval: 30m

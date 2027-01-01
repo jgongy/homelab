@@ -2,10 +2,9 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: tenant-internal-openbao
+  name: tenant-homelab-openbao
   namespace: flux-system
 spec:
-  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants-config
@@ -21,11 +20,10 @@ spec:
     name: kube-platform-openbao
   postBuild:
     substitute:
-      cluster_name: kube-internal
-      tenant_namespace: tenant-internal
-      cluster_domain: internal.tenants.platform.kube.internal.jackie.gg
+      tenant_name: homelab
+      tenant_domain: homelab.tenants.platform.kube.internal.jackie.gg
       openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
-      tsig_source_key: technitium/tsig-internal
+      tsig_source_key: technitium/tsig-homelab-home
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -40,7 +38,7 @@ spec:
     - name: platform-cluster-api-providers
     - name: platform-external-secrets-config
     - name: platform-openbao-config
-    - name: tenant-internal-openbao
+    - name: tenant-homelab-openbao
   interval: 30m
   retryInterval: 1m
   timeout: 10m
@@ -74,34 +72,6 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: tenant-dmz-openbao
-  namespace: flux-system
-spec:
-  suspend: true
-  serviceAccountName: flux-reconciler
-  dependsOn:
-    - name: platform-openbao-tenants-config
-    - name: platform-external-secrets-config
-  interval: 30m
-  retryInterval: 1m
-  timeout: 10m
-  wait: true
-  prune: true
-  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-namespace
-  sourceRef:
-    kind: ExternalArtifact
-    name: kube-platform-openbao
-  postBuild:
-    substitute:
-      cluster_name: kube-dmz
-      tenant_namespace: tenant-dmz
-      cluster_domain: dmz.tenants.platform.kube.internal.jackie.gg
-      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
-      tsig_source_key: technitium/tsig-dmz
----
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
   name: tenant-dmz
   namespace: flux-system
 spec:
@@ -112,7 +82,7 @@ spec:
     - name: platform-cluster-api-providers
     - name: platform-external-secrets-config
     - name: platform-openbao-config
-    - name: tenant-dmz-openbao
+    - name: tenant-homelab-openbao
   interval: 30m
   retryInterval: 1m
   timeout: 10m
@@ -178,7 +148,7 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-openbao-config
     - name: platform-openbao-tenants-config
-    - name: tenant-internal-openbao
+    - name: tenant-homelab-openbao
     - name: tenant-oci-tailnet
     - name: platform-reloader-release
   interval: 30m

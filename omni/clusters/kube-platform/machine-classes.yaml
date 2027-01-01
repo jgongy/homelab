@@ -9,9 +9,9 @@ spec:
       cluster: control
       project: kube-platform
       node: beelink-eq14-01
-      name_prefix: kube-platform-controller-00
+      set_hostname_patch: true
       cores: 2
-      memory: 4096
+      memory: 8192
       disk_size: 24
       storage_pool: local
       network: kube-platform
@@ -48,7 +48,7 @@ spec:
       cluster: compute
       project: kube-platform
       node: hp-prodesk-600-00
-      name_prefix: kube-platform-worker-00
+      set_hostname_patch: true
       cores: 4
       memory: 8192
       disk_size: 40
@@ -88,7 +88,7 @@ spec:
       cluster: compute
       project: kube-platform
       node: hp-prodesk-600-01
-      name_prefix: kube-platform-worker-01
+      set_hostname_patch: true
       cores: 4
       memory: 8192
       disk_size: 40
@@ -128,7 +128,7 @@ spec:
       cluster: compute
       project: kube-platform
       node: hp-prodesk-600-02
-      name_prefix: kube-platform-worker-02
+      set_hostname_patch: true
       cores: 4
       memory: 8192
       disk_size: 40
@@ -168,7 +168,7 @@ spec:
       cluster: compute
       project: kube-platform
       node: hp-prodesk-600-00
-      name_prefix: kube-platform-iap-00
+      set_hostname_patch: true
       cores: 2
       memory: 2560
       disk_size: 24
@@ -208,7 +208,7 @@ spec:
       cluster: compute
       project: kube-platform
       node: hp-prodesk-600-01
-      name_prefix: kube-platform-iap-01
+      set_hostname_patch: true
       cores: 2
       memory: 2560
       disk_size: 24

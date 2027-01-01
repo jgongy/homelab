@@ -44,7 +44,7 @@ data:
             path "+/sys/tools/random/*" { capabilities = ["update"] }
             path "+/sys/auth" { capabilities = ["read"] }
             path "+/sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
-            path "+/auth/kubernetes/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+            path "+/auth/kube-*/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/auth/userpass/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/pki/roles/*" { capabilities = ["create", "read", "update", "delete", "list"] }

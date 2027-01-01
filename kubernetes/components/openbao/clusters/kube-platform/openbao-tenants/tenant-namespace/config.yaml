@@ -2,7 +2,7 @@
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: AuthEngineMount
 metadata:
-  name: ${cluster_name}-kubernetes
+  name: ${tenant_name}-kube-home
   namespace: openbao-tenants
 spec:
   connection:
@@ -12,19 +12,19 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
-  name: kubernetes
+  name: kube-home
   type: jwt
-  description: Tenant ${cluster_name} Kubernetes ServiceAccount JWT authentication
+  description: Workload cluster kube-home ServiceAccount JWT authentication
   config:
     listingVisibility: hidden
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: AuthEngineMount
 metadata:
-  name: ${cluster_name}-userpass
+  name: ${tenant_name}-kube-oci
   namespace: openbao-tenants
 spec:
   connection:
@@ -34,19 +34,41 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: kube-oci
+  type: jwt
+  description: Workload cluster kube-oci ServiceAccount JWT authentication
+  config:
+    listingVisibility: hidden
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: AuthEngineMount
+metadata:
+  name: ${tenant_name}-userpass
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: userpass
   type: userpass
-  description: Tenant ${cluster_name} human userpass login for OpenBao UI and OIDC
+  description: Tenant ${tenant_name} human userpass login for OpenBao UI and OIDC
   config:
     listingVisibility: hidden
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount
 metadata:
-  name: ${cluster_name}-apps
+  name: ${tenant_name}-apps
   namespace: openbao-tenants
 spec:
   connection:
@@ -56,19 +78,19 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: apps
   type: kv
-  description: Application secrets for ${cluster_name}
+  description: Application secrets for tenant ${tenant_name}
   options:
     version: "2"
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount
 metadata:
-  name: ${cluster_name}-admin
+  name: ${tenant_name}-admin
   namespace: openbao-tenants
 spec:
   connection:
@@ -78,19 +100,19 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: admin
   type: kv
-  description: Administrative OpenBao credentials for ${cluster_name}
+  description: Administrative OpenBao credentials for tenant ${tenant_name}
   options:
     version: "2"
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount
 metadata:
-  name: ${cluster_name}-pki
+  name: ${tenant_name}-pki
   namespace: openbao-tenants
 spec:
   connection:
@@ -100,19 +122,19 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: pki
   type: pki
-  description: Workload server TLS intermediate CA for ${cluster_name}
+  description: Workload server TLS intermediate CA for tenant ${tenant_name}
   config:
     maxLeaseTTL: "26280h"
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: PKISecretEngineRole
 metadata:
-  name: ${cluster_name}-cert-manager
+  name: ${tenant_name}-cert-manager
   namespace: openbao-tenants
 spec:
   connection:
@@ -122,13 +144,13 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: cert-manager
   path: pki
   allowedDomains:
-    - ${cluster_domain}
+    - ${tenant_domain}
     - cluster.local
     - svc
   allowSubdomains: true
@@ -148,7 +170,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: ${cluster_name}-cert-manager
+  name: ${tenant_name}-cert-manager
   namespace: openbao-tenants
 spec:
   connection:
@@ -158,7 +180,7 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: cert-manager
@@ -175,7 +197,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: JWTOIDCAuthEngineRole
 metadata:
-  name: ${cluster_name}-cert-manager
+  name: ${tenant_name}-kube-home-cert-manager
   namespace: openbao-tenants
 spec:
   connection:
@@ -185,11 +207,38 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: cert-manager
-  path: kubernetes
+  path: kube-home
+  roleType: jwt
+  userClaim: sub
+  boundAudiences:
+    - vault://openbao-internal
+  boundSubject: system:serviceaccount:cert-manager:cert-manager
+  tokenPolicies:
+    - cert-manager
+  tokenTTL: 1h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: ${tenant_name}-kube-oci-cert-manager
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${tenant_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: cert-manager
+  path: kube-oci
   roleType: jwt
   userClaim: sub
   boundAudiences:
@@ -202,7 +251,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: ${cluster_name}-external-secrets-external-dns
+  name: ${tenant_name}-kube-home-external-secrets-external-dns
   namespace: openbao-tenants
 spec:
   connection:
@@ -212,24 +261,24 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
-  name: external-secrets-external-dns
+  name: external-secrets-external-dns-kube-home
   type: acl
   policy: |
-    path "apps/data/external-dns/tsig" {
+    path "apps/data/kube-home/external-dns/tsig" {
       capabilities = ["read"]
     }
 
-    path "apps/metadata/external-dns/tsig" {
+    path "apps/metadata/kube-home/external-dns/tsig" {
       capabilities = ["read", "list"]
     }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: JWTOIDCAuthEngineRole
 metadata:
-  name: ${cluster_name}-external-secrets-external-dns
+  name: ${tenant_name}-kube-home-external-secrets-external-dns
   namespace: openbao-tenants
 spec:
   connection:
@@ -239,24 +288,24 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: external-secrets-external-dns
-  path: kubernetes
+  path: kube-home
   roleType: jwt
   userClaim: sub
   boundAudiences:
     - https://kubernetes.default.svc.cluster.local
   boundSubject: system:serviceaccount:external-dns:external-secrets-external-dns
   tokenPolicies:
-    - external-secrets-external-dns
+    - external-secrets-external-dns-kube-home
   tokenTTL: 10m
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: ${cluster_name}-external-secrets-monitoring
+  name: ${tenant_name}-kube-oci-external-secrets-external-dns
   namespace: openbao-tenants
 spec:
   connection:
@@ -266,7 +315,61 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-external-dns-kube-oci
+  type: acl
+  policy: |
+    path "apps/data/kube-oci/external-dns/tsig" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/kube-oci/external-dns/tsig" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: ${tenant_name}-kube-oci-external-secrets-external-dns
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${tenant_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-external-dns
+  path: kube-oci
+  roleType: jwt
+  userClaim: sub
+  boundAudiences:
+    - https://kubernetes.default.svc.cluster.local
+  boundSubject: system:serviceaccount:external-dns:external-secrets-external-dns
+  tokenPolicies:
+    - external-secrets-external-dns-kube-oci
+  tokenTTL: 10m
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${tenant_name}-external-secrets-monitoring
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: external-secrets-monitoring
@@ -283,7 +386,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: JWTOIDCAuthEngineRole
 metadata:
-  name: ${cluster_name}-external-secrets-monitoring
+  name: ${tenant_name}-kube-home-external-secrets-monitoring
   namespace: openbao-tenants
 spec:
   connection:
@@ -293,11 +396,38 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: external-secrets-monitoring
-  path: kubernetes
+  path: kube-home
+  roleType: jwt
+  userClaim: sub
+  boundAudiences:
+    - https://kubernetes.default.svc.cluster.local
+  boundSubject: system:serviceaccount:monitoring:external-secrets-monitoring
+  tokenPolicies:
+    - external-secrets-monitoring
+  tokenTTL: 10m
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: ${tenant_name}-kube-oci-external-secrets-monitoring
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${tenant_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-monitoring
+  path: kube-oci
   roleType: jwt
   userClaim: sub
   boundAudiences:
@@ -310,7 +440,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: ${cluster_name}-cluster-admin
+  name: ${tenant_name}-cluster-admin
   namespace: openbao-tenants
 spec:
   connection:
@@ -320,7 +450,7 @@ spec:
   authentication:
     path: kubernetes
     role: vault-config-operator
-    targetNamespace: ${cluster_name}
+    targetNamespace: ${tenant_name}
     serviceAccount:
       name: vault-config-operator
   name: cluster-admin

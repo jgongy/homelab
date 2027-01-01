@@ -231,7 +231,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: kube-internal-openbao-ca-signer
+  name: homelab-openbao-ca-signer
   namespace: openbao
 spec:
   authentication:
@@ -246,11 +246,11 @@ spec:
       required_parameters = ["csr", "max_path_length", "permitted_dns_domains"]
       allowed_parameters = {
         "csr"                   = []
-        "common_name"           = ["kube-internal Workload Intermediate CA"]
+        "common_name"           = ["homelab Workload Intermediate CA"]
         "format"                = ["pem"]
         "ttl"                   = ["26280h"]
         "max_path_length"       = [0, "0"]
-        "permitted_dns_domains" = ["internal.tenants.platform.kube.internal.jackie.gg,cluster.local,svc"]
+        "permitted_dns_domains" = ["homelab.tenants.platform.kube.internal.jackie.gg,cluster.local,svc"]
         "use_csr_values"        = [false, "false"]
         "country"               = ["US"]
         "province"              = ["NY"]
@@ -271,7 +271,7 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole
 metadata:
-  name: openbao-ca-signer-kube-internal
+  name: openbao-ca-signer-homelab
   namespace: openbao
 spec:
   authentication:
@@ -281,73 +281,12 @@ spec:
       name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - openbao-ca-importer-kube-internal
+    - openbao-ca-importer-homelab
   targetNamespaces:
     targetNamespaces:
       - openbao-tenants
   policies:
-    - kube-internal-openbao-ca-signer
-  tokenTTL: 600
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Policy
-metadata:
-  name: kube-dmz-openbao-ca-signer
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  type: acl
-  policy: |
-    path "pki-tenants/root/sign-intermediate" {
-      capabilities        = ["update"]
-      required_parameters = ["csr", "max_path_length", "permitted_dns_domains"]
-      allowed_parameters = {
-        "csr"                   = []
-        "common_name"           = ["kube-dmz Workload Intermediate CA"]
-        "format"                = ["pem"]
-        "ttl"                   = ["26280h"]
-        "max_path_length"       = [0, "0"]
-        "permitted_dns_domains" = ["dmz.tenants.platform.kube.internal.jackie.gg,cluster.local,svc"]
-        "use_csr_values"        = [false, "false"]
-        "country"               = ["US"]
-        "province"              = ["NY"]
-        "locality"              = ["NY"]
-        "organization"          = ["Homelab"]
-        "ou"                    = ["Homelab CA"]
-      }
-    }
-
-    path "pki-tenants/cert/ca_chain" {
-      capabilities = ["read"]
-    }
-
-    path "pki-tenants/ca/pem" {
-      capabilities = ["read"]
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: KubernetesAuthEngineRole
-metadata:
-  name: openbao-ca-signer-kube-dmz
-  namespace: openbao
-spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
-  path: kubernetes
-  targetServiceAccounts:
-    - openbao-ca-importer-kube-dmz
-  targetNamespaces:
-    targetNamespaces:
-      - openbao-tenants
-  policies:
-    - kube-dmz-openbao-ca-signer
+    - homelab-openbao-ca-signer
   tokenTTL: 600
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
