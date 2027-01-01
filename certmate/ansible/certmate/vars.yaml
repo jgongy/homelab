@@ -58,9 +58,10 @@ certmate_managed_certs:
   - domain: "omni.talos.internal.jackie.gg"
     san_domains:
       - "node-00.omni.talos.internal.jackie.gg"
-  # Safe to fail while kube-platform does not exist: Technitium forwards
-  # platform.kube.internal.jackie.gg to kube-platform CoreDNS (fd0d:5283:9200:ca00::53),
-  # so certbot-dns-porkbun's CNAME preflight gets SERVFAIL until kube-platform is online.
+  # Kept allow_failure for Day-0 cold rebuilds before kube-platform exists: Technitium forwards
+  # platform.kube.internal.jackie.gg to kube-platform DNS (fd0d:5283:9200:ca00::53), so
+  # certbot-dns-porkbun's CNAME preflight gets SERVFAIL until kube-platform is online.
+  # Runtime certificate expiry alerting is handled by Gatus.
   - domain: "platform.kube.internal.jackie.gg"
     allow_failure: true
     san_domains:

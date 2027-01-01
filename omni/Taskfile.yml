@@ -67,10 +67,10 @@ tasks:
       - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml omni/bootstrap.yaml {{.CLI_ARGS}}
 
   up:
-    desc: Stand up Omni from scratch (OpenBao, CertMate, DNS, VM, Omni, Incus provider)
+    desc: Day-0 standup of Omni from scratch before kube-platform Authentik is up (OpenBao, CertMate, DNS, VM, Omni, Incus provider)
     cmds:
-      - homelabctl tofu -chdir=../openbao/configuration apply -auto-approve
+      - homelabctl tofu -chdir=../openbao/configuration apply -auto-approve -var=enable_authentik_oidc=false
       - cd ../certmate/ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml certmate/configure.yaml
       - cd ../technitium/dns && uv run octodns-validate --config-file=config.yaml && sops exec-env secrets.sops.yaml 'uv run octodns-sync --config-file=config.yaml --doit'
       - task: vm:apply
-      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ANSIBLE_SSH_COMMON_ARGS="-o UserKnownHostsFile=/dev/null" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ANSIBLE_SSH_COMMON_ARGS="-o UserKnownHostsFile=/dev/null" ansible-playbook -i hosts.yaml bootstrap.yaml -e omni_oidc_mode=bootstrap {{.CLI_ARGS}}

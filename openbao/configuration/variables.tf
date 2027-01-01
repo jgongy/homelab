@@ -19,7 +19,7 @@ variable "secrets_dir" {
 variable "enable_authentik_oidc" {
   description = "Enable Authentik OIDC human login backend on the OpenBao cluster once kube-platform Authentik is reachable."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "authentik_oidc_discovery_url" {
