@@ -11,8 +11,8 @@ resources:
   - platform-coredns.yaml
   - platform-kubelet-csr-approver.yaml
   - platform-external-secrets.yaml
-  - platform-proxmox-ccm.yaml
-  - platform-proxmox-csi.yaml
+  - platform-incus-ccm.yaml
+  - platform-incus-csi.yaml
   - platform-cnpg.yaml
   - platform-cert-manager.yaml
   - platform-openbao.yaml

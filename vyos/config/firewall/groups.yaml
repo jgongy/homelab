@@ -93,6 +93,19 @@ address_groups:
       members:
         - "@hosts.certmate_v6"
         - "@hosts.openbao_operator_v6"
+  kube-platform-gateways:
+    ipv6:
+      description: "kube-platform Envoy Gateway IPv6 load balancer VIPs."
+      members:
+        - "@hosts.kube_platform_gateway_v6"
+        - "fd0d:5283:9200:ca00::11"
+        - "fd0d:5283:9200:ca00::12"
+  kube-platform-api-clients:
+    ipv6:
+      description: "kube-platform control-plane and platform worker nodes permitted to reach Incus APIs and OpenBao."
+      members:
+        - "fd0d:5283:9200:ca10::11..13"
+        - "fd0d:5283:9200:ca20::11"
   primary-icmp:
     ipv4:
       description: "Internal IPv4 targets reachable via ICMP from Primary LAN."
@@ -111,9 +124,12 @@ address_groups:
         - "technitium"
         - "openbao-vips"
         - "infrastructure-https"
+        - "kube-platform-gateways"
       members:
         - "@hosts.operations_center_v6"
         - "@hosts.omni_v6"
+        - "@hosts.kube_platform_api_vip_v6"
+        - "@hosts.kube_platform_dns_v6"
 
 # internal-if and dhcp-if are derived automatically so they stay in sync with interfaces and DHCP.
 derived_interface_group_descriptions:

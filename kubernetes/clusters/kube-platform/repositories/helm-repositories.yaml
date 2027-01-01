@@ -32,12 +32,32 @@ spec:
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
+  name: jgongy
+  namespace: flux-system
+spec:
+  interval: 1h
+  type: oci
+  url: oci://ghcr.io/jgongy/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
   name: sergelogvinov
   namespace: flux-system
 spec:
   interval: 1h
   type: oci
   url: oci://ghcr.io/sergelogvinov/charts
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: jgongy
+  namespace: flux-system
+spec:
+  interval: 1h
+  type: oci
+  url: oci://ghcr.io/jgongy/charts
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository

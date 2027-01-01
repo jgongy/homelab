@@ -43,9 +43,8 @@ spec:
         name: envoy-internal
         type: LoadBalancer
         externalTrafficPolicy: Local
-        allocateLoadBalancerNodePorts: false
         annotations:
-          lbipam.cilium.io/ips: "${gateway_ipv6}"
+          loadbalancer.incus.cloud/ips: "${gateway_ipv6}"
       envoyPDB:
         minAvailable: 1
       envoyDeployment:
@@ -58,7 +57,12 @@ spec:
             maxSurge: 1
         pod:
           nodeSelector:
-            role.homelab/pool: platform
+            role.homelab/pool: iap
+          tolerations:
+            - key: role.homelab/pool
+              operator: Equal
+              value: iap
+              effect: NoSchedule
           topologySpreadConstraints:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname

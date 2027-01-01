@@ -472,9 +472,9 @@ locals {
   ]
 
   kube_platform_worker_bound_cidrs = [
-    "fd0d:5283:9200:8800::11/128",
-    "fd0d:5283:9200:8800::12/128",
-    "fd0d:5283:9200:8800::13/128",
+    "fd0d:5283:9200:ca10::11/128",
+    "fd0d:5283:9200:ca10::12/128",
+    "fd0d:5283:9200:ca10::13/128",
   ]
 
   omni_sa_approle_consumers = toset([

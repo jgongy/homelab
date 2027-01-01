@@ -7,7 +7,7 @@ metadata:
 spec:
   serviceAccountName: flux-reconciler
   dependsOn:
-    - name: platform-proxmox-csi
+    - name: platform-incus-csi
     - name: platform-external-secrets-config
     - name: platform-tetragon-release
   interval: 30m
@@ -75,7 +75,7 @@ metadata:
 spec:
   serviceAccountName: flux-reconciler
   dependsOn:
-    - name: platform-proxmox-csi
+    - name: platform-incus-csi
     - name: platform-openbao-config
     - name: platform-cert-manager-config
     - name: platform-tetragon-release

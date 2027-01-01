@@ -44,11 +44,11 @@ spec:
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: VaultDynamicSecret
 metadata:
-  name: openbao-mint-proxmox-ccm
+  name: openbao-mint-incus-ccm
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/${cluster_name}-proxmox-ccm/secret-id
+  path: auth/approle/role/${cluster_name}-incus-ccm/secret-id
   parameters: {}
   resultType: Data
   provider:
@@ -66,12 +66,12 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: rotate-openbao-approle-proxmox-ccm
+  name: rotate-openbao-approle-incus-ccm
   namespace: external-secrets
 spec:
   refreshInterval: 12h
   target:
-    name: openbao-approle-proxmox-ccm
+    name: openbao-approle-incus-ccm
     creationPolicy: Merge
     template:
       engineVersion: v2
@@ -82,12 +82,12 @@ spec:
         generatorRef:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: VaultDynamicSecret
-          name: openbao-mint-proxmox-ccm
+          name: openbao-mint-incus-ccm
 ---
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
-  name: openbao-proxmox-ccm
+  name: openbao-incus-ccm
 spec:
   conditions:
     - namespaces:
@@ -101,22 +101,22 @@ spec:
         appRole:
           path: approle
           roleRef:
-            name: openbao-approle-proxmox-ccm
+            name: openbao-approle-incus-ccm
             namespace: external-secrets
             key: role_id
           secretRef:
-            name: openbao-approle-proxmox-ccm
+            name: openbao-approle-incus-ccm
             namespace: external-secrets
             key: secret_id
 ---
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: VaultDynamicSecret
 metadata:
-  name: openbao-mint-proxmox-csi
+  name: openbao-mint-incus-csi
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/${cluster_name}-proxmox-csi/secret-id
+  path: auth/approle/role/${cluster_name}-incus-csi/secret-id
   parameters: {}
   resultType: Data
   provider:
@@ -134,12 +134,12 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: rotate-openbao-approle-proxmox-csi
+  name: rotate-openbao-approle-incus-csi
   namespace: external-secrets
 spec:
   refreshInterval: 12h
   target:
-    name: openbao-approle-proxmox-csi
+    name: openbao-approle-incus-csi
     creationPolicy: Merge
     template:
       engineVersion: v2
@@ -150,16 +150,16 @@ spec:
         generatorRef:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: VaultDynamicSecret
-          name: openbao-mint-proxmox-csi
+          name: openbao-mint-incus-csi
 ---
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
-  name: openbao-proxmox-csi
+  name: openbao-incus-csi
 spec:
   conditions:
     - namespaces:
-        - csi-proxmox
+        - csi-incus
   provider:
     vault:
       server: https://openbao.internal.jackie.gg
@@ -169,11 +169,11 @@ spec:
         appRole:
           path: approle
           roleRef:
-            name: openbao-approle-proxmox-csi
+            name: openbao-approle-incus-csi
             namespace: external-secrets
             key: role_id
           secretRef:
-            name: openbao-approle-proxmox-csi
+            name: openbao-approle-incus-csi
             namespace: external-secrets
             key: secret_id
 ---

@@ -119,7 +119,7 @@ server:
   dataStorage:
     enabled: true
     size: 10Gi
-    storageClass: proxmox-zfs
+    storageClass: incus-zfs
   ha:
     enabled: true
     replicas: 3

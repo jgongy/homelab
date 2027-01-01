@@ -2,21 +2,21 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: platform-proxmox-ccm
+  name: platform-incus-csi
   namespace: flux-system
 spec:
   serviceAccountName: flux-reconciler
   dependsOn:
-    - name: platform-external-secrets-config
+    - name: platform-incus-ccm
   interval: 30m
   retryInterval: 1m
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/components/proxmox-ccm/clusters/kube-platform
+  path: ./kubernetes/components/incus-csi/clusters/kube-platform
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-proxmox-ccm
+    name: kube-platform-incus-csi
   postBuild:
     substitute:
       cluster_name: kube-platform

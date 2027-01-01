@@ -27,14 +27,18 @@ prefix_lists6:
         action: "permit"
         prefix: "@hosts.dns_anycast_v6/128"
   incus-control-v6-in:
-    description: "Allow control Incus OVN infrastructure workloads."
+    description: "Allow control Incus OVN infrastructure and kube-platform control-plane prefixes."
     rules:
       - rule: 10
         action: "permit"
         prefix: "@prefixes.infrastructure_v6"
         le: 128
+      - rule: 20
+        action: "permit"
+        prefix: "@prefixes.kube_platform_cp_v6"
+        le: 128
   incus-compute-v6-in:
-    description: "Allow compute Incus OVN workloads, service VIPs, and Kubernetes subnets."
+    description: "Allow compute Incus OVN workloads, service VIPs, and Kubernetes worker/LB prefixes."
     rules:
       - rule: 10
         action: "permit"
@@ -46,7 +50,11 @@ prefix_lists6:
         le: 128
       - rule: 30
         action: "permit"
-        prefix: "@prefixes.talos_v6"
+        prefix: "@prefixes.kube_platform_lb_v6"
+        le: 128
+      - rule: 40
+        action: "permit"
+        prefix: "@prefixes.kube_platform_workers_v6"
         le: 128
   deny-all-v6-out:
     description: "Deny all outbound IPv6 routes to BGP peers."

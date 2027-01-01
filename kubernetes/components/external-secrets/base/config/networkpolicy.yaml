@@ -29,7 +29,7 @@ spec:
             - port: "8200"
               protocol: TCP
     - toCIDR:
-        - fd0d:5283:9200:80::80/128
+        - fd0d:5283:9200:80::10/128
       toPorts:
         - ports:
             - port: "443"

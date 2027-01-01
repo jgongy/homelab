@@ -35,6 +35,8 @@ spec:
       message: "app.kubernetes.io/part-of=csi-seaweedfs is restricted to namespace csi-seaweedfs."
     - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'proxmox-csi-plugin') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'proxmox-csi-plugin')) || request.namespace == 'csi-proxmox'"
       message: "app.kubernetes.io/name=proxmox-csi-plugin is restricted to namespace csi-proxmox."
+    - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'incus-csi-plugin') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'incus-csi-plugin')) || request.namespace == 'csi-incus'"
+      message: "app.kubernetes.io/name=incus-csi-plugin is restricted to namespace csi-incus."
     - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'binfmt-setup') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'binfmt-setup')) || request.namespace == 'binfmt-setup'"
       message: "app.kubernetes.io/name=binfmt-setup is restricted to namespace binfmt-setup."
     - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'forgejo') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'forgejo')) || request.namespace == 'forgejo'"

@@ -8,7 +8,7 @@ spec:
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
-    - name: platform-proxmox-csi
+    - name: platform-incus-csi
     - name: platform-openbao-config
     - name: platform-external-secrets-config
     - name: platform-network-policies

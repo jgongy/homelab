@@ -42,7 +42,7 @@ kamaji-etcd:
               application: kamaji-etcd
           topologyKey: topology.kubernetes.io/zone
   persistentVolumeClaim:
-    storageClassName: proxmox-zfs
+    storageClassName: incus-zfs
     size: 8Gi
   jobs:
     nodeSelector:

@@ -69,7 +69,7 @@ persistence:
   mount: true
   claimName: forgejo-data
   size: 10Gi
-  storageClass: proxmox-zfs
+  storageClass: incus-zfs
 
 service:
   http:

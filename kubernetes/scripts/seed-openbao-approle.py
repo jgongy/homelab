@@ -38,8 +38,8 @@ class AppRoleCredentials:
 
 TARGETS = (
     AppRoleTarget(role_suffix="eso-rotator", namespace="external-secrets", secret_name="openbao-approle-rotator"),
-    AppRoleTarget(role_suffix="proxmox-ccm", namespace="external-secrets", secret_name="openbao-approle-proxmox-ccm"),
-    AppRoleTarget(role_suffix="proxmox-csi", namespace="external-secrets", secret_name="openbao-approle-proxmox-csi"),
+    AppRoleTarget(role_suffix="incus-ccm", namespace="external-secrets", secret_name="openbao-approle-incus-ccm"),
+    AppRoleTarget(role_suffix="incus-csi", namespace="external-secrets", secret_name="openbao-approle-incus-csi"),
     AppRoleTarget(role_suffix="openbao-autounseal", namespace="external-secrets", secret_name="openbao-approle-openbao-autounseal"),
     AppRoleTarget(role_suffix="openbao-tls", namespace="external-secrets", secret_name="openbao-approle-openbao-tls"),
     AppRoleTarget(role_suffix="openbao-ca-signer", namespace="external-secrets", secret_name="openbao-approle-openbao-ca-signer"),

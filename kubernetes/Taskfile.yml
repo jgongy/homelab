@@ -55,7 +55,7 @@ tasks:
       - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 1m -- ./scripts/seed-openbao-approle.py --cluster kube-platform
 
   kube-platform:bootstrap:
-    desc: Bootstrap Cilium, BGP, Flux Operator, and OpenBao AppRole seeds for kube-platform
+    desc: Bootstrap Cilium, Flux Operator, and OpenBao AppRole seeds for kube-platform
     cmds:
       - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 15m -- task kube-platform:bootstrap:apply
 
@@ -64,8 +64,6 @@ tasks:
       - kubectl get crd gatewayclasses.gateway.networking.k8s.io > /dev/null 2>&1 || kubectl apply --server-side -f components/gateway-api-crds/base/standard-install.yaml
       - |
         helm status cilium -n kube-system 2>/dev/null | grep -qx 'STATUS: deployed' || helm upgrade --install cilium cilium --repo https://helm.cilium.io/ --version {{.CILIUM_VERSION}} --namespace kube-system -f components/cilium/base/values.yaml -f components/cilium/clusters/kube-platform/values.yaml --wait
-      - kubectl get ciliumbgpclusterconfig kube-platform-bgp > /dev/null 2>&1 || kubectl apply -f components/cilium/clusters/kube-platform/config/bgp.yaml
-      - kubectl apply -f components/cilium/clusters/kube-platform/config/vip-source-fix.yaml
       - |
         helm status flux-operator -n flux-system 2>/dev/null | grep -qx 'STATUS: deployed' || helm upgrade --install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator --version {{.FLUX_OPERATOR_VERSION}} --namespace flux-system --create-namespace -f components/flux/base/values.yaml --wait
       - kubectl apply -f clusters/kube-platform/flux-reconciler-rbac.yaml

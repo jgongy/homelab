@@ -1,5 +1,0 @@
-existingConfigSecret: proxmox-csi-plugin
-selinux:
-  enabled: true
-  seLinuxMount: true
-storageClass: []

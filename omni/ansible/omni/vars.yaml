@@ -66,6 +66,24 @@ omni_incus_providers:
     service_name: "omni-infra-provider-incus.service"
     ttl_hours: 720
     renew_before_hours: 360
+  - id: "incus-control"
+    display_name: "Incus Control"
+    openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus-control"
+    urls:
+      - "https://beelink-eq14-00.incus.internal.jackie.gg:8443"
+      - "https://beelink-eq14-01.incus.internal.jackie.gg:8443"
+    default_project: "kube-platform"
+    allowed_projects:
+      - "kube-platform"
+    default_storage_pool: "local"
+    member_memory_reserve_mib: 2048
+    image_cleanup_min_age: "24h"
+    config_dir: "incus-control"
+    env_file: "incus-control-provider.env"
+    quadlet_name: "omni-infra-provider-incus-control"
+    service_name: "omni-infra-provider-incus-control.service"
+    ttl_hours: 720
+    renew_before_hours: 360
 
 omni_managed_service_accounts:
   - name: "ansible"

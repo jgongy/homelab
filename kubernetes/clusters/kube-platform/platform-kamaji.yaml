@@ -8,7 +8,7 @@ spec:
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
-    - name: platform-proxmox-csi
+    - name: platform-incus-csi
     - name: platform-cert-manager-config
   interval: 30m
   retryInterval: 1m

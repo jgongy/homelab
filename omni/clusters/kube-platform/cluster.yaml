@@ -3,7 +3,7 @@ name: kube-platform
 kubernetes:
   version: v1.37.3
 talos:
-  version: v1.14.8
+  version: v1.14.9
 systemExtensions:
   - siderolabs/qemu-guest-agent
 patches:
@@ -35,8 +35,12 @@ patches:
     inline:
       machine:
         sysctls:
-          net.ipv6.conf.all.accept_ra: "2"
-          net.ipv6.conf.default.accept_ra: "2"
+          # Incus OVN VPCs use deterministic static IPv6 addressing, so disable RA acceptance
+          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
+          net.ipv6.conf.all.accept_ra: "0"
+          net.ipv6.conf.default.accept_ra: "0"
+          net.ipv6.conf.all.autoconf: "0"
+          net.ipv6.conf.default.autoconf: "0"
           net.ipv6.conf.all.forwarding: "1"
           net.ipv6.conf.default.forwarding: "1"
   - name: cluster-kubelet-serving-certs
@@ -54,8 +58,8 @@ patches:
 ---
 kind: ControlPlane
 machineClass:
-  name: kube-platform-controller
-  size: 3
+  name: kube-platform-cp-00
+  size: 1
 patches:
   - name: disable-flannel
     inline:
@@ -73,14 +77,14 @@ patches:
       kind: KubeAPIServerConfig
       certExtraSANs:
         - api.kube-platform.talos.internal.jackie.gg
-        - fd0d:5283:9200:8800::10
+        - fd0d:5283:9200:ca21::10
   - name: controller-kube-node
     inline:
       apiVersion: v1alpha1
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:8800::/64
+          - fd0d:5283:9200:ca20::/64
   - name: controller-network
     inline:
       machine:
@@ -89,12 +93,15 @@ patches:
             - deviceSelector:
                 driver: virtio_net
               dhcp: false
-  - name: controller-vip-ipv6
-    inline:
-      apiVersion: v1alpha1
-      kind: Layer2VIPConfig
-      name: fd0d:5283:9200:8800::10
-      link: eth0
+              mtu: 1422
+              addresses:
+                - fd0d:5283:9200:ca20::11/64
+              routes:
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:ca20::1"
+                  metric: 2048
+                - network: "fd0d:5283:9200:ca20::1/128"
+                  source: "fd0d:5283:9200:ca20::11"
 ---
 kind: Workers
 name: worker-00
@@ -108,20 +115,9 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:8800::/64
+          - fd0d:5283:9200:ca10::/64
       labels:
-        network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
-  - name: worker-00-sysctls
-    inline:
-      machine:
-        sysctls:
-          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
-          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
-          net.ipv6.conf.all.autoconf: "0"
-          net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
-          net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-00-network
     inline:
       machine:
@@ -130,14 +126,15 @@ patches:
             - deviceSelector:
                 driver: virtio_net
               dhcp: false
+              mtu: 1422
               addresses:
-                - fd0d:5283:9200:8800::11/64
+                - fd0d:5283:9200:ca10::11/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:8800::1"
+                  gateway: "fd0d:5283:9200:ca10::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:8800::1/128"
-                  source: "fd0d:5283:9200:8800::11"
+                - network: "fd0d:5283:9200:ca10::1/128"
+                  source: "fd0d:5283:9200:ca10::11"
 ---
 kind: Workers
 name: worker-01
@@ -151,20 +148,9 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:8800::/64
+          - fd0d:5283:9200:ca10::/64
       labels:
-        network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
-  - name: worker-01-sysctls
-    inline:
-      machine:
-        sysctls:
-          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
-          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
-          net.ipv6.conf.all.autoconf: "0"
-          net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
-          net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-01-network
     inline:
       machine:
@@ -173,14 +159,15 @@ patches:
             - deviceSelector:
                 driver: virtio_net
               dhcp: false
+              mtu: 1422
               addresses:
-                - fd0d:5283:9200:8800::12/64
+                - fd0d:5283:9200:ca10::12/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:8800::1"
+                  gateway: "fd0d:5283:9200:ca10::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:8800::1/128"
-                  source: "fd0d:5283:9200:8800::12"
+                - network: "fd0d:5283:9200:ca10::1/128"
+                  source: "fd0d:5283:9200:ca10::12"
 ---
 kind: Workers
 name: worker-02
@@ -194,20 +181,9 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:8800::/64
+          - fd0d:5283:9200:ca10::/64
       labels:
-        network.homelab/bgp-speaker: "true"
         role.homelab/pool: "platform"
-  - name: worker-02-sysctls
-    inline:
-      machine:
-        sysctls:
-          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
-          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
-          net.ipv6.conf.all.autoconf: "0"
-          net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
-          net.ipv6.conf.eth0.autoconf: "0"
   - name: worker-02-network
     inline:
       machine:
@@ -216,138 +192,15 @@ patches:
             - deviceSelector:
                 driver: virtio_net
               dhcp: false
+              mtu: 1422
               addresses:
-                - fd0d:5283:9200:8800::13/64
+                - fd0d:5283:9200:ca10::13/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:8800::1"
+                  gateway: "fd0d:5283:9200:ca10::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:8800::1/128"
-                  source: "fd0d:5283:9200:8800::13"
----
-kind: Workers
-name: hosted-control-plane-00
-systemExtensions:
-  - siderolabs/qemu-guest-agent
-  - siderolabs/gvisor
-machineClass:
-  name: kube-platform-hosted-control-plane-00
-  size: 1
-patches:
-  - name: hosted-control-plane-00-kube-node
-    inline:
-      apiVersion: v1alpha1
-      kind: KubeNodeConfig
-      nodeIP:
-        validSubnets:
-          - fd0d:5283:9200:8800::/64
-      labels:
-        network.homelab/hcp-bgp-speaker: "true"
-        role.homelab/pool: "hcp-controller"
-      taints:
-        role.homelab/pool: "hcp-controller:NoSchedule"
-  - name: hosted-control-plane-00-sysctls
-    inline:
-      machine:
-        sysctls:
-          user.max_user_namespaces: "11255"
-          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
-          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
-          net.ipv6.conf.all.autoconf: "0"
-          net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
-          net.ipv6.conf.eth0.autoconf: "0"
-  - name: hosted-control-plane-00-gvisor-annotations
-    inline:
-      apiVersion: v1alpha1
-      kind: CRICustomizationConfig
-      name: 99-gvisor-annotations
-      content: |
-        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
-          runtime_type = "io.containerd.runsc.v1"
-          pod_annotations = ["dev.gvisor.*"]
-
-        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
-          TypeUrl = "io.containerd.runsc.v1.options"
-          ConfigPath = "/etc/cri/conf.d/runsc.toml"
-  - name: hosted-control-plane-00-network
-    inline:
-      machine:
-        network:
-          interfaces:
-            - deviceSelector:
-                driver: virtio_net
-              dhcp: false
-              addresses:
-                - fd0d:5283:9200:8800::21/64
-              routes:
-                - network: "::/0"
-                  gateway: "fd0d:5283:9200:8800::1"
-                  metric: 2048
-                - network: "fd0d:5283:9200:8800::1/128"
-                  source: "fd0d:5283:9200:8800::21"
----
-kind: Workers
-name: hosted-control-plane-01
-systemExtensions:
-  - siderolabs/qemu-guest-agent
-  - siderolabs/gvisor
-machineClass:
-  name: kube-platform-hosted-control-plane-01
-  size: 1
-patches:
-  - name: hosted-control-plane-01-kube-node
-    inline:
-      apiVersion: v1alpha1
-      kind: KubeNodeConfig
-      nodeIP:
-        validSubnets:
-          - fd0d:5283:9200:8800::/64
-      labels:
-        network.homelab/hcp-bgp-speaker: "true"
-        role.homelab/pool: "hcp-controller"
-      taints:
-        role.homelab/pool: "hcp-controller:NoSchedule"
-  - name: hosted-control-plane-01-sysctls
-    inline:
-      machine:
-        sysctls:
-          user.max_user_namespaces: "11255"
-          # VLAN 88 is ULA-only with static worker addressing, so disable RA acceptance
-          # and SLAAC to enforce deterministic egress source IPs and prevent rogue RA injection.
-          net.ipv6.conf.all.autoconf: "0"
-          net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
-          net.ipv6.conf.eth0.autoconf: "0"
-  - name: hosted-control-plane-01-gvisor-annotations
-    inline:
-      apiVersion: v1alpha1
-      kind: CRICustomizationConfig
-      name: 99-gvisor-annotations
-      content: |
-        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
-          runtime_type = "io.containerd.runsc.v1"
-          pod_annotations = ["dev.gvisor.*"]
-
-        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
-          TypeUrl = "io.containerd.runsc.v1.options"
-          ConfigPath = "/etc/cri/conf.d/runsc.toml"
-  - name: hosted-control-plane-01-network
-    inline:
-      machine:
-        network:
-          interfaces:
-            - deviceSelector:
-                driver: virtio_net
-              dhcp: false
-              addresses:
-                - fd0d:5283:9200:8800::22/64
-              routes:
-                - network: "::/0"
-                  gateway: "fd0d:5283:9200:8800::1"
-                  metric: 2048
-                - network: "fd0d:5283:9200:8800::1/128"
-                  source: "fd0d:5283:9200:8800::22"
+                - network: "fd0d:5283:9200:ca10::1/128"
+                  source: "fd0d:5283:9200:ca10::13"
 ---
 kind: Workers
 name: iap-00
@@ -361,20 +214,11 @@ patches:
       kind: KubeNodeConfig
       nodeIP:
         validSubnets:
-          - fd0d:5283:9200:8800::/64
+          - fd0d:5283:9200:ca10::/64
       labels:
-        network.homelab/iap-bgp-speaker: "true"
         role.homelab/pool: "iap"
       taints:
         role.homelab/pool: "iap:NoSchedule"
-  - name: iap-00-sysctls
-    inline:
-      machine:
-        sysctls:
-          net.ipv6.conf.all.autoconf: "0"
-          net.ipv6.conf.default.autoconf: "0"
-          net.ipv6.conf.eth0.accept_ra: "0"
-          net.ipv6.conf.eth0.autoconf: "0"
   - name: iap-00-network
     inline:
       machine:
@@ -383,11 +227,47 @@ patches:
             - deviceSelector:
                 driver: virtio_net
               dhcp: false
+              mtu: 1422
               addresses:
-                - fd0d:5283:9200:8800::41/64
+                - fd0d:5283:9200:ca10::41/64
               routes:
                 - network: "::/0"
-                  gateway: "fd0d:5283:9200:8800::1"
+                  gateway: "fd0d:5283:9200:ca10::1"
                   metric: 2048
-                - network: "fd0d:5283:9200:8800::1/128"
-                  source: "fd0d:5283:9200:8800::41"
+                - network: "fd0d:5283:9200:ca10::1/128"
+                  source: "fd0d:5283:9200:ca10::41"
+---
+kind: Workers
+name: iap-01
+machineClass:
+  name: kube-platform-iap-01
+  size: 1
+patches:
+  - name: iap-01-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - fd0d:5283:9200:ca10::/64
+      labels:
+        role.homelab/pool: "iap"
+      taints:
+        role.homelab/pool: "iap:NoSchedule"
+  - name: iap-01-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              mtu: 1422
+              addresses:
+                - fd0d:5283:9200:ca10::42/64
+              routes:
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:ca10::1"
+                  metric: 2048
+                - network: "fd0d:5283:9200:ca10::1/128"
+                  source: "fd0d:5283:9200:ca10::42"

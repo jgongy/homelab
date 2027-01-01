@@ -51,6 +51,9 @@ hosts:
   openbao_operator_v6: "fd0d:5283:9200:a000::17"
   certmate_v6: "fd0d:5283:9200:a000::24"
   omni_v6: "fd0d:5283:9200:a000::80"
+  kube_platform_api_vip_v6: "fd0d:5283:9200:ca21::10"
+  kube_platform_gateway_v6: "fd0d:5283:9200:ca00::10"
+  kube_platform_dns_v6: "fd0d:5283:9200:ca00::53"
 
 prefixes:
   ula_v6: "fd0d:5283:9200::/48"
@@ -58,3 +61,6 @@ prefixes:
   compute_infra_v6: "fd0d:5283:9200:a100::/64"
   service_lb_v6: "fd0d:5283:9200:80::/64"
   talos_v6: "fd0d:5283:9200:ca00::/56"
+  kube_platform_lb_v6: "fd0d:5283:9200:ca00::/60"
+  kube_platform_workers_v6: "fd0d:5283:9200:ca10::/64"
+  kube_platform_cp_v6: "fd0d:5283:9200:ca20::/63"

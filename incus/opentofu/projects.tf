@@ -62,22 +62,63 @@ resource "incus_profile" "infrastructure_default" {
   }
 }
 
+resource "incus_project" "kube_platform_control" {
+  remote      = "control"
+  name        = "kube-platform"
+  description = "Restricted Talos/Kubernetes platform management control-plane project."
+
+  config = {
+    "features.images"                  = "true"
+    "features.networks"                = "true"
+    "features.networks.zones"          = "false"
+    "features.profiles"                = "true"
+    "features.storage.buckets"         = "false"
+    "features.storage.volumes"         = "true"
+    "restricted"                       = "true"
+    "restricted.cluster.target"        = "allow"
+    "restricted.devices.disk"          = "managed"
+    "restricted.devices.nic"           = "allow"
+    "restricted.networks.integrations" = "homelab-ic"
+    "restricted.networks.subnets"      = "uplink-vlan88:fd0d:5283:9200:ca20::/63"
+    "restricted.networks.uplinks"      = "uplink-vlan88"
+  }
+}
+
+resource "incus_profile" "kube_platform_control_default" {
+  remote  = "control"
+  project = incus_project.kube_platform_control.name
+  name    = "default"
+
+  device {
+    name = "root"
+    type = "disk"
+    properties = {
+      path = "/"
+      pool = "local"
+    }
+  }
+}
+
 resource "incus_project" "kube_platform" {
   remote      = "compute"
   name        = "kube-platform"
   description = "Restricted Talos/Kubernetes platform management cluster project."
 
   config = {
-    "features.images"           = "true"
-    "features.networks"         = "false"
-    "features.networks.zones"   = "false"
-    "features.profiles"         = "true"
-    "features.storage.buckets"  = "false"
-    "features.storage.volumes"  = "true"
-    "restricted"                = "true"
-    "restricted.cluster.target" = "allow"
-    "restricted.devices.disk"   = "managed"
-    "restricted.devices.nic"    = "allow"
+    "features.images"                  = "true"
+    "features.networks"                = "true"
+    "features.networks.zones"          = "false"
+    "features.profiles"                = "true"
+    "features.storage.buckets"         = "false"
+    "features.storage.volumes"         = "true"
+    "restricted"                       = "true"
+    "restricted.cluster.target"        = "allow"
+    "restricted.devices.disk"          = "managed"
+    "restricted.devices.nic"           = "allow"
+    "restricted.networks.integrations" = "homelab-ic"
+    "restricted.networks.subnets"      = "uplink-vlan88:fd0d:5283:9200:ca00::/60,uplink-vlan88:fd0d:5283:9200:ca10::/64"
+    "restricted.networks.uplinks"      = "uplink-vlan88"
+    "restricted.snapshots"             = "allow"
   }
 }
 

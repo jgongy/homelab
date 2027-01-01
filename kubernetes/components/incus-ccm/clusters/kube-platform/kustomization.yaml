@@ -7,7 +7,7 @@ resources:
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
-  - name: proxmox-ccm-values
+  - name: incus-ccm-values
     namespace: flux-system
     files:
       - values.yaml

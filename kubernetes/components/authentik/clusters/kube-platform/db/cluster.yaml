@@ -20,7 +20,7 @@ spec:
       shared_buffers: "128MB"
   storage:
     size: 5Gi
-    storageClass: proxmox-zfs
+    storageClass: incus-zfs
   resources:
     requests:
       cpu: 50m

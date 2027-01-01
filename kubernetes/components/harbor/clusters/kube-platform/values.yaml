@@ -23,20 +23,20 @@ persistence:
   enabled: true
   persistentVolumeClaim:
     registry:
-      storageClass: proxmox-zfs
+      storageClass: incus-zfs
       accessMode: ReadWriteOnce
       size: 20Gi
     jobservice:
       jobLog:
-        storageClass: proxmox-zfs
+        storageClass: incus-zfs
         accessMode: ReadWriteOnce
         size: 1Gi
     redis:
-      storageClass: proxmox-zfs
+      storageClass: incus-zfs
       accessMode: ReadWriteOnce
       size: 1Gi
     trivy:
-      storageClass: proxmox-zfs
+      storageClass: incus-zfs
       accessMode: ReadWriteOnce
       size: 5Gi
 

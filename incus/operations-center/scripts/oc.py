@@ -183,7 +183,7 @@ def cmd_vm(args: argparse.Namespace) -> int:
             request_customizer_image(payload, iso_path, "Operations Center ISO")
             del_iso(pool, iso_vol)
             run("incus", "storage", "volume", "import", f"{args.remote}:{pool}", str(iso_path), iso_vol, "--type=iso", *pargs, *targs)
-        run("incus", "init", "--empty", "--vm", f"{args.remote}:{name}", *pargs, *targs, "-c", "security.secureboot=false", "-c", "boot.autostart=true", "-c", "boot.autostart.priority=80", "-c", "limits.cpu=1", "-c", "limits.memory=4GiB", "-d", "root,size=50GiB", "-d", "root,boot.priority=10")
+        run("incus", "init", "--empty", "--vm", f"{args.remote}:{name}", *pargs, *targs, "-c", "security.secureboot=false", "-c", "boot.autostart=true", "-c", "boot.autostart.priority=80", "-c", "limits.cpu=1", "-c", "limits.memory=2GiB", "-d", "root,size=50GiB", "-d", "root,boot.priority=10")
         for dev in (("eth0", "nic", "nictype=bridged", f"parent={args.bridge}", "vlan=99", "hwaddr=10:66:6a:00:02:10"), ("vtpm", "tpm"), ("boot-media", "disk", f"pool={pool}", f"source={iso_vol}", "boot.priority=5")):
             run("incus", "config", "device", "add", f"{args.remote}:{name}", *dev, *pargs)
         run("incus", "start", f"{args.remote}:{name}", *pargs)

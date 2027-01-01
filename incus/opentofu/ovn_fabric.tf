@@ -14,7 +14,7 @@ locals {
         "ipv4.ovn.ranges"        = "10.0.88.60-10.0.88.90"
         "ipv6.gateway"           = "fd0d:5283:9200:8800::1/64"
         "ipv6.ovn.ranges"        = "fd0d:5283:9200:8800::60-fd0d:5283:9200:8800::90"
-        "ipv6.routes"            = "fd0d:5283:9200:a000::/64"
+        "ipv6.routes"            = "fd0d:5283:9200:a000::/64,fd0d:5283:9200:ca20::/63"
         "ovn.ingress_mode"       = "routed"
         "vlan"                   = "88"
       }
@@ -30,7 +30,7 @@ locals {
         "ipv4.ovn.ranges"        = "10.0.88.10-10.0.88.50"
         "ipv6.gateway"           = "fd0d:5283:9200:8800::1/64"
         "ipv6.ovn.ranges"        = "fd0d:5283:9200:8800::10-fd0d:5283:9200:8800::50"
-        "ipv6.routes"            = "fd0d:5283:9200:a100::/64,fd0d:5283:9200:80::/64,fd0d:5283:9200:ca00::/56"
+        "ipv6.routes"            = "fd0d:5283:9200:a100::/64,fd0d:5283:9200:80::/64,fd0d:5283:9200:ca00::/60,fd0d:5283:9200:ca10::/64"
         "ovn.ingress_mode"       = "routed"
         "vlan"                   = "88"
       }

@@ -1,32 +1,22 @@
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-controller
+  id: kube-platform-cp-00
 spec:
   autoprovision:
-    providerid: kube-platform-control-plane
-    kernelargs:
-      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+    providerid: incus-control
     providerdata: |
-      placement_strategy: spread
+      project: kube-platform
+      node: beelink-eq14-01
+      name_prefix: kube-platform-cp-00
       cores: 2
-      sockets: 1
-      memory: 6144
-      disk_size: 40
-      storage_selector: 'name == "zfs-kube-platform"'
-      network_bridge: vmbr0
-      vlan: 88
-      network_firewall: true
-      disk_ssd: true
-      disk_discard: true
-      disk_iothread: true
-      disk_cache: none
-      disk_aio: io_uring
-      cpu_type: host
-      machine_type: q35
-      bios: ovmf
-      balloon: false
-      pool: kubernetes
+      memory: 4096
+      disk_size: 24
+      storage_pool: local
+      network: kube-platform
+      ipv6_address: fd0d:5283:9200:ca20::11
+      secure_boot: true
+      tpm: true
       tags:
         - kube-platform
         - talos
@@ -38,29 +28,19 @@ metadata:
   id: kube-platform-worker-00
 spec:
   autoprovision:
-    providerid: proxmox
-    kernelargs:
-      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+    providerid: incus
     providerdata: |
-      node: hp-prodesk-600-1
-      cores: 2
-      sockets: 1
-      memory: 6144
-      disk_size: 48
-      storage_selector: 'name == "zfs-kube-platform"'
-      network_bridge: vmbr0
-      vlan: 88
-      network_firewall: true
-      disk_ssd: true
-      disk_discard: true
-      disk_iothread: true
-      disk_cache: none
-      disk_aio: io_uring
-      cpu_type: host
-      machine_type: q35
-      bios: ovmf
-      balloon: false
-      pool: kubernetes
+      project: kube-platform
+      node: hp-prodesk-600-00
+      name_prefix: kube-platform-worker-00
+      cores: 4
+      memory: 8192
+      disk_size: 40
+      storage_pool: local
+      network: kube-platform
+      ipv6_address: fd0d:5283:9200:ca10::11
+      secure_boot: true
+      tpm: true
       tags:
         - kube-platform
         - talos
@@ -73,29 +53,19 @@ metadata:
   id: kube-platform-worker-01
 spec:
   autoprovision:
-    providerid: proxmox
-    kernelargs:
-      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+    providerid: incus
     providerdata: |
-      node: hp-prodesk-600-2
-      cores: 2
-      sockets: 1
-      memory: 6144
-      disk_size: 48
-      storage_selector: 'name == "zfs-kube-platform"'
-      network_bridge: vmbr0
-      vlan: 88
-      network_firewall: true
-      disk_ssd: true
-      disk_discard: true
-      disk_iothread: true
-      disk_cache: none
-      disk_aio: io_uring
-      cpu_type: host
-      machine_type: q35
-      bios: ovmf
-      balloon: false
-      pool: kubernetes
+      project: kube-platform
+      node: hp-prodesk-600-01
+      name_prefix: kube-platform-worker-01
+      cores: 4
+      memory: 8192
+      disk_size: 40
+      storage_pool: local
+      network: kube-platform
+      ipv6_address: fd0d:5283:9200:ca10::12
+      secure_boot: true
+      tpm: true
       tags:
         - kube-platform
         - talos
@@ -108,29 +78,19 @@ metadata:
   id: kube-platform-worker-02
 spec:
   autoprovision:
-    providerid: proxmox
-    kernelargs:
-      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+    providerid: incus
     providerdata: |
-      node: hp-prodesk-600-3
-      cores: 2
-      sockets: 1
-      memory: 6144
-      disk_size: 48
-      storage_selector: 'name == "zfs-kube-platform"'
-      network_bridge: vmbr0
-      vlan: 88
-      network_firewall: true
-      disk_ssd: true
-      disk_discard: true
-      disk_iothread: true
-      disk_cache: none
-      disk_aio: io_uring
-      cpu_type: host
-      machine_type: q35
-      bios: ovmf
-      balloon: false
-      pool: kubernetes
+      project: kube-platform
+      node: hp-prodesk-600-02
+      name_prefix: kube-platform-worker-02
+      cores: 4
+      memory: 8192
+      disk_size: 40
+      storage_pool: local
+      network: kube-platform
+      ipv6_address: fd0d:5283:9200:ca10::13
+      secure_boot: true
+      tpm: true
       tags:
         - kube-platform
         - talos
@@ -140,102 +100,47 @@ spec:
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: kube-platform-hosted-control-plane-00
-spec:
-  autoprovision:
-    providerid: proxmox
-    kernelargs:
-      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
-    providerdata: |
-      node: hp-prodesk-600-1
-      cores: 2
-      sockets: 1
-      memory: 7168
-      disk_size: 48
-      storage_selector: 'name == "zfs-kube-platform"'
-      network_bridge: vmbr0
-      vlan: 88
-      network_firewall: true
-      disk_ssd: true
-      disk_discard: true
-      disk_iothread: true
-      disk_cache: none
-      disk_aio: io_uring
-      cpu_type: host
-      machine_type: q35
-      bios: ovmf
-      balloon: false
-      pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - hcp-controller
----
-metadata:
-  namespace: default
-  type: MachineClasses.omni.sidero.dev
-  id: kube-platform-hosted-control-plane-01
-spec:
-  autoprovision:
-    providerid: proxmox
-    kernelargs:
-      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
-    providerdata: |
-      node: hp-prodesk-600-2
-      cores: 2
-      sockets: 1
-      memory: 7168
-      disk_size: 48
-      storage_selector: 'name == "zfs-kube-platform"'
-      network_bridge: vmbr0
-      vlan: 88
-      network_firewall: true
-      disk_ssd: true
-      disk_discard: true
-      disk_iothread: true
-      disk_cache: none
-      disk_aio: io_uring
-      cpu_type: host
-      machine_type: q35
-      bios: ovmf
-      balloon: false
-      pool: kubernetes
-      tags:
-        - kube-platform
-        - talos
-        - worker
-        - hcp-controller
----
-metadata:
-  namespace: default
-  type: MachineClasses.omni.sidero.dev
   id: kube-platform-iap-00
 spec:
   autoprovision:
-    providerid: proxmox
-    kernelargs:
-      - "ip=:::::eth0:off:[fd0d:5283:9200:53::53]::[fd0d:5283:9200:8800::1]"
+    providerid: incus
     providerdata: |
-      node: hp-prodesk-600-1
+      project: kube-platform
+      node: hp-prodesk-600-00
+      name_prefix: kube-platform-iap-00
       cores: 2
-      sockets: 1
       memory: 2560
       disk_size: 24
-      storage_selector: 'name == "zfs-kube-platform"'
-      network_bridge: vmbr0
-      vlan: 88
-      network_firewall: true
-      disk_ssd: true
-      disk_discard: true
-      disk_iothread: true
-      disk_cache: none
-      disk_aio: io_uring
-      cpu_type: host
-      machine_type: q35
-      bios: ovmf
-      balloon: false
-      pool: kubernetes
+      storage_pool: local
+      network: kube-platform
+      ipv6_address: fd0d:5283:9200:ca10::41
+      secure_boot: true
+      tpm: true
+      tags:
+        - kube-platform
+        - talos
+        - worker
+        - iap
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-platform-iap-01
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      project: kube-platform
+      node: hp-prodesk-600-01
+      name_prefix: kube-platform-iap-01
+      cores: 2
+      memory: 2560
+      disk_size: 24
+      storage_pool: local
+      network: kube-platform
+      ipv6_address: fd0d:5283:9200:ca10::42
+      secure_boot: true
+      tpm: true
       tags:
         - kube-platform
         - talos

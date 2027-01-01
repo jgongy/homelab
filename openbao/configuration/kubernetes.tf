@@ -1,18 +1,18 @@
-resource "vault_policy" "kube_platform_proxmox_ccm" {
-  name = "kube-platform-proxmox-ccm"
+resource "vault_policy" "kube_platform_incus_ccm" {
+  name = "kube-platform-incus-ccm"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/proxmox-ccm" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/incus-ccm" {
       capabilities = ["read"]
     }
   EOT
 }
 
-resource "vault_policy" "kube_platform_proxmox_csi" {
-  name = "kube-platform-proxmox-csi"
+resource "vault_policy" "kube_platform_incus_csi" {
+  name = "kube-platform-incus-csi"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/proxmox-csi" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/incus-csi" {
       capabilities = ["read"]
     }
   EOT
@@ -32,11 +32,11 @@ resource "vault_policy" "kube_platform_eso_rotator" {
   name = "kube-platform-eso-rotator"
 
   policy = <<-EOT
-    path "auth/approle/role/kube-platform-proxmox-ccm/secret-id" {
+    path "auth/approle/role/kube-platform-incus-ccm/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-platform-proxmox-csi/secret-id" {
+    path "auth/approle/role/kube-platform-incus-csi/secret-id" {
       capabilities = ["create", "update"]
     }
 
@@ -195,10 +195,10 @@ resource "vault_approle_auth_backend_role" "kube_platform_openbao_ca_signer" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_proxmox_ccm" {
+resource "vault_approle_auth_backend_role" "kube_platform_incus_ccm" {
   backend               = "approle"
-  role_name             = "kube-platform-proxmox-ccm"
-  token_policies        = [vault_policy.kube_platform_proxmox_ccm.name]
+  role_name             = "kube-platform-incus-ccm"
+  token_policies        = [vault_policy.kube_platform_incus_ccm.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
@@ -206,10 +206,10 @@ resource "vault_approle_auth_backend_role" "kube_platform_proxmox_ccm" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_proxmox_csi" {
+resource "vault_approle_auth_backend_role" "kube_platform_incus_csi" {
   backend               = "approle"
-  role_name             = "kube-platform-proxmox-csi"
-  token_policies        = [vault_policy.kube_platform_proxmox_csi.name]
+  role_name             = "kube-platform-incus-csi"
+  token_policies        = [vault_policy.kube_platform_incus_csi.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs

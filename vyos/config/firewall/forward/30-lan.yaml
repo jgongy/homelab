@@ -93,6 +93,33 @@ rules:
     destination_port: 53
 
   - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN to reach kube-platform Envoy Gateways."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination_group: "kube-platform-gateways"
+    destination_port: "80,443"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN to reach kube-platform Kubernetes API VIP."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "@hosts.kube_platform_api_vip_v6"
+    destination_port: 6443
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN to query kube-platform Technitium DNS VIP."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp_udp"
+    destination: "@hosts.kube_platform_dns_v6"
+    destination_port: 53
+
+  - action: "accept"
     families: ["ipv4", "ipv6"]
     description:
       ipv4: "Allow Primary LAN ICMPv4 to infrastructure targets."

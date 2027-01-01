@@ -30,7 +30,7 @@ spec:
     - name: platform-flux
     - name: platform-kubelet-csr-approver
     - name: platform-external-secrets-config
-    - name: platform-proxmox-csi
+    - name: platform-incus-csi
     - name: platform-cert-manager-config
     - name: platform-openbao-config
     - name: platform-openbao-tenants-config

@@ -81,12 +81,12 @@ extraServices:
   dns:
     name: "${cluster_name}-technitium-dns"
     type: LoadBalancer
-    externalTrafficPolicy: Cluster
+    externalTrafficPolicy: Local
     ipFamilyPolicy: SingleStack
     ipFamilies:
       - IPv6
     annotations:
-      lbipam.cilium.io/ips: "${dns_ipv6}"
+      loadbalancer.incus.cloud/ips: "${dns_ipv6}"
     ports:
       dns-tcp:
         port: 53
@@ -148,6 +148,15 @@ networkPolicy:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: external-dns
             app.kubernetes.io/name: external-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
       toPorts:
         - ports:
             - port: "53"

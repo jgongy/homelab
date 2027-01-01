@@ -43,9 +43,8 @@ spec:
         name: envoy-tenant-platform-api
         type: LoadBalancer
         externalTrafficPolicy: Local
-        allocateLoadBalancerNodePorts: false
         annotations:
-          lbipam.cilium.io/ips: "${tenant_api_gateway_ipv6}"
+          loadbalancer.incus.cloud/ips: "${tenant_api_gateway_ipv6}"
       envoyPDB:
         minAvailable: 1
       envoyDeployment:

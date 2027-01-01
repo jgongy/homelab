@@ -1,4 +1,4 @@
-devices: "eth0"
+devices: "enp+ eth+"
 cluster:
   name: kube-platform
   id: 1
@@ -9,10 +9,12 @@ encryption:
   enabled: true
   type: wireguard
   nodeEncryption: true
+loadBalancer:
+  # Use SNAT instead of DSR on Incus OVN so cross-node NodePort replies are not dropped
+  # by OVN port-security; externalTrafficPolicy: Local services remain zero-hop.
+  mode: snat
 bgpControlPlane:
-  routerIDAllocation:
-    mode: ip-pool
-    ipPool: "198.18.1.0/24"
+  enabled: false
 socketLB:
   hostNamespaceOnly: true
 hubble:

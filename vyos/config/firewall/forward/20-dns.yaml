@@ -19,3 +19,13 @@ rules:
     protocol: "tcp"
     destination_group: "openbao-vips"
     destination_port: 443
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Technitium DNS nodes to forward platform DNS queries to kube-platform."
+    inbound_interface: "eth0.53"
+    source_group: "technitium"
+    outbound_interface: "eth0.88"
+    protocol: "tcp_udp"
+    destination: "@hosts.kube_platform_dns_v6"
+    destination_port: 53

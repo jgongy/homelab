@@ -7,7 +7,7 @@ metadata:
 spec:
   serviceAccountName: flux-reconciler
   dependsOn:
-    - name: platform-proxmox-csi
+    - name: platform-incus-csi
     - name: platform-openbao-config
     - name: platform-gateway
   interval: 30m

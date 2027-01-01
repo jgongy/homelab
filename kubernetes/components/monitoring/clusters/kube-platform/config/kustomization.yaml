@@ -34,6 +34,9 @@ patches:
         path: /spec/nodeSelector
         value:
           role.homelab/pool: platform
+      - op: replace
+        path: /spec/storage/storageClassName
+        value: incus-zfs
   - target:
       group: operator.victoriametrics.com
       version: v1beta1
@@ -56,6 +59,9 @@ patches:
         path: /spec/nodeSelector
         value:
           role.homelab/pool: platform
+      - op: replace
+        path: /spec/storage/storageClassName
+        value: incus-zfs
   - target:
       group: operator.victoriametrics.com
       version: v1beta1

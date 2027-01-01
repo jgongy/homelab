@@ -1,19 +1,19 @@
 ---
 api.kube-platform:
   type: AAAA
-  value: fd0d:5283:9200:8800::10
+  value: fd0d:5283:9200:ca21::10
+cp-00.kube-platform:
+  type: AAAA
+  value: fd0d:5283:9200:ca20::11
 egress-gateway-00.kube-home:
   type: AAAA
   value: fd0d:5283:9200:8900::21
-hosted-control-plane-00.kube-platform:
-  type: AAAA
-  value: fd0d:5283:9200:8800::21
-hosted-control-plane-01.kube-platform:
-  type: AAAA
-  value: fd0d:5283:9200:8800::22
 iap-00.kube-platform:
   type: AAAA
-  value: fd0d:5283:9200:8800::41
+  value: fd0d:5283:9200:ca10::41
+iap-01.kube-platform:
+  type: AAAA
+  value: fd0d:5283:9200:ca10::42
 node-00.omni:
   type: AAAA
   value: fd0d:5283:9200:a000::80
@@ -28,7 +28,7 @@ worker-00.kube-oci:
   value: fd0d:5283:9200:3001::10
 worker-00.kube-platform:
   type: AAAA
-  value: fd0d:5283:9200:8800::11
+  value: fd0d:5283:9200:ca10::11
 worker-01.kube-home:
   type: AAAA
   value: fd0d:5283:9200:8900::12
@@ -37,10 +37,10 @@ worker-01.kube-oci:
   value: fd0d:5283:9200:3001::11
 worker-01.kube-platform:
   type: AAAA
-  value: fd0d:5283:9200:8800::12
+  value: fd0d:5283:9200:ca10::12
 worker-02.kube-home:
   type: AAAA
   value: fd0d:5283:9200:8900::13
 worker-02.kube-platform:
   type: AAAA
-  value: fd0d:5283:9200:8800::13
+  value: fd0d:5283:9200:ca10::13

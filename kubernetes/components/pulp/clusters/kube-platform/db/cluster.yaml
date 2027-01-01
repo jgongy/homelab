@@ -21,7 +21,7 @@ spec:
       work_mem: "4MB"
   storage:
     size: 5Gi
-    storageClass: proxmox-zfs
+    storageClass: incus-zfs
   resources:
     requests:
       cpu: 25m

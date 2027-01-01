@@ -8,7 +8,7 @@ spec:
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-gateway-api-crds
-    - name: platform-proxmox-ccm
+    - name: platform-incus-ccm
   interval: 30m
   retryInterval: 1m
   timeout: 5m

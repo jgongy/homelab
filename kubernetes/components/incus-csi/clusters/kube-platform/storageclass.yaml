@@ -1,15 +1,15 @@
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
-  name: proxmox-zfs
+  name: incus-zfs
   annotations:
     storageclass.kubernetes.io/is-default-class: "true"
-provisioner: csi.proxmox.sinextra.dev
+provisioner: csi.incus.cloud
 allowVolumeExpansion: true
 reclaimPolicy: Delete
 volumeBindingMode: WaitForFirstConsumer
 parameters:
-  storage: zfs-kube-platform
+  pool: local
+  storageScope: local
+  ioBus: virtio-scsi
   csi.storage.k8s.io/fstype: ext4
-  ssd: "true"
-  cache: none
