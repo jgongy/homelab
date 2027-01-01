@@ -11,14 +11,12 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackie/homelab/tools/internal/cli"
-	"github.com/jackie/homelab/tools/internal/omni"
+	"github.com/jackie/homelab/tools/internal/proc"
 	"github.com/jackie/homelab/tools/internal/repo"
 )
 
@@ -87,27 +85,39 @@ type parsedArgs struct {
 func parseWrapperArgs(args []string) (parsedArgs, error) {
 	var parsed parsedArgs
 	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--migrate-unencrypted":
+		arg := args[i]
+		switch {
+		case arg == "--migrate-unencrypted":
 			parsed.migrateUnencrypted = true
-		case "--verify-remote-encrypted":
+		case arg == "--verify-remote-encrypted":
 			if i+1 >= len(args) {
 				return parsedArgs{}, &cli.ExitError{
 					Code: 2,
-					Err:  fmt.Errorf("--verify-remote-encrypted requires <object-key>"),
+					Err:  errors.New("--verify-remote-encrypted requires <object-key>"),
 				}
 			}
 			parsed.hasVerifyKey = true
 			parsed.verifyKey = args[i+1]
 			i++
+		case strings.HasPrefix(arg, "--verify-remote-encrypted="):
+			parsed.hasVerifyKey = true
+			parsed.verifyKey = strings.TrimPrefix(arg, "--verify-remote-encrypted=")
 		default:
-			parsed.tofuArgs = append(parsed.tofuArgs, args[i])
+			parsed.tofuArgs = append(parsed.tofuArgs, arg)
 		}
 	}
-	if parsed.hasVerifyKey && len(parsed.tofuArgs) > 0 {
-		return parsedArgs{}, &cli.ExitError{
-			Code: 2,
-			Err:  fmt.Errorf("unexpected arguments with --verify-remote-encrypted: %v", parsed.tofuArgs),
+	if parsed.hasVerifyKey {
+		if strings.TrimLeft(parsed.verifyKey, "/") == "" {
+			return parsedArgs{}, &cli.ExitError{
+				Code: 2,
+				Err:  errors.New("--verify-remote-encrypted requires a non-empty <object-key>"),
+			}
+		}
+		if len(parsed.tofuArgs) > 0 {
+			return parsedArgs{}, &cli.ExitError{
+				Code: 2,
+				Err:  fmt.Errorf("unexpected arguments with --verify-remote-encrypted: %v", parsed.tofuArgs),
+			}
 		}
 	}
 	return parsed, nil
@@ -147,62 +157,107 @@ func isOfflineCommand(args []string, subcmd string, subcmdIdx int) bool {
 	return false
 }
 
-func buildTFEncryption(passphrase string, migrateUnencrypted bool) (string, error) {
-	quoted, err := json.Marshal(passphrase)
-	if err != nil {
-		return "", fmt.Errorf("encoding encryption passphrase: %w", err)
-	}
+// hclQuote encodes s as a double-quoted HCL2 literal string, escaping both
+// string escape sequences and HCL template interpolation markers (${ and %{).
+func hclQuote(s string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "key_provider \"pbkdf2\" \"oci_passphrase\" {\n")
-	fmt.Fprintf(&b, "  passphrase    = %s\n", quoted)
-	fmt.Fprintf(&b, "  key_length    = 32\n")
-	fmt.Fprintf(&b, "  iterations    = 600000\n")
-	fmt.Fprintf(&b, "  hash_function = \"sha512\"\n")
-	fmt.Fprintf(&b, "}\n")
-	fmt.Fprintf(&b, "method \"aes_gcm\" \"oci_state\" {\n")
-	fmt.Fprintf(&b, "  keys = key_provider.pbkdf2.oci_passphrase\n")
-	fmt.Fprintf(&b, "}\n")
-
-	if migrateUnencrypted {
-		b.WriteString("method \"unencrypted\" \"migrate\" {}\n")
-		b.WriteString("state {\n")
-		b.WriteString("  method = method.aes_gcm.oci_state\n")
-		b.WriteString("  fallback {\n")
-		b.WriteString("    method = method.unencrypted.migrate\n")
-		b.WriteString("  }\n")
-		b.WriteString("}\n")
-		b.WriteString("plan {\n")
-		b.WriteString("  method = method.aes_gcm.oci_state\n")
-		b.WriteString("  fallback {\n")
-		b.WriteString("    method = method.unencrypted.migrate\n")
-		b.WriteString("  }\n")
-		b.WriteString("}\n")
-		return b.String(), nil
+	b.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == '\\':
+			b.WriteString(`\\`)
+		case c == '"':
+			b.WriteString(`\"`)
+		case c == '\n':
+			b.WriteString(`\n`)
+		case c == '\r':
+			b.WriteString(`\r`)
+		case c == '\t':
+			b.WriteString(`\t`)
+		case c == '$' && i+1 < len(s) && s[i+1] == '{':
+			b.WriteString("$${")
+			i++
+		case c == '%' && i+1 < len(s) && s[i+1] == '{':
+			b.WriteString("%%{")
+			i++
+		default:
+			b.WriteByte(c)
+		}
 	}
+	b.WriteByte('"')
+	return b.String()
+}
 
-	b.WriteString("state {\n")
-	b.WriteString("  method   = method.aes_gcm.oci_state\n")
-	b.WriteString("  enforced = true\n")
-	b.WriteString("}\n")
-	b.WriteString("plan {\n")
-	b.WriteString("  method   = method.aes_gcm.oci_state\n")
-	b.WriteString("  enforced = true\n")
-	b.WriteString("}\n")
-	return b.String(), nil
+const tfEncryptionStrictTail = `state {
+  method   = method.aes_gcm.oci_state
+  enforced = true
+}
+plan {
+  method   = method.aes_gcm.oci_state
+  enforced = true
+}
+`
+
+const tfEncryptionMigrateTail = `method "unencrypted" "migrate" {}
+state {
+  method = method.aes_gcm.oci_state
+  fallback {
+    method = method.unencrypted.migrate
+  }
+}
+plan {
+  method = method.aes_gcm.oci_state
+  fallback {
+    method = method.unencrypted.migrate
+  }
+}
+`
+
+func buildTFEncryption(passphrase string, migrateUnencrypted bool) string {
+	var b strings.Builder
+	b.WriteString("key_provider \"pbkdf2\" \"oci_passphrase\" {\n")
+	b.WriteString("  passphrase    = ")
+	b.WriteString(hclQuote(passphrase))
+	b.WriteString("\n")
+	b.WriteString(`  key_length    = 32
+  iterations    = 600000
+  hash_function = "sha512"
+}
+method "aes_gcm" "oci_state" {
+  keys = key_provider.pbkdf2.oci_passphrase
+}
+`)
+	if migrateUnencrypted {
+		b.WriteString(tfEncryptionMigrateTail)
+	} else {
+		b.WriteString(tfEncryptionStrictTail)
+	}
+	return b.String()
 }
 
 func injectInitBackendConfig(args []string, subcmdIdx int, cfg backendConfig) []string {
 	afterInit := args[subcmdIdx+1:]
-	if slices.Contains(afterInit, "-backend=false") {
-		return args
-	}
-
 	var hasBucket, hasRegion bool
-	for _, arg := range args {
-		if strings.HasPrefix(arg, "-backend-config=bucket=") {
+	for i := 0; i < len(afterInit); i++ {
+		arg := afterInit[i]
+		if arg == "-backend=false" || arg == "--backend=false" {
+			return args
+		}
+		var cfgVal string
+		switch {
+		case strings.HasPrefix(arg, "-backend-config="):
+			cfgVal = strings.TrimPrefix(arg, "-backend-config=")
+		case strings.HasPrefix(arg, "--backend-config="):
+			cfgVal = strings.TrimPrefix(arg, "--backend-config=")
+		case (arg == "-backend-config" || arg == "--backend-config") && i+1 < len(afterInit):
+			cfgVal = afterInit[i+1]
+			i++
+		}
+		if strings.HasPrefix(cfgVal, "bucket=") {
 			hasBucket = true
 		}
-		if strings.HasPrefix(arg, "-backend-config=region=") {
+		if strings.HasPrefix(cfgVal, "region=") {
 			hasRegion = true
 		}
 	}
@@ -225,12 +280,7 @@ func injectInitBackendConfig(args []string, subcmdIdx int, cfg backendConfig) []
 	return out
 }
 
-func buildTofuEnv(baseEnv []string, cfg backendConfig, migrateUnencrypted bool) ([]string, error) {
-	tfEnc, err := buildTFEncryption(cfg.EncryptionPassphrase, migrateUnencrypted)
-	if err != nil {
-		return nil, err
-	}
-
+func buildTofuEnv(baseEnv []string, cfg backendConfig, migrateUnencrypted bool) []string {
 	updates := map[string]string{
 		"AWS_ACCESS_KEY_ID":                cfg.AccessKeyID,
 		"AWS_SECRET_ACCESS_KEY":            cfg.SecretAccessKey,
@@ -238,7 +288,7 @@ func buildTofuEnv(baseEnv []string, cfg backendConfig, migrateUnencrypted bool) 
 		"AWS_ENDPOINT_URL_S3":              cfg.s3Endpoint(),
 		"AWS_REQUEST_CHECKSUM_CALCULATION": "when_required",
 		"AWS_RESPONSE_CHECKSUM_VALIDATION": "when_required",
-		"TF_ENCRYPTION":                    tfEnc,
+		"TF_ENCRYPTION":                    buildTFEncryption(cfg.EncryptionPassphrase, migrateUnencrypted),
 	}
 
 	if !hasNonEmptyEnv(baseEnv, "INCUS_CONF") {
@@ -246,7 +296,7 @@ func buildTofuEnv(baseEnv []string, cfg backendConfig, migrateUnencrypted bool) 
 			updates["INCUS_CONF"] = incusDir
 		}
 	}
-	return omni.MergeEnv(baseEnv, updates), nil
+	return proc.MergeEnv(baseEnv, updates)
 }
 
 func hasNonEmptyEnv(environ []string, name string) bool {
@@ -308,40 +358,19 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 
 	subcmd, subcmdIdx := findSubcommand(parsed.tofuArgs)
 	if isOfflineCommand(parsed.tofuArgs, subcmd, subcmdIdx) {
-		return execTofu(ctx, env, parsed.tofuArgs, nil)
+		return proc.Run(ctx, env.Stdin, env.Stdout, env.Stderr, os.Environ(), append([]string{"tofu"}, parsed.tofuArgs...))
 	}
 
 	cfg, err := loadBackendConfig(ctx, env)
 	if err != nil {
 		return err
 	}
-	childEnv, err := buildTofuEnv(os.Environ(), cfg, parsed.migrateUnencrypted)
-	if err != nil {
-		return err
-	}
+	childEnv := buildTofuEnv(os.Environ(), cfg, parsed.migrateUnencrypted)
 	finalArgs := parsed.tofuArgs
 	if subcmd == "init" && subcmdIdx >= 0 {
 		finalArgs = injectInitBackendConfig(parsed.tofuArgs, subcmdIdx, cfg)
 	}
-	return execTofu(ctx, env, finalArgs, childEnv)
-}
-
-func execTofu(ctx context.Context, env cli.Env, args []string, childEnv []string) error {
-	cmd := exec.CommandContext(ctx, "tofu", args...)
-	cmd.Stdin = env.Stdin
-	cmd.Stdout = env.Stdout
-	cmd.Stderr = env.Stderr
-	if childEnv != nil {
-		cmd.Env = childEnv
-	}
-	if err := cmd.Run(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			return &cli.ExitError{Code: exitErr.ExitCode()}
-		}
-		return fmt.Errorf("running tofu: %w", err)
-	}
-	return nil
+	return proc.Run(ctx, env.Stdin, env.Stdout, env.Stderr, childEnv, append([]string{"tofu"}, finalArgs...))
 }
 
 func verifyRemoteStateDocument(objectKey string, body []byte, stdout io.Writer) error {
@@ -364,13 +393,13 @@ func verifyRemoteStateDocument(objectKey string, body []byte, stdout io.Writer) 
 	}
 
 	encData, _ := doc["encrypted_data"].(string)
-	encVer, hasEncVer := doc["encryption_version"]
+	encVer, _ := doc["encryption_version"].(string)
 	meta, _ := doc["meta"].(map[string]any)
 	_, hasPBKDF2 := meta["key_provider.pbkdf2.oci_passphrase"]
-	if encData == "" || !hasEncVer || encVer == nil || encVer == "" || !hasPBKDF2 {
+	if encData == "" || encVer == "" || !hasPBKDF2 {
 		return fmt.Errorf("%s: missing OpenTofu PBKDF2/AES-GCM encryption envelope", objectKey)
 	}
 
-	fmt.Fprintf(stdout, "OK %s: %d bytes, encryption_version=%v\n", objectKey, len(body), encVer)
+	fmt.Fprintf(stdout, "OK %s: %d bytes, encryption_version=%s\n", objectKey, len(body), encVer)
 	return nil
 }

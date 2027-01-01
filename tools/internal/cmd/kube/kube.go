@@ -4,11 +4,14 @@ package kube
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"os"
 
 	"github.com/jackie/homelab/tools/internal/cli"
-	internalKube "github.com/jackie/homelab/tools/internal/kube"
+	kubecfg "github.com/jackie/homelab/tools/internal/kube"
+	"github.com/jackie/homelab/tools/internal/proc"
 )
 
 // Command returns the kube subcommand definition.
@@ -20,14 +23,14 @@ func Command() cli.Command {
 	}
 }
 
-func parseArgs(env cli.Env, args []string) (internalKube.Options, []string, error) {
+func parseArgs(env cli.Env, args []string) (kubecfg.Options, []string, error) {
 	fs := flag.NewFlagSet("kube", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
 
-	opts := internalKube.Options{
-		Cluster:  internalKube.DefaultCluster,
-		TTL:      internalKube.DefaultTTL,
-		User:     internalKube.DefaultUser,
+	opts := kubecfg.Options{
+		Cluster:  kubecfg.DefaultCluster,
+		TTL:      kubecfg.DefaultTTL,
+		User:     kubecfg.DefaultUser,
 		RepoRoot: env.RepoRoot,
 	}
 	fs.StringVar(&opts.Cluster, "cluster", opts.Cluster, "Target cluster (kube-platform, kube-internal, kube-dmz, kube-oci)")
@@ -42,14 +45,17 @@ func parseArgs(env cli.Env, args []string) (internalKube.Options, []string, erro
 		fs.PrintDefaults()
 	}
 
-	if err := fs.Parse(args); err != nil {
-		return internalKube.Options{}, nil, err
+	if err := cli.ParseFlags(fs, args); err != nil {
+		return kubecfg.Options{}, nil, err
+	}
+	if err := opts.NormalizeAndValidate(); err != nil {
+		return kubecfg.Options{}, nil, &cli.ExitError{Code: 2, Err: err}
 	}
 	cmdArgs := fs.Args()
 	if len(cmdArgs) == 0 {
-		return internalKube.Options{}, nil, &cli.ExitError{
+		return kubecfg.Options{}, nil, &cli.ExitError{
 			Code: 2,
-			Err:  fmt.Errorf("a command after '--' is required"),
+			Err:  errors.New("a command after '--' is required"),
 		}
 	}
 	return opts, cmdArgs, nil
@@ -60,5 +66,15 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	return internalKube.RunCommand(ctx, opts, env.Stdin, env.Stdout, env.Stderr, cmdArgs)
+	if opts.ShouldReuseAmbient() {
+		if env.Stdin == os.Stdin && env.Stdout == os.Stdout && env.Stderr == os.Stderr {
+			return proc.Exec(cmdArgs, os.Environ())
+		}
+		return proc.Run(ctx, env.Stdin, env.Stdout, env.Stderr, os.Environ(), cmdArgs)
+	}
+
+	return kubecfg.WithKubeconfig(ctx, opts, func(kcPath string) error {
+		childEnv := proc.MergeEnv(os.Environ(), map[string]string{"KUBECONFIG": kcPath})
+		return proc.Run(ctx, env.Stdin, env.Stdout, env.Stderr, childEnv, cmdArgs)
+	})
 }

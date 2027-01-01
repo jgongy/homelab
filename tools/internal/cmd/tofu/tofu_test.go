@@ -2,7 +2,6 @@ package tofu
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +11,20 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 )
+
+func TestParseWrapperArgs(t *testing.T) {
+	got, err := parseWrapperArgs([]string{"--verify-remote-encrypted=oci/kube-oci/terraform.tfstate"})
+	if err != nil || !got.hasVerifyKey || got.verifyKey != "oci/kube-oci/terraform.tfstate" {
+		t.Fatalf("parseWrapperArgs(=form) = (%+v, %v)", got, err)
+	}
+
+	if _, err := parseWrapperArgs([]string{"--verify-remote-encrypted", "/"}); err == nil {
+		t.Errorf("expected error for slash-only object key")
+	}
+	if _, err := parseWrapperArgs([]string{"--verify-remote-encrypted", "k", "extra"}); err == nil {
+		t.Errorf("expected error for trailing args with --verify-remote-encrypted")
+	}
+}
 
 func TestFindSubcommandAndOfflineDetection(t *testing.T) {
 	tests := []struct {
@@ -56,14 +69,14 @@ func TestInjectInitBackendConfig(t *testing.T) {
 			want: []string{"-chdir=opentofu", "init", "-backend-config=bucket=tf-state", "-backend-config=region=us-ashburn-1", "-upgrade"},
 		},
 		{
-			name: "skips when backend disabled",
-			args: []string{"-chdir=opentofu", "init", "-backend=false"},
-			want: []string{"-chdir=opentofu", "init", "-backend=false"},
+			name: "skips when backend disabled (single or double dash)",
+			args: []string{"-chdir=opentofu", "init", "--backend=false"},
+			want: []string{"-chdir=opentofu", "init", "--backend=false"},
 		},
 		{
-			name: "preserves caller bucket override",
-			args: []string{"init", "-backend-config=bucket=custom"},
-			want: []string{"init", "-backend-config=region=us-ashburn-1", "-backend-config=bucket=custom"},
+			name: "preserves caller space-separated bucket override",
+			args: []string{"init", "-backend-config", "bucket=custom"},
+			want: []string{"init", "-backend-config=region=us-ashburn-1", "-backend-config", "bucket=custom"},
 		},
 	}
 
@@ -78,24 +91,43 @@ func TestInjectInitBackendConfig(t *testing.T) {
 	}
 }
 
-func TestBuildTFEncryption(t *testing.T) {
-	strict, err := buildTFEncryption(`p@ss"word`, false)
-	if err != nil {
-		t.Fatalf("buildTFEncryption(strict): %v", err)
-	}
-	if !strings.Contains(strict, `passphrase    = "p@ss\"word"`) {
-		t.Errorf("missing JSON-escaped passphrase in:\n%s", strict)
+func TestBuildTFEncryptionEscapesHCLTemplates(t *testing.T) {
+	strict := buildTFEncryption(`p@ss"word\${var.x}%{if true}`, false)
+	wantLine := `passphrase    = "p@ss\"word\\$${var.x}%%{if true}"`
+	if !strings.Contains(strict, wantLine) {
+		t.Errorf("expected %s in:\n%s", wantLine, strict)
 	}
 	if !strings.Contains(strict, "enforced = true") {
 		t.Errorf("expected enforced = true in strict mode")
 	}
 
-	migrate, err := buildTFEncryption("pw", true)
-	if err != nil {
-		t.Fatalf("buildTFEncryption(migrate): %v", err)
-	}
+	migrate := buildTFEncryption("pw", true)
 	if !strings.Contains(migrate, `method "unencrypted" "migrate" {}`) || strings.Contains(migrate, "enforced = true") {
 		t.Errorf("unexpected migrate HCL:\n%s", migrate)
+	}
+}
+
+func TestAWSURIPathEncodeAndSigV4Vector(t *testing.T) {
+	if got := awsURIPathEncode("bucket/a b/~c_1.tfstate"); got != "bucket/a%20b/~c_1.tfstate" {
+		t.Errorf("awsURIPathEncode = %q", got)
+	}
+
+	// Independent SigV4 vector for GET /test.txt signing host;x-amz-content-sha256;x-amz-date.
+	now := time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC)
+	amzDate, auth := buildSigV4AuthHeader(
+		"examplebucket.s3.amazonaws.com",
+		"/test.txt",
+		"us-east-1",
+		"AKIAIOSFODNN7EXAMPLE",
+		"wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+		now,
+	)
+	if amzDate != "20130524T000000Z" {
+		t.Fatalf("amzDate = %q", amzDate)
+	}
+	wantSig := "df548e2ce037944d03f3e68682813b093763996d597cf890ca3d9037fd231eb4"
+	if !strings.HasSuffix(auth, "Signature="+wantSig) {
+		t.Errorf("SigV4 auth = %q, want signature %s", auth, wantSig)
 	}
 }
 
@@ -126,7 +158,7 @@ func TestVerifyRemoteEncrypted(t *testing.T) {
 		defer srv.Close()
 
 		var stdout bytes.Buffer
-		err := verifyRemoteEncrypted(context.Background(), srv.Client(), srv.URL, cfg.s3Host(), cfg, "oci/kube-oci.tfstate", now, &stdout)
+		err := verifyRemoteEncrypted(t.Context(), srv.Client(), srv.URL, cfg.s3Host(), cfg, "oci/kube-oci.tfstate", now, &stdout)
 		if err != nil {
 			t.Fatalf("verifyRemoteEncrypted: %v", err)
 		}
@@ -141,6 +173,19 @@ func TestVerifyRemoteEncrypted(t *testing.T) {
 		}
 		if !strings.Contains(stdout.String(), "OK oci/kube-oci.tfstate:") {
 			t.Errorf("stdout = %q, want OK summary", stdout.String())
+		}
+	})
+
+	t.Run("non-200 error formats status cleanly without duplicate code", func(t *testing.T) {
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "nope", http.StatusNotFound)
+		}))
+		defer srv.Close()
+
+		var stdout bytes.Buffer
+		err := verifyRemoteEncrypted(t.Context(), srv.Client(), srv.URL, cfg.s3Host(), cfg, "missing.tfstate", now, &stdout)
+		if err == nil || !strings.Contains(err.Error(), "HTTP 404 Not Found") || strings.Contains(err.Error(), "404 404") {
+			t.Fatalf("err = %v, want single 'HTTP 404 Not Found'", err)
 		}
 	})
 

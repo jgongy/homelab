@@ -1,7 +1,6 @@
 package harborlogin
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -15,8 +14,11 @@ import (
 )
 
 func TestParseBearerChallenge(t *testing.T) {
-	hdr := `Bearer realm="https://harbor.example/service/token",service="harbor-registry",scope="repository:artifacts/app:pull"`
-	got := parseBearerChallenge(hdr)
+	headers := []string{
+		`Basic realm="ignored"`,
+		`Bearer   Realm="https://harbor.example/service/token",Service="harbor-registry",Scope="repository:artifacts/app:pull"`,
+	}
+	got := parseBearerChallenge(headers)
 	want := map[string]string{
 		"realm":   "https://harbor.example/service/token",
 		"service": "harbor-registry",
@@ -25,21 +27,31 @@ func TestParseBearerChallenge(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("parseBearerChallenge mismatch (-want +got):\n%s", diff)
 	}
-	if got := parseBearerChallenge("Basic realm=\"test\""); got != nil {
+	if got := parseBearerChallenge([]string{`Basic realm="test"`}); got != nil {
 		t.Errorf("non-bearer challenge returned %v, want nil", got)
 	}
 }
 
 func TestVerifyHarborCredentials(t *testing.T) {
+	var mode string
 	var srv *httptest.Server
 	srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v2/":
+			if mode == "reject-bearer" && r.Header.Get("Authorization") != "" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
 			if r.Header.Get("Authorization") == "Bearer tok-xyz" {
 				w.WriteHeader(http.StatusOK)
 				return
 			}
-			w.Header().Set("WWW-Authenticate", `Bearer realm="`+srv.URL+`/service/token",service="harbor-registry"`)
+			if mode == "http-realm" {
+				w.Header().Set("WWW-Authenticate", `Bearer realm="http://harbor.example/token"`)
+			} else {
+				w.Header().Add("WWW-Authenticate", `Basic realm="ignored"`)
+				w.Header().Add("WWW-Authenticate", `Bearer realm="`+srv.URL+`/service/token",service="harbor-registry"`)
+			}
 			w.WriteHeader(http.StatusUnauthorized)
 		case "/service/token":
 			wantBasic := "Basic " + base64.StdEncoding.EncodeToString([]byte("robot$pull:s3cr3t"))
@@ -51,6 +63,10 @@ func TestVerifyHarborCredentials(t *testing.T) {
 				http.Error(w, "missing scope", http.StatusBadRequest)
 				return
 			}
+			if mode == "access-token" {
+				_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok-xyz"})
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]string{"token": "tok-xyz"})
 		default:
 			http.NotFound(w, r)
@@ -59,20 +75,41 @@ func TestVerifyHarborCredentials(t *testing.T) {
 	defer srv.Close()
 
 	host := strings.TrimPrefix(srv.URL, "https://")
-	if err := verifyHarborCredentials(context.Background(), srv.Client(), host, "robot$pull", "s3cr3t", "artifacts/bot"); err != nil {
-		t.Fatalf("verifyHarborCredentials: %v", err)
+	if err := verifyHarborCredentials(t.Context(), srv.Client(), "https://"+host+"/", "robot$pull", "s3cr3t", "artifacts/bot"); err != nil {
+		t.Fatalf("verifyHarborCredentials(token): %v", err)
 	}
-	if err := verifyHarborCredentials(context.Background(), srv.Client(), host, "robot$pull", "wrong", "artifacts/bot"); err == nil {
+
+	mode = "access-token"
+	if err := verifyHarborCredentials(t.Context(), srv.Client(), host, "robot$pull", "s3cr3t", "artifacts/bot"); err != nil {
+		t.Fatalf("verifyHarborCredentials(access_token): %v", err)
+	}
+
+	mode = "http-realm"
+	if err := verifyHarborCredentials(t.Context(), srv.Client(), host, "robot$pull", "s3cr3t", "artifacts/bot"); err == nil || !strings.Contains(err.Error(), "non-HTTPS") {
+		t.Errorf("http realm err = %v, want non-HTTPS error", err)
+	}
+
+	mode = "reject-bearer"
+	if err := verifyHarborCredentials(t.Context(), srv.Client(), host, "robot$pull", "s3cr3t", "artifacts/bot"); err == nil {
+		t.Errorf("expected error when final /v2/ rejects bearer token")
+	}
+
+	mode = ""
+	if err := verifyHarborCredentials(t.Context(), srv.Client(), host, "robot$pull", "wrong", "artifacts/bot"); err == nil {
 		t.Fatalf("expected error on wrong password")
 	}
 }
 
-func TestWriteAuthFilePreservesExistingAndPermissions(t *testing.T) {
+func TestWriteAuthFilePreservesExistingAndDoesNotChmodExistingParent(t *testing.T) {
 	dir := t.TempDir()
-	authPath := filepath.Join(dir, "containers", "auth.json")
-	if err := os.MkdirAll(filepath.Dir(authPath), 0o755); err != nil {
+	existingParent := filepath.Join(dir, "shared")
+	if err := os.MkdirAll(existingParent, 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
+	if err := os.Chmod(existingParent, 0o755); err != nil {
+		t.Fatalf("Chmod: %v", err)
+	}
+	authPath := filepath.Join(existingParent, "auth.json")
 	initial := `{"auths":{"ghcr.io":{"auth":"ZXhpc3Rpbmc="}},"credHelpers":{"gcr.io":"gcloud"}}`
 	if err := os.WriteFile(authPath, []byte(initial), 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
@@ -82,12 +119,12 @@ func TestWriteAuthFilePreservesExistingAndPermissions(t *testing.T) {
 		t.Fatalf("writeAuthFile: %v", err)
 	}
 
-	dirInfo, err := os.Stat(filepath.Dir(authPath))
+	dirInfo, err := os.Stat(existingParent)
 	if err != nil {
 		t.Fatalf("Stat(dir): %v", err)
 	}
-	if dirInfo.Mode().Perm() != 0o700 {
-		t.Errorf("dir mode = %o, want 0700", dirInfo.Mode().Perm())
+	if dirInfo.Mode().Perm() != 0o755 {
+		t.Errorf("existing parent dir mode changed to %o, want unchanged 0755", dirInfo.Mode().Perm())
 	}
 	fileInfo, err := os.Stat(authPath)
 	if err != nil {
@@ -112,5 +149,20 @@ func TestWriteAuthFilePreservesExistingAndPermissions(t *testing.T) {
 	wantEnc := base64.StdEncoding.EncodeToString([]byte("robot$pull:pw123"))
 	if auths["harbor.example"].(map[string]any)["auth"] != wantEnc {
 		t.Errorf("harbor.example auth = %v, want %s", auths["harbor.example"], wantEnc)
+	}
+
+	// Corrupt / invalid existing files must fail cleanly.
+	for name, content := range map[string]string{
+		"corrupt":  "{bad",
+		"null":     "null",
+		"badauths": `{"auths":[]}`,
+	} {
+		p := filepath.Join(dir, name+".json")
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatalf("WriteFile(%s): %v", name, err)
+		}
+		if err := writeAuthFile(p, "harbor.example", "u", "p"); err == nil {
+			t.Errorf("writeAuthFile(%s) succeeded, want error", name)
+		}
 	}
 }

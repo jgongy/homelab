@@ -1,7 +1,6 @@
 package seedapprole
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -22,7 +21,6 @@ func TestMintAppRoleCredentialsAndBuildManifests(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]string{"role_id": "rid-1"}})
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/auth/approle/role/kube-platform-eso-rotator/secret-id":
 			_ = json.NewEncoder(w).Encode(map[string]string{})
-			return
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/auth/approle/role/kube-platform-gateway-tls/secret-id":
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]string{"secret_id": "sid-2"}})
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/auth/approle/role/kube-platform-gateway-tls/role-id":
@@ -38,7 +36,8 @@ func TestMintAppRoleCredentialsAndBuildManifests(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 
-	creds, err := mintAppRoleCredentials(context.Background(), client, "approle", "tok", "kube-platform-gateway-tls")
+	// Leading/trailing slashes on approleMount must be trimmed cleanly.
+	creds, err := mintAppRoleCredentials(t.Context(), client, "/approle/", "tok", "kube-platform-gateway-tls")
 	if err != nil {
 		t.Fatalf("mintAppRoleCredentials: %v", err)
 	}
@@ -47,7 +46,11 @@ func TestMintAppRoleCredentialsAndBuildManifests(t *testing.T) {
 		t.Errorf("creds mismatch (-want +got):\n%s", diff)
 	}
 
-	if _, err := mintAppRoleCredentials(context.Background(), client, "approle", "tok", "kube-platform-eso-rotator"); err == nil {
+	if _, err := mintAppRoleCredentials(t.Context(), client, "///", "tok", "kube-platform-gateway-tls"); err == nil {
+		t.Errorf("expected error for empty mount")
+	}
+
+	if _, err := mintAppRoleCredentials(t.Context(), client, "approle", "tok", "kube-platform-eso-rotator"); err == nil {
 		t.Errorf("expected error when secret_id is missing")
 	}
 

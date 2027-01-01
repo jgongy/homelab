@@ -10,16 +10,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
-	"time"
 
-	"github.com/jackie/homelab/tools/internal/cli"
 	"github.com/jackie/homelab/tools/internal/omni"
 	"golang.org/x/sys/unix"
 )
@@ -31,9 +26,8 @@ const (
 	DefaultTTL = "2m"
 	// DefaultUser is the default Omni service-account subject name.
 	DefaultUser = "bootstrap"
-	// KubeOCILANEndpoint is the LAN IPv6 API endpoint for kube-oci when
-	// Tailscale VIP access is unavailable.
-	KubeOCILANEndpoint = "https://[fd0d:5283:9200:ca01::12]:6443"
+
+	kubeOCILANEndpoint = "https://[fd0d:5283:9200:ca01::12]:6443"
 )
 
 type tenantSecret struct {
@@ -70,6 +64,29 @@ type Options struct {
 	ForceMint bool
 }
 
+// NormalizeAndValidate applies defaults and validates option combinations.
+func (o *Options) NormalizeAndValidate() error {
+	if o.Cluster == "" {
+		o.Cluster = DefaultCluster
+	}
+	if o.TTL == "" {
+		o.TTL = DefaultTTL
+	}
+	if o.User == "" {
+		o.User = DefaultUser
+	}
+	if o.LAN && o.Cluster != "kube-oci" {
+		return fmt.Errorf("--lan is only supported with --cluster kube-oci (got %q)", o.Cluster)
+	}
+	return nil
+}
+
+// ShouldReuseAmbient reports whether WithKubeconfig will reuse the caller's
+// ambient KUBECONFIG environment variable for these normalized options.
+func (o Options) ShouldReuseAmbient() bool {
+	return !o.ForceMint && o.Cluster == DefaultCluster && strings.TrimSpace(os.Getenv("KUBECONFIG")) != ""
+}
+
 type provider struct {
 	mintPlatform func(ctx context.Context, dest, cluster, user, ttl string) error
 	readSecret   func(ctx context.Context, kubeconfig, namespace, secretName, key string) ([]byte, error)
@@ -83,13 +100,11 @@ func defaultProvider(repoRoot string) provider {
 			return omni.MintKubeconfig(ctx, omniOpts, dest, cluster, user, ttl)
 		},
 		readSecret: ReadSecretKey,
-		tempParent: PreferredTempParent,
+		tempParent: preferredTempParent,
 	}
 }
 
-// PreferredTempParent returns /dev/shm when available and writable (Linux RAM
-// tmpfs), or "" to fall back to the OS default temp directory.
-func PreferredTempParent() string {
+func preferredTempParent() string {
 	info, err := os.Stat("/dev/shm")
 	if err != nil || !info.IsDir() {
 		return ""
@@ -108,23 +123,11 @@ func WithKubeconfig(ctx context.Context, opts Options, fn func(kubeconfigPath st
 }
 
 func withKubeconfig(ctx context.Context, opts Options, p provider, fn func(kubeconfigPath string) error) error {
-	if opts.Cluster == "" {
-		opts.Cluster = DefaultCluster
+	if err := opts.NormalizeAndValidate(); err != nil {
+		return err
 	}
-	if opts.TTL == "" {
-		opts.TTL = DefaultTTL
-	}
-	if opts.User == "" {
-		opts.User = DefaultUser
-	}
-	if opts.LAN && opts.Cluster != "kube-oci" {
-		return fmt.Errorf("--lan is only supported with --cluster kube-oci (got %q)", opts.Cluster)
-	}
-
-	if !opts.ForceMint && opts.Cluster == DefaultCluster {
-		if existing := strings.TrimSpace(os.Getenv("KUBECONFIG")); existing != "" {
-			return fn(existing)
-		}
+	if opts.ShouldReuseAmbient() {
+		return fn(strings.TrimSpace(os.Getenv("KUBECONFIG")))
 	}
 
 	tmpDir, err := os.MkdirTemp(p.tempParent(), "homelab-kubeconfig-")
@@ -132,10 +135,6 @@ func withKubeconfig(ctx context.Context, opts Options, p provider, fn func(kubec
 		return fmt.Errorf("creating ephemeral kubeconfig directory: %w", err)
 	}
 	defer os.RemoveAll(tmpDir)
-
-	if err := os.Chmod(tmpDir, 0o700); err != nil {
-		return fmt.Errorf("securing ephemeral kubeconfig directory: %w", err)
-	}
 
 	tenant, isTenant := kamajiTenants[opts.Cluster]
 	if !isTenant {
@@ -155,16 +154,17 @@ func withKubeconfig(ctx context.Context, opts Options, p provider, fn func(kubec
 	if err != nil {
 		return fmt.Errorf("extracting %s kubeconfig from %s/%s: %w", opts.Cluster, tenant.Namespace, tenant.SecretName, err)
 	}
-	defer clear(raw)
+	defer func() {
+		clear(raw)
+	}()
 
 	if opts.LAN {
-		rewritten, err := RewriteServerURL(raw, KubeOCILANEndpoint)
+		rewritten, err := rewriteServerURL(raw, kubeOCILANEndpoint)
 		if err != nil {
 			return fmt.Errorf("rewriting %s API server for LAN: %w", opts.Cluster, err)
 		}
 		clear(raw)
 		raw = rewritten
-		defer clear(raw)
 	}
 
 	tenantPath := filepath.Join(tmpDir, opts.Cluster+".yaml")
@@ -174,90 +174,27 @@ func withKubeconfig(ctx context.Context, opts Options, p provider, fn func(kubec
 	return fn(tenantPath)
 }
 
-// RunCommand executes argv with KUBECONFIG pointing at an ephemeral kubeconfig,
-// forwarding SIGINT, SIGTERM, and SIGHUP and preserving the child exit code.
-func RunCommand(ctx context.Context, opts Options, stdin io.Reader, stdout, stderr io.Writer, argv []string) error {
-	if len(argv) == 0 {
-		return fmt.Errorf("command after '--' is required")
-	}
-	if opts.Cluster == "" {
-		opts.Cluster = DefaultCluster
-	}
-	if !opts.ForceMint && opts.Cluster == DefaultCluster && strings.TrimSpace(os.Getenv("KUBECONFIG")) != "" {
-		binPath, err := exec.LookPath(argv[0])
-		if err != nil {
-			return fmt.Errorf("finding %s on PATH: %w", argv[0], err)
-		}
-		if err := unix.Exec(binPath, argv, os.Environ()); err != nil {
-			return fmt.Errorf("executing %s: %w", argv[0], err)
-		}
-		return nil
-	}
-
-	return WithKubeconfig(ctx, opts, func(kcPath string) error {
-		return runSubprocess(ctx, kcPath, stdin, stdout, stderr, argv)
+// ReadClusterSecretKey resolves a kubeconfig via WithKubeconfig, reads and
+// base64-decodes namespace/secretName[key], and returns the trimmed string
+// while zeroing intermediate byte buffers.
+func ReadClusterSecretKey(ctx context.Context, opts Options, namespace, secretName, key string) (string, error) {
+	var raw []byte
+	err := WithKubeconfig(ctx, opts, func(kcPath string) error {
+		var readErr error
+		raw, readErr = ReadSecretKey(ctx, kcPath, namespace, secretName, key)
+		return readErr
 	})
-}
-
-func runSubprocess(ctx context.Context, kcPath string, stdin io.Reader, stdout, stderr io.Writer, argv []string) error {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Stdin = stdin
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	cmd.Env = omni.MergeEnv(os.Environ(), map[string]string{"KUBECONFIG": kcPath})
-
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("starting %s: %w", argv[0], err)
+	if err != nil {
+		return "", err
 	}
-
-	sigCh := make(chan os.Signal, 2)
-	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	defer signal.Stop(sigCh)
-
-	waitCh := make(chan error, 1)
-	go func() {
-		waitCh <- cmd.Wait()
-	}()
-
-	var caught os.Signal
-	var waitErr error
-	select {
-	case waitErr = <-waitCh:
-	case sig := <-sigCh:
-		caught = sig
-		if cmd.Process != nil {
-			_ = cmd.Process.Signal(syscall.SIGTERM)
-		}
-		select {
-		case waitErr = <-waitCh:
-		case <-time.After(5 * time.Second):
-			if cmd.Process != nil {
-				_ = cmd.Process.Kill()
-			}
-			waitErr = <-waitCh
-		}
-	}
-
-	if caught != nil {
-		if s, ok := caught.(syscall.Signal); ok {
-			return &cli.ExitError{Code: 128 + int(s)}
-		}
-		return &cli.ExitError{Code: 130}
-	}
-	if waitErr != nil {
-		var exitErr *exec.ExitError
-		if errors.As(waitErr, &exitErr) {
-			return &cli.ExitError{Code: exitErr.ExitCode()}
-		}
-		return waitErr
-	}
-	return nil
+	defer clear(raw)
+	return strings.TrimRight(string(raw), "\r\n"), nil
 }
 
 // ReadSecretKey reads and base64-decodes key from namespace/secretName via
 // kubectl without printing secret material in errors.
 func ReadSecretKey(ctx context.Context, kubeconfigPath, namespace, secretName, key string) ([]byte, error) {
-	args := make([]string, 0, 8)
+	var args []string
 	if kubeconfigPath != "" {
 		args = append(args, "--kubeconfig", kubeconfigPath)
 	}
@@ -265,27 +202,28 @@ func ReadSecretKey(ctx context.Context, kubeconfigPath, namespace, secretName, k
 
 	cmd := exec.CommandContext(ctx, "kubectl", args...)
 	var stdout, stderr bytes.Buffer
+	defer func() {
+		clear(stdout.Bytes())
+	}()
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		detail := strings.TrimSpace(stderr.String())
-		if detail == "" {
-			detail = err.Error()
+		if detail != "" {
+			return nil, fmt.Errorf("kubectl failed reading %s/%s: %s: %w", namespace, secretName, detail, err)
 		}
-		return nil, fmt.Errorf("kubectl failed reading %s/%s: %s", namespace, secretName, detail)
+		return nil, fmt.Errorf("kubectl failed reading %s/%s: %w", namespace, secretName, err)
 	}
 
 	var secret struct {
 		Data map[string]string `json:"data"`
 	}
-	rawJSON := stdout.Bytes()
-	defer clear(rawJSON)
-	if err := json.Unmarshal(rawJSON, &secret); err != nil {
-		return nil, fmt.Errorf("decoding Secret %s/%s JSON: %w", namespace, secretName, err)
+	if err := json.Unmarshal(stdout.Bytes(), &secret); err != nil {
+		return nil, fmt.Errorf("decoding secret %s/%s JSON: %w", namespace, secretName, err)
 	}
 	encoded, ok := secret.Data[key]
 	if !ok || strings.TrimSpace(encoded) == "" {
-		return nil, fmt.Errorf("Secret %s/%s has an empty or missing key %q", namespace, secretName, key)
+		return nil, fmt.Errorf("secret %s/%s has an empty or missing key %q", namespace, secretName, key)
 	}
 	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
 	if err != nil {
@@ -298,20 +236,33 @@ func ReadSecretKey(ctx context.Context, kubeconfigPath, namespace, secretName, k
 	return decoded, nil
 }
 
-// RewriteServerURL replaces the cluster server URL in a kubeconfig YAML document.
-func RewriteServerURL(kubeconfig []byte, newServer string) ([]byte, error) {
-	lines := strings.Split(string(kubeconfig), "\n")
+// rewriteServerURL replaces the cluster server URL in a kubeconfig YAML
+// document in-place over []byte without copying private keys into Go strings.
+func rewriteServerURL(kubeconfig []byte, newServer string) ([]byte, error) {
+	lines := bytes.Split(kubeconfig, []byte("\n"))
 	replaced := 0
+	prefix := []byte("server:")
+	serverBytes := []byte(newServer)
+
 	for i, line := range lines {
-		trimmed := strings.TrimLeft(line, " \t")
-		if strings.HasPrefix(trimmed, "server:") {
-			indent := line[:len(line)-len(trimmed)]
-			lines[i] = indent + "server: " + newServer
+		hasCR := bytes.HasSuffix(line, []byte("\r"))
+		clean := bytes.TrimSuffix(line, []byte("\r"))
+		trimmed := bytes.TrimLeft(clean, " \t")
+		if rest, ok := bytes.CutPrefix(trimmed, prefix); ok && (len(rest) == 0 || rest[0] == ' ' || rest[0] == '\t') {
+			indent := clean[:len(clean)-len(trimmed)]
+			var rebuilt bytes.Buffer
+			rebuilt.Write(indent)
+			rebuilt.WriteString("server: ")
+			rebuilt.Write(serverBytes)
+			if hasCR {
+				rebuilt.WriteByte('\r')
+			}
+			lines[i] = rebuilt.Bytes()
 			replaced++
 		}
 	}
 	if replaced == 0 {
-		return nil, fmt.Errorf("kubeconfig contains no server field")
+		return nil, errors.New("kubeconfig contains no server field")
 	}
-	return []byte(strings.Join(lines, "\n")), nil
+	return bytes.Join(lines, []byte("\n")), nil
 }

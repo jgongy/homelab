@@ -7,17 +7,15 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackie/homelab/tools/internal/openbao"
+	"github.com/jackie/homelab/tools/internal/proc"
 	"github.com/jackie/homelab/tools/internal/repo"
-	"golang.org/x/sys/unix"
 )
 
 const (
@@ -49,10 +47,10 @@ type Options struct {
 // OptionsFromEnv populates Options from environment variables and defaults.
 func OptionsFromEnv(repoRoot string) Options {
 	return Options{
-		OpenBaoAddr: envOrDefault("OPENBAO_ADDR", openbao.DefaultAddr),
-		KVMount:     envOrDefault("OPENBAO_KV_MOUNT", DefaultKVMount),
-		SAPrefix:    strings.Trim(envOrDefault("OPENBAO_SA_PREFIX", DefaultSAPrefix), "/"),
-		SAName:      envOrDefault("OMNI_SA_NAME", DefaultSAName),
+		OpenBaoAddr: proc.EnvOrDefault("OPENBAO_ADDR", openbao.DefaultAddr),
+		KVMount:     proc.EnvOrDefault("OPENBAO_KV_MOUNT", DefaultKVMount),
+		SAPrefix:    proc.EnvOrDefault("OPENBAO_SA_PREFIX", DefaultSAPrefix),
+		SAName:      proc.EnvOrDefault("OMNI_SA_NAME", DefaultSAName),
 		RepoRoot:    repoRoot,
 	}
 }
@@ -63,24 +61,30 @@ func FetchServiceAccount(ctx context.Context, opts Options) (ServiceAccount, err
 	if opts.OpenBaoAddr == "" {
 		opts.OpenBaoAddr = openbao.DefaultAddr
 	}
-	if opts.KVMount == "" {
-		opts.KVMount = DefaultKVMount
+	kvMount := strings.Trim(opts.KVMount, "/")
+	if kvMount == "" {
+		kvMount = DefaultKVMount
 	}
-	if opts.SAPrefix == "" {
-		opts.SAPrefix = DefaultSAPrefix
+	saPrefix := strings.Trim(opts.SAPrefix, "/")
+	if saPrefix == "" {
+		saPrefix = DefaultSAPrefix
 	}
-	if opts.SAName == "" {
-		opts.SAName = DefaultSAName
+	saName := strings.Trim(opts.SAName, "/")
+	if saName == "" {
+		saName = DefaultSAName
 	}
 
 	httpClient := opts.HTTPClient
 	if httpClient == nil {
 		caFile := opts.CAFile
 		if caFile == "" {
-			if root := resolveRootOptional(opts.RepoRoot); root != "" {
-				caFile = repo.DefaultCAFile(root)
-				opts.RepoRoot = root
+			var resolvedRoot string
+			var err error
+			caFile, resolvedRoot, err = repo.ResolveOptionalCAFile(opts.RepoRoot)
+			if err != nil {
+				return ServiceAccount{}, err
 			}
+			opts.RepoRoot = resolvedRoot
 		}
 		var err error
 		httpClient, err = repo.NewHTTPClient(caFile, 30*time.Second)
@@ -95,7 +99,7 @@ func FetchServiceAccount(ctx context.Context, opts Options) (ServiceAccount, err
 	}
 
 	var sa ServiceAccount
-	secretPath := fmt.Sprintf("/v1/%s/data/%s/%s", opts.KVMount, strings.Trim(opts.SAPrefix, "/"), opts.SAName)
+	secretPath := fmt.Sprintf("/v1/%s/data/%s/%s", kvMount, saPrefix, saName)
 	err = client.WithToken(ctx, openbao.TokenSource{
 		EnvRoleIDKey:      "OMNI_OPENBAO_ROLE_ID",
 		EnvSecretIDKey:    "OMNI_OPENBAO_SECRET_ID",
@@ -129,28 +133,27 @@ func FetchServiceAccount(ctx context.Context, opts Options) (ServiceAccount, err
 // Exec fetches Omni credentials from OpenBao and replaces the current process
 // with omnictl using the injected OMNI_ENDPOINT and OMNI_SERVICE_ACCOUNT_KEY.
 func Exec(ctx context.Context, opts Options, args []string) error {
+	if _, err := exec.LookPath("omnictl"); err != nil {
+		return fmt.Errorf("finding omnictl on PATH: %w", err)
+	}
 	sa, err := FetchServiceAccount(ctx, opts)
 	if err != nil {
 		return err
 	}
-	binPath, err := exec.LookPath("omnictl")
-	if err != nil {
-		return fmt.Errorf("finding omnictl on PATH: %w", err)
-	}
-	env := MergeEnv(os.Environ(), map[string]string{
+	env := proc.MergeEnv(os.Environ(), map[string]string{
 		"OMNI_ENDPOINT":            sa.Endpoint,
 		"OMNI_SERVICE_ACCOUNT_KEY": sa.ServiceAccountKey,
 	})
-	argv := append([]string{"omnictl"}, args...)
-	if err := unix.Exec(binPath, argv, env); err != nil {
-		return fmt.Errorf("executing omnictl: %w", err)
-	}
-	return nil
+	return proc.Exec(append([]string{"omnictl"}, args...), env)
 }
 
 // MintKubeconfig writes a short-lived Omni service-account kubeconfig to dest
-// with 0600 permissions without writing secret output to stdout.
+// (which should reside in a 0700 directory) with 0600 permissions without
+// writing secret output to stdout.
 func MintKubeconfig(ctx context.Context, opts Options, dest, cluster, user, ttl string) error {
+	if _, err := exec.LookPath("omnictl"); err != nil {
+		return fmt.Errorf("finding omnictl on PATH: %w", err)
+	}
 	sa, err := FetchServiceAccount(ctx, opts)
 	if err != nil {
 		return err
@@ -165,7 +168,7 @@ func MintKubeconfig(ctx context.Context, opts Options, dest, cluster, user, ttl 
 		"--merge=false",
 		"-f",
 	)
-	cmd.Env = MergeEnv(os.Environ(), map[string]string{
+	cmd.Env = proc.MergeEnv(os.Environ(), map[string]string{
 		"OMNI_ENDPOINT":            sa.Endpoint,
 		"OMNI_SERVICE_ACCOUNT_KEY": sa.ServiceAccountKey,
 	})
@@ -173,54 +176,16 @@ func MintKubeconfig(ctx context.Context, opts Options, dest, cluster, user, ttl 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		_ = os.Remove(dest)
 		detail := strings.TrimSpace(repo.Sanitize(stderr.String(), sa.ServiceAccountKey))
-		if detail == "" {
-			detail = repo.Sanitize(err.Error(), sa.ServiceAccountKey)
+		if detail != "" {
+			return fmt.Errorf("minting Omni kubeconfig for %s: %s: %w", cluster, detail, err)
 		}
-		return fmt.Errorf("minting Omni kubeconfig for %s: %s", cluster, detail)
+		return fmt.Errorf("minting Omni kubeconfig for %s: %w", cluster, err)
 	}
 	if err := os.Chmod(dest, 0o600); err != nil {
+		_ = os.Remove(dest)
 		return fmt.Errorf("setting permissions on %s: %w", dest, err)
 	}
 	return nil
-}
-
-// MergeEnv returns a copy of environ with keys in updates replaced or appended.
-func MergeEnv(environ []string, updates map[string]string) []string {
-	out := make([]string, 0, len(environ)+len(updates))
-	seen := make(map[string]bool, len(updates))
-	for _, entry := range environ {
-		key, _, ok := strings.Cut(entry, "=")
-		if ok {
-			if val, replace := updates[key]; replace {
-				if !seen[key] {
-					out = append(out, key+"="+val)
-					seen[key] = true
-				}
-				continue
-			}
-		}
-		out = append(out, entry)
-	}
-	for _, k := range slices.Sorted(maps.Keys(updates)) {
-		if !seen[k] {
-			out = append(out, k+"="+updates[k])
-		}
-	}
-	return out
-}
-
-func envOrDefault(key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		return v
-	}
-	return fallback
-}
-
-func resolveRootOptional(override string) string {
-	root, err := repo.ResolveRoot(override)
-	if err != nil {
-		return ""
-	}
-	return root
 }

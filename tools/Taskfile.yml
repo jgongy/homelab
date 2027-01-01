@@ -6,10 +6,16 @@ vars:
 
 tasks:
   lint:
-    desc: Run go vet and gofmt checks on the homelabctl Go module
+    desc: Run go vet, gofmt, and go fix checks on the homelabctl Go module
     cmds:
       - go vet ./...
-      - test -z "$(gofmt -l .)"
+      - |
+        out="$(gofmt -l .)"
+        if [ -n "$out" ]; then
+          printf 'Unformatted Go files:\n%s\n' "$out" >&2
+          exit 1
+        fi
+      - go fix -diff ./...
 
   test:
     desc: Run unit tests with the race detector for homelabctl

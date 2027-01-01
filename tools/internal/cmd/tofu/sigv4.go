@@ -12,7 +12,10 @@ import (
 	"time"
 )
 
-const emptyPayloadSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+const (
+	emptyPayloadSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	maxStateBytes      = 64 << 20
+)
 
 func hmacSHA256(key []byte, msg string) []byte {
 	mac := hmac.New(sha256.New, key)
@@ -38,10 +41,11 @@ func awsURIPathEncode(path string) string {
 }
 
 func buildSigV4AuthHeader(host, encodedPath, region, accessKeyID, secretAccessKey string, now time.Time) (amzDate, authHeader string) {
+	canonicalHost := strings.ToLower(strings.TrimSpace(host))
 	amzDate = now.UTC().Format("20060102T150405Z")
 	dateStamp := now.UTC().Format("20060102")
 
-	canonicalHeaders := fmt.Sprintf("host:%s\nx-amz-content-sha256:%s\nx-amz-date:%s\n", host, emptyPayloadSHA256, amzDate)
+	canonicalHeaders := fmt.Sprintf("host:%s\nx-amz-content-sha256:%s\nx-amz-date:%s\n", canonicalHost, emptyPayloadSHA256, amzDate)
 	const signedHeaders = "host;x-amz-content-sha256;x-amz-date"
 	canonicalRequest := fmt.Sprintf("GET\n%s\n\n%s\n%s\n%s", encodedPath, canonicalHeaders, signedHeaders, emptyPayloadSHA256)
 
@@ -64,6 +68,9 @@ func buildSigV4AuthHeader(host, encodedPath, region, accessKeyID, secretAccessKe
 
 func verifyRemoteEncrypted(ctx context.Context, httpClient *http.Client, endpointBase, host string, cfg backendConfig, objectKey string, now time.Time, stdout io.Writer) error {
 	normalizedKey := strings.TrimLeft(objectKey, "/")
+	if normalizedKey == "" {
+		return fmt.Errorf("object key %q must not be empty", objectKey)
+	}
 	encodedPath := "/" + awsURIPathEncode(cfg.Bucket+"/"+normalizedKey)
 	reqURL := strings.TrimRight(endpointBase, "/") + encodedPath
 
@@ -73,7 +80,7 @@ func verifyRemoteEncrypted(ctx context.Context, httpClient *http.Client, endpoin
 	if err != nil {
 		return fmt.Errorf("%s: building S3 request: %w", normalizedKey, err)
 	}
-	req.Host = host
+	req.Host = strings.ToLower(strings.TrimSpace(host))
 	req.Header.Set("x-amz-content-sha256", emptyPayloadSHA256)
 	req.Header.Set("x-amz-date", amzDate)
 	req.Header.Set("Authorization", authHeader)
@@ -85,9 +92,10 @@ func verifyRemoteEncrypted(ctx context.Context, httpClient *http.Client, endpoin
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: HTTP %d %s", normalizedKey, resp.StatusCode, resp.Status)
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("%s: HTTP %s", normalizedKey, resp.Status)
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxStateBytes))
 	if err != nil {
 		return fmt.Errorf("%s: reading remote state body: %w", normalizedKey, err)
 	}

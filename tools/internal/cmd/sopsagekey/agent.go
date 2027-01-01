@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"filippo.io/age"
 	"github.com/jackie/homelab/tools/internal/cli"
 	"golang.org/x/sys/unix"
 )
@@ -28,6 +29,7 @@ import (
 const (
 	defaultIdleTTLSeconds = 3600
 	defaultMaxTTLSeconds  = 14400
+	maxClientCommandBytes = 128
 )
 
 type agentPaths struct {
@@ -63,6 +65,16 @@ func defaultPaths() (agentPaths, error) {
 		SockPath: filepath.Join(dir, "agent.sock"),
 		LockPath: filepath.Join(dir, "agent.lock"),
 	}, nil
+}
+
+func ensurePrivateDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("creating %s: %w", dir, err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return fmt.Errorf("securing %s: %w", dir, err)
+	}
+	return nil
 }
 
 func defaultTTLs() ttlConfig {
@@ -102,7 +114,7 @@ func queryAgent(sockPath string, command []byte) ([]byte, bool) {
 	return resp, true
 }
 
-func spawnDaemon(paths agentPaths, keyBytes []byte) error {
+func spawnDaemon(ctx context.Context, paths agentPaths, keyBytes []byte) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("locating homelabctl executable: %w", err)
@@ -116,7 +128,8 @@ func spawnDaemon(paths agentPaths, keyBytes []byte) error {
 	cmd := exec.Command(exe, "sops-age-key", "--daemon-fd", "3")
 	cmd.Stdin = nil
 	cmd.Stdout = nil
-	cmd.Stderr = nil
+	var daemonStderr bytes.Buffer
+	cmd.Stderr = &daemonStderr
 	cmd.ExtraFiles = []*os.File{rPipe}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 
@@ -130,26 +143,60 @@ func spawnDaemon(paths agentPaths, keyBytes []byte) error {
 	_, writeErr := wPipe.Write(keyBytes)
 	closeErr := wPipe.Close()
 	if writeErr != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
 		return fmt.Errorf("transferring key to daemon: %w", writeErr)
 	}
 	if closeErr != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
 		return fmt.Errorf("closing daemon pipe: %w", closeErr)
 	}
 
-	for range 250 {
+	exitCh := make(chan error, 1)
+	go func() {
+		exitCh <- cmd.Wait()
+	}()
+
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
 		if resp, ok := queryAgent(paths.SockPath, []byte("PING\n")); ok && bytes.Equal(resp, []byte("PONG\n")) {
+			_ = cmd.Process.Release()
 			return nil
 		}
-		time.Sleep(20 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			_ = cmd.Process.Kill()
+			return ctx.Err()
+		case err := <-exitCh:
+			detail := strings.TrimSpace(daemonStderr.String())
+			if detail != "" {
+				return fmt.Errorf("sops-age-key daemon exited early: %s", detail)
+			}
+			return fmt.Errorf("sops-age-key daemon exited early: %w", err)
+		case <-deadline.C:
+			return errors.New("timed out waiting for sops-age-key daemon socket")
+		case <-ticker.C:
+		}
 	}
-	return fmt.Errorf("timed out waiting for sops-age-key daemon socket")
+}
+
+func isRetryableDecryptError(err error) bool {
+	if _, ok := errors.AsType[*age.NoIdentityMatchError](err); ok {
+		return true
+	}
+	return errors.Is(err, age.ErrIncorrectIdentity)
 }
 
 func ensureUnlocked(
 	ctx context.Context,
 	paths agentPaths,
 	promptFn func(ctx context.Context, errorMsg string) ([]byte, bool, error),
-	spawnFn func(paths agentPaths, keyBytes []byte) error,
+	spawnFn func(ctx context.Context, paths agentPaths, keyBytes []byte) error,
 ) ([]byte, error) {
 	if _, err := os.Stat(paths.KeysFile); err != nil {
 		return nil, fmt.Errorf("missing encrypted age identity file: %s", paths.KeysFile)
@@ -159,11 +206,8 @@ func ensureUnlocked(
 		return resp[3:], nil
 	}
 
-	if err := os.MkdirAll(paths.Dir, 0o700); err != nil {
-		return nil, fmt.Errorf("creating %s: %w", paths.Dir, err)
-	}
-	if err := os.Chmod(paths.Dir, 0o700); err != nil {
-		return nil, fmt.Errorf("securing %s: %w", paths.Dir, err)
+	if err := ensurePrivateDir(paths.Dir); err != nil {
+		return nil, err
 	}
 
 	lockFile, err := os.OpenFile(paths.LockPath, os.O_CREATE|os.O_RDWR, 0o600)
@@ -194,19 +238,26 @@ func ensureUnlocked(
 			clear(passphrase)
 			return nil, &cli.ExitError{Code: 1}
 		}
+		if len(passphrase) == 0 {
+			errorMsg = "Passphrase cannot be empty, please try again."
+			continue
+		}
 
 		plaintext, decErr := decryptKeysFile(paths.KeysFile, passphrase)
 		clear(passphrase)
 		if decErr == nil {
-			if err := spawnFn(paths, plaintext); err != nil {
+			if err := spawnFn(ctx, paths, plaintext); err != nil {
 				clear(plaintext)
 				return nil, err
 			}
 			return plaintext, nil
 		}
-		errorMsg = "Failed to decrypt age key file, please try again."
+		if !isRetryableDecryptError(decErr) {
+			return nil, fmt.Errorf("decrypting %s: %w", paths.KeysFile, decErr)
+		}
+		errorMsg = "Incorrect passphrase, please try again."
 	}
-	return nil, &cli.ExitError{Code: 1}
+	return nil, errors.New("failed to unlock age key file after 3 attempts")
 }
 
 func runDaemonFromFD(paths agentPaths, ttls ttlConfig, pipeFD int) error {
@@ -230,15 +281,13 @@ func runDaemonFromFD(paths agentPaths, ttls ttlConfig, pipeFD int) error {
 }
 
 // serveDaemon serves keyBuf over a 0600 Unix socket until LOCK, idle/max TTL
-// expiry, or context cancellation, zeroing keyBuf and unlinking the socket on exit.
+// expiry, or context cancellation, zeroing keyBuf and unlinking its own socket
+// inode on exit.
 func serveDaemon(ctx context.Context, paths agentPaths, ttls ttlConfig, keyBuf []byte, readyCh chan<- struct{}) error {
 	defer clear(keyBuf)
 
-	if err := os.MkdirAll(paths.Dir, 0o700); err != nil {
-		return fmt.Errorf("creating %s: %w", paths.Dir, err)
-	}
-	if err := os.Chmod(paths.Dir, 0o700); err != nil {
-		return fmt.Errorf("securing %s: %w", paths.Dir, err)
+	if err := ensurePrivateDir(paths.Dir); err != nil {
+		return err
 	}
 	_ = os.Remove(paths.SockPath)
 
@@ -248,9 +297,23 @@ func serveDaemon(ctx context.Context, paths agentPaths, ttls ttlConfig, keyBuf [
 	if err != nil {
 		return fmt.Errorf("binding Unix socket %s: %w", paths.SockPath, err)
 	}
+	if uln, ok := ln.(*net.UnixListener); ok {
+		uln.SetUnlinkOnClose(false)
+	}
+	createdInfo, _ := os.Stat(paths.SockPath)
+
+	removeOwnSocket := func() {
+		if createdInfo == nil {
+			return
+		}
+		if curInfo, statErr := os.Stat(paths.SockPath); statErr == nil && os.SameFile(createdInfo, curInfo) {
+			_ = os.Remove(paths.SockPath)
+		}
+	}
+
 	if err := os.Chmod(paths.SockPath, 0o600); err != nil {
 		_ = ln.Close()
-		_ = os.Remove(paths.SockPath)
+		removeOwnSocket()
 		return fmt.Errorf("securing Unix socket %s: %w", paths.SockPath, err)
 	}
 
@@ -262,11 +325,10 @@ func serveDaemon(ctx context.Context, paths agentPaths, ttls ttlConfig, keyBuf [
 	}
 	defer func() {
 		closeListener()
-		_ = os.Remove(paths.SockPath)
+		removeOwnSocket()
 	}()
 
 	touchCh := make(chan struct{}, 1)
-	stopCh := make(chan struct{}, 1)
 	doneCh := make(chan struct{})
 	defer close(doneCh)
 
@@ -283,9 +345,6 @@ func serveDaemon(ctx context.Context, paths agentPaths, ttls ttlConfig, keyBuf [
 			case <-ctx.Done():
 				closeListener()
 				return
-			case <-stopCh:
-				closeListener()
-				return
 			case <-maxTimer.C:
 				closeListener()
 				return
@@ -293,12 +352,6 @@ func serveDaemon(ctx context.Context, paths agentPaths, ttls ttlConfig, keyBuf [
 				closeListener()
 				return
 			case <-touchCh:
-				if !idleTimer.Stop() {
-					select {
-					case <-idleTimer.C:
-					default:
-					}
-				}
 				idleTimer.Reset(ttls.Idle)
 			}
 		}
@@ -314,14 +367,9 @@ func serveDaemon(ctx context.Context, paths agentPaths, ttls ttlConfig, keyBuf [
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}
-			return nil
+			return fmt.Errorf("accepting Unix socket connection: %w", err)
 		}
-		locked := handleClient(conn, keyBuf, touchCh)
-		if locked {
-			select {
-			case stopCh <- struct{}{}:
-			default:
-			}
+		if handleClient(conn, keyBuf, touchCh) {
 			closeListener()
 			return nil
 		}
@@ -332,7 +380,7 @@ func handleClient(conn net.Conn, keyBuf []byte, touchCh chan<- struct{}) bool {
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
 
-	reader := bufio.NewReaderSize(conn, 128)
+	reader := bufio.NewReaderSize(io.LimitReader(conn, maxClientCommandBytes), maxClientCommandBytes)
 	line, err := reader.ReadString('\n')
 	if err != nil && !errors.Is(err, io.EOF) {
 		return false
@@ -375,7 +423,7 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 		fmt.Fprintln(env.Stderr, "  --pubkey   Print the public age recipient")
 	}
 
-	if err := fs.Parse(args); err != nil {
+	if err := cli.ParseFlags(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
@@ -384,7 +432,7 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 
 	modeCount := boolInt(*unlock) + boolInt(*lock) + boolInt(*status) + boolInt(*pubkey) + boolInt(*daemonFD >= 0)
 	if modeCount > 1 {
-		return &cli.ExitError{Code: 2, Err: fmt.Errorf("--unlock, --lock, --status, and --pubkey are mutually exclusive")}
+		return &cli.ExitError{Code: 2, Err: errors.New("--unlock, --lock, --status, and --pubkey are mutually exclusive")}
 	}
 
 	paths, err := defaultPaths()

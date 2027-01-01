@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +22,8 @@ import (
 // DefaultAddr is the homelab OpenBao HTTPS endpoint.
 const DefaultAddr = "https://openbao.internal.jackie.gg"
 
+const maxResponseBytes = 4 << 20
+
 // Client talks to an OpenBao HTTP API.
 type Client struct {
 	baseURL    string
@@ -32,7 +35,7 @@ type Client struct {
 func NewClient(baseURL string, httpClient *http.Client) (*Client, error) {
 	trimmed := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	parsed, err := url.Parse(trimmed)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return nil, fmt.Errorf("invalid OpenBao base URL %q", baseURL)
 	}
 	if httpClient == nil {
@@ -47,12 +50,17 @@ func NewClient(baseURL string, httpClient *http.Client) (*Client, error) {
 // Request sends a JSON HTTP request to OpenBao and optionally decodes the
 // response JSON into dst.
 func (c *Client) Request(ctx context.Context, method, path, token string, payload, dst any) error {
+	return c.request(ctx, method, path, token, payload, dst)
+}
+
+func (c *Client) request(ctx context.Context, method, path, token string, payload, dst any, extraSecrets ...string) error {
 	var body io.Reader
 	if payload != nil {
 		raw, err := json.Marshal(payload)
 		if err != nil {
 			return fmt.Errorf("marshaling OpenBao request body: %w", err)
 		}
+		defer clear(raw)
 		body = bytes.NewReader(raw)
 	}
 
@@ -69,21 +77,27 @@ func (c *Client) Request(ctx context.Context, method, path, token string, payloa
 		req.Header.Set("Content-Type", "application/json")
 	}
 
+	secrets := append([]string{token}, extraSecrets...)
+
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("OpenBao %s %s: %s", method, path, repo.Sanitize(err.Error(), token))
+		if ctx.Err() != nil {
+			return fmt.Errorf("OpenBao %s %s: %w", method, path, ctx.Err())
+		}
+		return fmt.Errorf("OpenBao %s %s: %s", method, path, repo.Sanitize(err.Error(), secrets...))
 	}
 	defer resp.Body.Close()
 
-	respBytes, err := io.ReadAll(resp.Body)
+	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	defer clear(respBytes)
 	if err != nil {
-		return fmt.Errorf("reading OpenBao %s %s response: %s", method, path, repo.Sanitize(err.Error(), token))
+		if ctx.Err() != nil {
+			return fmt.Errorf("reading OpenBao %s %s response: %w", method, path, ctx.Err())
+		}
+		return fmt.Errorf("reading OpenBao %s %s response: %s", method, path, repo.Sanitize(err.Error(), secrets...))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		detail := strings.TrimSpace(repo.Sanitize(string(respBytes), token))
-		if len(detail) > 200 {
-			detail = detail[:200]
-		}
+		detail := repo.TruncateUTF8(strings.TrimSpace(repo.Sanitize(string(respBytes), secrets...)), 200)
 		return fmt.Errorf("OpenBao %s %s failed with HTTP %d: %s", method, path, resp.StatusCode, detail)
 	}
 	if dst == nil || len(bytes.TrimSpace(respBytes)) == 0 {
@@ -102,15 +116,15 @@ func (c *Client) LoginAppRole(ctx context.Context, roleID, secretID string) (str
 			ClientToken string `json:"client_token"`
 		} `json:"auth"`
 	}
-	err := c.Request(ctx, http.MethodPost, "/v1/auth/approle/login", "", map[string]string{
+	err := c.request(ctx, http.MethodPost, "/v1/auth/approle/login", "", map[string]string{
 		"role_id":   roleID,
 		"secret_id": secretID,
-	}, &resp)
+	}, &resp, roleID, secretID)
 	if err != nil {
 		return "", err
 	}
 	if resp.Auth.ClientToken == "" {
-		return "", fmt.Errorf("OpenBao auth/approle/login did not return client_token")
+		return "", errors.New("OpenBao auth/approle/login did not return client_token")
 	}
 	return resp.Auth.ClientToken, nil
 }
@@ -137,10 +151,13 @@ func (c *Client) WithToken(ctx context.Context, src TokenSource, fn func(token s
 		return fn(envToken)
 	}
 
-	roleID := envOrEmpty(src.EnvRoleIDKey)
-	secretID := envOrEmpty(src.EnvSecretIDKey)
-	if roleID == "" || secretID == "" {
-		approleFile := envOrEmpty(src.EnvAppRoleFileKey)
+	roleID := envTrimmed(src.EnvRoleIDKey)
+	secretID := envTrimmed(src.EnvSecretIDKey)
+	if (roleID == "") != (secretID == "") {
+		return fmt.Errorf("both %s and %s must be set together", src.EnvRoleIDKey, src.EnvSecretIDKey)
+	}
+	if roleID == "" {
+		approleFile := envTrimmed(src.EnvAppRoleFileKey)
 		if approleFile == "" {
 			root := src.RepoRoot
 			if root == "" {
@@ -159,10 +176,11 @@ func (c *Client) WithToken(ctx context.Context, src TokenSource, fn func(token s
 		if err := repo.DecryptSOPSJSON(ctx, approleFile, &creds); err != nil {
 			return err
 		}
-		if creds.RoleID == "" || creds.SecretID == "" {
+		roleID = strings.TrimSpace(creds.RoleID)
+		secretID = strings.TrimSpace(creds.SecretID)
+		if roleID == "" || secretID == "" {
 			return fmt.Errorf("AppRole file %s is missing role_id or secret_id", approleFile)
 		}
-		roleID, secretID = creds.RoleID, creds.SecretID
 	}
 
 	token, err := c.LoginAppRole(ctx, roleID, secretID)
@@ -170,14 +188,14 @@ func (c *Client) WithToken(ctx context.Context, src TokenSource, fn func(token s
 		return err
 	}
 	defer func() {
-		revokeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		revokeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
 		_ = c.RevokeSelf(revokeCtx, token)
 	}()
 	return fn(token)
 }
 
-func envOrEmpty(key string) string {
+func envTrimmed(key string) string {
 	if key == "" {
 		return ""
 	}

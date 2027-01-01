@@ -1,7 +1,6 @@
 package openbao
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -10,6 +9,14 @@ import (
 	"sync/atomic"
 	"testing"
 )
+
+func TestNewClientURLValidation(t *testing.T) {
+	for _, bad := range []string{"", "ftp://bao.example", "https://bao.example?foo=1", "https://bao.example#frag", "://bad"} {
+		if _, err := NewClient(bad, nil); err == nil {
+			t.Errorf("NewClient(%q) succeeded, want error", bad)
+		}
+	}
+}
 
 func TestWithTokenAppRoleAndRevoke(t *testing.T) {
 	var revoked atomic.Bool
@@ -50,7 +57,7 @@ func TestWithTokenAppRoleAndRevoke(t *testing.T) {
 	}
 
 	var gotToken string
-	err = client.WithToken(context.Background(), TokenSource{
+	err = client.WithToken(t.Context(), TokenSource{
 		EnvRoleIDKey:   "TEST_ROLE_ID",
 		EnvSecretIDKey: "TEST_SECRET_ID",
 	}, func(token string) error {
@@ -68,9 +75,27 @@ func TestWithTokenAppRoleAndRevoke(t *testing.T) {
 	}
 }
 
+func TestWithTokenRejectsPartialAppRoleEnv(t *testing.T) {
+	t.Setenv("VAULT_TOKEN", "")
+	t.Setenv("TEST_ROLE_ID", "rid-only")
+	t.Setenv("TEST_SECRET_ID", "")
+
+	client, err := NewClient("https://openbao.example", nil)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	err = client.WithToken(t.Context(), TokenSource{
+		EnvRoleIDKey:   "TEST_ROLE_ID",
+		EnvSecretIDKey: "TEST_SECRET_ID",
+	}, func(string) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), "must be set together") {
+		t.Fatalf("WithToken(partial env) error = %v, want must be set together", err)
+	}
+}
+
 func TestWithTokenPrefersVaultTokenWithoutRevoking(t *testing.T) {
 	var called atomic.Bool
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		called.Store(true)
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -83,7 +108,7 @@ func TestWithTokenPrefersVaultTokenWithoutRevoking(t *testing.T) {
 	}
 
 	var got string
-	if err := client.WithToken(context.Background(), TokenSource{}, func(token string) error {
+	if err := client.WithToken(t.Context(), TokenSource{}, func(token string) error {
 		got = token
 		return nil
 	}); err != nil {
@@ -97,8 +122,12 @@ func TestWithTokenPrefersVaultTokenWithoutRevoking(t *testing.T) {
 	}
 }
 
-func TestRequestSanitizesTokenOnHTTPError(t *testing.T) {
-	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+func TestRequestAndLoginSanitizeSecrets(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/auth/approle/login" {
+			http.Error(w, "invalid secret_id super-secret-id for role super-role-id", http.StatusBadRequest)
+			return
+		}
 		http.Error(w, "denied for secret-tok", http.StatusForbidden)
 	}))
 	defer srv.Close()
@@ -107,14 +136,14 @@ func TestRequestSanitizesTokenOnHTTPError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewClient: %v", err)
 	}
-	err = client.Request(context.Background(), http.MethodGet, "/v1/secret", "secret-tok", nil, nil)
-	if err == nil {
-		t.Fatalf("Request succeeded, want error")
+
+	err = client.Request(t.Context(), http.MethodGet, "/v1/secret", "secret-tok", nil, nil)
+	if err == nil || strings.Contains(err.Error(), "secret-tok") || !strings.Contains(err.Error(), "[REDACTED]") {
+		t.Errorf("Request error = %v, want token redacted", err)
 	}
-	if strings.Contains(err.Error(), "secret-tok") {
-		t.Errorf("error leaked token: %v", err)
-	}
-	if !strings.Contains(err.Error(), "[REDACTED]") {
-		t.Errorf("error did not redact token: %v", err)
+
+	_, err = client.LoginAppRole(t.Context(), "super-role-id", "super-secret-id")
+	if err == nil || strings.Contains(err.Error(), "super-secret-id") || strings.Contains(err.Error(), "super-role-id") {
+		t.Errorf("LoginAppRole error = %v, want role_id and secret_id redacted", err)
 	}
 }

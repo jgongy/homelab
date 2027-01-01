@@ -6,17 +6,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/jackie/homelab/tools/internal/cli"
 	"github.com/jackie/homelab/tools/internal/kube"
 	"github.com/jackie/homelab/tools/internal/openbao"
+	"github.com/jackie/homelab/tools/internal/proc"
 	"github.com/jackie/homelab/tools/internal/repo"
 )
 
@@ -68,13 +69,26 @@ func Command() cli.Command {
 	}
 }
 
+func normalizeMount(mount string) (string, error) {
+	trimmed := strings.Trim(strings.TrimSpace(mount), "/")
+	if trimmed == "" {
+		return "", errors.New("--approle-mount must not be empty")
+	}
+	return trimmed, nil
+}
+
 func mintAppRoleCredentials(ctx context.Context, client *openbao.Client, mount, token, roleName string) (appRoleCredentials, error) {
+	cleanMount, err := normalizeMount(mount)
+	if err != nil {
+		return appRoleCredentials{}, err
+	}
+
 	var roleResp struct {
 		Data struct {
 			RoleID string `json:"role_id"`
 		} `json:"data"`
 	}
-	if err := client.Request(ctx, http.MethodGet, fmt.Sprintf("/v1/auth/%s/role/%s/role-id", mount, roleName), token, nil, &roleResp); err != nil {
+	if err := client.Request(ctx, http.MethodGet, fmt.Sprintf("/v1/auth/%s/role/%s/role-id", cleanMount, roleName), token, nil, &roleResp); err != nil {
 		return appRoleCredentials{}, err
 	}
 
@@ -83,12 +97,12 @@ func mintAppRoleCredentials(ctx context.Context, client *openbao.Client, mount, 
 			SecretID string `json:"secret_id"`
 		} `json:"data"`
 	}
-	if err := client.Request(ctx, http.MethodPost, fmt.Sprintf("/v1/auth/%s/role/%s/secret-id", mount, roleName), token, map[string]any{}, &secretResp); err != nil {
+	if err := client.Request(ctx, http.MethodPost, fmt.Sprintf("/v1/auth/%s/role/%s/secret-id", cleanMount, roleName), token, map[string]any{}, &secretResp); err != nil {
 		return appRoleCredentials{}, err
 	}
 
 	if roleResp.Data.RoleID == "" || secretResp.Data.SecretID == "" {
-		return appRoleCredentials{}, fmt.Errorf("failed to read role_id or mint secret_id for auth/%s/role/%s", mount, roleName)
+		return appRoleCredentials{}, fmt.Errorf("failed to read role_id or mint secret_id for auth/%s/role/%s", cleanMount, roleName)
 	}
 	return appRoleCredentials{
 		RoleID:   roleResp.Data.RoleID,
@@ -131,29 +145,42 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 	fs := flag.NewFlagSet("seed-openbao-approle", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
 
-	defaultAddr := strings.TrimSpace(os.Getenv("OPENBAO_ADDR"))
-	if defaultAddr == "" {
-		defaultAddr = openbao.DefaultAddr
-	}
 	cluster := fs.String("cluster", defaultCluster, "Cluster prefix for OpenBao AppRole names")
-	openbaoAddr := fs.String("openbao-addr", defaultAddr, "OpenBao base URL")
+	openbaoAddr := fs.String("openbao-addr", proc.EnvOrDefault("OPENBAO_ADDR", openbao.DefaultAddr), "OpenBao base URL")
 	approleMount := fs.String("approle-mount", defaultAppRoleMount, "OpenBao AppRole auth mount path")
+	var caFile string
+	var caFileSet bool
+	fs.Func("ca-file", "CA certificate path for OpenBao TLS (empty string uses system CAs)", func(v string) error {
+		caFile = v
+		caFileSet = true
+		return nil
+	})
 	kubeconfig := fs.String("kubeconfig", "", "Path to kubeconfig file (defaults to KUBECONFIG or ephemeral kube-platform)")
 
-	if err := fs.Parse(args); err != nil {
+	if err := cli.ParseFlags(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
 		return &cli.ExitError{Code: 2, Err: fmt.Errorf("unexpected positional arguments: %v", fs.Args())}
 	}
-
-	var caFile string
-	resolvedRoot := env.RepoRoot
-	if root, err := env.ResolveRepoRoot(); err == nil {
-		resolvedRoot = root
-		caFile = repo.DefaultCAFile(root)
+	cleanMount, err := normalizeMount(*approleMount)
+	if err != nil {
+		return &cli.ExitError{Code: 2, Err: err}
 	}
-	httpClient, err := repo.NewHTTPClient(caFile, 30*time.Second)
+
+	var resolvedCA string
+	resolvedRoot := env.RepoRoot
+	if caFileSet {
+		resolvedCA = strings.TrimSpace(caFile)
+	} else {
+		var err error
+		resolvedCA, resolvedRoot, err = repo.ResolveOptionalCAFile(env.RepoRoot)
+		if err != nil {
+			return err
+		}
+	}
+
+	httpClient, err := repo.NewHTTPClient(resolvedCA, 30*time.Second)
 	if err != nil {
 		return err
 	}
@@ -171,7 +198,7 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 	}, func(token string) error {
 		for _, target := range targets {
 			roleName := fmt.Sprintf("%s-%s", *cluster, target.RoleSuffix)
-			creds, err := mintAppRoleCredentials(ctx, client, *approleMount, token, roleName)
+			creds, err := mintAppRoleCredentials(ctx, client, cleanMount, token, roleName)
 			if err != nil {
 				return err
 			}
@@ -190,16 +217,8 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 	defer clear(manifestBytes)
 
 	apply := func(kcPath string) error {
-		cmdArgs := make([]string, 0, 5)
-		if kcPath != "" {
-			cmdArgs = append(cmdArgs, "--kubeconfig", kcPath)
-		}
-		cmdArgs = append(cmdArgs, "apply", "-f", "-")
-		cmd := exec.CommandContext(ctx, "kubectl", cmdArgs...)
-		cmd.Stdin = bytes.NewReader(manifestBytes)
-		cmd.Stdout = env.Stdout
-		cmd.Stderr = env.Stderr
-		return cmd.Run()
+		argv := []string{"kubectl", "--kubeconfig", kcPath, "apply", "-f", "-"}
+		return proc.Run(ctx, bytes.NewReader(manifestBytes), env.Stdout, env.Stderr, os.Environ(), argv)
 	}
 
 	if *kubeconfig != "" {

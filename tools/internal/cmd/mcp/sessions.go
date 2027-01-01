@@ -2,12 +2,11 @@ package mcp
 
 import (
 	"cmp"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -35,92 +34,53 @@ type sessionView struct {
 	Inactive       bool     `json:"inactive"`
 }
 
-func parseIDToken(raw any) map[string]any {
-	switch v := raw.(type) {
-	case map[string]any:
-		return v
-	case string:
-		if strings.TrimSpace(v) == "" {
-			return nil
-		}
-		var out map[string]any
-		if err := json.Unmarshal([]byte(v), &out); err == nil {
-			return out
-		}
-	}
-	return nil
-}
-
-func extractTokenMeta(raw map[string]any, kind string) (tokenMeta, error) {
-	pk, ok := asInt(raw["pk"])
-	if !ok {
-		return tokenMeta{}, fmt.Errorf("token record missing integer pk")
-	}
-	claims := parseIDToken(raw["id_token"])
-	userObj, _ := raw["user"].(map[string]any)
-
-	username := firstNonEmptyString(
-		userObj["username"],
-		claims["preferred_username"],
-		claims["email"],
-		claims["sub"],
+func extractTokenMeta(raw oauthToken, kind string) tokenMeta {
+	username := firstNonEmpty(
+		raw.User.Username,
+		raw.IDToken.PreferredUsername,
+		raw.IDToken.Email,
+		raw.IDToken.Sub,
 	)
 	if username == "" {
 		username = "unknown"
 	}
 
-	var authTime *int64
-	if rawAT, ok := claims["auth_time"]; ok {
-		if n, ok := asInt64(rawAT); ok {
-			authTime = &n
-		}
-	}
-
-	expires := "-"
-	if expStr, ok := raw["expires"].(string); ok && expStr != "" {
-		expires = expStr
+	expires := raw.Expires
+	if expires == "" {
+		expires = "-"
 	}
 
 	var scopes []string
-	if rawScopes, ok := raw["scope"].([]any); ok {
-		for _, s := range rawScopes {
-			if str, ok := s.(string); ok && str != "" {
-				scopes = append(scopes, str)
-			}
+	for _, s := range raw.Scope {
+		if s != "" {
+			scopes = append(scopes, s)
 		}
 	}
 
-	isExpired, _ := raw["is_expired"].(bool)
-	revoked, _ := raw["revoked"].(bool)
-
 	return tokenMeta{
 		Kind:      kind,
-		PK:        pk,
+		PK:        raw.PK,
 		User:      username,
-		AuthTime:  authTime,
+		AuthTime:  raw.IDToken.AuthTime,
 		Expires:   expires,
-		IsExpired: isExpired,
-		Revoked:   revoked,
+		IsExpired: raw.IsExpired,
+		Revoked:   raw.Revoked,
 		Scopes:    scopes,
-	}, nil
-}
-
-func asInt64(v any) (int64, bool) {
-	switch n := v.(type) {
-	case int:
-		return int64(n), true
-	case int64:
-		return n, true
-	case float64:
-		return int64(n), true
 	}
-	return 0, false
 }
 
-func firstNonEmptyString(values ...any) string {
+func extractAllTokens(tokens []oauthToken, kind string) []tokenMeta {
+	out := make([]tokenMeta, len(tokens))
+	for i, raw := range tokens {
+		out[i] = extractTokenMeta(raw, kind)
+	}
+	return out
+}
+
+func firstNonEmpty(values ...string) string {
 	for _, v := range values {
-		if s, ok := v.(string); ok && s != "" {
-			return s
+		if v != "" {
+			return v
 		}
 	}
 	return ""
@@ -138,27 +98,32 @@ func maxExpiry(values []string) string {
 		return "-"
 	}
 	best := values[0]
-	bestTS := parseISOTime(best)
+	bestTime, bestOK := parseISOTime(best)
 	for _, v := range values[1:] {
-		ts := parseISOTime(v)
-		if ts > bestTS || (ts == bestTS && v > best) {
+		t, ok := parseISOTime(v)
+		switch {
+		case ok && !bestOK:
+			best, bestTime, bestOK = v, t, true
+		case ok && bestOK:
+			if t.After(bestTime) || (t.Equal(bestTime) && v > best) {
+				best, bestTime = v, t
+			}
+		case !ok && !bestOK && v > best:
 			best = v
-			bestTS = ts
 		}
 	}
 	return best
 }
 
-func parseISOTime(value string) int64 {
+func parseISOTime(value string) (time.Time, bool) {
 	if value == "" || value == "-" {
-		return -1
+		return time.Time{}, false
 	}
-	for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
-		if t, err := time.Parse(layout, value); err == nil {
-			return t.UnixNano()
-		}
+	t, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return time.Time{}, false
 	}
-	return -1
+	return t, true
 }
 
 type sessionGroupKey struct {
@@ -169,7 +134,7 @@ type sessionGroupKey struct {
 	PK          int
 }
 
-func buildSessions(refreshTokens, accessTokens []map[string]any, userFilter string, includeRevoked bool) ([]sessionView, error) {
+func buildSessions(refreshTokens, accessTokens []oauthToken, userFilter string, includeRevoked bool) []sessionView {
 	type accumulator struct {
 		session     string
 		user        string
@@ -183,62 +148,48 @@ func buildSessions(refreshTokens, accessTokens []map[string]any, userFilter stri
 	}
 
 	grouped := make(map[sessionGroupKey]*accumulator)
-	datasets := []struct {
-		kind    string
-		records []map[string]any
-	}{
-		{"refresh", refreshTokens},
-		{"access", accessTokens},
-	}
+	for _, meta := range append(extractAllTokens(refreshTokens, "refresh"), extractAllTokens(accessTokens, "access")...) {
+		if userFilter != "" && meta.User != userFilter {
+			continue
+		}
+		if !includeRevoked && (meta.Revoked || meta.IsExpired) {
+			continue
+		}
 
-	for _, ds := range datasets {
-		for _, raw := range ds.records {
-			meta, err := extractTokenMeta(raw, ds.kind)
-			if err != nil {
-				return nil, err
-			}
-			if userFilter != "" && meta.User != userFilter {
-				continue
-			}
-			if !includeRevoked && (meta.Revoked || meta.IsExpired) {
-				continue
-			}
+		var key sessionGroupKey
+		var sessionLabel string
+		if meta.AuthTime != nil {
+			key = sessionGroupKey{User: meta.User, HasAuthTime: true, AuthTime: *meta.AuthTime}
+			sessionLabel = strconv.FormatInt(*meta.AuthTime, 10)
+		} else {
+			key = sessionGroupKey{User: meta.User, Kind: meta.Kind, PK: meta.PK}
+			sessionLabel = fmt.Sprintf("%s-%d", meta.Kind, meta.PK)
+		}
 
-			var key sessionGroupKey
-			var sessionLabel string
-			if meta.AuthTime != nil {
-				key = sessionGroupKey{User: meta.User, HasAuthTime: true, AuthTime: *meta.AuthTime}
-				sessionLabel = strconv.FormatInt(*meta.AuthTime, 10)
-			} else {
-				key = sessionGroupKey{User: meta.User, Kind: meta.Kind, PK: meta.PK}
-				sessionLabel = fmt.Sprintf("%s-%d", meta.Kind, meta.PK)
+		entry := grouped[key]
+		if entry == nil {
+			entry = &accumulator{
+				session:     sessionLabel,
+				user:        meta.User,
+				authTime:    meta.AuthTime,
+				scopes:      make(map[string]bool),
+				allInactive: true,
 			}
+			grouped[key] = entry
+		}
 
-			entry := grouped[key]
-			if entry == nil {
-				entry = &accumulator{
-					session:     sessionLabel,
-					user:        meta.User,
-					authTime:    meta.AuthTime,
-					scopes:      make(map[string]bool),
-					allInactive: true,
-				}
-				grouped[key] = entry
-			}
-
-			if ds.kind == "refresh" {
-				entry.refreshPKs = append(entry.refreshPKs, meta.PK)
-				entry.refreshExp = append(entry.refreshExp, meta.Expires)
-			} else {
-				entry.accessPKs = append(entry.accessPKs, meta.PK)
-				entry.accessExp = append(entry.accessExp, meta.Expires)
-			}
-			for _, sc := range meta.Scopes {
-				entry.scopes[sc] = true
-			}
-			if !meta.Revoked && !meta.IsExpired {
-				entry.allInactive = false
-			}
+		if meta.Kind == "refresh" {
+			entry.refreshPKs = append(entry.refreshPKs, meta.PK)
+			entry.refreshExp = append(entry.refreshExp, meta.Expires)
+		} else {
+			entry.accessPKs = append(entry.accessPKs, meta.PK)
+			entry.accessExp = append(entry.accessExp, meta.Expires)
+		}
+		for _, sc := range meta.Scopes {
+			entry.scopes[sc] = true
+		}
+		if !meta.Revoked && !meta.IsExpired {
+			entry.allInactive = false
 		}
 	}
 
@@ -288,7 +239,7 @@ func buildSessions(refreshTokens, accessTokens []map[string]any, userFilter stri
 		}
 		return cmp.Compare(a.Session, b.Session)
 	})
-	return sessions, nil
+	return sessions
 }
 
 type revokeSelector struct {
@@ -298,43 +249,37 @@ type revokeSelector struct {
 	RevokeAll       bool
 }
 
-func selectTokensForRevocation(refreshTokens, accessTokens []map[string]any, sel revokeSelector) (refreshPKs, accessPKs []int, err error) {
+func (s revokeSelector) validate() error {
 	modes := 0
-	if sel.TokenID != nil {
+	if s.TokenID != nil {
 		modes++
 	}
-	if sel.SessionAuthTime != nil {
+	if s.SessionAuthTime != nil {
 		modes++
 	}
-	if sel.User != "" && sel.SessionAuthTime == nil {
+	if s.User != "" && s.SessionAuthTime == nil {
 		modes++
 	}
-	if sel.RevokeAll {
+	if s.RevokeAll {
 		modes++
 	}
 	if modes != 1 {
-		return nil, nil, fmt.Errorf("specify exactly one selector: --id, --session [--user], --user, or --all")
+		return errors.New("specify exactly one selector: --id, --session [--user], --user, or --all")
 	}
-	if sel.User != "" && (sel.TokenID != nil || sel.RevokeAll) {
-		return nil, nil, fmt.Errorf("--user cannot be combined with --id or --all")
+	return nil
+}
+
+func sameSession(a, b tokenMeta) bool {
+	return a.User == b.User && a.AuthTime != nil && b.AuthTime != nil && *a.AuthTime == *b.AuthTime
+}
+
+func selectTokensForRevocation(refreshTokens, accessTokens []oauthToken, sel revokeSelector) (refreshPKs, accessPKs []int, err error) {
+	if err := sel.validate(); err != nil {
+		return nil, nil, err
 	}
 
-	refreshMeta := make([]tokenMeta, 0, len(refreshTokens))
-	for _, r := range refreshTokens {
-		m, err := extractTokenMeta(r, "refresh")
-		if err != nil {
-			return nil, nil, err
-		}
-		refreshMeta = append(refreshMeta, m)
-	}
-	accessMeta := make([]tokenMeta, 0, len(accessTokens))
-	for _, a := range accessTokens {
-		m, err := extractTokenMeta(a, "access")
-		if err != nil {
-			return nil, nil, err
-		}
-		accessMeta = append(accessMeta, m)
-	}
+	refreshMeta := extractAllTokens(refreshTokens, "refresh")
+	accessMeta := extractAllTokens(accessTokens, "access")
 
 	if sel.RevokeAll {
 		return uniqueSortedPKs(refreshMeta, func(tokenMeta) bool { return true }),
@@ -356,25 +301,22 @@ func selectTokensForRevocation(refreshTokens, accessTokens []map[string]any, sel
 	}
 
 	targetID := *sel.TokenID
-	var anchor *tokenMeta
-	for i := range refreshMeta {
-		if refreshMeta[i].PK == targetID {
-			anchor = &refreshMeta[i]
-			break
-		}
-	}
-	if anchor == nil {
-		for i := range accessMeta {
-			if accessMeta[i].PK == targetID {
-				anchor = &accessMeta[i]
-				break
-			}
-		}
-	}
-	if anchor == nil {
+	refreshAnchor := findByPK(refreshMeta, targetID)
+	accessAnchor := findByPK(accessMeta, targetID)
+	if refreshAnchor == nil && accessAnchor == nil {
 		return nil, nil, fmt.Errorf("token pk=%d was not found for this provider", targetID)
 	}
+	if refreshAnchor != nil && accessAnchor != nil && !sameSession(*refreshAnchor, *accessAnchor) {
+		return nil, nil, fmt.Errorf(
+			"token pk=%d matches both a refresh token (user=%s) and an access token (user=%s) from different sessions; use --session or --user to disambiguate",
+			targetID, refreshAnchor.User, accessAnchor.User,
+		)
+	}
 
+	anchor := refreshAnchor
+	if anchor == nil {
+		anchor = accessAnchor
+	}
 	if anchor.AuthTime != nil {
 		anchorAT := *anchor.AuthTime
 		anchorUser := anchor.User
@@ -387,6 +329,15 @@ func selectTokensForRevocation(refreshTokens, accessTokens []map[string]any, sel
 		return []int{anchor.PK}, []int{}, nil
 	}
 	return []int{}, []int{anchor.PK}, nil
+}
+
+func findByPK(items []tokenMeta, pk int) *tokenMeta {
+	for i := range items {
+		if items[i].PK == pk {
+			return &items[i]
+		}
+	}
+	return nil
 }
 
 func uniqueSortedPKs(items []tokenMeta, match func(tokenMeta) bool) []int {

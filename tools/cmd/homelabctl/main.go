@@ -5,6 +5,8 @@ package main
 import (
 	"context"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/jackie/homelab/tools/internal/cli"
 	"github.com/jackie/homelab/tools/internal/cmd/harborlogin"
@@ -17,6 +19,7 @@ import (
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	commands := []cli.Command{
 		omnictl.Command(),
 		kube.Command(),
@@ -26,5 +29,7 @@ func main() {
 		mcp.Command(),
 		seedapprole.Command(),
 	}
-	os.Exit(cli.Run(context.Background(), cli.DefaultEnv(), commands, os.Args[1:]))
+	code := cli.Run(ctx, cli.Env{}, commands, os.Args[1:])
+	stop()
+	os.Exit(code)
 }

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/jackie/homelab/tools/internal/cli"
 	"github.com/jackie/homelab/tools/internal/kube"
+	"github.com/jackie/homelab/tools/internal/proc"
 	"github.com/jackie/homelab/tools/internal/repo"
 )
 
@@ -48,20 +48,12 @@ type commonFlags struct {
 }
 
 func registerCommonFlags(fs *flag.FlagSet) *commonFlags {
-	defaultURL := strings.TrimSpace(os.Getenv("AUTHENTIK_URL"))
-	if defaultURL == "" {
-		defaultURL = defaultAuthentikURL
-	}
-	envCA, hasEnvCA := os.LookupEnv("HOMELAB_CA_FILE")
-
 	cf := &commonFlags{
-		baseURL:         defaultURL,
-		provider:        defaultProviderName,
-		caFile:          envCA,
-		caFileSpecified: hasEnvCA,
-		namespace:       defaultSecretNamespace,
-		secretName:      defaultSecretName,
-		secretKey:       defaultSecretKey,
+		baseURL:    proc.EnvOrDefault("AUTHENTIK_URL", defaultAuthentikURL),
+		provider:   defaultProviderName,
+		namespace:  defaultSecretNamespace,
+		secretName: defaultSecretName,
+		secretKey:  defaultSecretKey,
 	}
 	fs.StringVar(&cf.baseURL, "url", cf.baseURL, "Authentik base URL")
 	fs.StringVar(&cf.provider, "provider", cf.provider, "OAuth2 provider name or client_id")
@@ -81,14 +73,9 @@ func buildClient(ctx context.Context, env cli.Env, cf *commonFlags) (*authentikC
 	if err != nil {
 		return nil, err
 	}
-
-	caPath := strings.TrimSpace(cf.caFile)
-	if !cf.caFileSpecified {
-		root, err := env.ResolveRepoRoot()
-		if err != nil {
-			return nil, fmt.Errorf("resolving default CA file: %w (or pass --ca-file)", err)
-		}
-		caPath = filepath.Join(root, repo.RootCARelPath)
+	caPath, err := repo.ResolveCAFile(env.RepoRoot, cf.caFile, cf.caFileSpecified)
+	if err != nil {
+		return nil, err
 	}
 	httpClient, err := repo.NewHTTPClient(caPath, 15*time.Second)
 	if err != nil {
@@ -101,32 +88,22 @@ func resolveAPIToken(ctx context.Context, repoRoot, namespace, secretName, secre
 	if envToken := strings.TrimSpace(os.Getenv("AUTHENTIK_API_TOKEN")); envToken != "" {
 		return envToken, nil
 	}
-	var raw []byte
-	err := kube.WithKubeconfig(ctx, kube.Options{
+	return kube.ReadClusterSecretKey(ctx, kube.Options{
 		Cluster:  kube.DefaultCluster,
 		TTL:      "1m",
 		RepoRoot: repoRoot,
-	}, func(kcPath string) error {
-		var readErr error
-		raw, readErr = kube.ReadSecretKey(ctx, kcPath, namespace, secretName, secretKey)
-		return readErr
-	})
-	if err != nil {
-		return "", err
-	}
-	defer clear(raw)
-	return strings.TrimRight(string(raw), "\r\n"), nil
+	}, namespace, secretName, secretKey)
 }
 
 func run(ctx context.Context, env cli.Env, args []string) error {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+	if len(args) == 0 {
 		printUsage(env.Stderr)
-		if len(args) == 0 {
-			return &cli.ExitError{Code: 2}
-		}
-		return nil
+		return &cli.ExitError{Code: 2}
 	}
 	switch args[0] {
+	case "-h", "--help", "help":
+		printUsage(env.Stdout)
+		return nil
 	case "sessions":
 		return runSessions(ctx, env, args[1:])
 	case "revoke":
@@ -153,7 +130,7 @@ func runSessions(ctx context.Context, env cli.Env, args []string) error {
 	includeRevoked := fs.Bool("include-revoked", false, "Include rotated/revoked/expired rows")
 	jsonOut := fs.Bool("json", false, "Emit JSON output")
 
-	if err := fs.Parse(args); err != nil {
+	if err := cli.ParseFlags(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
@@ -176,10 +153,7 @@ func executeSessions(ctx context.Context, client *authentikClient, provider, use
 	if err != nil {
 		return err
 	}
-	sessions, err := buildSessions(refreshTokens, accessTokens, userFilter, includeRevoked)
-	if err != nil {
-		return err
-	}
+	sessions := buildSessions(refreshTokens, accessTokens, userFilter, includeRevoked)
 
 	if jsonOut {
 		enc := json.NewEncoder(stdout)
@@ -250,11 +224,15 @@ func runRevoke(ctx context.Context, env cli.Env, args []string) error {
 	dryRun := fs.Bool("dry-run", false, "Preview matching token PKs without deleting")
 	jsonOut := fs.Bool("json", false, "Emit JSON output")
 
-	if err := fs.Parse(args); err != nil {
+	if err := cli.ParseFlags(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
 		return &cli.ExitError{Code: 2, Err: fmt.Errorf("unexpected positional arguments: %v", fs.Args())}
+	}
+	// Validate selectors upfront before making any Kubernetes or Authentik requests.
+	if err := sel.validate(); err != nil {
+		return &cli.ExitError{Code: 2, Err: err}
 	}
 
 	client, err := buildClient(ctx, env, cf)

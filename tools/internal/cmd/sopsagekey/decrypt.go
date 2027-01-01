@@ -2,6 +2,7 @@ package sopsagekey
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -36,7 +37,7 @@ func decryptKeysFile(path string, passphrase []byte) ([]byte, error) {
 	}
 	if !bytes.Contains(plaintext, []byte("AGE-SECRET-KEY-")) {
 		clear(plaintext)
-		return nil, fmt.Errorf("decrypted file does not contain an age secret key")
+		return nil, errors.New("decrypted file does not contain an age secret key")
 	}
 	return plaintext, nil
 }
@@ -60,7 +61,7 @@ func derivePublicKeys(keyBytes []byte) ([]string, error) {
 		}
 	}
 	if len(pubkeys) == 0 {
-		return nil, fmt.Errorf("no age identities found")
+		return nil, errors.New("no age identities found")
 	}
 	return pubkeys, nil
 }

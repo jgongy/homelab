@@ -4,18 +4,20 @@ package repo
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -35,36 +37,30 @@ const (
 // HOMELAB_REPO_ROOT environment variable, or an upward search from cwd.
 func ResolveRoot(override string) (string, error) {
 	if candidate := strings.TrimSpace(override); candidate != "" {
-		abs, err := filepath.Abs(candidate)
-		if err != nil {
-			return "", fmt.Errorf("resolving --repo-root %q: %w", candidate, err)
-		}
-		if !isRepoRoot(abs) {
-			return "", fmt.Errorf("%q is not a homelab repository root (missing %s or %s)", abs, AppRoleRelPath, StateBackendRelPath)
-		}
-		return abs, nil
+		return validateRoot("--repo-root", candidate)
 	}
-
 	if envRoot := strings.TrimSpace(os.Getenv("HOMELAB_REPO_ROOT")); envRoot != "" {
-		abs, err := filepath.Abs(envRoot)
-		if err != nil {
-			return "", fmt.Errorf("resolving HOMELAB_REPO_ROOT %q: %w", envRoot, err)
-		}
-		if !isRepoRoot(abs) {
-			return "", fmt.Errorf("HOMELAB_REPO_ROOT %q is not a homelab repository root (missing %s or %s)", abs, AppRoleRelPath, StateBackendRelPath)
-		}
-		return abs, nil
+		return validateRoot("HOMELAB_REPO_ROOT", envRoot)
 	}
-
 	cwd, err := os.Getwd()
 	if err != nil {
 		return "", fmt.Errorf("getting working directory: %w", err)
 	}
-	return FindRootFrom(cwd)
+	return findRootFrom(cwd)
 }
 
-// FindRootFrom walks upward from startDir until it finds the homelab repository root.
-func FindRootFrom(startDir string) (string, error) {
+func validateRoot(source, candidate string) (string, error) {
+	abs, err := filepath.Abs(candidate)
+	if err != nil {
+		return "", fmt.Errorf("resolving %s %q: %w", source, candidate, err)
+	}
+	if !isRepoRoot(abs) {
+		return "", fmt.Errorf("%s %q is not a homelab repository root (missing %s or %s)", source, abs, AppRoleRelPath, StateBackendRelPath)
+	}
+	return abs, nil
+}
+
+func findRootFrom(startDir string) (string, error) {
 	dir, err := filepath.Abs(startDir)
 	if err != nil {
 		return "", fmt.Errorf("resolving directory %q: %w", startDir, err)
@@ -104,15 +100,49 @@ func DefaultCAFile(repoRoot string) string {
 	return ""
 }
 
-// LoadCertPool returns a copy of the system cert pool augmented with caFile
-// when non-empty.
-func LoadCertPool(caFile string) (*x509.CertPool, error) {
-	pool, err := x509.SystemCertPool()
-	if err != nil || pool == nil {
-		pool = x509.NewCertPool()
+// ResolveCAFile resolves a CA bundle path using precedence:
+// explicit --ca-file flag (including "" to force system CAs), HOMELAB_CA_FILE,
+// then <repo-root>/ca-cert/root/ca.crt.
+func ResolveCAFile(repoRoot, flagVal string, flagSet bool) (string, error) {
+	if flagSet {
+		return strings.TrimSpace(flagVal), nil
 	}
-	if strings.TrimSpace(caFile) == "" {
-		return pool, nil
+	if envCA, ok := os.LookupEnv("HOMELAB_CA_FILE"); ok {
+		return strings.TrimSpace(envCA), nil
+	}
+	root, err := ResolveRoot(repoRoot)
+	if err != nil {
+		return "", fmt.Errorf("resolving default CA file: %w (or pass --ca-file)", err)
+	}
+	return filepath.Join(root, RootCARelPath), nil
+}
+
+// ResolveOptionalCAFile resolves an optional homelab CA file for services that
+// may run outside the repository (e.g., with VAULT_TOKEN). An explicit
+// --repo-root is always validated; auto-discovery failures are ignored.
+func ResolveOptionalCAFile(repoRoot string) (caFile, resolvedRoot string, err error) {
+	if repoRoot != "" {
+		root, err := ResolveRoot(repoRoot)
+		if err != nil {
+			return "", "", err
+		}
+		resolvedRoot = root
+	} else if root, findErr := ResolveRoot(""); findErr == nil {
+		resolvedRoot = root
+	}
+	if envCA, ok := os.LookupEnv("HOMELAB_CA_FILE"); ok {
+		return strings.TrimSpace(envCA), resolvedRoot, nil
+	}
+	return DefaultCAFile(resolvedRoot), resolvedRoot, nil
+}
+
+func loadCertPool(caFile string) (*x509.CertPool, error) {
+	pool, err := x509.SystemCertPool()
+	if err != nil {
+		return nil, fmt.Errorf("loading system cert pool: %w", err)
+	}
+	if pool == nil {
+		pool = x509.NewCertPool()
 	}
 	pemBytes, err := os.ReadFile(caFile)
 	if err != nil {
@@ -124,12 +154,16 @@ func LoadCertPool(caFile string) (*x509.CertPool, error) {
 	return pool, nil
 }
 
-// NewHTTPClient creates an HTTP client trusting the system pool plus caFile
-// when non-empty.
+// NewHTTPClient creates an HTTP client using native OS trust verification,
+// augmented with caFile when non-empty.
 func NewHTTPClient(caFile string, timeout time.Duration) (*http.Client, error) {
-	pool, err := LoadCertPool(caFile)
-	if err != nil {
-		return nil, err
+	var pool *x509.CertPool
+	if trimmed := strings.TrimSpace(caFile); trimmed != "" {
+		var err error
+		pool, err = loadCertPool(trimmed)
+		if err != nil {
+			return nil, err
+		}
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{
@@ -150,31 +184,54 @@ func DecryptSOPSJSON(ctx context.Context, path string, dst any) error {
 	}
 	cmd := exec.CommandContext(ctx, "sops", "-d", "--output-type", "json", path)
 	var stdout, stderr bytes.Buffer
+	defer func() {
+		clear(stdout.Bytes())
+	}()
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		detail := strings.TrimSpace(stderr.String())
-		if detail == "" {
-			detail = err.Error()
+		if detail != "" {
+			return fmt.Errorf("decrypting %s with sops: %s: %w", path, detail, err)
 		}
-		return fmt.Errorf("decrypting %s with sops: %s", path, detail)
+		return fmt.Errorf("decrypting %s with sops: %w", path, err)
 	}
-	raw := stdout.Bytes()
-	defer clear(raw)
-
-	if err := json.Unmarshal(raw, dst); err != nil {
-		return fmt.Errorf("decoding decrypted JSON from %s: %w", path, errors.New(err.Error()))
+	if err := json.Unmarshal(stdout.Bytes(), dst); err != nil {
+		return fmt.Errorf("decoding decrypted JSON from %s: %w", path, err)
 	}
 	return nil
 }
 
-// Sanitize scrubs every non-empty secret value from msg.
+// Sanitize scrubs every non-empty secret value from msg using longest-first
+// single-pass replacement so overlapping secrets cannot partially leak.
 func Sanitize(msg string, secrets ...string) string {
-	out := msg
+	var nonEmpty []string
 	for _, s := range secrets {
 		if s != "" {
-			out = strings.ReplaceAll(out, s, "[REDACTED]")
+			nonEmpty = append(nonEmpty, s)
 		}
 	}
-	return out
+	if len(nonEmpty) == 0 {
+		return msg
+	}
+	slices.SortFunc(nonEmpty, func(a, b string) int {
+		return cmp.Compare(len(b), len(a))
+	})
+	pairs := make([]string, 0, len(nonEmpty)*2)
+	for _, s := range nonEmpty {
+		pairs = append(pairs, s, "[REDACTED]")
+	}
+	return strings.NewReplacer(pairs...).Replace(msg)
+}
+
+// TruncateUTF8 trims s to at most maxBytes without splitting a multi-byte UTF-8 rune.
+func TruncateUTF8(s string, maxBytes int) string {
+	if maxBytes <= 0 || len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }
