@@ -1,4 +1,17 @@
 ---
+- name: Write Porkbun DNS credential files for CertMate secret references
+  become: true
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    owner: "{{ certmate_user }}"
+    group: "{{ certmate_user }}"
+    mode: "0600"
+    content: "{{ item.content }}\n"
+  loop:
+    - { dest: "{{ certmate_porkbun_api_key_file }}", content: "{{ certmate_secrets.porkbun_dns_api_key }}" }
+    - { dest: "{{ certmate_porkbun_secret_key_file }}", content: "{{ certmate_secrets.porkbun_dns_secret_api_key }}" }
+  no_log: true
+
 - name: Read configured CertMate DNS accounts
   ansible.builtin.uri:
     url: "{{ api_base }}/api/dns/accounts"
@@ -8,7 +21,7 @@
   register: dns_accounts_resp
   no_log: true
 
-- name: Create default Porkbun DNS account in CertMate
+- name: Create default Porkbun DNS account in CertMate using credential files
   ansible.builtin.uri:
     url: "{{ api_base }}/api/dns/accounts"
     method: POST
@@ -18,19 +31,20 @@
       name: "porkbun"
       provider: "porkbun"
       config:
-        api_key: "{{ certmate_secrets.porkbun_dns_api_key }}"
-        secret_key: "{{ certmate_secrets.porkbun_dns_secret_api_key }}"
+        api_key_file: "{{ certmate_porkbun_container_api_key_file }}"
+        secret_key_file: "{{ certmate_porkbun_container_secret_key_file }}"
       set_as_default: true
     status_code:
       - 200
       - 201
       - 409
+  register: create_porkbun_resp
+  changed_when: create_porkbun_resp.status in [200, 201]
   when: >-
     not (
       (dns_accounts_resp.json | default([]))
       | selectattr('provider', 'equalto', 'porkbun')
       | selectattr('account_id', 'equalto', 'porkbun')
-      | selectattr('configured', 'equalto', true)
       | list
       | length > 0
     )
@@ -43,6 +57,30 @@
     headers: "{{ auth_headers }}"
     status_code: 200
   register: settings_resp
+  no_log: true
+
+- name: Inspect Porkbun credential file reference state
+  ansible.builtin.import_tasks: read-porkbun-ref-state.yaml
+
+- name: Migrate existing Porkbun DNS account to credential file references
+  ansible.builtin.uri:
+    url: "{{ api_base }}/api/dns/porkbun/accounts/porkbun"
+    method: PUT
+    headers: "{{ auth_headers }}"
+    body_format: json
+    body:
+      api_key: ""
+      secret_key: ""
+      api_key_file: "{{ certmate_porkbun_container_api_key_file }}"
+      secret_key_file: "{{ certmate_porkbun_container_secret_key_file }}"
+      set_as_default: true
+    status_code: 200
+  when: >-
+    porkbun_ref_state.api_key_file != certmate_porkbun_container_api_key_file
+    or porkbun_ref_state.secret_key_file != certmate_porkbun_container_secret_key_file
+    or porkbun_ref_state.has_literal_api_key
+    or porkbun_ref_state.has_literal_secret_key
+  changed_when: true
   no_log: true
 
 - name: Set default DNS provider and ACME email in CertMate settings
@@ -58,6 +96,7 @@
   when: >-
     (settings_resp.json.dns_provider | default('')) != 'porkbun'
     or (settings_resp.json.email | default('')) != certmate_acme_email
+  changed_when: true
   no_log: true
 
 - name: Read currently managed CertMate certificates

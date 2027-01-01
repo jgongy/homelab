@@ -335,6 +335,10 @@ resource "vault_policy" "certmate_storage" {
       capabilities = ["read", "list", "delete"]
     }
 
+    path "${vault_mount.infra.path}/data/${vault_kv_secret_v2.infra_oidc["certmate"].name}" {
+      capabilities = ["read"]
+    }
+
     path "auth/token/renew-self" {
       capabilities = ["update"]
     }

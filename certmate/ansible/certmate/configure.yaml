@@ -27,18 +27,31 @@
         certmate_secrets: "{{ lookup('community.sops.sops', certmate_secrets_file) | from_yaml }}"
       no_log: true
 
-    - name: Skip CertMate admin user provisioning while password is a placeholder
-      ansible.builtin.debug:
-        msg: >-
-          certmate_admin_password in {{ certmate_secrets_file }} is still set to REPLACE_ME.
-          Populate certmate_admin_password via SOPS, then re-run configure.yaml.
-      when: (certmate_secrets.certmate_admin_password | default('REPLACE_ME')) in ['', 'REPLACE_ME']
+    - name: Derive rootless Podman environment for CertMate
+      ansible.builtin.import_tasks:
+        file: ../../../ansible/vm/podman-user-env.yaml
+      vars:
+        podman_user: "{{ certmate_user }}"
 
-    - name: Provision initial CertMate administrator account and enable local auth
-      when: (certmate_secrets.certmate_admin_password | default('REPLACE_ME')) not in ['', 'REPLACE_ME']
-      block:
-        - name: Provision CertMate admin user and enable local auth
-          ansible.builtin.import_tasks: tasks/admin-auth.yaml
+    - name: Read live OpenBao Proxy token from runtime sink
+      become: true
+      ansible.builtin.slurp:
+        path: "{{ podman_user_env.XDG_RUNTIME_DIR }}/certmate-bao-proxy/token"
+      register: certmate_bao_proxy_token_slurp
+      when: certmate_openbao_enabled | bool
+      no_log: true
+
+    - name: Extract live OpenBao Proxy token fact
+      ansible.builtin.set_fact:
+        certmate_bao_proxy_token: "{{ certmate_bao_proxy_token_slurp.content | b64decode | trim }}"
+      when: certmate_openbao_enabled | bool
+      no_log: true
+
+    - name: Configure Authentik OIDC-only authentication for CertMate
+      ansible.builtin.import_tasks: tasks/oidc-auth.yaml
+      when:
+        - certmate_oidc_enabled | bool
+        - certmate_openbao_enabled | bool
 
     - name: Skip CertMate API configuration while Porkbun keys are placeholders
       ansible.builtin.debug:
@@ -54,12 +67,6 @@
         - certmate_secrets.porkbun_dns_api_key != 'REPLACE_ME'
         - certmate_secrets.porkbun_dns_secret_api_key != 'REPLACE_ME'
       block:
-        - name: Derive rootless Podman environment for CertMate
-          ansible.builtin.import_tasks:
-            file: ../../../ansible/vm/podman-user-env.yaml
-          vars:
-            podman_user: "{{ certmate_user }}"
-
         - name: Migrate certificates and configure OpenBao KV v2 storage backend
           ansible.builtin.import_tasks: tasks/storage-openbao.yaml
           when: certmate_openbao_enabled | bool

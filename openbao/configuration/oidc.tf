@@ -1,29 +1,19 @@
-# Authentik OIDC client credentials stored in OpenBao KV for kube-platform ESO and Omni, plus optional OIDC auth backend for OpenBao itself.
-resource "random_password" "openbao_oidc_client_secret" {
+# Authentik OIDC client credentials stored in OpenBao KV for kube-platform ESO, Omni, and CertMate, plus optional OIDC auth backend for OpenBao itself.
+resource "random_password" "infra_oidc_client_secret" {
+  for_each = var.authentik_infra_oidc_clients
+
   length  = 48
   special = false
 }
 
-resource "random_password" "omni_oidc_client_secret" {
-  length  = 48
-  special = false
-}
+resource "vault_kv_secret_v2" "infra_oidc" {
+  for_each = var.authentik_infra_oidc_clients
 
-resource "vault_kv_secret_v2" "openbao_oidc" {
   mount = vault_mount.infra.path
-  name  = "openbao/oidc"
+  name  = "${each.key}/oidc"
   data_json = jsonencode({
-    client_id     = var.authentik_openbao_oidc_client_id
-    client_secret = random_password.openbao_oidc_client_secret.result
-  })
-}
-
-resource "vault_kv_secret_v2" "omni_oidc" {
-  mount = vault_mount.infra.path
-  name  = "omni/oidc"
-  data_json = jsonencode({
-    client_id     = var.authentik_omni_oidc_client_id
-    client_secret = random_password.omni_oidc_client_secret.result
+    client_id     = each.value
+    client_secret = random_password.infra_oidc_client_secret[each.key].result
   })
 }
 
@@ -40,8 +30,8 @@ resource "vault_jwt_auth_backend" "authentik" {
   type               = "oidc"
   description        = "Authentik OIDC authentication backend for human administrators."
   oidc_discovery_url = var.authentik_oidc_discovery_url
-  oidc_client_id     = var.authentik_openbao_oidc_client_id
-  oidc_client_secret = random_password.openbao_oidc_client_secret.result
+  oidc_client_id     = var.authentik_infra_oidc_clients["openbao"]
+  oidc_client_secret = random_password.infra_oidc_client_secret["openbao"].result
   default_role       = "admin"
 
   tune {

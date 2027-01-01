@@ -20,13 +20,6 @@
       register: certs_to_migrate_resp
       no_log: true
 
-    - name: Read live OpenBao Proxy token from runtime sink
-      become: true
-      ansible.builtin.slurp:
-        path: "{{ podman_user_env.XDG_RUNTIME_DIR }}/certmate-bao-proxy/token"
-      register: live_proxy_token_slurp
-      no_log: true
-
     - name: Migrate existing certificates to OpenBao KV v2 backend
       ansible.builtin.uri:
         url: "{{ api_base }}/api/storage/migrate"
@@ -38,7 +31,7 @@
           target_backend: "hashicorp_vault"
           target_config:
             vault_url: "{{ certmate_bao_proxy_url }}"
-            vault_token: "{{ live_proxy_token_slurp.content | b64decode | trim }}"
+            vault_token: "{{ certmate_bao_proxy_token }}"
             mount_point: "{{ certmate_bao_mount_point }}"
             engine_version: "v2"
         status_code: 200

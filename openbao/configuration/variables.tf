@@ -28,14 +28,12 @@ variable "authentik_oidc_discovery_url" {
   default     = "https://authentik.platform.kube.internal.jackie.gg/application/o/openbao/"
 }
 
-variable "authentik_openbao_oidc_client_id" {
-  description = "OIDC client ID registered in Authentik for OpenBao."
-  type        = string
-  default     = "openbao"
-}
-
-variable "authentik_omni_oidc_client_id" {
-  description = "OIDC client ID registered in Authentik for Omni."
-  type        = string
-  default     = "omni"
+variable "authentik_infra_oidc_clients" {
+  description = "Map of infrastructure service key (OpenBao KV prefix under infra/) to Authentik OIDC client ID."
+  type        = map(string)
+  default = {
+    openbao  = "openbao"
+    omni     = "omni"
+    certmate = "certmate"
+  }
 }

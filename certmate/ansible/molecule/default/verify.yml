@@ -12,24 +12,16 @@
         verify_secrets: "{{ lookup('community.sops.sops', certmate_secrets_file) | from_yaml }}"
       no_log: true
 
-    - name: Look up dedicated rootless CertMate user account
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ certmate_user }}"
-
-    - name: Derive rootless Podman environment facts for CertMate user
+    - name: Derive rootless Podman environment for CertMate
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/vm/podman-user-env.yaml
       vars:
-        certmate_uid: "{{ ansible_facts.getent_passwd[certmate_user][1] }}"
-      ansible.builtin.set_fact:
-        verify_certmate_uid: "{{ certmate_uid }}"
-        verify_podman_env:
-          XDG_RUNTIME_DIR: "/run/user/{{ certmate_uid }}"
-          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ certmate_uid }}/bus"
+        podman_user: "{{ certmate_user }}"
 
     - name: Check user systemd pod, service, and path units are active
       become: true
       become_user: "{{ certmate_user }}"
-      environment: "{{ verify_podman_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - systemctl
@@ -51,7 +43,7 @@
     - name: Check OpenBao and Caddy reload path units are enabled
       become: true
       become_user: "{{ certmate_user }}"
-      environment: "{{ verify_podman_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - systemctl
@@ -64,7 +56,7 @@
     - name: Verify Podman healthchecks pass for CertMate pod containers
       become: true
       become_user: "{{ certmate_user }}"
-      environment: "{{ verify_podman_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - podman
@@ -84,7 +76,7 @@
     - name: Inspect all CertMate pod containers for security hardening
       become: true
       become_user: "{{ certmate_user }}"
-      environment: "{{ verify_podman_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - podman
@@ -125,7 +117,7 @@
     - name: Assert Caddy TCP admin port 2019 is unreachable from inside CertMate container
       become: true
       become_user: "{{ certmate_user }}"
-      environment: "{{ verify_podman_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - podman
@@ -141,7 +133,7 @@
     - name: Assert CertMate container cannot see Caddyfile or Caddy admin socket
       become: true
       become_user: "{{ certmate_user }}"
-      environment: "{{ verify_podman_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - podman
@@ -159,7 +151,7 @@
     - name: Assert CertMate OpenBao proxy token is denied pki-mtls issuance
       become: true
       become_user: "{{ certmate_user }}"
-      environment: "{{ verify_podman_env }}"
+      environment: "{{ podman_user_env }}"
       ansible.builtin.command:
         argv:
           - podman
@@ -188,8 +180,11 @@
         path: "{{ item.path }}"
       loop:
         - { path: "/etc/certmate/certmate.env", owner: "root", group: "{{ certmate_user }}", mode: "0640" }
+        - { path: "{{ certmate_oidc_secret_file }}", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0600" }
+        - { path: "{{ certmate_porkbun_api_key_file }}", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0600" }
+        - { path: "{{ certmate_porkbun_secret_key_file }}", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0600" }
         - { path: "{{ certmate_bao_state_dir }}/client.pem", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0600" }
-        - { path: "/run/user/{{ verify_certmate_uid }}/certmate-bao-proxy/token", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "" }
+        - { path: "{{ podman_user_env.XDG_RUNTIME_DIR }}/certmate-bao-proxy/token", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "" }
         - { path: "{{ certmate_tls_dir }}/fullchain.pem", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0644" }
         - { path: "{{ certmate_tls_dir }}/privkey.pem", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0640" }
       loop_control:
@@ -253,14 +248,78 @@
             status_code: 200
           register: verify_certs_resp
 
-        - name: Assert CertMate API reports active admin auth, OpenBao storage, Caddy hook, and seeded certificate
+        - name: Read CertMate OIDC admin settings via API
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/auth/oidc/settings"
+            method: GET
+            headers: "{{ auth_headers }}"
+            status_code: 200
+          register: verify_oidc_settings
+
+        - name: Read CertMate DNS accounts via API
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/dns/accounts"
+            method: GET
+            headers: "{{ auth_headers }}"
+            status_code: 200
+          register: verify_dns_accounts
+
+        - name: Inspect Porkbun credential file reference state
+          ansible.builtin.import_tasks: ../../certmate/tasks/read-porkbun-ref-state.yaml
+
+        - name: Check unauthenticated CertMate /api/certificates is denied
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/certificates"
+            method: GET
+            status_code: 401
+
+        - name: Check local password login fails closed with 403
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/auth/login"
+            method: POST
+            body_format: json
+            body:
+              username: "admin"
+              password: "invalid-password"
+            status_code: 403
+
+        - name: Read public CertMate OIDC config endpoint
+          ansible.builtin.uri:
+            url: "{{ api_base }}/api/auth/oidc/config"
+            method: GET
+            status_code: 200
+          register: verify_oidc_public
+
+        - name: Assert CertMate enforces OIDC-only auth, secret refs, OpenBao storage, and Caddy hook
           vars:
             domain_hooks: "{{ (verify_deploy_cfg.json.domain_hooks | default({})).get(certmate_domain, []) }}"
             cert_domains: "{{ verify_certs_resp.json | default([]) | map(attribute='domain') | list }}"
+            porkbun_accounts: >-
+              {{
+                verify_dns_accounts.json | default([])
+                | selectattr('provider', 'equalto', 'porkbun')
+                | selectattr('account_id', 'equalto', 'porkbun')
+                | list
+              }}
           ansible.builtin.assert:
             that:
-              - verify_auth_cfg.json.has_users | default(false) | bool
-              - verify_auth_cfg.json.local_auth_enabled | default(false) | bool
+              - not (verify_auth_cfg.json.has_users | default(true) | bool)
+              - not (verify_auth_cfg.json.local_auth_enabled | default(true) | bool)
+              - verify_oidc_public.json.enabled | default(false) | bool
+              - (verify_oidc_public.json.provider_name | default('')) == certmate_oidc_provider_name
+              - verify_oidc_settings.json.enabled | default(false) | bool
+              - (verify_oidc_settings.json.issuer_url | default('')) == certmate_oidc_issuer_url
+              - (verify_oidc_settings.json.client_id | default('')) == 'certmate'
+              - (verify_oidc_settings.json.client_secret | default('')) == ''
+              - (verify_oidc_settings.json.client_secret_file | default('')) == certmate_oidc_container_secret_file
+              - not (verify_oidc_settings.json.link_by_email | default(true) | bool)
+              - verify_oidc_settings.json.sync_role_on_login | default(false) | bool
+              - (porkbun_accounts | length) == 1
+              - porkbun_accounts[0].configured | default(false) | bool
+              - porkbun_ref_state.api_key_file == certmate_porkbun_container_api_key_file
+              - porkbun_ref_state.secret_key_file == certmate_porkbun_container_secret_key_file
+              - not porkbun_ref_state.has_literal_api_key
+              - not porkbun_ref_state.has_literal_secret_key
               - (verify_storage_info.json.current_backend | default('')) == 'hashicorp_vault'
               - verify_deploy_cfg.json.enabled | default(false) | bool
               - "'hook-certmate-caddy' in (domain_hooks | map(attribute='id') | list)"

@@ -75,7 +75,6 @@
           certmate_api_bearer_token: "CmMolTst9xKqR7vWpN4zYbJ2mLfH8cDgT5sVkX3n"
           certmate_flask_secret_key: "FkMolTst6pWrV8yQnL3xZbK5jMdG9cFhR2vTmY4w"
           certmate_backup_passphrase: "BkMolTst7qXtW9zRpM4yAcL6kNeH3dGjS5uVnZ8x"
-          certmate_admin_password: "MoleculeTestAdmin#2026!"
           porkbun_dns_api_key: "pk1_molecule_dummy_key"
           porkbun_dns_secret_api_key: "sk1_molecule_dummy_secret"
         mode: "0600"
@@ -427,9 +426,9 @@
               max_ttl: "2592000"
             status_code: [200, 204]
 
-        - name: Mount KV v2 secrets engine at certmate
+        - name: Mount KV v2 secrets engines at certmate and infra
           ansible.builtin.uri:
-            url: "{{ openbao_local_url }}/v1/sys/mounts/certmate"
+            url: "{{ openbao_local_url }}/v1/sys/mounts/{{ item }}"
             method: POST
             headers: "{{ bao_headers }}"
             body_format: json
@@ -437,6 +436,21 @@
               type: "kv"
               options:
                 version: "2"
+            status_code: [200, 204]
+          loop:
+            - certmate
+            - infra
+
+        - name: Seed CertMate OIDC credentials into mock OpenBao KV v2
+          ansible.builtin.uri:
+            url: "{{ openbao_local_url }}/v1/infra/data/certmate/oidc"
+            method: POST
+            headers: "{{ bao_headers }}"
+            body_format: json
+            body:
+              data:
+                client_id: "certmate"
+                client_secret: "molecule-mock-oidc-secret-value"
             status_code: [200, 204]
 
         - name: Enable cert and approle auth backends
@@ -484,6 +498,10 @@
 
                 path "certmate/metadata/certmate/certificates/*" {
                   capabilities = ["read", "list", "delete"]
+                }
+
+                path "infra/data/certmate/oidc" {
+                  capabilities = ["read"]
                 }
 
                 path "auth/token/renew-self" {

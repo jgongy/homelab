@@ -1,0 +1,34 @@
+---
+# CertMate's GET /api/settings omits dns_providers.<provider>.accounts and its
+# detail endpoint only permits PUT/DELETE, so read only non-secret file-ref
+# metadata from settings.json without exposing credential values.
+- name: Read Porkbun credential file reference state from CertMate settings store
+  become: true
+  become_user: "{{ certmate_user }}"
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import json, os, sys
+        path = sys.argv[1]
+        data = {}
+        if os.path.exists(path):
+            with open(path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        acct = data.get('dns_providers', {}).get('porkbun', {}).get('accounts', {}).get('porkbun', {})
+        print(json.dumps({
+            'api_key_file': acct.get('api_key_file') or '',
+            'secret_key_file': acct.get('secret_key_file') or '',
+            'has_literal_api_key': bool(acct.get('api_key')),
+            'has_literal_secret_key': bool(acct.get('secret_key')),
+        }))
+      - "{{ certmate_data_root }}/data/settings.json"
+  register: porkbun_ref_state_cmd
+  changed_when: false
+  no_log: true
+
+- name: Parse Porkbun credential file reference metadata
+  ansible.builtin.set_fact:
+    porkbun_ref_state: "{{ porkbun_ref_state_cmd.stdout | from_json }}"
+  no_log: true

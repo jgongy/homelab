@@ -449,15 +449,14 @@ resource "vault_approle_auth_backend_role" "kube_platform_kube_oci_bootstrap" {
 resource "vault_policy" "kube_platform_authentik_infra_oidc" {
   name = "kube-platform-authentik-infra-oidc"
 
-  policy = <<-EOT
-    path "${vault_mount.infra.path}/data/openbao/oidc" {
-      capabilities = ["read"]
-    }
-
-    path "${vault_mount.infra.path}/data/omni/oidc" {
-      capabilities = ["read"]
-    }
-  EOT
+  policy = "${join("\n\n", [
+    for service in sort(keys(var.authentik_infra_oidc_clients)) : trimspace(<<-EOT
+      path "${vault_mount.infra.path}/data/${service}/oidc" {
+        capabilities = ["read"]
+      }
+    EOT
+    )
+  ])}\n"
 }
 
 resource "vault_approle_auth_backend_role" "kube_platform_authentik_infra_oidc" {

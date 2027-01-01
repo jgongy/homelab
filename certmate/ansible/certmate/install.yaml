@@ -39,6 +39,7 @@
         mode: "{{ item.mode }}"
       loop:
         - { path: "/etc/certmate", owner: "root", group: "{{ certmate_user }}", mode: "0750" }
+        - { path: "{{ certmate_secrets_dir }}", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0700" }
         - { path: "{{ podman_user_home }}/.config/systemd", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0700" }
         - { path: "{{ podman_user_home }}/.config/systemd/user", owner: "{{ certmate_user }}", group: "{{ certmate_user }}", mode: "0700" }
         - { path: "{{ certmate_deploy_dir }}", owner: "root", group: "root", mode: "0755" }
@@ -72,6 +73,8 @@
           BEHIND_PROXY=true
           PREFERRED_URL_SCHEME=https
           LETSENCRYPT_EMAIL={{ certmate_acme_email }}
+          REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+          SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
       no_log: true
       register: certmate_env_file
 
