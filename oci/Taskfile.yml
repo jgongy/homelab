@@ -46,28 +46,28 @@ tasks:
   plan:state:
     desc: Plan OCI OpenTofu remote state infrastructure
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu/state plan -detailed-exitcode {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu/state plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:state:
     desc: Apply OCI OpenTofu remote state infrastructure
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu/state apply {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu/state apply {{.CLI_ARGS}}
 
   init:kube-oci:
     desc: Initialize OCI OpenTofu kube-oci stack
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu/kube-oci init {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu/kube-oci init {{.CLI_ARGS}}
 
   plan:kube-oci:
     desc: Plan OCI OpenTofu kube-oci worker infrastructure
     deps:
       - prepare:image
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu/kube-oci plan -detailed-exitcode {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu/kube-oci plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:kube-oci:
     desc: Apply OCI OpenTofu kube-oci worker infrastructure
     deps:
       - prepare:image
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu/kube-oci apply {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu/kube-oci apply {{.CLI_ARGS}}

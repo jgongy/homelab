@@ -22,12 +22,12 @@ tasks:
   plan:
     desc: Plan Incus infrastructure resources via OpenTofu.
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:
     desc: Apply Incus infrastructure resources via OpenTofu.
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu apply {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu apply {{.CLI_ARGS}}
 
   vyos:image:import:
     desc: Import a VyOS cloud-init QCOW2 image into Incus (pass QCOW2=/path/to/image.qcow2).

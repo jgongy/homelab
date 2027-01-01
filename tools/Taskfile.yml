@@ -1,0 +1,36 @@
+---
+version: "3"
+
+vars:
+  INSTALL_DIR: '{{.INSTALL_DIR | default (print .HOME "/.local/bin")}}'
+
+tasks:
+  lint:
+    desc: Run go vet and gofmt checks on the homelabctl Go module
+    cmds:
+      - go vet ./...
+      - test -z "$(gofmt -l .)"
+
+  test:
+    desc: Run unit tests with the race detector for homelabctl
+    cmds:
+      - go test -race -v ./...
+
+  build:
+    desc: Build the homelabctl CLI binary into tools/bin/homelabctl
+    cmds:
+      - mkdir -p bin
+      - go build -o bin/homelabctl ./cmd/homelabctl
+
+  install:
+    desc: Build and install homelabctl onto PATH (default ~/.local/bin)
+    cmds:
+      - mkdir -p "{{.INSTALL_DIR}}"
+      - go build -o "{{.INSTALL_DIR}}/homelabctl" ./cmd/homelabctl
+
+  build-all:
+    desc: Verify cross-platform compilation for darwin/arm64, linux/amd64, and linux/arm64
+    cmds:
+      - GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/homelabctl
+      - GOOS=linux GOARCH=amd64 go build -o /dev/null ./cmd/homelabctl
+      - GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/homelabctl

@@ -18,13 +18,13 @@ description: >-
   - `flux-oci/*` -> `kube-oci` (via `kube-oci-kubeconfig`, consuming `ExternalArtifact`s in `flux-system`)
 
 ## Non-Interactive Kubeconfig Access (No Browser Auth)
-- Never trigger browser OIDC logins. Read platform kubeconfigs with `./omni/scripts/omnictl-openbao.py` (`chmod 0700` temp dir, `chmod 0600` files, `trap` cleanup):
+- Never trigger browser OIDC logins. Run `kubectl` against any of the four clusters using `homelabctl kube` (which creates a `0700`/`0600` ephemeral kubeconfig and cleans it up on exit):
   ```bash
-  TMP=$(mktemp -d); chmod 0700 "$TMP"; trap 'rm -rf "$TMP"' EXIT
-  ./omni/scripts/omnictl-openbao.py kubeconfig -c kube-platform -m=false --service-account --user=ops --ttl=30m "$TMP/platform.yaml" --force
-  KUBECONFIG="$TMP/platform.yaml" kubectl -n tenant-internal get secret kube-internal-admin-kubeconfig -o jsonpath='{.data.admin\.conf}' | base64 -d > "$TMP/internal.yaml"
+  homelabctl kube --cluster kube-platform -- kubectl get nodes
+  homelabctl kube --cluster kube-internal -- kubectl get nodes
+  homelabctl kube --cluster kube-oci --lan -- kubectl get nodes
   ```
-- For `kube-oci` from LAN, pass `--server="https://[fd0d:5283:9200:ca01::12]:6443"` if the Tailscale VIP (`fd7a:...`) times out.
+- For direct `omnictl` operations, use `homelabctl omnictl ...`. For `kube-oci` from LAN, `--lan` rewrites the API endpoint to `https://[fd0d:5283:9200:ca01::12]:6443` when the Tailscale VIP (`fd7a:...`) times out.
 
 ## Safe Reconciliation Order
 1. Wait on `gitrepository/flux-system` (`k8s_wait`, `expected_revision=<12-char-sha>`) until `.status.artifact.revision` contains the target SHA.

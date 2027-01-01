@@ -39,6 +39,9 @@ includes:
     taskfile: ./kubernetes/Taskfile.yml
     dir: ./kubernetes
     aliases: [kube]
+  tools:
+    taskfile: ./tools/Taskfile.yml
+    dir: ./tools
 
 tasks:
   lint:tofu:
@@ -57,29 +60,23 @@ tasks:
       - tofu fmt -check -recursive tailscale/opentofu
       - tofu fmt -check -recursive tailscale/configuration
 
-  lint:scripts:
-    desc: Validate repository Python helper scripts
-    cmds:
-      - python3 -m py_compile scripts/sops-age-key.py
-      - python3 -m py_compile scripts/tofu.py
-
   sops:unlock:
     desc: Unlock ~/.config/sops/age/keys.txt.age into the RAM-only SOPS age agent
     cmds:
-      - ./scripts/sops-age-key.py --unlock
+      - homelabctl sops-age-key --unlock
 
   sops:lock:
     desc: Lock and clear the RAM-only SOPS age agent
     cmds:
-      - ./scripts/sops-age-key.py --lock
+      - homelabctl sops-age-key --lock
 
   sops:status:
     desc: Check whether the RAM-only SOPS age agent is unlocked
     cmds:
-      - ./scripts/sops-age-key.py --status
+      - homelabctl sops-age-key --status
 
   lint:
-    desc: Run validation and linters across DNS, Ansible, OpenTofu, Omni, and Kubernetes
+    desc: Run validation and linters across DNS, Ansible, OpenTofu, Omni, Kubernetes, and tools
     cmds:
       - task: dns:validate
       - task: technitium:lint
@@ -93,11 +90,11 @@ tasks:
       - task: oci:lint
       - task: porkbun:lint
       - task: kubernetes:lint
+      - task: tools:lint
       - task: lint:tofu
-      - task: lint:scripts
 
   test:
-    desc: Run all Molecule integration and Kubernetes unit test suites sequentially
+    desc: Run all Molecule integration, Kubernetes, and Go CLI unit test suites sequentially
     cmds:
       - task: technitium:test
       - task: openbao:test
@@ -105,3 +102,4 @@ tasks:
       - task: omni:test
       - task: vyos:test
       - task: kubernetes:test
+      - task: tools:test

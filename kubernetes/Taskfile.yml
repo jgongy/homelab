@@ -32,17 +32,17 @@ tasks:
   lint:harbor-login:
     desc: Fetch Harbor robot pull credentials from kube-platform and write OCI auth.json
     cmds:
-      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 2m -- {{.ANSIBLE_VENV}}/python3 ./scripts/harbor-login.py
+      - homelabctl harbor-login
 
   mcp:sessions:
     desc: List active homelab-mcp OAuth sessions and tokens in Authentik
     cmds:
-      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 1m -- {{.ANSIBLE_VENV}}/python3 ./scripts/mcp-sessions.py sessions {{.CLI_ARGS}}
+      - homelabctl mcp sessions {{.CLI_ARGS}}
 
   mcp:revoke:
     desc: Revoke homelab-mcp refresh and access tokens in Authentik (pass -- --id/--session/--user/--all)
     cmds:
-      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 1m -- {{.ANSIBLE_VENV}}/python3 ./scripts/mcp-sessions.py revoke {{.CLI_ARGS}}
+      - homelabctl mcp revoke {{.CLI_ARGS}}
 
   test:
     desc: Run Python unit tests for Kubernetes lint and chart helpers
@@ -52,12 +52,12 @@ tasks:
   kube-platform:seed-openbao:
     desc: Mint and seed OpenBao AppRole credentials for kube-platform ESO
     cmds:
-      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 1m -- ./scripts/seed-openbao-approle.py --cluster kube-platform
+      - homelabctl seed-openbao-approle --cluster kube-platform
 
   kube-platform:bootstrap:
     desc: Bootstrap Cilium, Flux Operator, and OpenBao AppRole seeds for kube-platform
     cmds:
-      - ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 15m -- task kube-platform:bootstrap:apply
+      - homelabctl kube --cluster kube-platform --ttl 15m -- task kube-platform:bootstrap:apply
 
   kube-platform:bootstrap:apply:
     cmds:
@@ -86,7 +86,7 @@ tasks:
     desc: Break-glass switch of kube-platform Flux sync from Forgejo to GitHub mirror
     cmds:
       - |
-        ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
+        homelabctl kube --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
           kubectl patch kustomization/platform-flux-source -n flux-system --type merge -p "{\"spec\":{\"suspend\":true}}"
           kubectl patch fluxinstance/flux -n flux-system --type merge -p "{\"spec\":{\"sync\":{\"url\":\"{{.GITHUB_HOMELAB_URL}}\",\"interval\":\"1m\",\"pullSecret\":null}}}"
           kubectl wait --for=condition=Ready fluxinstance/flux -n flux-system --timeout=5m
@@ -97,35 +97,17 @@ tasks:
     desc: Resume kube-platform Flux sync from Forgejo primary after GitHub failover
     cmds:
       - |
-        ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
+        homelabctl kube --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
           kubectl patch kustomization/platform-flux-source -n flux-system --type merge -p "{\"spec\":{\"suspend\":false}}"
           kubectl annotate --overwrite kustomization/platform-flux-source -n flux-system "reconcile.fluxcd.io/requestedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           kubectl wait --for=condition=Ready kustomization/platform-flux-source -n flux-system --timeout=5m
           kubectl wait --for=condition=Ready fluxinstance/flux -n flux-system --timeout=5m
         '
 
-  kube-internal:with-kubeconfig:
-    internal: true
-    interactive: true
-    cmds:
-      - |
-        ./scripts/with-omni-kubeconfig.py --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
-          {{- if .WAIT_CMD }}
-          {{.WAIT_CMD}}
-          {{- end }}
-          kubeconfig=$(mktemp)
-          trap '\''rm -f "$kubeconfig"'\'' EXIT
-          chmod 600 "$kubeconfig"
-          kubectl -n tenant-internal get secret kube-internal-admin-kubeconfig -o jsonpath='\''{.data.admin\.conf}'\'' | base64 -d > "$kubeconfig"
-          KUBECONFIG="$kubeconfig" task {{.TARGET}}
-        '
-
   kube-internal:bootstrap:
     desc: Bootstrap Cilium, Flux Operator, and air-gapped FluxInstance for kube-internal
     cmds:
-      - task: kube-internal:with-kubeconfig
-        vars:
-          TARGET: kube-internal:bootstrap:apply
+      - homelabctl kube --cluster kube-internal --ttl 15m -- task kube-internal:bootstrap:apply
 
   kube-internal:bootstrap:apply:
     cmds:
@@ -143,19 +125,13 @@ tasks:
   kube-dmz:bootstrap:
     desc: Pre-seed scoped Flux RBAC on kube-dmz, wait for OpenBao kubeconfig sync, and reconcile remote DMZ infrastructure from kube-internal
     cmds:
-      - task: kube-internal:with-kubeconfig
-        vars:
-          WAIT_CMD: |
-            (
-              dmz_kc=$(mktemp)
-              trap 'rm -f "$dmz_kc"' EXIT
-              chmod 600 "$dmz_kc"
-              kubectl -n tenant-dmz get secret kube-dmz-admin-kubeconfig -o jsonpath='{.data.admin\.conf}' | base64 -d > "$dmz_kc"
-              kubectl --kubeconfig="$dmz_kc" apply -k components/flux-rbac/clusters/kube-dmz
-            )
-            kubectl wait --for=condition=Ready certificate/kube-dmz-flux-client certificate/kube-dmz-eso-client -n tenant-dmz --timeout=5m
-            kubectl wait --for=condition=Ready pushsecret/push-kube-dmz-kubeconfig pushsecret/push-kube-dmz-eso-kubeconfig -n tenant-dmz --timeout=5m
-          TARGET: kube-dmz:bootstrap:apply
+      - homelabctl kube --cluster kube-dmz --ttl 5m -- kubectl apply -k components/flux-rbac/clusters/kube-dmz
+      - |
+        homelabctl kube --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
+          kubectl wait --for=condition=Ready certificate/kube-dmz-flux-client certificate/kube-dmz-eso-client -n tenant-dmz --timeout=5m
+          kubectl wait --for=condition=Ready pushsecret/push-kube-dmz-kubeconfig pushsecret/push-kube-dmz-eso-kubeconfig -n tenant-dmz --timeout=5m
+        '
+      - homelabctl kube --cluster kube-internal --ttl 15m -- task kube-dmz:bootstrap:apply
 
   kube-dmz:bootstrap:apply:
     cmds:
@@ -167,19 +143,13 @@ tasks:
   kube-oci:bootstrap:
     desc: Pre-seed scoped Flux RBAC on kube-oci, wait for OpenBao kubeconfig sync, and reconcile remote OCI infrastructure from kube-internal
     cmds:
-      - task: kube-internal:with-kubeconfig
-        vars:
-          WAIT_CMD: |
-            (
-              oci_kc=$(mktemp)
-              trap 'rm -f "$oci_kc"' EXIT
-              chmod 600 "$oci_kc"
-              kubectl -n tenant-oci get secret kube-oci-admin-kubeconfig -o jsonpath='{.data.admin\.conf}' | base64 -d > "$oci_kc"
-              kubectl --kubeconfig="$oci_kc" apply -k components/flux-rbac/clusters/kube-oci
-            )
-            kubectl wait --for=condition=Ready certificate/kube-oci-flux-client certificate/kube-oci-eso-client -n tenant-oci --timeout=5m
-            kubectl wait --for=condition=Ready pushsecret/push-kube-oci-kubeconfig pushsecret/push-kube-oci-eso-kubeconfig -n tenant-oci --timeout=5m
-          TARGET: kube-oci:bootstrap:apply
+      - homelabctl kube --cluster kube-oci --ttl 5m -- kubectl apply -k components/flux-rbac/clusters/kube-oci
+      - |
+        homelabctl kube --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
+          kubectl wait --for=condition=Ready certificate/kube-oci-flux-client certificate/kube-oci-eso-client -n tenant-oci --timeout=5m
+          kubectl wait --for=condition=Ready pushsecret/push-kube-oci-kubeconfig pushsecret/push-kube-oci-eso-kubeconfig -n tenant-oci --timeout=5m
+        '
+      - homelabctl kube --cluster kube-internal --ttl 15m -- task kube-oci:bootstrap:apply
 
   kube-oci:bootstrap:apply:
     cmds:
@@ -192,9 +162,7 @@ tasks:
     desc: Interactively authenticate Antigravity CLI and seed Secret/agy-usage-auth on kube-internal
     interactive: true
     cmds:
-      - task: kube-internal:with-kubeconfig
-        vars:
-          TARGET: kube-internal:agy-usage:login:run
+      - homelabctl kube --cluster kube-internal --ttl 15m -- task kube-internal:agy-usage:login:run
 
   kube-internal:agy-usage:login:run:
     internal: true

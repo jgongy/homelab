@@ -12,7 +12,7 @@ tasks:
       - tofu -chdir=opentofu init -backend=false -input=false >/dev/null
       - tofu -chdir=opentofu validate
       - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
-      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' configs/omni-key-renew.py configs/omni-oidc-bootstrap-stub.py scripts/omnictl-openbao.py ansible/molecule/default/files/mock_oidc.py
+      - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' configs/omni-key-renew.py configs/omni-oidc-bootstrap-stub.py ansible/molecule/default/files/mock_oidc.py
       - omnictl cluster template validate -f clusters/kube-platform/cluster.yaml
 
   test:
@@ -23,38 +23,38 @@ tasks:
   ctl:
     desc: Run omnictl authenticated via OpenBao infra/omni/sa/ansible
     cmds:
-      - ./scripts/omnictl-openbao.py {{.CLI_ARGS}}
+      - homelabctl omnictl {{.CLI_ARGS}}
 
   cluster:apply-classes:
     desc: Apply MachineClasses to Omni
     cmds:
-      - ./scripts/omnictl-openbao.py apply -f clusters/kube-platform/machine-classes.yaml
+      - homelabctl omnictl apply -f clusters/kube-platform/machine-classes.yaml
 
   cluster:diff:
     desc: Diff kube-platform Omni cluster template against live Omni state
     cmds:
-      - ./scripts/omnictl-openbao.py cluster template diff -f clusters/kube-platform/cluster.yaml
+      - homelabctl omnictl cluster template diff -f clusters/kube-platform/cluster.yaml
 
   cluster:sync:
     desc: Sync kube-platform Omni cluster template
     cmds:
-      - ./scripts/omnictl-openbao.py cluster template sync -f clusters/kube-platform/cluster.yaml
+      - homelabctl omnictl cluster template sync -f clusters/kube-platform/cluster.yaml
 
   cluster:status:
     desc: Show kube-platform Omni cluster template status
     cmds:
-      - ./scripts/omnictl-openbao.py cluster template status -f clusters/kube-platform/cluster.yaml {{.CLI_ARGS}}
+      - homelabctl omnictl cluster template status -f clusters/kube-platform/cluster.yaml {{.CLI_ARGS}}
 
   vm:plan:
     desc: Plan Omni VM changes with OpenTofu
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu plan {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu plan {{.CLI_ARGS}}
 
   vm:apply:
     desc: Provision Omni VM with OpenTofu
     prompt: Apply Omni VM changes via OpenTofu?
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu apply {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu apply {{.CLI_ARGS}}
 
   bootstrap:
     desc: Run full Omni Ansible bootstrap (OS prerequisites, OpenBao Agent, Omni, Incus provider)
@@ -69,7 +69,7 @@ tasks:
   up:
     desc: Stand up Omni from scratch (OpenBao, CertMate, DNS, VM, Omni, Incus provider)
     cmds:
-      - ../scripts/tofu.py -chdir=../openbao/configuration apply -auto-approve
+      - homelabctl tofu -chdir=../openbao/configuration apply -auto-approve
       - cd ../certmate/ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml certmate/configure.yaml
       - cd ../technitium/dns && uv run octodns-validate --config-file=config.yaml && sops exec-env secrets.sops.yaml 'uv run octodns-sync --config-file=config.yaml --doit'
       - task: vm:apply

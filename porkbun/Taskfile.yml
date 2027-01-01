@@ -10,15 +10,15 @@ tasks:
   init:
     desc: Initialize Porkbun OpenTofu stack
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu init {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu init {{.CLI_ARGS}}
 
   plan:
     desc: Plan Porkbun OpenTofu stack
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
 
   apply:
     desc: Apply Porkbun OpenTofu stack
     prompt: Apply Porkbun OpenTofu changes?
     cmds:
-      - ../scripts/tofu.py -chdir=opentofu apply {{.CLI_ARGS}}
+      - homelabctl tofu -chdir=opentofu apply {{.CLI_ARGS}}
