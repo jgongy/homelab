@@ -228,27 +228,6 @@ resource "vault_pki_secret_backend_role" "bao_client_technitium" {
   ou                 = ["Homelab mTLS"]
 }
 
-resource "vault_pki_secret_backend_role" "bao_client_opnsense" {
-  backend = vault_mount.pki_mtls.path
-  name    = "bao-client-opnsense"
-  allowed_domains = [
-    "opnsense.cert-sync.openbao.internal.jackie.gg",
-  ]
-  allow_subdomains   = false
-  allow_bare_domains = true
-  server_flag        = false
-  client_flag        = true
-  max_ttl            = "2592000"
-  ttl                = "2592000"
-  key_type           = "ec"
-  key_bits           = 384
-  country            = ["US"]
-  province           = ["NY"]
-  locality           = ["NY"]
-  organization       = ["Homelab"]
-  ou                 = ["Homelab mTLS"]
-}
-
 resource "vault_pki_secret_backend_role" "bao_client_omni" {
   backend = vault_mount.pki_mtls.path
   name    = "bao-client-omni"
@@ -392,20 +371,6 @@ resource "vault_policy" "cert_reader_technitium" {
   EOT
 }
 
-resource "vault_policy" "cert_reader_opnsense" {
-  name = "cert-reader-opnsense"
-
-  policy = <<-EOT
-    path "certmate/data/certmate/certificates/router.internal.jackie.gg" {
-      capabilities = ["read"]
-    }
-
-    path "infra/data/cert-sync/opnsense" {
-      capabilities = ["read"]
-    }
-  EOT
-}
-
 resource "vault_policy" "cert_reader_omni" {
   name = "cert-reader-omni"
 
@@ -456,16 +421,6 @@ resource "vault_policy" "pki_mtls_renew_technitium" {
   EOT
 }
 
-resource "vault_policy" "pki_mtls_renew_opnsense" {
-  name = "pki-mtls-renew-opnsense"
-
-  policy = <<-EOT
-    path "pki-mtls/issue/bao-client-opnsense" {
-      capabilities = ["create", "update"]
-    }
-  EOT
-}
-
 resource "vault_policy" "pki_mtls_renew_omni" {
   name = "pki-mtls-renew-omni"
 
@@ -506,8 +461,10 @@ locals {
     "fd0d:5283:9200:2000::/64",
     "10.0.30.0/24",
     "fd0d:5283:9200:3000::/64",
-    "10.0.34.0/24",
-    "fd0d:5283:9200:3478::/64",
+    "10.0.1.250/32",
+    "10.0.1.251/32",
+    "fd0d:5283:9200:1000::250/128",
+    "fd0d:5283:9200:1000::251/128",
   ]
 
   kube_platform_worker_bound_cidrs = [
@@ -618,22 +575,6 @@ resource "vault_cert_auth_backend_role" "technitium_cert_reader" {
   ocsp_fail_open        = false
 }
 
-resource "vault_cert_auth_backend_role" "opnsense_cert_reader" {
-  backend     = vault_auth_backend.cert.path
-  name        = "opnsense-cert-reader"
-  certificate = data.vault_generic_secret.pki_mtls_ca.data["certificate"]
-  allowed_common_names = [
-    "opnsense.cert-sync.openbao.internal.jackie.gg",
-  ]
-  token_bound_cidrs     = ["fd0d:5283:9200:a000::25/128"]
-  token_policies        = [vault_policy.cert_reader_opnsense.name, vault_policy.pki_mtls_renew_opnsense.name]
-  token_ttl             = 3600
-  token_max_ttl         = 14400
-  ocsp_enabled          = true
-  ocsp_servers_override = ["${var.cluster_address}/v1/${vault_mount.pki_mtls.path}/ocsp"]
-  ocsp_fail_open        = false
-}
-
 resource "vault_cert_auth_backend_role" "omni_cert_reader" {
   backend     = vault_auth_backend.cert.path
   name        = "omni-cert-reader"
@@ -702,10 +643,6 @@ resource "vault_policy" "pki_mtls_enroll" {
       capabilities = ["create", "update"]
     }
 
-    path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_opnsense.name}" {
-      capabilities = ["create", "update"]
-    }
-
     path "${vault_mount.pki_mtls.path}/issue/${vault_pki_secret_backend_role.bao_client_omni.name}" {
       capabilities = ["create", "update"]
     }
@@ -745,6 +682,14 @@ resource "vault_policy" "tailscale_config_writer" {
     }
 
     path "${vault_mount.infra.path}/metadata/kubernetes/kube-oci/tailscale" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${vault_mount.infra.path}/data/tailscale/homelab-routers" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${vault_mount.infra.path}/metadata/tailscale/homelab-routers" {
       capabilities = ["create", "read", "update", "delete"]
     }
   EOT

@@ -7,7 +7,7 @@
     state: directory
     owner: root
     group: root
-    mode: "0644"
+    mode: "0755"
 
 - name: Set the interface for systemd-networkd-wait-online.service
   become: true
@@ -29,8 +29,14 @@
     owner: root
     group: root
     mode: "0644"
+  register: internal_root_ca_copy
+
+- name: Record whether the internal Root CA certificate changed
+  ansible.builtin.set_fact:
+    internal_root_ca_changed: "{{ internal_root_ca_copy.changed | default(false) | bool }}"
 
 - name: Update CA certificates to register the root certificate
   become: true
   ansible.builtin.command: update-ca-certificates
+  when: internal_root_ca_changed | bool
   changed_when: true

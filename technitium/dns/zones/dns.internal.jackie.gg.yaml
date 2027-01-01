@@ -1,7 +1,4 @@
 ---
-? ''
-: type: ALIAS
-  value: haproxy.internal.jackie.gg.
 anycast:
   - type: A
     value: 10.16.0.53

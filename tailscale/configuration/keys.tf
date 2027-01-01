@@ -249,10 +249,11 @@ resource "vault_kv_secret_v2" "kube_oci_tailscale" {
   })
 }
 
-output "homelab_router_auth_keys" {
-  sensitive = true
-  value = {
-    for k, key in tailscale_tailnet_key.homelab_routers :
-    "tailscale-${k}" => key.key
-  }
+resource "vault_kv_secret_v2" "homelab_routers_tailscale" {
+  mount = "infra"
+  name  = "tailscale/homelab-routers"
+  data_json = jsonencode({
+    tailscale_00_auth_key = tailscale_tailnet_key.homelab_routers["00"].key
+    tailscale_01_auth_key = tailscale_tailnet_key.homelab_routers["01"].key
+  })
 }

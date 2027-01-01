@@ -27,7 +27,6 @@ interfaces:
       - 8
       - 53
       - 88
-      - 90
       - 99
   - name: wan0
     hwaddr: "e8:ff:1e:dd:ba:41"

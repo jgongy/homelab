@@ -1,10 +1,16 @@
 ---
+'0.5.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: tailscale-00.tailscale.internal.jackie.gg.
 '1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: vyos.internal.jackie.gg.
 '1.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: beelink-eq14-00.incus.internal.jackie.gg.
+'1.5.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
+  type: PTR
+  value: tailscale-01.tailscale.internal.jackie.gg.
 '1.8.0.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: crs304.switches.internal.jackie.gg.

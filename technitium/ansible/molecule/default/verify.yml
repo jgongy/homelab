@@ -425,7 +425,7 @@
           type: "Primary"
         status_code: 200
       loop:
-        - "haproxy.internal.jackie.gg"
+        - "aname-target.internal.jackie.gg"
         - "certmate.internal.jackie.gg"
         - "vyos.internal.jackie.gg"
         - "14.0.10.in-addr.arpa"
@@ -443,8 +443,8 @@
         body: "{{ {'token': verify_octodns_token} | combine(item) }}"
         status_code: 200
       loop:
-        - domain: "haproxy.internal.jackie.gg"
-          zone: "haproxy.internal.jackie.gg"
+        - domain: "aname-target.internal.jackie.gg"
+          zone: "aname-target.internal.jackie.gg"
           type: "A"
           ttl: 3600
           ipAddress: "10.0.14.2"
@@ -452,7 +452,7 @@
           zone: "certmate.internal.jackie.gg"
           type: "ANAME"
           ttl: 3600
-          aname: "haproxy.internal.jackie.gg"
+          aname: "aname-target.internal.jackie.gg"
         - domain: "node-00.certmate.internal.jackie.gg"
           zone: "certmate.internal.jackie.gg"
           type: "A"

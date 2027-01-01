@@ -125,7 +125,7 @@ resource "oci_network_load_balancer_network_load_balancer" "games" {
   }
 }
 
-# TODO(ipv4-dual-stack): Palworld UDP backend set, backend, and listener; remove IPv4-only resources once IPv6 is supported.
+# TODO: Palworld UDP backend set, backend, and listener; remove IPv4-only resources once IPv6 is supported.
 resource "oci_network_load_balancer_backend_set" "palworld_udp_v4" {
   name                     = "palworld-udp-v4"
   network_load_balancer_id = oci_network_load_balancer_network_load_balancer.games.id

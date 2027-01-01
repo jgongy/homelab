@@ -11,6 +11,16 @@
   when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
 
 - name: Determine active systemd-networkd link and unit for VM drop-in
+  vars:
+    routed_ether_links: >-
+      {{
+        (vm_dns_networkctl_list.stdout | from_json).Interfaces
+        | selectattr('NetworkFile', 'defined')
+        | selectattr('NetworkFile', 'string')
+        | selectattr('Type', 'equalto', 'ether')
+        | selectattr('OperationalState', 'equalto', 'routable')
+        | list
+      }}
   ansible.builtin.set_fact:
     vm_dns_primary_link: >-
       {{
@@ -23,12 +33,13 @@
           )
           if (vm_dns_interface | default('') | length > 0)
           else (
-            (vm_dns_networkctl_list.stdout | from_json).Interfaces
-            | selectattr('NetworkFile', 'defined')
-            | selectattr('NetworkFile', 'string')
-            | selectattr('Type', 'equalto', 'ether')
-            | rejectattr('Kind', 'defined')
-            | selectattr('OperationalState', 'equalto', 'routable')
+            (routed_ether_links | rejectattr('Kind', 'defined') | list)
+            + (
+              routed_ether_links
+              | selectattr('Kind', 'defined')
+              | selectattr('Kind', 'equalto', 'veth')
+              | list
+            )
           )
         )
         | list

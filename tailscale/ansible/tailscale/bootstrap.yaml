@@ -1,3 +1,0 @@
----
-- name: Install Tailscale
-  import_playbook: tailscale.yaml

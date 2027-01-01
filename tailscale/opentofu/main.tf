@@ -1,91 +1,108 @@
-module "debian" {
-  source = "../../opentofu/vm/cloud-init"
+locals {
+  advertised_routes = [
+    "10.0.0.0/23",
+    "10.0.2.0/23",
+    "10.0.4.0/23",
+    "10.0.30.0/24",
+    "10.0.53.0/24",
+    "10.16.0.53/32",
+    "fd0d:5283:9200::/48",
+  ]
+}
 
-  providers = {
-    proxmox = proxmox
-  }
+data "vault_kv_secret_v2" "homelab_routers" {
+  mount = "infra"
+  name  = "tailscale/homelab-routers"
+}
 
-  network = {
-    gateway      = "10.0.34.1"
-    ipv6_gateway = "fd0d:5283:9200:3478::1"
-    vlan         = 3478
-    bridge       = "vmbr0"
-    dns_servers  = ["fd0d:5283:9200:53::53", "10.16.0.53"]
-  }
+resource "incus_storage_volume" "state" {
+  for_each = var.tailscale_nodes
 
-  nodes = {
-    "tailscale-00" = {
-      host_node   = "hp-prodesk-600-1"
-      description = "Tailscale"
-      datastore   = "local-zfs"
-      vm_id       = 150
+  remote      = "control"
+  project     = "underlay"
+  pool        = "local"
+  target      = each.value.target
+  name        = "${each.key}-state"
+  description = "Persistent Tailscale state for ${each.key}."
 
-      cpu_cores = 1
-      cpu_type  = "x86-64-v2-AES"
-
-      ram = {
-        dedicated = 768
-        floating  = 768
-      }
-
-      ip_address          = "10.0.34.150"
-      ip_mask             = 24
-      ipv6_address        = "fd0d:5283:9200:3478::150"
-      ipv6_mask           = 64
-      install_guest_agent = true
-
-      display = {
-        device = "socket"
-        vga    = "serial0"
-      }
-
-      disk = {
-        interface = "virtio0"
-        size      = 8 # in GiB
-      }
-    }
-
-    "tailscale-01" = {
-      host_node   = "beelink-eq14-2"
-      description = "Tailscale"
-      datastore   = "local-zfs"
-      vm_id       = 151
-
-      cpu_cores = 1
-      cpu_type  = "x86-64-v2-AES"
-
-      ram = {
-        dedicated = 768
-        floating  = 768
-      }
-
-      ip_address          = "10.0.34.151"
-      ip_mask             = 24
-      ipv6_address        = "fd0d:5283:9200:3478::151"
-      ipv6_mask           = 64
-      install_guest_agent = true
-
-      display = {
-        device = "socket"
-        vga    = "serial0"
-      }
-
-      disk = {
-        interface = "virtio0"
-        size      = 8 # in GiB
-      }
-    }
-  }
-
-  image = {
-    username  = "admin"
-    datastore = "local"
-
-    content_type       = "import"
-    url                = "https://cloud.debian.org/images/cloud/trixie/20250811-2201/debian-13-genericcloud-amd64-20250811-2201.qcow2"
-    file_name          = "debian-13-genericcloud-amd64-for_tailscale.qcow2"
-    checksum           = "3a49caa6824dc4d567ab604ebddba34dfd3224b972ee6d10703e31f32d0262ae87d775fb8a952e3f0938962d316ce2f228ae52a8732bbe4def7869dd1b5e4e33"
-    checksum_algorithm = "sha512"
+  config = {
+    size = "1GiB"
   }
 }
 
+resource "incus_instance" "tailscale" {
+  for_each = var.tailscale_nodes
+
+  remote  = "control"
+  project = "underlay"
+  name    = each.key
+  image   = "ghcr:tailscale/tailscale:v${var.tailscale_version}"
+  type    = "container"
+  target  = each.value.target
+  running = true
+
+  config = {
+    "boot.autostart"                            = "true"
+    "boot.autostart.priority"                   = "85"
+    "limits.cpu"                                = "1"
+    "limits.memory"                             = "256MiB"
+    "linux.sysctl.net.ipv4.ip_forward"          = "1"
+    "linux.sysctl.net.ipv6.conf.all.forwarding" = "1"
+    "oci.dns.nameservers"                       = "10.16.0.53,fd0d:5283:9200:53::53"
+    "oci.dns.search"                            = "internal"
+    "environment.TS_AUTHKEY"                    = data.vault_kv_secret_v2.homelab_routers.data[each.value.auth_key_key]
+    "environment.TS_AUTH_ONCE"                  = "true"
+    "environment.TS_HOSTNAME"                   = each.key
+    "environment.TS_USERSPACE"                  = "false"
+    "environment.TS_DEBUG_FIREWALL_MODE"        = "nftables"
+    "environment.TS_STATE_DIR"                  = "/var/lib/tailscale"
+    "environment.TS_SOCKET"                     = "/var/run/tailscale/tailscaled.sock"
+    "environment.TS_ACCEPT_DNS"                 = "false"
+    "environment.TS_ENABLE_HEALTH_CHECK"        = "true"
+    "environment.TS_LOCAL_ADDR_PORT"            = "127.0.0.1:9002"
+    "environment.TS_ROUTES"                     = join(",", local.advertised_routes)
+    "environment.TS_EXTRA_ARGS"                 = "--advertise-exit-node"
+  }
+
+  device {
+    name = "root"
+    type = "disk"
+    properties = {
+      path = "/"
+      pool = "local"
+      size = "1GiB"
+    }
+  }
+
+  device {
+    name = "eth0"
+    type = "nic"
+    properties = {
+      nictype        = "bridged"
+      parent         = "lan0"
+      vlan           = "99"
+      "ipv4.address" = each.value.ipv4_address
+      "ipv4.gateway" = "10.0.0.1"
+      "ipv6.address" = each.value.ipv6_address
+      "ipv6.gateway" = "fd0d:5283:9200:1000::1"
+    }
+  }
+
+  device {
+    name = "tun"
+    type = "unix-char"
+    properties = {
+      path = "/dev/net/tun"
+    }
+  }
+
+  device {
+    name = "state"
+    type = "disk"
+    properties = {
+      pool   = "local"
+      source = incus_storage_volume.state[each.key].name
+      path   = "/var/lib/tailscale"
+    }
+  }
+}

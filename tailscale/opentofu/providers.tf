@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.11.0"
+  required_version = "1.13.14"
 
   backend "s3" {
     key                         = "tailscale/terraform.tfstate"
@@ -23,31 +23,54 @@ terraform {
   }
 
   required_providers {
-    proxmox = {
-      source  = "bpg/proxmox"
-      version = ">= 0.99.0"
+    incus = {
+      source  = "lxc/incus"
+      version = "1.2.1"
     }
     sops = {
       source  = "carlpett/sops"
-      version = "~> 1.4"
+      version = "1.4.1"
+    }
+    vault = {
+      source  = "hashicorp/vault"
+      version = "5.14.0"
     }
   }
 }
 
 provider "sops" {}
 
-data "sops_file" "proxmox" {
-  source_file = "${path.module}/../../opentofu/proxmox.sops.yaml"
+# Decrypt SOPS-encrypted AppRole credentials via SOPS hybrid PQ age.
+data "sops_file" "tailscale_config_approle" {
+  source_file = "${path.module}/../../openbao/secrets/tailscale_config_approle.sops.yaml"
 }
 
-provider "proxmox" {
-  endpoint  = data.sops_file.proxmox.data["endpoint"]
-  api_token = data.sops_file.proxmox.data["api_token"]
-  insecure  = tobool(data.sops_file.proxmox.data["insecure"])
+provider "incus" {
+  default_remote = "control"
 
-  ssh {
-    agent       = false
-    private_key = file("~/.ssh/id_rsa")
-    username    = data.sops_file.proxmox.data["username"]
+  remote {
+    name    = "control"
+    address = var.incus_control_address
+  }
+
+  remote {
+    name     = "ghcr"
+    address  = "https://ghcr.io"
+    protocol = "oci"
+    public   = true
+  }
+}
+
+provider "vault" {
+  address          = "https://openbao.internal.jackie.gg"
+  skip_child_token = true
+
+  auth_login {
+    path = "auth/approle/login"
+
+    parameters = {
+      role_id   = data.sops_file.tailscale_config_approle.data["role_id"]
+      secret_id = data.sops_file.tailscale_config_approle.data["secret_id"]
+    }
   }
 }

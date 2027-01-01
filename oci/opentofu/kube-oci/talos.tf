@@ -141,7 +141,7 @@ locals {
             apiVersion = "v1alpha1"
             kind       = "KubeNodeConfig"
             nodeIP = {
-              # TODO(ipv4-dual-stack): Secondary IPv4 node subnet gated on enable_dual_stack_ipv4; remove once IPv4 is not needed.
+              # TODO: Secondary IPv4 node subnet gated on enable_dual_stack_ipv4; remove once IPv4 is not needed.
               validSubnets = concat(
                 [oci_core_subnet.workers.ipv6cidr_block],
                 var.enable_dual_stack_ipv4 ? [oci_core_subnet.workers.cidr_block] : []
@@ -164,7 +164,7 @@ locals {
           apiVersion = "v1alpha1"
           kind       = "KubeNetworkConfig"
           dnsDomain  = "cluster.local"
-          # TODO(ipv4-dual-stack): Secondary IPv4 pod and service CIDRs gated on enable_dual_stack_ipv4; remove once IPv4 is not needed.
+          # TODO: Secondary IPv4 pod and service CIDRs gated on enable_dual_stack_ipv4; remove once IPv4 is not needed.
           podSubnets     = concat([var.pod_cidr], var.enable_dual_stack_ipv4 ? [var.pod_cidr_v4] : [])
           serviceSubnets = concat([var.service_cidr], var.enable_dual_stack_ipv4 ? [var.service_cidr_v4] : [])
         },
@@ -209,7 +209,10 @@ locals {
               destination = "fd0d:5283:9200:3000::/64"
             },
             {
-              destination = "fd0d:5283:9200:3478::/64"
+              destination = "fd0d:5283:9200:1000::250/128"
+            },
+            {
+              destination = "fd0d:5283:9200:1000::251/128"
             },
           ]
           peers = [
@@ -219,7 +222,8 @@ locals {
               allowedIPs = [
                 "fd0d:5283:9200:3001::1/128",
                 "fd0d:5283:9200:3000::/64",
-                "fd0d:5283:9200:3478::/64",
+                "fd0d:5283:9200:1000::250/128",
+                "fd0d:5283:9200:1000::251/128",
               ]
             },
           ]
@@ -227,7 +231,7 @@ locals {
       ],
       var.enable_dual_stack_ipv4 ? [
         {
-          # TODO(ipv4-dual-stack): Explicit DHCPv4Config on eth0 is required because adding WireguardConfig disables Talos default auto-DHCP; remove once IPv4 is not needed.
+          # TODO: Explicit DHCPv4Config on eth0 is required because adding WireguardConfig disables Talos default auto-DHCP; remove once IPv4 is not needed.
           apiVersion  = "v1alpha1"
           kind        = "DHCPv4Config"
           name        = "eth0"

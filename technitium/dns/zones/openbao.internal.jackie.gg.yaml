@@ -2,9 +2,6 @@
 ? ''
 : type: AAAA
   value: fd0d:5283:9200:80::10
-cert-sync:
-  type: AAAA
-  value: fd0d:5283:9200:a000::25
 mtls:
   type: AAAA
   value: fd0d:5283:9200:80::11
@@ -23,9 +20,3 @@ node-02:
 operator:
   type: CNAME
   value: node-00.operator.openbao.internal.jackie.gg.
-opnsense.cert-sync:
-  type: CNAME
-  value: cert-sync.openbao.internal.jackie.gg.
-proxmox.cert-sync:
-  type: CNAME
-  value: cert-sync.openbao.internal.jackie.gg.

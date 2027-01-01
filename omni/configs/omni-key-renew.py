@@ -455,7 +455,7 @@ def sync_infra_providers(
     now: datetime,
     forced: set[str],
 ) -> list[str]:
-    """Create missing Proxmox infra providers and renew keys nearing expiry."""
+    """Create missing Incus infra providers and renew keys nearing expiry."""
     actions: list[str] = []
     for acct in cfg.infra_providers:
         full_id = acct.full_id(infra_provider=True)

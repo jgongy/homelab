@@ -133,6 +133,14 @@ def _s3_endpoint(cfg: dict[str, str]) -> str:
 def _build_env(cfg: dict[str, str], migrate_unencrypted: bool) -> dict[str, str]:
     """Return child environment variables with S3 credentials and TF_ENCRYPTION."""
     env = os.environ.copy()
+    if not env.get("INCUS_CONF"):
+        for candidate in (
+            pathlib.Path.home() / "Library" / "Application Support" / "incus",
+            pathlib.Path.home() / ".config" / "incus",
+        ):
+            if candidate.is_dir():
+                env["INCUS_CONF"] = str(candidate)
+                break
     env["AWS_ACCESS_KEY_ID"] = cfg["access_key_id"]
     env["AWS_SECRET_ACCESS_KEY"] = cfg["secret_access_key"]
     env["AWS_REGION"] = cfg["region"]

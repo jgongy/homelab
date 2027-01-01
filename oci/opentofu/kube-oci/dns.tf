@@ -34,7 +34,7 @@ resource "porkbun_dns_record" "authentik_auth_aaaa" {
   notes     = "Managed by OpenTofu (oci/opentofu/kube-oci) for Authentik public edge IPv6."
 }
 
-# TODO(ipv4-dual-stack): A-only wildcard for games-nlb while Palworld is IPv4-only; add AAAA once IPv6-capable games join.
+# TODO: A-only wildcard for games-nlb while Palworld is IPv4-only; add AAAA once IPv6-capable games join.
 resource "porkbun_dns_record" "games_wildcard_a" {
   domain    = var.public_domain
   subdomain = "*.games"

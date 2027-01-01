@@ -1,3 +1,0 @@
----
-- name: Converge cert-sync Ansible playbooks
-  ansible.builtin.import_playbook: ../../cert-sync/bootstrap.yaml

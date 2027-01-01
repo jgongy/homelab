@@ -49,14 +49,11 @@
         certmate_secrets.porkbun_dns_api_key == 'REPLACE_ME'
         or certmate_secrets.porkbun_dns_secret_api_key == 'REPLACE_ME'
 
-    - name: Configure Porkbun DNS, issue certificates, and attach deploy hooks
+    - name: Configure OpenBao storage, Porkbun DNS, managed certificates, and deploy hooks
       when:
         - certmate_secrets.porkbun_dns_api_key != 'REPLACE_ME'
         - certmate_secrets.porkbun_dns_secret_api_key != 'REPLACE_ME'
       block:
-        - name: Configure Porkbun DNS account and managed certificates
-          ansible.builtin.import_tasks: tasks/dns-and-certs.yaml
-
         - name: Derive rootless Podman environment for CertMate
           ansible.builtin.import_tasks:
             file: ../../../ansible/vm/podman-user-env.yaml
@@ -66,6 +63,9 @@
         - name: Migrate certificates and configure OpenBao KV v2 storage backend
           ansible.builtin.import_tasks: tasks/storage-openbao.yaml
           when: certmate_openbao_enabled | bool
+
+        - name: Configure Porkbun DNS account and managed certificates
+          ansible.builtin.import_tasks: tasks/dns-and-certs.yaml
 
         - name: Configure CertMate deploy hooks and deploy local Caddy certificate
           ansible.builtin.import_tasks: tasks/deploy-hooks.yaml

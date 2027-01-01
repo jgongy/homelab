@@ -14,6 +14,12 @@
 '205':
   type: PTR
   value: hp-prodesk-600-02.incus.internal.jackie.gg.
+'250':
+  type: PTR
+  value: tailscale-00.tailscale.internal.jackie.gg.
+'251':
+  type: PTR
+  value: tailscale-01.tailscale.internal.jackie.gg.
 '254':
   type: PTR
   value: operations-center.incus.internal.jackie.gg.

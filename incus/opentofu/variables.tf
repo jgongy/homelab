@@ -1,9 +1,3 @@
-variable "incus_config_dir" {
-  description = "Optional override for the local Incus client configuration directory (empty uses OS default)."
-  type        = string
-  default     = ""
-}
-
 variable "incus_default_remote" {
   description = "Default Incus remote used when creating instances and volumes."
   type        = string

@@ -1,3 +1,0 @@
----
-- name: Configure Jool Stateful NAT64
-  ansible.builtin.import_playbook: jool.yaml

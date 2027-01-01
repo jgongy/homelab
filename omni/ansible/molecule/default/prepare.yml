@@ -203,7 +203,7 @@
       loop_control:
         label: "{{ item.item.name }}"
 
-- name: Configure ephemeral OpenBao, OIDC, and Proxmox HTTPS mocks container
+- name: Configure ephemeral OpenBao, OIDC, and Incus HTTPS mocks container
   hosts: omni_mocks
   gather_facts: true
 
@@ -628,7 +628,7 @@
           loop_control:
             label: "{{ item.0.item.dest }}"
 
-        - name: Seed Omni OIDC and Proxmox credentials into OpenBao KV v2
+        - name: Seed Omni OIDC and Incus credentials into OpenBao KV v2
           ansible.builtin.uri:
             url: "{{ openbao_local_url }}/v1/infra/data/{{ item.path }}"
             method: POST

@@ -37,8 +37,6 @@ certmate_managed_certs:
     deployment_port: 443
     san_domains:
       - "node-00.operator.openbao.internal.jackie.gg"
-  - domain: "router.internal.jackie.gg"
-    san_domains: []
   - domain: "dns.internal.jackie.gg"
     san_domains:
       - "technitium-00.dns.internal.jackie.gg"

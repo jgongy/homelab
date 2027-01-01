@@ -1,0 +1,35 @@
+---
+version: "3"
+
+tasks:
+  lint:
+    desc: Check Tailscale OpenTofu formatting and configuration validity
+    cmds:
+      - tofu fmt -check -recursive opentofu
+      - tofu -chdir=opentofu init -backend=false -input=false >/dev/null
+      - tofu -chdir=opentofu validate
+      - tofu fmt -check -recursive configuration
+      - tofu -chdir=configuration init -backend=false -input=false >/dev/null
+      - tofu -chdir=configuration validate
+
+  plan:
+    desc: Plan Tailscale Incus resources via OpenTofu
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:
+    desc: Apply Tailscale Incus resources via OpenTofu
+    prompt: Apply Tailscale Incus OpenTofu changes?
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu apply {{.CLI_ARGS}}
+
+  config:plan:
+    desc: Plan Tailscale tailnet ACL and OpenBao key configuration via OpenTofu
+    cmds:
+      - ../scripts/tofu.py -chdir=configuration plan -detailed-exitcode {{.CLI_ARGS}}
+
+  config:apply:
+    desc: Apply Tailscale tailnet ACL and OpenBao key configuration via OpenTofu
+    prompt: Apply Tailscale tailnet configuration changes?
+    cmds:
+      - ../scripts/tofu.py -chdir=configuration apply {{.CLI_ARGS}}

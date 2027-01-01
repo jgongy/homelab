@@ -345,7 +345,7 @@ resource "oci_core_network_security_group_security_rule" "workers_ingress_apps_q
   }
 }
 
-# TODO(ipv4-dual-stack): Palworld UDP ingress/egress and health probe rules; remove IPv4-only game rules once IPv6 is supported.
+# TODO: Palworld UDP ingress/egress and health probe rules; remove IPv4-only game rules once IPv6 is supported.
 resource "oci_core_network_security_group_security_rule" "games_nlb_ingress_palworld_ipv4" {
   network_security_group_id = oci_core_network_security_group.games_nlb.id
   direction                 = "INGRESS"
@@ -438,7 +438,7 @@ resource "oci_core_network_security_group_security_rule" "workers_ingress_wiregu
   source_type               = "CIDR_BLOCK"
   source                    = "::/0"
   stateless                 = false
-  description               = "Allow IPv6 WireGuard UDP 51821 for OPNsense wg-admin site-to-site tunnel."
+  description               = "Allow IPv6 WireGuard UDP 51821 for VyOS wg-admin site-to-site tunnel."
 
   udp_options {
     destination_port_range {

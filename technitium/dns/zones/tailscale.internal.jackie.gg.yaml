@@ -1,0 +1,11 @@
+---
+tailscale-00:
+  - type: A
+    value: 10.0.1.250
+  - type: AAAA
+    value: fd0d:5283:9200:1000::250
+tailscale-01:
+  - type: A
+    value: 10.0.1.251
+  - type: AAAA
+    value: fd0d:5283:9200:1000::251

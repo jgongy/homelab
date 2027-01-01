@@ -26,7 +26,6 @@ interfaces:
       - 8
       - 53
       - 88
-      - 90
       - 99
 vlans:
   - name: lan0.99

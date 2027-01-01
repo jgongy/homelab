@@ -44,9 +44,6 @@ zones:
   dns.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]
-  haproxy.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
   incus.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]
@@ -57,6 +54,9 @@ zones:
     sources: [config]
     targets: [technitium-00, technitium-01]
   talos.internal.jackie.gg.:
+    sources: [config]
+    targets: [technitium-00, technitium-01]
+  tailscale.internal.jackie.gg.:
     sources: [config]
     targets: [technitium-00, technitium-01]
   vyos.internal.jackie.gg.:
@@ -71,16 +71,10 @@ zones:
   53.0.10.in-addr.arpa.:
     sources: [config]
     targets: [technitium-00, technitium-01]
-  80.0.10.in-addr.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
   0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
     sources: [config]
     targets: [technitium-00, technitium-01]
   0.0.3.5.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.0.0.8.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
     sources: [config]
     targets: [technitium-00, technitium-01]
   0.8.0.0.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:

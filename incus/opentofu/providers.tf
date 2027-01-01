@@ -37,7 +37,6 @@ terraform {
 provider "sops" {}
 
 provider "incus" {
-  config_dir     = var.incus_config_dir != "" ? var.incus_config_dir : null
   default_remote = var.incus_default_remote
 
   remote {

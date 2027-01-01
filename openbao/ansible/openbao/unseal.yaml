@@ -94,7 +94,7 @@
           (progress={{ operator_unseal_result.json.progress | default('unknown') }}/{{ operator_unseal_result.json.t | default('unknown') }}).
       when: operator_seal_status.json.sealed | bool
 
-    - name: Wait for OpenBao operator endpoint to become healthy via HAProxy
+    - name: Wait for OpenBao operator endpoint to become healthy via OVN load balancer
       delegate_to: "{{ cluster_health_delegate }}"
       ansible.builtin.uri:
         url: "https://{{ operator_fqdn }}/v1/sys/health?standbyok=true"
@@ -165,7 +165,7 @@
               OpenBao cluster node {{ inventory_hostname }} did not auto-unseal within 90s.
               If the 720h Transit autounseal token expired during an extended outage, run 'task openbao:bootstrap'.
 
-    - name: Wait for OpenBao cluster endpoint to become healthy via HAProxy
+    - name: Wait for OpenBao cluster endpoint to become healthy via OVN load balancer
       delegate_to: "{{ cluster_health_delegate }}"
       ansible.builtin.uri:
         url: "{{ cluster_url }}/v1/sys/health?standbyok=true"

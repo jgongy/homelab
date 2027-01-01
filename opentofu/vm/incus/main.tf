@@ -54,26 +54,20 @@ resource "incus_instance" "vm" {
     "cloud-init.network-config" = yamlencode({
       version = 2
       ethernets = {
-        (each.value.interface) = merge(
-          {
-            dhcp4     = false
-            dhcp6     = false
-            accept-ra = false
-            addresses = compact([each.value.ipv4_address, each.value.ipv6_address])
-            routes = concat(
-              [for gw in compact([each.value.ipv4_gateway]) : { to = "0.0.0.0/0", via = gw }],
-              [{ to = "::/0", via = each.value.ipv6_gateway }],
-            )
-            nameservers = {
-              search    = var.dns_search
-              addresses = local.node_dns_servers[each.key]
-            }
-          },
-          {
-            for k, v in { mtu = try(coalesce(each.value.mtu, var.mtu), null) } :
-            k => v if v != null
-          },
-        )
+        (each.value.interface) = {
+          dhcp4     = false
+          dhcp6     = false
+          accept-ra = false
+          addresses = compact([each.value.ipv4_address, each.value.ipv6_address])
+          routes = concat(
+            [for gw in compact([each.value.ipv4_gateway]) : { to = "0.0.0.0/0", via = gw }],
+            [{ to = "::/0", via = each.value.ipv6_gateway }],
+          )
+          nameservers = {
+            search    = var.dns_search
+            addresses = local.node_dns_servers[each.key]
+          }
+        }
       }
     })
   }

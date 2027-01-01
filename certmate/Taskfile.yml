@@ -1,0 +1,35 @@
+---
+version: "3"
+
+vars:
+  ANSIBLE_VENV: "{{.HOME}}/.venv/ansible/bin"
+
+tasks:
+  lint:
+    desc: Check CertMate OpenTofu and Ansible formatting and configuration validity
+    cmds:
+      - tofu -chdir=opentofu fmt -check
+      - tofu -chdir=opentofu init -backend=false -input=false >/dev/null
+      - tofu -chdir=opentofu validate
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+
+  plan:
+    desc: Plan CertMate container changes with OpenTofu
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu plan -detailed-exitcode {{.CLI_ARGS}}
+
+  apply:
+    desc: Apply CertMate OpenTofu changes
+    prompt: Apply CertMate OpenTofu changes?
+    cmds:
+      - ../scripts/tofu.py -chdir=opentofu apply {{.CLI_ARGS}}
+
+  bootstrap:
+    desc: Run full CertMate Ansible bootstrap playbook
+    cmds:
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
+
+  test:
+    desc: Run Podman Molecule integration test suite for CertMate Ansible
+    cmds:
+      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" molecule test {{.CLI_ARGS}}

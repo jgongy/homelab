@@ -1,2 +1,0 @@
----
-haproxy_configs_dir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/../configs' }}"

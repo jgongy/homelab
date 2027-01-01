@@ -22,12 +22,6 @@ variable "storage_pool" {
   default     = "local"
 }
 
-variable "mtu" {
-  description = "Optional default link MTU written to cloud-init network config (omitted when null)."
-  type        = number
-  default     = null
-}
-
 variable "dns_search" {
   description = "DNS search domains written to cloud-init network config."
   type        = list(string)
@@ -65,7 +59,6 @@ variable "nodes" {
     disk_size          = optional(string, "8GiB")
     autostart_priority = optional(number, 80)
     interface          = optional(string, "enp5s0")
-    mtu                = optional(number)
     ipv4_address       = optional(string)
     ipv4_gateway       = optional(string)
     ipv6_address       = string

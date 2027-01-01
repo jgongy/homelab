@@ -28,7 +28,7 @@ Server installation, `Query Logs (MySQL)`, Hagezi PRO blocklist, `octodns` user/
 > [!WARNING]
 > Always run `task dns:plan` and inspect the planned changes **before** running `task dns:apply`.
 
-- **Offline YAML schema validation** (uses `env/.../validate` default; no GPG prompt needed):
+- **Offline YAML schema validation** (uses `env/.../validate` default; no passphrase prompt needed):
   ```bash
   task dns:validate
   ```

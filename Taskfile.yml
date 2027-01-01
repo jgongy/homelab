@@ -12,17 +12,11 @@ includes:
     taskfile: ./openbao/ansible/Taskfile.yml
     dir: ./openbao/ansible
   certmate:
-    taskfile: ./certmate/ansible/Taskfile.yml
-    dir: ./certmate/ansible
-  cert-sync:
-    taskfile: ./cert-sync/ansible/Taskfile.yml
-    dir: ./cert-sync/ansible
-  network-routing:
-    taskfile: ./network-routing/ansible/Taskfile.yml
-    dir: ./network-routing/ansible
+    taskfile: ./certmate/Taskfile.yml
+    dir: ./certmate
   tailscale:
-    taskfile: ./tailscale/ansible/Taskfile.yml
-    dir: ./tailscale/ansible
+    taskfile: ./tailscale/Taskfile.yml
+    dir: ./tailscale
   omni:
     taskfile: ./omni/Taskfile.yml
     dir: ./omni
@@ -50,15 +44,16 @@ tasks:
   lint:tofu:
     desc: Check OpenTofu formatting across standalone infrastructure stacks
     cmds:
-      - tofu fmt -check -recursive opentofu/vm/cloud-init
       - tofu fmt -check -recursive opentofu/vm/incus
+      - tofu fmt -check -recursive opentofu/container/incus
       - tofu fmt -check -recursive incus/opentofu
       - tofu fmt -check -recursive openbao/opentofu
       - tofu fmt -check -recursive openbao/configuration
       - tofu fmt -check -recursive certmate/opentofu
       - tofu fmt -check -recursive omni/opentofu
-      - tofu fmt -check -recursive cert-sync/opentofu
-      - tofu fmt -check -recursive network-routing/opentofu
+      - tofu fmt -check -recursive mikrotik/opentofu
+      - tofu fmt -check -recursive oci/opentofu
+      - tofu fmt -check -recursive porkbun/opentofu
       - tofu fmt -check -recursive tailscale/opentofu
       - tofu fmt -check -recursive tailscale/configuration
 
@@ -90,8 +85,6 @@ tasks:
       - task: technitium:lint
       - task: openbao:lint
       - task: certmate:lint
-      - task: cert-sync:lint
-      - task: network-routing:lint
       - task: tailscale:lint
       - task: incus:lint
       - task: vyos:lint
@@ -106,12 +99,9 @@ tasks:
   test:
     desc: Run all Molecule integration and Kubernetes unit test suites sequentially
     cmds:
-      - task: network-routing:test
       - task: technitium:test
       - task: openbao:test
-      - task: cert-sync:test
       - task: certmate:test
-      - task: tailscale:test
       - task: omni:test
       - task: vyos:test
       - task: kubernetes:test
