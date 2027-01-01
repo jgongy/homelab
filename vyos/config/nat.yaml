@@ -1,0 +1,44 @@
+---
+# Lets IPv6-only servers reach IPv4-only websites (like GitHub) without needing private IPv4 addresses.
+nat64_source:
+  - rule: 100
+    description: "RFC 6052 NAT64 well-known prefix."
+    source_prefix: "@nat64.ipv6_prefix"
+    pool_id: 10
+    translation_address: "@nat64.ipv4_pool_address"
+    translation_port: "@nat64.ipv4_pool_port_range"
+
+# Lets private internal devices share the router's dynamic public IPv4 address without colliding with Jool pool4 ports.
+nat44_source:
+  - rule: 95
+    description: "Masquerade RFC1918 TCP/UDP traffic on WAN using ports disjoint from Jool pool4."
+    outbound_interface: "eth1"
+    protocol: "tcp_udp"
+    source_address: "10.0.0.0/8"
+    translation_address: "masquerade"
+    translation_port: "32768-65535"
+  - rule: 100
+    description: "Masquerade non-TCP/UDP RFC1918 traffic on WAN."
+    outbound_interface: "eth1"
+    source_address: "10.0.0.0/8"
+    translation_address: "masquerade"
+
+# Lets internal IPv6-only subnets without a public prefix reach the internet while leaving local traffic untouched.
+nat66_source:
+  - rule: 100
+    description: "Masquerade ULA IPv6 egress to non-local destinations on WAN."
+    outbound_interface: "eth1"
+    source_prefix: "@prefixes.ula_v6"
+    destination_prefix: "!fc00::/7"
+    translation_address: "masquerade"
+
+# Forces devices with hardcoded 8.8.8.8 DNS to use internal DNS instead.
+dns_redirect:
+  base_rule: 200
+  step: 1
+  selector: "router_advertisements_vlans"
+  protocol: "tcp_udp"
+  destination_address: "8.8.8.8"
+  destination_port: 53
+  translation_address: "@hosts.dns_anycast_v4"
+  translation_port: 53

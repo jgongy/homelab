@@ -4,134 +4,103 @@
 
 - name: Configure VyOS routers declaratively
   hosts: vyos
+  serial: 1
   connection: ansible.netcommon.network_cli
   gather_facts: false
 
-  vars_files:
-    - vars.yaml
-
   tasks:
-    - name: Parse local administrator SSH public key
+    - name: Read current VyOS running configuration commands
+      vyos.vyos.vyos_command:
+        commands:
+          - show configuration commands | no-more
+      changed_when: false
+      check_mode: false
+      register: vyos_running_commands
+      no_log: true
+
+    - name: Compute non-secret managed-subtree diff
+      ansible.builtin.command:
+        argv:
+          - go
+          - run
+          - ./cmd/vyos-config
+          - diff
+          - --host
+          - "{{ inventory_hostname }}"
+          - --section
+          - base
+          - --running-stdin
+          - --format
+          - json
+        chdir: "{{ playbook_dir }}/.."
+        stdin: "{{ vyos_running_commands.stdout_lines[0] | default([]) | join('\n') }}"
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
+      register: vyos_base_diff_raw
+      no_log: true
+
+    - name: Parse non-secret VyOS configuration diff
       ansible.builtin.set_fact:
-        vyos_admin_ssh_key_type: "{{ vyos_admin_ssh_parts[0] }}"
-        vyos_admin_ssh_key_data: "{{ vyos_admin_ssh_parts[1] }}"
-      vars:
-        vyos_admin_ssh_parts: "{{ lookup('ansible.builtin.file', vyos_admin_ssh_public_key_file) | trim | split(' ') }}"
+        vyos_base_diff_lines: "{{ vyos_base_diff_raw.stdout | from_json }}"
+
+    - name: Apply non-secret VyOS configuration diff
+      vyos.vyos.vyos_config:
+        lines: "{{ vyos_base_diff_lines }}"
+        match: none
+        confirm: automatic
+        confirm_timeout: 1
+        save: true
+      when: vyos_base_diff_lines | length > 0
 
     - name: Decrypt VyOS SOPS secrets
       ansible.builtin.command:
         argv:
           - sops
           - -d
-          - "{{ vyos_secrets_file }}"
+          - "{{ playbook_dir }}/../secrets.sops.yaml"
       delegate_to: localhost
       changed_when: false
       check_mode: false
       register: vyos_secrets_raw
       no_log: true
 
-    - name: Parse decrypted VyOS SOPS secrets
-      ansible.builtin.set_fact:
-        vyos_secrets: "{{ vyos_secrets_raw.stdout | from_yaml }}"
-      no_log: true
-
-    - name: Render non-secret VyOS configuration templates
-      ansible.builtin.set_fact:
-        vyos_config_lines: >-
-          {{
-            (vyos_config_lines | default([])) + (
-              lookup('ansible.builtin.template', playbook_dir ~ '/templates/' ~ item).splitlines()
-              | map('trim')
-              | select('match', '^set ')
-              | list
-            )
-          }}
-      loop:
-        - 00-system.j2
-        - 10-interfaces.j2
-        - 20-services.j2
-        - 30-nat.j2
-        - 40-routing.j2
-        - 60-firewall-groups.j2
-        - 61-firewall-ipv4.j2
-        - 62-firewall-ipv6-input.j2
-        - 63-firewall-ipv6-forward.j2
-
-    - name: Apply non-secret VyOS configuration
-      vyos.vyos.vyos_config:
-        lines: "{{ vyos_config_lines }}"
-        match: line
-        confirm: automatic
-        confirm_timeout: 1
-        save: true
-
-    - name: Render secret VyOS WireGuard and dynamic DNS templates
-      ansible.builtin.set_fact:
-        vyos_secret_config_lines: >-
-          {{
-            (vyos_secret_config_lines | default([])) + (
-              lookup('ansible.builtin.template', playbook_dir ~ '/templates/' ~ item).splitlines()
-              | map('trim')
-              | select('match', '^set ')
-              | list
-            )
-          }}
-      loop:
-        - 50-wireguard.j2
-        - secrets.j2
-      no_log: true
-
-    - name: Apply secret VyOS WireGuard and dynamic DNS configuration
-      vyos.vyos.vyos_config:
-        lines: "{{ vyos_secret_config_lines }}"
-        match: line
-        confirm: automatic
-        confirm_timeout: 1
-        save: true
-      no_log: true
-
-    - name: Read current VyOS configuration commands for cutover guard cleanup
-      vyos.vyos.vyos_command:
-        commands:
-          - show configuration commands
-      when: vyos_cutover_active | bool
+    - name: Compute secret managed-subtree diff
+      ansible.builtin.command:
+        argv:
+          - go
+          - run
+          - ./cmd/vyos-config
+          - diff
+          - --host
+          - "{{ inventory_hostname }}"
+          - --section
+          - secrets
+          - --stdin-json
+          - --format
+          - json
+        chdir: "{{ playbook_dir }}/.."
+        stdin: "{{ {'running': vyos_running_commands.stdout_lines[0] | default([]) | join('\n'), 'secrets': vyos_secrets_raw.stdout} | to_json }}"
+      delegate_to: localhost
       changed_when: false
       check_mode: false
-      register: vyos_running_commands
+      register: vyos_secret_diff_raw
       no_log: true
 
-    - name: Compute staging guard lines to remove upon cutover activation
+    - name: Parse secret VyOS configuration diff
       ansible.builtin.set_fact:
-        vyos_staging_guards_to_delete: >-
-          {{
-            vyos_running_commands.stdout_lines[0] | default([])
-            | select('match', '^set (' ~ (vyos_staging_guard_patterns | join('|')) ~ ')$')
-            | map('regex_replace', '^set ', 'delete ')
-            | list
-          }}
-      vars:
-        vyos_staging_guard_patterns:
-          - 'interfaces ethernet eth1 disable'
-          - 'interfaces wireguard wg\S+ disable'
-          - 'high-availability vrrp group \S+ disable'
-          - 'service dhcp-server disable'
-          - 'service router-advert interface \S+ no-send-advert'
-          - 'service mdns repeater disable'
-          - 'protocols bgp neighbor \S+ shutdown'
-          - 'protocols bfd peer \S+ shutdown'
-      when: vyos_cutover_active | bool
+        vyos_secret_diff_lines: "{{ vyos_secret_diff_raw.stdout | from_json }}"
       no_log: true
 
-    - name: Remove pre-staging guards when cutover is active
+    - name: Apply secret VyOS configuration diff
       vyos.vyos.vyos_config:
-        lines: "{{ vyos_staging_guards_to_delete }}"
+        lines: "{{ vyos_secret_diff_lines }}"
         match: none
         confirm: automatic
         confirm_timeout: 1
         save: true
-      when:
-        - vyos_cutover_active | bool
-        - (vyos_staging_guards_to_delete | default([]) | length) > 0
+      when: vyos_secret_diff_lines | length > 0
+      no_log: true
 
 - name: Enforce VRRP HA standby interface state
   ansible.builtin.import_playbook: ha_sync.yaml

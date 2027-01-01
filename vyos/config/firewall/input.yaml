@@ -1,0 +1,135 @@
+---
+default_action: "drop"
+
+rules:
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow loopback input."
+    inbound_interface: "lo"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description:
+      ipv4: "Allow ICMP input."
+      ipv6: "Allow ICMPv6 input."
+    protocol: "icmp"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow VRRP advertisements."
+    protocol: "vrrp"
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow DHCPv4 requests on client VLANs."
+    inbound_interface_group: "dhcp-if"
+    protocol: "udp"
+    destination_port: "67,68"
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow DHCPv4 responses on WAN."
+    inbound_interface: "eth1"
+    protocol: "udp"
+    source_port: 67
+    destination_port: 68
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow DHCPv6 responses on WAN."
+    inbound_interface: "eth1"
+    protocol: "udp"
+    source_port: 547
+    destination_port: 546
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow Kea DHCPv4 HA peer synchronization on management VLAN."
+    inbound_interface: "eth0.99"
+    protocol: "tcp"
+    source: "@node.ha_peer_v4"
+    destination: "@node.management_v4"
+    destination_port: 647
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow conntrack-sync HA peer synchronization on management VLAN."
+    inbound_interface: "eth0.99"
+    protocol: "udp"
+    source: "@node.ha_peer_v4"
+    destination: "@node.management_v4"
+    destination_port: 3780
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow NTP queries from internal networks."
+    inbound_interface_group: "internal-if"
+    protocol: "udp"
+    destination_port: 123
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow NTP queries from untagged onboarding network."
+    inbound_interface: "eth0"
+    protocol: "udp"
+    destination_port: 123
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow mDNS traffic from AirPlay and Chromecast VLANs."
+    inbound_interface_group: "mdns-if"
+    protocol: "udp"
+    destination_port: 5353
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow BGP sessions on underlay peering VLANs."
+    inbound_interface_group: "bgp-if"
+    protocol: "tcp"
+    destination_port: 179
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Incus GoBGP IPv6 sessions from hypervisors on management VLAN."
+    inbound_interface: "eth0.99"
+    source_group: "hypervisors"
+    protocol: "tcp"
+    destination_port: 179
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow BFD on underlay peering VLANs."
+    inbound_interface_group: "bgp-if"
+    protocol: "udp"
+    destination_port: "3784,3785,4784"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow SSH from admin interfaces."
+    inbound_interface_group: "admin-if"
+    protocol: "tcp"
+    destination_port: 22
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow SSH from Primary LAN to management gateway."
+    inbound_interface: "eth0.2"
+    protocol: "tcp"
+    destination:
+      ipv4: "@node.management_v4"
+      ipv6: "@node.management_v6"
+    destination_port: 22
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow WireGuard VPN and site-to-site tunnels on WAN."
+    inbound_interface: "eth1"
+    protocol: "udp"
+    destination_port: "51820,51821"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow WireGuard hairpin from Primary LAN."
+    inbound_interface: "eth0.2"
+    protocol: "udp"
+    destination_port: 51820

@@ -1,0 +1,13 @@
+---
+rules:
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow SDN transit VLAN to forward over cloud site-to-site tunnel."
+    inbound_interface: "eth0.88"
+    outbound_interface: "wg1"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow cloud site-to-site tunnel to reach SDN transit VLAN."
+    inbound_interface: "wg1"
+    outbound_interface: "eth0.88"

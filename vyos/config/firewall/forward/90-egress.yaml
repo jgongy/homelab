@@ -1,0 +1,22 @@
+---
+rules:
+  - action: "drop"
+    families: ["ipv4", "ipv6"]
+    description:
+      ipv4: "Block direct port 53 IPv4 internet egress from client VLANs."
+      ipv6: "Block direct port 53 IPv6 internet egress from client VLANs."
+    inbound_interface_group: "client-non-dns-egress-if"
+    outbound_interface: "eth1"
+    protocol: "tcp_udp"
+    destination_port: 53
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description:
+      ipv4: "Allow internal networks outbound global IPv4 internet access."
+      ipv6: "Allow internal networks outbound global IPv6 internet access."
+    inbound_interface_group: "internet-egress-if"
+    outbound_interface: "eth1"
+    destination_group:
+      ipv4: "!ipv4-non-global"
+      ipv6: "!ipv6-non-global"

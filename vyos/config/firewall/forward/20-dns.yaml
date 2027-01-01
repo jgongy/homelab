@@ -1,0 +1,21 @@
+---
+rules:
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow client VLANs and underlay networks to query DNS Anycast VIP."
+    inbound_interface_group: "dns-client-if"
+    protocol: "tcp_udp"
+    destination:
+      ipv4: "@hosts.dns_anycast_v4"
+      ipv6: "@hosts.dns_anycast_v6"
+    destination_port: 53
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Technitium DNS nodes to reach OpenBao OVN VIPs over HTTPS."
+    inbound_interface: "eth0.53"
+    source_group: "technitium"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination_group: "openbao-vips"
+    destination_port: 443

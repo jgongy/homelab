@@ -1,0 +1,22 @@
+---
+rules:
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow admin interfaces full forwarding access."
+    inbound_interface_group: "admin-if"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow untagged onboarding network to query DNS Anycast VIP."
+    inbound_interface: "eth0"
+    protocol: "tcp_udp"
+    destination: "@hosts.dns_anycast_v6"
+    destination_port: 53
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow untagged onboarding network to reach Operations Center."
+    inbound_interface: "eth0"
+    protocol: "tcp"
+    destination: "@hosts.operations_center_v6"
+    destination_port: 8443

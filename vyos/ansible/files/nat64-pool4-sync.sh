@@ -5,13 +5,16 @@ LOCK="/run/nat64-pool4-sync.lock"
 JOOL_INSTANCE="instance-100"
 PORT_RANGE="1024-32767"
 
-exec 9>"${LOCK}"
-flock 9
-
 action="${1:-}"
 if [[ -z "${action}" && "${0##*/}" == "99-nat64-pool4-sync" ]]; then
   action="sync"
 fi
+if [[ "${EUID}" -ne 0 && "${action}" == "sync" ]]; then
+  exec sudo -n /config/scripts/nat64-pool4-sync.sh sync
+fi
+
+exec 9>"${LOCK}"
+flock 9
 
 has_jool_instance() {
   [[ "$(jool instance display --csv 2>/dev/null || true)" == *"${JOOL_INSTANCE}"* ]]

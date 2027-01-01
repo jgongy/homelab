@@ -6,16 +6,39 @@ vars:
 
 tasks:
   lint:
-    desc: Lint VyOS Ansible playbooks and cloud-init image builder assets.
+    desc: Lint VyOS Ansible playbooks, YAML config, and cloud-init image builder assets.
     cmds:
       - task: lint:ansible
+      - task: lint:config
       - task: lint:image
 
   lint:ansible:
-    desc: Lint VyOS Ansible playbooks and Jinja2 templates.
+    desc: Lint VyOS Ansible playbooks.
     dir: ansible
     cmds:
       - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+
+  lint:config:
+    desc: Validate VyOS YAML configuration, cross-section rules, and Go generator.
+    cmds:
+      - go vet ./...
+      - test -z "$(gofmt -l .)"
+      - go run ./cmd/vyos-config lint
+
+  test:
+    desc: Run offline VyOS unit and firewall policy simulator tests.
+    cmds:
+      - go test -v ./...
+
+  render:
+    desc: Render compiled non-secret VyOS commands locally (pass HOST=vyos-00 or vyos-01).
+    cmds:
+      - 'go run ./cmd/vyos-config render --host "{{.HOST | default "vyos-00"}}" --section base'
+
+  build:
+    desc: Build the standalone vyos-config CLI binary.
+    cmds:
+      - go build -o bin/vyos-config ./cmd/vyos-config
 
   lint:image:
     desc: Validate VyOS image flavor TOML and shell scripts.

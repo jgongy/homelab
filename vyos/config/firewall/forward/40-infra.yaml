@@ -1,0 +1,99 @@
+---
+rules:
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Omni to reach Incus cluster APIs on management VLAN."
+    inbound_interface: "eth0.88"
+    source: "@hosts.omni_v6"
+    outbound_interface: "eth0.99"
+    protocol: "tcp"
+    destination_group: "hypervisors"
+    destination_port: 8443
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Omni to reach Operations Center."
+    inbound_interface: "eth0.88"
+    source: "@hosts.omni_v6"
+    outbound_interface: "eth0.99"
+    protocol: "tcp"
+    destination: "@hosts.operations_center_v6"
+    destination_port: 8443
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Omni to reach Talos and Kubernetes subnets on SDN transit."
+    inbound_interface: "eth0.88"
+    source: "@hosts.omni_v6"
+    outbound_interface: "eth0.88"
+    destination: "@prefixes.talos_v6"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN SSH to control infrastructure OVN VMs."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "@prefixes.infrastructure_v6"
+    destination_port: 22
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN SSH to compute infrastructure OVN VMs."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "@prefixes.compute_infra_v6"
+    destination_port: 22
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN HTTPS to CertMate and OpenBao Operator."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination_group: "infrastructure-https"
+    destination_port: 443
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN HTTPS to OpenBao OVN VIPs."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination_group: "openbao-vips"
+    destination_port: 443
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN to reach Omni API, Machine API, and Kubernetes Proxy."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "@hosts.omni_v6"
+    destination_port: "443,8090,8100"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN SideroLink WireGuard traffic to Omni."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "udp"
+    destination: "@hosts.omni_v6"
+    destination_port: 50180
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow control infrastructure OVN VMs ICMPv6 within internal ULA prefix."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.infrastructure_v6"
+    protocol: "ipv6-icmp"
+    destination: "@prefixes.ula_v6"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow compute infrastructure OVN VMs ICMPv6 within internal ULA prefix."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.compute_infra_v6"
+    protocol: "ipv6-icmp"
+    destination: "@prefixes.ula_v6"

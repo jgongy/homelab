@@ -1,0 +1,57 @@
+---
+wan:
+  interface: "eth1"
+  description: "WAN uplink interface."
+  # Shared DUID-UUID + WAN MAC ensures the ISP delegates the same /56 across HA failovers and rebuilds.
+  dhcpv6_duid: "00:04:c0:ae:e0:33:44:47:41:44:86:29:c2:3f:91:96:45:3e"
+  dhcpv6_pd_prefix_length: 56
+
+vlans:
+  - id: 99
+    name: "management"
+    description: "Management VLAN."
+    ipv4_cidr: "10.0.0.0/23"
+    ipv6_cidr: "fd0d:5283:9200:1000::/64"
+    router_advertisements: true
+  - id: 2
+    name: "primary"
+    description: "Primary LAN VLAN."
+    ipv4_cidr: "10.0.2.0/23"
+    ipv6_cidr: "fd0d:5283:9200:2000::/64"
+    ipv6_pd_sla_id: "0"
+    router_advertisements: true
+  - id: 4
+    name: "iot"
+    description: "IoT VLAN."
+    ipv4_cidr: "10.0.4.0/23"
+    ipv6_cidr: "fd0d:5283:9200:4000::/64"
+    ipv6_pd_sla_id: "1"
+    router_advertisements: true
+  - id: 8
+    name: "guest"
+    description: "Guest VLAN."
+    ipv4_cidr: "10.0.8.0/23"
+    ipv6_cidr: "fd0d:5283:9200:0800::/64"
+    ipv6_pd_sla_id: "2"
+    router_advertisements: true
+  - id: 53
+    name: "dns-anycast"
+    description: "DNS Anycast VLAN."
+    ipv4_cidr: "10.0.53.0/24"
+    ipv6_cidr: "fd0d:5283:9200:5300::/64"
+    router_advertisements: false
+  - id: 88
+    name: "sdn-transit"
+    description: "SDN transit VLAN."
+    ipv4_cidr: "10.0.88.0/24"
+    ipv6_cidr: "fd0d:5283:9200:8800::/64"
+    router_advertisements: false
+
+onboarding:
+  description: "Untagged IncusOS IPv6 onboarding network."
+  ipv6_cidr: "fd0d:5283:9200:9800::/64"
+  vrrp_ipv6_vrid: 198
+
+vrrp_sync_group:
+  name: "homelab"
+  transition_script: "/config/scripts/vrrp-ha-transition.sh"

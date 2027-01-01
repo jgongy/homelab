@@ -113,4 +113,5 @@ tasks:
       - task: certmate:test
       - task: tailscale:test
       - task: omni:test
+      - task: vyos:test
       - task: kubernetes:test

@@ -1,0 +1,71 @@
+---
+dhcp_subnets:
+  - name: "management"
+    subnet_id: 99
+    cidr: "10.0.0.0/23"
+    gateway: "10.0.0.1"
+    lease: 86400
+    ranges:
+      - start: "10.0.0.11"
+        stop: "10.0.0.14"
+      - start: "10.0.0.21"
+        stop: "10.0.1.200"
+    static_mappings: []
+  - name: "primary"
+    subnet_id: 2
+    cidr: "10.0.2.0/23"
+    gateway: "10.0.2.1"
+    lease: 86400
+    ranges:
+      - start: "10.0.2.11"
+        stop: "10.0.3.254"
+    static_mappings:
+      - name: "pc-windows"
+        ip: "10.0.2.10"
+        mac: "2c:f0:5d:0e:33:61"
+  - name: "iot"
+    subnet_id: 4
+    cidr: "10.0.4.0/23"
+    gateway: "10.0.4.1"
+    lease: 86400
+    ranges:
+      - start: "10.0.4.11"
+        stop: "10.0.5.254"
+    static_mappings: []
+  - name: "guest"
+    subnet_id: 8
+    cidr: "10.0.8.0/23"
+    gateway: "10.0.8.1"
+    lease: 86400
+    ranges:
+      - start: "10.0.8.11"
+        stop: "10.0.9.254"
+    static_mappings: []
+
+mdns_repeater:
+  interfaces:
+    - "eth0.2"
+    - "eth0.4"
+    - "eth0.8"
+  # Keep mDNS repeater IPv4-only: reflecting IPv6 mDNS (ff02::fb) across routed VLANs propagates
+  # non-routable fe80:: link-local AAAA records that stall AirPlay/IoT discovery, whereas IPv4 mDNS
+  # still carries routable A/AAAA records and matches the IPv4 AirPlay/Chromecast firewall rules.
+  ip_version: "ipv4"
+  vrrp_disable: true
+
+# Sync active firewall connection state between routers so HA failovers do not drop open sessions.
+conntrack_sync:
+  accept_protocols:
+    - "tcp"
+    - "udp"
+    - "icmp"
+    - "icmp6"
+  interface: "eth0.99"
+  port: 3780
+  startup_resync: true
+  static_ignore_addresses:
+    - "127.0.0.0/8"
+    - "224.0.0.0/4"
+    - "::1/128"
+    - "fe80::/10"
+    - "ff00::/8"

@@ -1,0 +1,132 @@
+---
+bfd:
+  profile: "homelab-fast"
+  interval_ms: 300
+  multiplier: 3
+
+prefix_lists:
+  dns-anycast-v4-in:
+    description: "Allow DNS Anycast IPv4 VIP from resolver peers."
+    rules:
+      - rule: 10
+        action: "permit"
+        prefix: "@hosts.dns_anycast_v4/32"
+  deny-all-v4-out:
+    description: "Deny all outbound IPv4 routes to BGP peers."
+    rules:
+      - rule: 10
+        action: "deny"
+        prefix: "0.0.0.0/0"
+        le: 32
+
+prefix_lists6:
+  dns-anycast-v6-in:
+    description: "Allow DNS Anycast IPv6 VIP from resolver peers."
+    rules:
+      - rule: 10
+        action: "permit"
+        prefix: "@hosts.dns_anycast_v6/128"
+  incus-control-v6-in:
+    description: "Allow control Incus OVN infrastructure workloads."
+    rules:
+      - rule: 10
+        action: "permit"
+        prefix: "@prefixes.infrastructure_v6"
+        le: 128
+  incus-compute-v6-in:
+    description: "Allow compute Incus OVN workloads, service VIPs, and Kubernetes subnets."
+    rules:
+      - rule: 10
+        action: "permit"
+        prefix: "@prefixes.compute_infra_v6"
+        le: 128
+      - rule: 20
+        action: "permit"
+        prefix: "@prefixes.service_lb_v6"
+        le: 128
+      - rule: 30
+        action: "permit"
+        prefix: "@prefixes.talos_v6"
+        le: 128
+  deny-all-v6-out:
+    description: "Deny all outbound IPv6 routes to BGP peers."
+    rules:
+      - rule: 10
+        action: "deny"
+        prefix: "::/0"
+        le: 128
+
+bgp:
+  local_as: 64864
+  maximum_paths: 4
+  peer_groups:
+    - name: "dns-anycast-v4"
+      address_family: "ipv4-unicast"
+      remote_as: 64853
+      update_source: "10.0.53.1"
+      interface: "eth0.53"
+      bfd_profile: "homelab-fast"
+      keepalive: 10
+      holdtime: 30
+      import_prefix_list: "dns-anycast-v4-in"
+      export_prefix_list: "deny-all-v4-out"
+      peers:
+        - address: "10.0.53.5"
+          description: "technitium-00 DNS Anycast IPv4."
+        - address: "10.0.53.6"
+          description: "technitium-01 DNS Anycast IPv4."
+    - name: "dns-anycast-v6"
+      address_family: "ipv6-unicast"
+      remote_as: 64853
+      update_source: "fd0d:5283:9200:5300::1"
+      interface: "eth0.53"
+      bfd_profile: "homelab-fast"
+      keepalive: 10
+      holdtime: 30
+      import_prefix_list: "dns-anycast-v6-in"
+      export_prefix_list: "deny-all-v6-out"
+      peers:
+        - address: "fd0d:5283:9200:5300::5"
+          description: "technitium-00 DNS Anycast IPv6."
+        - address: "fd0d:5283:9200:5300::6"
+          description: "technitium-01 DNS Anycast IPv6."
+    - name: "incus-control-v6"
+      address_family: "ipv6-unicast"
+      remote_as: 64888
+      update_source: "fd0d:5283:9200:1000::1"
+      interface: "eth0.99"
+      keepalive: 10
+      holdtime: 30
+      import_prefix_list: "incus-control-v6-in"
+      export_prefix_list: "deny-all-v6-out"
+      peers:
+        - address: "fd0d:5283:9200:1000::201"
+          description: "beelink-eq14-00 Incus GoBGP."
+        - address: "fd0d:5283:9200:1000::202"
+          description: "beelink-eq14-01 Incus GoBGP."
+    - name: "incus-compute-v6"
+      address_family: "ipv6-unicast"
+      remote_as: 64889
+      update_source: "fd0d:5283:9200:1000::1"
+      interface: "eth0.99"
+      keepalive: 10
+      holdtime: 30
+      import_prefix_list: "incus-compute-v6-in"
+      export_prefix_list: "deny-all-v6-out"
+      peers:
+        - address: "fd0d:5283:9200:1000::203"
+          description: "hp-prodesk-600-00 Incus GoBGP."
+        - address: "fd0d:5283:9200:1000::204"
+          description: "hp-prodesk-600-01 Incus GoBGP."
+        - address: "fd0d:5283:9200:1000::205"
+          description: "hp-prodesk-600-02 Incus GoBGP."
+
+static_routes:
+  ipv4:
+    - prefix: "10.0.30.0/24"
+      next_hop: "@node.ha_peer_v4"
+      distance: 200
+  ipv6:
+    - prefix: "fd0d:5283:9200:3000::/64"
+      next_hop: "@node.ha_peer_v6"
+      distance: 200

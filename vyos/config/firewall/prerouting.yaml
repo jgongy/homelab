@@ -1,0 +1,17 @@
+---
+default_action: "accept"
+
+# Enforces NAT64 private-address and port-53 restrictions before Jool decapsulates 64:ff9b::/96.
+rules:
+  - action: "drop"
+    families: ["ipv6"]
+    description: "Block Jool NAT64 egress to non-global IPv4 embeddings before Jool PREROUTING."
+    destination_group: "nat64-non-global"
+
+  - action: "drop"
+    families: ["ipv6"]
+    description: "Block direct port 53 NAT64 egress from client VLANs before Jool PREROUTING."
+    inbound_interface_group: "client-non-dns-egress-if"
+    destination: "@nat64.ipv6_prefix"
+    protocol: "tcp_udp"
+    destination_port: 53

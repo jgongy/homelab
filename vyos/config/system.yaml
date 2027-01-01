@@ -1,0 +1,60 @@
+---
+cutover_active: true
+domain_name: "vyos.internal.jackie.gg"
+timezone: "UTC"
+# VyOS 1.5 enforces 5–30 minutes (commit-confirm rollback in configure.yaml is 1 minute).
+upgrade_failure_rollback_minutes: 5
+
+ssh:
+  admin_user: "admin"
+  public_key_name: "admin"
+  public_key_file: "~/.ssh/id_rsa.pub"
+  port: 22
+  listen_interfaces:
+    - "eth0.99"
+    - "wg0"
+
+ntp:
+  servers:
+    - "0.pool.ntp.org"
+    - "1.pool.ntp.org"
+    - "2.pool.ntp.org"
+  allowed_client_cidrs:
+    - "127.0.0.0/8"
+    - "10.0.0.0/8"
+    - "::1/128"
+    - "fe80::/10"
+    - "fc00::/7"
+
+dynamic_dns:
+  provider_name: "porkbun"
+  description: "Porkbun dual-stack dynamic DNS."
+  hostname: "wireguard.vpn.apps.jackie.gg"
+  zone: "jackie.gg"
+
+# Native VyOS Jool NAT64 paired with Technitium DNS64 lets IPv6-only infrastructure,
+# OVN, and Kubernetes workloads reach IPv4-only upstreams (e.g., GitHub, GHCR)
+# without assigning private IPv4 addresses or running a separate NAT64 VM.
+nat64:
+  dummy_interface: "dum0"
+  ipv4_pool_address: "10.16.0.64"
+  ipv4_pool_port_range: "1024-32767"
+  ipv6_prefix: "64:ff9b::/96"
+
+hosts:
+  dns_anycast_v4: "10.16.0.53"
+  dns_anycast_v6: "fd0d:5283:9200:53::53"
+  operations_center_v4: "10.0.1.254"
+  operations_center_v6: "fd0d:5283:9200:1000::254"
+  openbao_tls_vip_v6: "fd0d:5283:9200:80::10"
+  openbao_mtls_vip_v6: "fd0d:5283:9200:80::11"
+  openbao_operator_v6: "fd0d:5283:9200:a000::17"
+  certmate_v6: "fd0d:5283:9200:a000::24"
+  omni_v6: "fd0d:5283:9200:a000::80"
+
+prefixes:
+  ula_v6: "fd0d:5283:9200::/48"
+  infrastructure_v6: "fd0d:5283:9200:a000::/64"
+  compute_infra_v6: "fd0d:5283:9200:a100::/64"
+  service_lb_v6: "fd0d:5283:9200:80::/64"
+  talos_v6: "fd0d:5283:9200:ca00::/56"

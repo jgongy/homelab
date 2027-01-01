@@ -1,0 +1,162 @@
+---
+global_options:
+  state_policy:
+    established: "accept"
+    related: "accept"
+    invalid: "drop"
+
+forward_default_action: "drop"
+
+network_groups:
+  ipv4-non-global:
+    description: "Non-global IPv4 prefixes excluded from WAN internet forwarding."
+    networks:
+      - "0.0.0.0/8"
+      - "10.0.0.0/8"
+      - "100.64.0.0/10"
+      - "127.0.0.0/8"
+      - "169.254.0.0/16"
+      - "172.16.0.0/12"
+      - "192.168.0.0/16"
+      - "224.0.0.0/4"
+      - "240.0.0.0/4"
+
+ipv6_network_groups:
+  ipv6-non-global:
+    description: "Non-global IPv6 prefixes excluded from WAN internet forwarding."
+    networks:
+      - "fc00::/7"
+      - "fe80::/10"
+      - "ff00::/8"
+      - "::1/128"
+      # Includes NAT64 prefix so untranslated packets cannot leak onto WAN.
+      - "64:ff9b::/96"
+  # Blocked in ipv6 prerouting raw before Jool NAT64 translation runs.
+  nat64-non-global:
+    description: "RFC 6052 64:ff9b::/96 embeddings of non-global IPv4 ranges."
+    networks:
+      - "64:ff9b::/104"
+      - "64:ff9b::a00:0/104"
+      - "64:ff9b::6440:0/106"
+      - "64:ff9b::7f00:0/104"
+      - "64:ff9b::a9fe:0/112"
+      - "64:ff9b::ac10:0/108"
+      - "64:ff9b::c0a8:0/112"
+      - "64:ff9b::e000:0/100"
+      - "64:ff9b::f000:0/100"
+
+address_groups:
+  hypervisors:
+    ipv4:
+      description: "IncusOS management IPv4 addresses."
+      members:
+        - "10.0.1.201..206"
+    ipv6:
+      description: "IncusOS management IPv6 addresses."
+      members:
+        - "fd0d:5283:9200:1000::201..206"
+  mikrotik:
+    ipv4:
+      description: "MikroTik CRS304 management IPv4 address."
+      members:
+        - "10.0.0.10"
+    ipv6:
+      description: "MikroTik CRS304 management IPv6 address."
+      members:
+        - "fd0d:5283:9200:1000::81"
+  ruckus:
+    ipv4:
+      description: "Ruckus AP and Unleashed master IPv4 addresses."
+      members:
+        - "10.0.0.15"
+        - "10.0.0.16"
+  technitium:
+    ipv4:
+      description: "Technitium DNS server IPv4 addresses."
+      members:
+        - "10.0.53.5"
+        - "10.0.53.6"
+    ipv6:
+      description: "Technitium DNS server IPv6 addresses."
+      members:
+        - "fd0d:5283:9200:5300::5"
+        - "fd0d:5283:9200:5300::6"
+  openbao-vips:
+    ipv6:
+      description: "OpenBao OVN L4 load balancer IPv6 VIP addresses."
+      members:
+        - "@hosts.openbao_tls_vip_v6"
+        - "@hosts.openbao_mtls_vip_v6"
+  infrastructure-https:
+    ipv6:
+      description: "Control infrastructure OVN HTTPS targets reachable from Primary LAN."
+      members:
+        - "@hosts.certmate_v6"
+        - "@hosts.openbao_operator_v6"
+  primary-icmp:
+    ipv4:
+      description: "Internal IPv4 targets reachable via ICMP from Primary LAN."
+      include_groups:
+        - "hypervisors"
+        - "mikrotik"
+        - "ruckus"
+        - "technitium"
+      members:
+        - "@hosts.operations_center_v4"
+    ipv6:
+      description: "Internal IPv6 targets reachable via ICMPv6 from Primary LAN."
+      include_groups:
+        - "hypervisors"
+        - "mikrotik"
+        - "technitium"
+        - "openbao-vips"
+        - "infrastructure-https"
+      members:
+        - "@hosts.operations_center_v6"
+        - "@hosts.omni_v6"
+
+# internal-if and dhcp-if are derived automatically so they stay in sync with interfaces and DHCP.
+derived_interface_group_descriptions:
+  internal-if: "All internal router interfaces."
+  dhcp-if: "Interfaces running Kea DHCPv4."
+
+interface_groups:
+  admin-if:
+    description: "Administrative interfaces."
+    interfaces:
+      - "eth0.99"
+      - "wg0"
+  mdns-if:
+    description: "Interfaces participating in mDNS repeater."
+    interfaces:
+      - "eth0.2"
+      - "eth0.4"
+      - "eth0.8"
+  bgp-if:
+    description: "Underlay BGP and BFD peering interfaces."
+    interfaces:
+      - "eth0.53"
+      - "eth0.88"
+  dns-client-if:
+    description: "Interfaces allowed to query DNS Anycast VIPs."
+    interfaces:
+      - "eth0.2"
+      - "eth0.4"
+      - "eth0.8"
+      - "eth0.88"
+      - "wg1"
+  client-non-dns-egress-if:
+    description: "Interfaces blocked from direct port 53 WAN egress."
+    interfaces:
+      - "eth0.2"
+      - "eth0.4"
+      - "eth0.8"
+      - "eth0.88"
+  internet-egress-if:
+    description: "Interfaces permitted to egress to global internet."
+    interfaces:
+      - "eth0.2"
+      - "eth0.4"
+      - "eth0.8"
+      - "eth0.53"
+      - "eth0.88"

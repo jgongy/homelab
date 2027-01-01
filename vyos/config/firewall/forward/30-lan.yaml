@@ -1,0 +1,102 @@
+---
+rules:
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow Primary LAN to reach Operations Center."
+    inbound_interface: "eth0.2"
+    protocol: "tcp"
+    destination:
+      ipv4: "@hosts.operations_center_v4"
+      ipv6: "@hosts.operations_center_v6"
+    destination_port: 8443
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow Primary LAN to reach IoT VLAN."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.4"
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow Guest Chromecast and AirPlay TCP to IoT VLAN."
+    inbound_interface: "eth0.8"
+    outbound_interface: "eth0.4"
+    protocol: "tcp"
+    source_port: "32768-65535"
+    destination_port: "7000,8009,32768-60999"
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow Guest Chromecast UDP to IoT VLAN."
+    inbound_interface: "eth0.8"
+    outbound_interface: "eth0.4"
+    protocol: "udp"
+    source_port: "32768-60999"
+    destination_port: "32768-60999"
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow IoT AirPlay UDP return to Primary LAN."
+    inbound_interface: "eth0.4"
+    outbound_interface: "eth0.2"
+    protocol: "udp"
+    source_port: "32768-60999"
+    destination_port: "32768-60999"
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow IoT AirPlay UDP return to Guest VLAN."
+    inbound_interface: "eth0.4"
+    outbound_interface: "eth0.8"
+    protocol: "udp"
+    source_port: "32768-60999"
+    destination_port: "32768-60999"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow Primary LAN to reach hypervisor management ports."
+    inbound_interface: "eth0.2"
+    protocol: "tcp"
+    destination_group: "hypervisors"
+    destination_port: 8443
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow Primary LAN to reach MikroTik management ports."
+    inbound_interface: "eth0.2"
+    protocol: "tcp"
+    destination_group: "mikrotik"
+    destination_port: "22,443,8291"
+
+  - action: "accept"
+    families: ["ipv4"]
+    description: "Allow Primary LAN to reach Ruckus AP management ports."
+    inbound_interface: "eth0.2"
+    protocol: "tcp"
+    destination_group: "ruckus"
+    destination_port: "22,80,443"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow Primary LAN to reach Technitium admin ports."
+    inbound_interface: "eth0.2"
+    protocol: "tcp"
+    destination_group: "technitium"
+    destination_port: "22,53443"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow Primary LAN to reach Technitium DNS port."
+    inbound_interface: "eth0.2"
+    protocol: "tcp_udp"
+    destination_group: "technitium"
+    destination_port: 53
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description:
+      ipv4: "Allow Primary LAN ICMPv4 to infrastructure targets."
+      ipv6: "Allow Primary LAN ICMPv6 to infrastructure targets."
+    inbound_interface: "eth0.2"
+    protocol: "icmp"
+    destination_group: "primary-icmp"

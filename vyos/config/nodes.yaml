@@ -1,0 +1,10 @@
+---
+# Kea DHCPv4 hot-standby requires distinct primary/secondary roles to sync leases;
+# VRRP uses equal priority + no-preempt, and LAN IPv6 uses stateless SLAAC.
+nodes:
+  vyos-00:
+    management_ipv4: "10.0.0.2"
+    kea_ha_role: "primary"
+  vyos-01:
+    management_ipv4: "10.0.0.3"
+    kea_ha_role: "secondary"
