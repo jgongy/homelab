@@ -207,3 +207,15 @@ func TestDiffSecretsPrunesStaleWireGuardPeerAndRejectsBadSection(t *testing.T) {
 		t.Fatal("expected error for invalid section")
 	}
 }
+
+func TestDiffPrunesMDNSVRRPDisable(t *testing.T) {
+	_, _, desired := loadBaseRendered(t)
+	running := append(slices.Clone(desired), "set service mdns repeater vrrp-disable")
+	got, err := diff.Compute(running, desired, "base")
+	if err != nil {
+		t.Fatalf("diff.Compute: %v", err)
+	}
+	if !slices.Equal(got, []string{"delete service mdns repeater vrrp-disable"}) {
+		t.Fatalf("unexpected mDNS vrrp-disable diff: %v", got)
+	}
+}

@@ -59,7 +59,7 @@
               /config/scripts/vrrp-ha-transition.sh boot >/run/vrrp-ha-boot.log 2>&1
           fi
 
-    - name: Install VRRP HA systemd guards on WAN and IPv6 RA services
+    - name: Install VRRP HA systemd guards on active-only services
       ansible.builtin.command:
         argv:
           - /config/scripts/vrrp-ha-transition.sh

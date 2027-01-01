@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 0022
 
 SENTINEL="/run/vrrp-ha-master"
 LOCK="/run/vrrp-ha-transition.lock"
-SERVICES=(
+WAN_SERVICES=(
   dhclient@eth1.service
   dhcp6c@eth1.service
   radvd.service
   ddclient.service
+)
+GUARDED_UNITS=(
+  "${WAN_SERVICES[@]}"
+  avahi-daemon.service
+  avahi-daemon.socket
 )
 
 has_vrrp_vip() {
@@ -29,7 +35,7 @@ has_pd_v6() {
 is_master_active() {
   has_wan_v4 || return 1
   has_wan_ll || return 1
-  for svc in "${SERVICES[@]}"; do
+  for svc in "${WAN_SERVICES[@]}"; do
     systemctl is-active --quiet "${svc}" || return 1
   done
   return 0
@@ -46,6 +52,29 @@ write_if_changed() {
   return 0
 }
 
+fix_avahi_runtime_perms() {
+  if [[ -d /run/avahi-daemon ]]; then
+    chmod 0755 /run/avahi-daemon
+  fi
+  if [[ -f /run/avahi-daemon/avahi-daemon.conf ]]; then
+    chmod 0644 /run/avahi-daemon/avahi-daemon.conf
+  fi
+  if [[ -d /run/systemd/system/avahi-daemon.service.d ]]; then
+    chmod 0755 /run/systemd/system/avahi-daemon.service.d
+  fi
+  if [[ -f /run/systemd/system/avahi-daemon.service.d/override.conf ]]; then
+    chmod 0644 /run/systemd/system/avahi-daemon.service.d/override.conf
+  fi
+}
+
+ensure_master_mdns() {
+  fix_avahi_runtime_perms
+  if [[ -f /run/avahi-daemon/avahi-daemon.conf ]] && ! systemctl is-active --quiet avahi-daemon.service; then
+    systemctl reset-failed avahi-daemon.service avahi-daemon.socket 2>/dev/null || true
+    systemctl start avahi-daemon.service || true
+  fi
+}
+
 install_guards() {
   local seed_sentinel="${1:-0}"
   local dropin_changed=0
@@ -57,12 +86,13 @@ install_guards() {
 
   local dropin_content
   dropin_content=$'[Unit]\nConditionPathExists=/run/vrrp-ha-master'
-  for svc in "${SERVICES[@]}"; do
+  for svc in "${GUARDED_UNITS[@]}"; do
     if write_if_changed "/etc/systemd/system/${svc}.d/99-vrrp-ha.conf" "${dropin_content}"; then
       dropin_changed=1
       file_changed=1
     fi
   done
+  fix_avahi_runtime_perms
 
   local keepalived_dropin
   keepalived_dropin=$'[Service]\nExecStopPost=-/config/scripts/vrrp-ha-transition.sh stop'
@@ -97,7 +127,7 @@ install_guards() {
 demote_local() {
   rm -f "${SENTINEL}"
   /config/scripts/nat64-pool4-sync.sh flush || true
-  systemctl stop ddclient.service radvd.service dhcp6c@eth1.service dhclient@eth1.service 2>/dev/null || true
+  systemctl stop avahi-daemon.service avahi-daemon.socket ddclient.service radvd.service dhcp6c@eth1.service dhclient@eth1.service 2>/dev/null || true
   for vif in eth0.2 eth0.4 eth0.8; do
     while IFS= read -r cidr; do
       [[ -n "${cidr}" ]] && ip -6 addr del "${cidr}" dev "${vif}" 2>/dev/null || true
@@ -129,6 +159,7 @@ case "${action}" in
       demote_local
     elif has_vrrp_vip; then
       /config/scripts/nat64-pool4-sync.sh sync
+      ensure_master_mdns
     fi
     ;;
   sync)
@@ -138,6 +169,7 @@ case "${action}" in
       demote_local
     elif has_vrrp_vip; then
       /config/scripts/nat64-pool4-sync.sh sync
+      ensure_master_mdns
     fi
     ;;
   master)
@@ -146,6 +178,7 @@ case "${action}" in
     touch "${SENTINEL}"
     if is_master_active; then
       /config/scripts/nat64-pool4-sync.sh sync
+      ensure_master_mdns
       ip link set dev wg0 up 2>/dev/null || true
       ip link set dev wg1 up 2>/dev/null || true
       exit 0
@@ -178,7 +211,9 @@ case "${action}" in
       sleep 0.5
     done
     /config/scripts/nat64-pool4-sync.sh sync
-    systemctl restart radvd.service ddclient.service || true
+    fix_avahi_runtime_perms
+    systemctl reset-failed avahi-daemon.service avahi-daemon.socket 2>/dev/null || true
+    systemctl restart radvd.service ddclient.service avahi-daemon.service || true
     ip link set dev wg0 up 2>/dev/null || true
     ip link set dev wg1 up 2>/dev/null || true
     ;;

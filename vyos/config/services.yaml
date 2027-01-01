@@ -51,7 +51,9 @@ mdns_repeater:
   # non-routable fe80:: link-local AAAA records that stall AirPlay/IoT discovery, whereas IPv4 mDNS
   # still carries routable A/AAAA records and matches the IPv4 AirPlay/Chromecast firewall rules.
   ip_version: "ipv4"
-  vrrp_disable: true
+  # Disable VyOS vrrp-disable and gate Avahi in vrrp-ha-transition.sh instead: keepalived runs
+  # service_mdns_repeater.py under umask 0177 (breaking /run/avahi-daemon) and slows failover.
+  vrrp_disable: false
 
 # Sync active firewall connection state between routers so HA failovers do not drop open sessions.
 conntrack_sync:
