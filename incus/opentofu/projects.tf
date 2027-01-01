@@ -63,6 +63,8 @@ resource "incus_profile" "infrastructure_default" {
 }
 
 resource "incus_project" "kube_platform_control" {
+  depends_on = [incus_network.uplink_vlan88]
+
   remote      = "control"
   name        = "kube-platform"
   description = "Restricted Talos/Kubernetes platform management control-plane project."
@@ -100,6 +102,8 @@ resource "incus_profile" "kube_platform_control_default" {
 }
 
 resource "incus_project" "kube_platform" {
+  depends_on = [incus_network.uplink_vlan88]
+
   remote      = "compute"
   name        = "kube-platform"
   description = "Restricted Talos/Kubernetes platform management cluster project."
