@@ -9,7 +9,7 @@ spec:
     - name: vyos.drift
       rules:
         - alert: VyOSConfigDriftDetected
-          expr: vyos_config_drift_detected == 1
+          expr: min by (host) (vyos_config_drift_detected) == 1
           for: 1h
           labels:
             severity: warning
@@ -17,7 +17,7 @@ spec:
             summary: "VyOS configuration drift detected on {{ $labels.host }}"
             description: "{{ $labels.host }} live base configuration differs from Forgejo homelab main for more than 1 hour. Inspect vyos-drift-exporter logs in VictoriaLogs and run `task vyos:check` / `task vyos:configure`."
         - alert: VyOSHAConfigMismatch
-          expr: vyos_ha_config_in_sync == 0
+          expr: max(vyos_ha_config_in_sync) == 0
           for: 30m
           labels:
             severity: critical
@@ -25,7 +25,7 @@ spec:
             summary: "VyOS HA routers vyos-00 and vyos-01 have diverged configuration"
             description: "Normalized base configuration differs between vyos-00 and vyos-01 for over 30 minutes. A VRRP failover may break routing or firewall rules; run `task vyos:configure` immediately."
         - alert: VyOSTargetUnreachable
-          expr: vyos_target_reachable == 0
+          expr: max by (host) (vyos_target_reachable) == 0
           for: 15m
           labels:
             severity: critical
@@ -33,7 +33,7 @@ spec:
             summary: "VyOS router {{ $labels.host }} unreachable by drift exporter"
             description: "vyos-drift-exporter could not fetch a snapshot from {{ $labels.host }} over restricted SSH for more than 15 minutes."
         - alert: VyOSVRRPSplitBrainOrNoMaster
-          expr: sum(vyos_vrrp_master) != 1
+          expr: sum(max by (host) (vyos_vrrp_master)) != 1
           for: 2m
           labels:
             severity: critical
@@ -41,7 +41,7 @@ spec:
             summary: "VyOS VRRP anomaly: {{ $value }} active masters"
             description: "Expected exactly 1 VyOS router holding the management VRRP VIP (10.0.0.1), but observed {{ $value }}."
         - alert: VyOSVRRPSentinelMismatch
-          expr: vyos_vrrp_sentinel_mismatch == 1
+          expr: min by (host) (vyos_vrrp_sentinel_mismatch) == 1
           for: 5m
           labels:
             severity: warning
@@ -49,15 +49,15 @@ spec:
             summary: "VyOS VRRP HA sentinel mismatch on {{ $labels.host }}"
             description: "/run/vrrp-ha-master disagrees with the live VRRP VIP state on {{ $labels.host }}; check vrrp-ha-transition.sh."
         - alert: VyOSCriticalServiceDown
-          expr: vyos_service_up == 0
+          expr: max by (host, exported_service) (vyos_service_up) == 0
           for: 5m
           labels:
             severity: critical
           annotations:
-            summary: "Critical VyOS service {{ $labels.service }} down on {{ $labels.host }}"
-            description: "Systemd service {{ $labels.service }} is not active on {{ $labels.host }}."
+            summary: "Critical VyOS service {{ $labels.exported_service }} down on {{ $labels.host }}"
+            description: "Systemd service {{ $labels.exported_service }} is not active on {{ $labels.host }}."
         - alert: VyOSDriftCheckStale
-          expr: (time() - vyos_drift_check_last_success_timestamp_seconds) > 3600 or vyos_drift_git_fetch_ok == 0
+          expr: (time() - max(vyos_drift_check_last_success_timestamp_seconds)) > 3600 or max(vyos_drift_git_fetch_ok) == 0
           for: 30m
           labels:
             severity: warning
