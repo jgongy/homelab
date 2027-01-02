@@ -17,7 +17,7 @@ spec:
   path: ./kubernetes/components/cert-manager/base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-cert-manager
+    name: base-cert-manager
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -37,4 +37,4 @@ spec:
   path: ./kubernetes/components/cert-manager/base/config
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-cert-manager
+    name: base-cert-manager

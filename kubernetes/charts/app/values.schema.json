@@ -351,7 +351,6 @@
         "enabled": { "type": "boolean" },
         "description": { "type": "string" },
         "l7Dns": { "type": "boolean" },
-        "allowGatewayIngress": { "type": "boolean" },
         "allowHostIngress": { "type": "boolean" },
         "envoyGateway": {
           "type": "object",
@@ -366,6 +365,28 @@
         "ingressPorts": { "type": "array" },
         "ingress": { "type": "array" },
         "egress": { "type": "array" }
+      }
+    },
+    "authorizationPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "trustDomain": { "type": "string", "minLength": 1 },
+        "gatewayNamespace": { "type": "string", "minLength": 1 },
+        "allowGateways": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "principals": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "ports": {
+          "type": "array",
+          "items": { "type": ["string", "integer"] }
+        },
+        "rules": { "type": "array" }
       }
     }
   },

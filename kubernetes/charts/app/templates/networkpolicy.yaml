@@ -7,10 +7,8 @@
 {{- $ports = append $ports (dict "port" (toString $sp.port) "protocol" (default "TCP" $sp.protocol)) }}
 {{- end }}
 {{- end }}
-{{- if or .Values.networkPolicy.allowGatewayIngress .Values.networkPolicy.allowHostIngress }}
-{{- $entities := list -}}
-{{- if .Values.networkPolicy.allowGatewayIngress }}{{- $entities = append $entities "ingress" }}{{- end }}
-{{- if .Values.networkPolicy.allowHostIngress }}{{- $entities = append $entities "host" }}{{- end }}
+{{- if .Values.networkPolicy.allowHostIngress }}
+{{- $entities := list "host" -}}
 {{- if gt (len $ports) 0 }}
 {{- $ingressRules = append $ingressRules (dict "fromEntities" $entities "toPorts" (list (dict "ports" $ports))) }}
 {{- else }}

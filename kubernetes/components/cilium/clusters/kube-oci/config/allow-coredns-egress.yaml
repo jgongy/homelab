@@ -15,10 +15,6 @@ spec:
         operator: NotIn
         values:
           - kube-system
-      - key: k8s:io.cilium.k8s.namespace.labels.tenant.homelab/isolated
-        operator: NotIn
-        values:
-          - "true"
       - key: k8s:network.homelab/l7-dns
         operator: NotIn
         values:

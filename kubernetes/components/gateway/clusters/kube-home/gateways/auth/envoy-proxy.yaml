@@ -5,44 +5,13 @@ metadata:
   name: auth
   namespace: gateway-system
 spec:
-  ipFamily: IPv6
-  telemetry:
-    accessLog:
-      settings:
-        - format:
-            type: JSON
-            json:
-              start_time: "%START_TIME%"
-              request_id: "%REQ(X-REQUEST-ID)%"
-              connection_id: "%CONNECTION_ID%"
-              method: "%REQ(:METHOD)%"
-              authority: "%REQ(:AUTHORITY)%"
-              path: "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%"
-              protocol: "%PROTOCOL%"
-              response_code: "%RESPONSE_CODE%"
-              response_flags: "%RESPONSE_FLAGS%"
-              duration_ms: "%DURATION%"
-              upstream_service_time_ms: "%RESP(X-ENVOY-UPSTREAM-SERVICE-TIME)%"
-              bytes_received: "%BYTES_RECEIVED%"
-              bytes_sent: "%BYTES_SENT%"
-              upstream_host: "%UPSTREAM_HOST%"
-              downstream_remote_address: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
-              user_agent: "%REQ(USER-AGENT)%"
-              tls_version: "%DOWNSTREAM_TLS_VERSION%"
-              tls_cipher: "%DOWNSTREAM_TLS_CIPHER%"
-              sni: "%REQUESTED_SERVER_NAME%"
-              connection_termination_details: "%CONNECTION_TERMINATION_DETAILS%"
-          sinks:
-            - type: File
-              file:
-                path: /dev/stdout
   provider:
     type: Kubernetes
     kubernetes:
+      envoyServiceAccount:
+        name: envoy-auth
       envoyService:
         name: envoy-auth
-        type: LoadBalancer
-        externalTrafficPolicy: Local
         annotations:
           loadbalancer.incus.cloud/ips: "${auth_gateway_ipv6}"
       envoyPDB:
@@ -50,14 +19,7 @@ spec:
       envoyDeployment:
         name: envoy-auth
         replicas: 2
-        strategy:
-          type: RollingUpdate
-          rollingUpdate:
-            maxUnavailable: 0
-            maxSurge: 1
         pod:
-          labels:
-            istio.io/dataplane-mode: ambient
           topologySpreadConstraints:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname
@@ -66,23 +28,7 @@ spec:
                 matchLabels:
                   gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
                   gateway.envoyproxy.io/owning-gateway-name: auth
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 65532
-            runAsGroup: 65532
-            fsGroup: 65532
-            seccompProfile:
-              type: RuntimeDefault
         container:
-          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-            seccompProfile:
-              type: RuntimeDefault
           resources:
             requests:
               cpu: 10m

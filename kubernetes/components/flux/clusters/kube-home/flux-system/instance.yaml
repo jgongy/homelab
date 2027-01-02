@@ -20,7 +20,7 @@ spec:
   cluster:
     type: kubernetes
     domain: cluster.local
-    multitenant: false
+    multitenant: true
     networkPolicy: false
     tenantDefaultServiceAccount: default
   kustomize:
@@ -160,3 +160,4 @@ spec:
     ref: refs/heads/main
     path: kubernetes/clusters/kube-home
     name: flux-system
+    pullSecret: flux-forgejo-git

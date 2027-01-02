@@ -143,7 +143,7 @@ metadata:
   name: envoy-proxy-tenant-platform-api
   namespace: envoy-gateway-system
 spec:
-  description: Allow LAN, cluster workloads, tenant nodes, and host probes to reach Gateway tenant-platform-api and restrict backend egress to openbao-tenants and harbor-dmz-mirror.
+  description: Allow LAN, cluster workloads, tenant nodes, and host probes to reach Gateway tenant-platform-api and restrict backend egress to openbao-tenants.
   endpointSelector:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -183,14 +183,6 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: harbor
-            app.kubernetes.io/name: harbor-dmz-mirror
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -198,7 +190,7 @@ metadata:
   name: envoy-proxy-tenant-internal-api
   namespace: envoy-gateway-system
 spec:
-  description: Allow LAN, kube-internal, platform callers, and node containerd Harbor pulls to reach Gateway tenant-internal-api with no internet egress.
+  description: Allow LAN, tenant clusters, platform callers, and node containerd Harbor pulls to reach Gateway tenant-internal-api with no internet egress.
   endpointSelector:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-namespace: gateway-system

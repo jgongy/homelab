@@ -1,0 +1,52 @@
+{{- if .Values.authorizationPolicy.enabled }}
+{{- $ap := .Values.authorizationPolicy -}}
+{{- $trustDomain := default "homelab.local" $ap.trustDomain -}}
+{{- $gwNs := default "envoy-gateway-system" $ap.gatewayNamespace -}}
+{{- $principals := list -}}
+{{- range ($ap.allowGateways | default list) }}
+{{- $principals = append $principals (printf "%s/ns/%s/sa/%s" $trustDomain $gwNs .) }}
+{{- end }}
+{{- range ($ap.principals | default list) }}
+{{- $principals = append $principals . }}
+{{- end }}
+{{- $ports := list -}}
+{{- range ($ap.ports | default list) }}
+{{- $ports = append $ports (toString .) }}
+{{- end }}
+{{- if and (eq (len $ports) 0) .Values.service.ports }}
+{{- range $pname := keys .Values.service.ports | sortAlpha }}
+{{- $sp := index $.Values.service.ports $pname }}
+{{- if eq (default "TCP" $sp.protocol) "TCP" }}
+{{- $ports = append $ports (toString $sp.port) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $rules := list -}}
+{{- if gt (len $principals) 0 }}
+{{- $rule := dict "from" (list (dict "source" (dict "principals" $principals))) -}}
+{{- if gt (len $ports) 0 }}
+{{- $_ := set $rule "to" (list (dict "operation" (dict "ports" $ports))) -}}
+{{- end }}
+{{- $rules = append $rules $rule -}}
+{{- end }}
+{{- range ($ap.rules | default list) }}
+{{- $rules = append $rules . }}
+{{- end }}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ include "app.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+{{ include "app.labels" . | indent 4 }}
+spec:
+  selector:
+    matchLabels:
+{{ include "app.selectorLabels" . | indent 6 }}
+  action: ALLOW
+{{- if gt (len $rules) 0 }}
+  rules:
+{{ toYaml $rules | indent 4 }}
+{{- end }}
+{{- end }}

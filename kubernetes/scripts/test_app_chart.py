@@ -187,7 +187,7 @@ class AppChartTests(unittest.TestCase):
                 "networkPolicy": {
                     "enabled": True,
                     "l7Dns": True,
-                    "allowGatewayIngress": True,
+                    "allowHostIngress": True,
                 },
             }
         )
@@ -209,7 +209,7 @@ class AppChartTests(unittest.TestCase):
         pdb = by_kind(docs, "PodDisruptionBudget")
         self.assertEqual(pdb["spec"]["maxUnavailable"], 1)
         np = by_kind(docs, "CiliumNetworkPolicy")
-        self.assertEqual(np["spec"]["ingress"][0]["fromEntities"], ["ingress"])
+        self.assertEqual(np["spec"]["ingress"][0]["fromEntities"], ["host"])
         self.assertEqual(np["spec"]["egress"][0]["toPorts"][0]["rules"]["dns"], [{"matchPattern": "*"}])
 
     def test_rightsizing_disabled_sets_ignore_annotation(self) -> None:
@@ -281,6 +281,18 @@ class AppChartTests(unittest.TestCase):
                             "resources": {"requests": {"memory": "64Mi"}},
                         }
                     },
+                },
+            ),
+            (
+                "removed allowGatewayIngress field rejected",
+                {
+                    "containers": {
+                        "app": {
+                            "image": {"repository": "ghcr.io/example/app", "tag": "v1.0.0"},
+                            "resources": {"requests": {"memory": "64Mi"}},
+                        }
+                    },
+                    "networkPolicy": {"enabled": True, "allowGatewayIngress": True},
                 },
             ),
         ]
@@ -579,6 +591,62 @@ class AppChartTests(unittest.TestCase):
         self.assertEqual(cnp["metadata"]["labels"], expected_labels)
         self.assertEqual(cnp["spec"]["endpointSelector"]["matchLabels"], expected_selector)
         self.assertEqual(route["metadata"]["labels"], expected_labels)
+
+    def test_istio_authorization_policy_gateways_principals_and_rules(self) -> None:
+        docs = render_chart(
+            {
+                "containers": {
+                    "web": {
+                        "image": {"repository": "ghcr.io/example/web", "tag": "v1.0.0"},
+                        "resources": {"requests": {"memory": "64Mi"}},
+                    }
+                },
+                "service": {
+                    "ports": {
+                        "http": {"port": 8080, "targetPort": 8080},
+                        "metrics": {"port": 9090, "targetPort": 9090},
+                    }
+                },
+                "authorizationPolicy": {
+                    "enabled": True,
+                    "allowGateways": ["envoy-internal"],
+                    "principals": ["homelab.local/ns/monitoring/sa/gatus"],
+                    "ports": ["8080"],
+                    "rules": [
+                        {
+                            "from": [{"source": {"principals": ["homelab.local/ns/monitoring/sa/vmagent"]}}],
+                            "to": [{"operation": {"ports": ["9090"]}}],
+                        }
+                    ],
+                },
+            }
+        )
+        ap = by_kind(docs, "AuthorizationPolicy")
+        self.assertEqual(ap["apiVersion"], "security.istio.io/v1")
+        self.assertEqual(ap["spec"]["action"], "ALLOW")
+        self.assertEqual(ap["spec"]["selector"]["matchLabels"], {"app.kubernetes.io/name": "demo"})
+        self.assertEqual(
+            ap["spec"]["rules"],
+            [
+                {
+                    "from": [
+                        {
+                            "source": {
+                                "principals": [
+                                    "homelab.local/ns/envoy-gateway-system/sa/envoy-internal",
+                                    "homelab.local/ns/monitoring/sa/gatus",
+                                ]
+                            }
+                        }
+                    ],
+                    "to": [{"operation": {"ports": ["8080"]}}],
+                },
+                {
+                    "from": [{"source": {"principals": ["homelab.local/ns/monitoring/sa/vmagent"]}}],
+                    "to": [{"operation": {"ports": ["9090"]}}],
+                },
+            ],
+        )
 
 
 if __name__ == "__main__":

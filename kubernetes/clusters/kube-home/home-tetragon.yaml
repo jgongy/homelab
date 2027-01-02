@@ -1,0 +1,59 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-tetragon-prereqs
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: home-cilium-config
+    - name: home-network-policies
+    - name: home-admission-policies
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/tetragon/base/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: base-tetragon
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-tetragon-release
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: home-tetragon-prereqs
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/tetragon/base/release
+  sourceRef:
+    kind: ExternalArtifact
+    name: base-tetragon
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-tetragon-policies
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: home-tetragon-release
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/tetragon/base/policies
+  sourceRef:
+    kind: ExternalArtifact
+    name: base-tetragon

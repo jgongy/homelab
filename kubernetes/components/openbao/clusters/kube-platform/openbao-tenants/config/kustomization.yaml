@@ -5,6 +5,7 @@ resources:
   - config.yaml
   - gateway.yaml
   - tsig-source-store.yaml
+  - flux-git-source-store.yaml
   - ../../openbao/ca-signer-script
 patches:
   - target:

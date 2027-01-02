@@ -15,4 +15,4 @@ spec:
   path: ./kubernetes/components/gateway-api-crds/base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-gateway-api-crds
+    name: base-gateway-api-crds

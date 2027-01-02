@@ -16,4 +16,4 @@ spec:
   path: ./kubernetes/components/admission-policies/base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-admission-policies
+    name: base-admission-policies

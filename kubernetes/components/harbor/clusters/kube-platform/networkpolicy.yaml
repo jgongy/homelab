@@ -23,15 +23,11 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: harbor-bootstrap
         - matchLabels:
-            app.kubernetes.io/name: harbor-dmz-mirror
-        - matchLabels:
             app.kubernetes.io/name: harbor-chart-mirror
         - matchLabels:
             app.kubernetes.io/name: harbor-grafana-plugin-mirror
         - matchLabels:
             app.kubernetes.io/name: harbor-jellyfin-plugin-mirror
-        - matchLabels:
-            app.kubernetes.io/name: harbor-zot-replication
       toPorts:
         - ports:
             - port: "8080"

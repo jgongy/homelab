@@ -8,7 +8,7 @@ metadata:
   name: envoy-proxy-internal
   namespace: envoy-gateway-system
 spec:
-  description: Allow LAN, VPN, and Gatus probes to admin IAP Gateway internal and permit non-mesh backend egress.
+  description: Allow LAN and VPN ingress to admin IAP Gateway internal and permit non-mesh backend egress.
   endpointSelector:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
@@ -31,14 +31,6 @@ spec:
         - ports:
             - port: "10080"
               protocol: TCP
-            - port: "10443"
-              protocol: TCP
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: monitoring
-            app.kubernetes.io/name: gatus
-      toPorts:
-        - ports:
             - port: "10443"
               protocol: TCP
   egress:
@@ -89,16 +81,8 @@ spec:
               protocol: TCP
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: monitoring
-        - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
             app.kubernetes.io/name: flux-operator
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: argocd
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: argo-workflows
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: media
       toPorts:
         - ports:
             - port: "10443"

@@ -1,0 +1,61 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-envoy-gateway-crds
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: home-gateway-api-crds
+    - name: home-cilium-config
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  # Never prune CRDs automatically to prevent cascade deletion of EnvoyProxy and traffic policies.
+  prune: false
+  path: ./kubernetes/components/envoy-gateway/base/crds
+  sourceRef:
+    kind: ExternalArtifact
+    name: base-envoy-gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-envoy-gateway-prereqs
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: home-network-policies
+    - name: home-admission-policies
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/envoy-gateway/base/prereqs-base
+  sourceRef:
+    kind: ExternalArtifact
+    name: base-envoy-gateway
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-envoy-gateway-release
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: home-envoy-gateway-crds
+    - name: home-envoy-gateway-prereqs
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/envoy-gateway/base/release
+  sourceRef:
+    kind: ExternalArtifact
+    name: base-envoy-gateway

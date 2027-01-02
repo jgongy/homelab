@@ -6,7 +6,6 @@ resources:
   - openbao-ca.yaml
   - helmrelease.yaml
   - httproute.yaml
-  - dmz-mirror-helmrelease.yaml
   - bootstrap-job.yaml
   - chart-mirror-job.yaml
   - grafana-plugin-mirror-job.yaml
@@ -19,12 +18,6 @@ configMapGenerator:
       disableNameSuffixHash: true
     files:
       - values.yaml
-  - name: harbor-dmz-mirror-values
-    namespace: flux-system
-    options:
-      disableNameSuffixHash: true
-    files:
-      - values.yaml=dmz-mirror-values.yaml
   - name: harbor-bootstrap-script
     namespace: harbor
     options:
@@ -46,7 +39,6 @@ configMapGenerator:
     literals:
       - HARBOR_API_BASE=http://harbor.harbor.svc.cluster.local
       - ADMIN_PASSWORD_PATH=/run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
-      - DMZ_PULL_SECRET_PATH=/run/secrets/harbor-dmz-pull/password
       - ARTIFACTS_CI_SECRET_PATH=/run/secrets/harbor-artifacts-ci/password
       - ARTIFACTS_PULL_SECRET_PATH=/run/secrets/harbor-artifacts-pull/password
       - OIDC_CLIENT_ID_PATH=/run/secrets/harbor-oidc/client_id
@@ -56,12 +48,3 @@ configMapGenerator:
       - PROXY_RETENTION_DAYS=30
       - READY_ATTEMPTS=60
       - READY_INTERVAL_SECONDS=5
-  - name: harbor-dmz-mirror-config
-    namespace: harbor
-    options:
-      disableNameSuffixHash: true
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - dmz-mirror-allowed-repos.txt
-      - render-dmz-mirror.py

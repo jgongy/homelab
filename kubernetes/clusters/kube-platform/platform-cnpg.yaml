@@ -16,4 +16,4 @@ spec:
   path: ./kubernetes/components/cnpg/base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-cnpg
+    name: base-cnpg

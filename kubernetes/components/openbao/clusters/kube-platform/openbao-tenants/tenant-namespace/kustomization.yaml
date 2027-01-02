@@ -6,3 +6,4 @@ resources:
   - config.yaml
   - ca-signer.yaml
   - mesh-ca.yaml
+  - flux-git.yaml

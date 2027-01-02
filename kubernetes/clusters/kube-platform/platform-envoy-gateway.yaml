@@ -18,7 +18,7 @@ spec:
   path: ./kubernetes/components/envoy-gateway/base/crds
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-envoy-gateway
+    name: base-envoy-gateway
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -35,10 +35,10 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/components/envoy-gateway/clusters/kube-platform/prereqs
+  path: ./kubernetes/components/envoy-gateway/base/prereqs-base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-envoy-gateway
+    name: base-envoy-gateway
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -55,10 +55,10 @@ spec:
   timeout: 10m
   wait: true
   prune: true
-  path: ./kubernetes/components/envoy-gateway/clusters/kube-platform/release
+  path: ./kubernetes/components/envoy-gateway/base/release
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-envoy-gateway
+    name: base-envoy-gateway
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -75,7 +75,7 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/components/envoy-gateway/clusters/kube-platform/monitoring
+  path: ./kubernetes/components/envoy-gateway/base/monitoring
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-envoy-gateway
+    name: base-envoy-gateway

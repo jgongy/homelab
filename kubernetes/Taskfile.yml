@@ -107,7 +107,28 @@ tasks:
   kube-home:bootstrap:
     desc: Bootstrap Cilium, Flux Operator, and air-gapped FluxInstance for kube-home
     cmds:
-      - homelabctl kube --cluster kube-home --ttl 15m -- task kube-home:bootstrap:apply
+      - |
+        TMP=$(mktemp -d)
+        chmod 0700 "$TMP"
+        trap 'rm -rf "$TMP"' EXIT
+        homelabctl kube --cluster kube-platform -- kubectl get secret flux-forgejo-git -n flux-system -o json | {{.ANSIBLE_VENV}}/python3 -c '
+        import json, sys
+        s = json.load(sys.stdin)
+        out = {
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "metadata": {"name": "flux-forgejo-git", "namespace": "flux-system"},
+            "type": "Opaque",
+            "data": {k: s["data"][k] for k in ("username", "password")},
+        }
+        print(json.dumps(out))
+        ' > "$TMP/flux-forgejo-git.json"
+        chmod 0600 "$TMP/flux-forgejo-git.json"
+        homelabctl kube --cluster kube-home --ttl 15m -- bash -o pipefail -ec '
+          kubectl create namespace flux-system --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply -f "'"$TMP"'/flux-forgejo-git.json"
+          task kube-home:bootstrap:apply
+        '
 
   kube-home:bootstrap:apply:
     cmds:

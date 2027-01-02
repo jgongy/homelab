@@ -1,0 +1,142 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${tenant_name}-eso-flux-git-push
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: eso-flux-git-push-${tenant_name}
+  type: acl
+  policy: |
+    path "${tenant_name}/apps/data/flux/forgejo-git" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+
+    path "${tenant_name}/apps/metadata/flux/forgejo-git" {
+      capabilities = ["create", "read", "update", "delete"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: ${tenant_name}-eso-flux-git-push
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: eso-flux-git-push-${tenant_name}
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-flux-git-pusher
+  targetNamespaces:
+    targetNamespaces:
+      - openbao-tenants
+  policies:
+    - eso-flux-git-push-${tenant_name}
+  tokenTTL: 300
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ${tenant_name}-flux-forgejo-git-source
+  namespace: openbao-tenants
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-tenants-flux-git-source
+    kind: ClusterSecretStore
+  target:
+    name: ${tenant_name}-flux-forgejo-git-source
+    creationPolicy: Owner
+  data:
+    - secretKey: password
+      remoteRef:
+        key: forgejo/flux-reader
+        property: password
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: ${tenant_name}-flux-git-push
+  namespace: openbao-tenants
+spec:
+  provider:
+    vault:
+      server: https://openbao.openbao-tenants.svc.cluster.local:8200
+      path: ${tenant_name}/apps
+      version: v2
+      caProvider:
+        type: ConfigMap
+        name: openbao-tls-ca
+        key: ca.crt
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-flux-git-push-${tenant_name}
+          serviceAccountRef:
+            name: external-secrets-flux-git-pusher
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: ${tenant_name}-push-flux-forgejo-git
+  namespace: openbao-tenants
+spec:
+  refreshInterval: 1h
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: ${tenant_name}-flux-git-push
+      kind: SecretStore
+  selector:
+    secret:
+      name: ${tenant_name}-flux-forgejo-git-source
+  data:
+    - match:
+        secretKey: password
+        remoteRef:
+          remoteKey: flux/forgejo-git
+          property: password
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${tenant_name}-external-secrets-flux-git
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    targetNamespace: ${tenant_name}
+    serviceAccount:
+      name: vault-config-operator
+  name: external-secrets-flux-git
+  type: acl
+  policy: |
+    path "apps/data/flux/forgejo-git" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/flux/forgejo-git" {
+      capabilities = ["read", "list"]
+    }

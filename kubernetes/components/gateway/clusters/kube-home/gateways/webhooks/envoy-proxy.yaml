@@ -5,71 +5,19 @@ metadata:
   name: webhooks
   namespace: gateway-system
 spec:
-  ipFamily: IPv6
-  telemetry:
-    accessLog:
-      settings:
-        - format:
-            type: JSON
-            json:
-              start_time: "%START_TIME%"
-              request_id: "%REQ(X-REQUEST-ID)%"
-              connection_id: "%CONNECTION_ID%"
-              method: "%REQ(:METHOD)%"
-              authority: "%REQ(:AUTHORITY)%"
-              path: "%REQ(:PATH)%"
-              protocol: "%PROTOCOL%"
-              response_code: "%RESPONSE_CODE%"
-              response_flags: "%RESPONSE_FLAGS%"
-              duration_ms: "%DURATION%"
-              bytes_received: "%BYTES_RECEIVED%"
-              bytes_sent: "%BYTES_SENT%"
-              upstream_host: "%UPSTREAM_HOST%"
-              downstream_remote_address: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
-              tls_version: "%DOWNSTREAM_TLS_VERSION%"
-              sni: "%REQUESTED_SERVER_NAME%"
-              connection_termination_details: "%CONNECTION_TERMINATION_DETAILS%"
-          sinks:
-            - type: File
-              file:
-                path: /dev/stdout
   provider:
     type: Kubernetes
     kubernetes:
+      envoyServiceAccount:
+        name: envoy-webhooks
       envoyService:
         name: envoy-webhooks
-        type: LoadBalancer
-        externalTrafficPolicy: Local
         annotations:
           loadbalancer.incus.cloud/ips: "${webhooks_gateway_ipv6}"
       envoyDeployment:
         name: envoy-webhooks
         replicas: 1
-        strategy:
-          type: RollingUpdate
-          rollingUpdate:
-            maxUnavailable: 0
-            maxSurge: 1
-        pod:
-          labels:
-            istio.io/dataplane-mode: ambient
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 65532
-            runAsGroup: 65532
-            fsGroup: 65532
-            seccompProfile:
-              type: RuntimeDefault
         container:
-          image: docker.io/envoyproxy/envoy:distroless-v1.40.2
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-            seccompProfile:
-              type: RuntimeDefault
           resources:
             requests:
               cpu: 10m

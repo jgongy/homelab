@@ -49,19 +49,10 @@ UPSTREAMS = (
 LOCAL_PROJECTS = (
     ProjectSpec(name="gitops", public="true", auto_scan="false"),
     ProjectSpec(name="charts", public="true", auto_scan="false"),
-    # Keep artifacts private so internal pulls require auth. Push replication to kube-dmz
-    # zot is configured in ./zot-replication/ to avoid a cyclic bootstrap dependency with DMZ workers.
+    # Keep artifacts private so cluster pulls require auth via robot$artifacts-pull.
     ProjectSpec(name="artifacts", public="false", auto_scan="true"),
 )
 
-DMZ_PULL_ROBOT_NAME = "kube-dmz-pull"
-DMZ_PULL_PROJECTS = (
-    "proxy-dockerhub",
-    "proxy-ghcr",
-    "proxy-quay",
-    "proxy-registry-k8s",
-    "proxy-us-docker-pkg-dev",
-)
 ARTIFACTS_CI_ROBOT_NAME = "artifacts-ci"
 ARTIFACTS_PULL_ROBOT_NAME = "artifacts-pull"
 
@@ -72,7 +63,6 @@ class Config:
 
     api_base: str
     admin_password: str
-    dmz_pull_secret: str
     artifacts_ci_secret: str
     artifacts_pull_secret: str
     oidc_endpoint: str
@@ -105,7 +95,6 @@ def load_config() -> Config:
     return Config(
         api_base=require_env("HARBOR_API_BASE").rstrip("/"),
         admin_password=read_secret(require_env("ADMIN_PASSWORD_PATH")),
-        dmz_pull_secret=read_secret(require_env("DMZ_PULL_SECRET_PATH")),
         artifacts_ci_secret=read_secret(require_env("ARTIFACTS_CI_SECRET_PATH")),
         artifacts_pull_secret=read_secret(require_env("ARTIFACTS_PULL_SECRET_PATH")),
         oidc_endpoint=require_env("OIDC_ENDPOINT"),
@@ -352,21 +341,7 @@ def ensure_system_robot(
 
 
 def reconcile_robots(client: HarborClient, cfg: Config) -> None:
-    """Reconcile least-privilege Harbor system robots for DMZ pulls and artifacts project access."""
-    ensure_system_robot(
-        client,
-        short_name=DMZ_PULL_ROBOT_NAME,
-        description="Pull-only robot for kube-dmz",
-        permissions=[
-            {
-                "kind": "project",
-                "namespace": project,
-                "access": [{"resource": "repository", "action": "pull"}],
-            }
-            for project in DMZ_PULL_PROJECTS
-        ],
-        secret=cfg.dmz_pull_secret,
-    )
+    """Reconcile least-privilege Harbor system robots for artifacts project access."""
     ensure_system_robot(
         client,
         short_name=ARTIFACTS_CI_ROBOT_NAME,

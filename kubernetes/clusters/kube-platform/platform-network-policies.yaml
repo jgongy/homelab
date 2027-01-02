@@ -13,10 +13,10 @@ spec:
   timeout: 5m
   wait: true
   prune: true
-  path: ./kubernetes/components/network-policies/clusters/kube-platform
+  path: ./kubernetes/components/network-policies/base/base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-network-policies
+    name: base-network-policies
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -46,4 +46,4 @@ spec:
   path: ./kubernetes/components/network-policies/base/default-deny
   sourceRef:
     kind: ExternalArtifact
-    name: kube-platform-network-policies
+    name: base-network-policies
