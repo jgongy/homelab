@@ -323,6 +323,19 @@ patches:
           # gVisor (runsc) gofer sandboxes require CLONE_NEWUSER; Talos defaults user.max_user_namespaces=0.
           # 11255 matches the upstream Talos documentation recommendation and kube-oci's Talos config.
           user.max_user_namespaces: "11255"
+  - name: hcp-00-gvisor-annotations
+    inline:
+      apiVersion: v1alpha1
+      kind: CRICustomizationConfig
+      name: 99-gvisor-annotations
+      content: |
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+          runtime_type = "io.containerd.runsc.v1"
+          pod_annotations = ["dev.gvisor.*"]
+
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
+          TypeUrl = "io.containerd.runsc.v1.options"
+          ConfigPath = "/etc/cri/conf.d/runsc.toml"
 ---
 kind: Workers
 name: hcp-01
@@ -367,3 +380,16 @@ patches:
           # gVisor (runsc) gofer sandboxes require CLONE_NEWUSER; Talos defaults user.max_user_namespaces=0.
           # 11255 matches the upstream Talos documentation recommendation and kube-oci's Talos config.
           user.max_user_namespaces: "11255"
+  - name: hcp-01-gvisor-annotations
+    inline:
+      apiVersion: v1alpha1
+      kind: CRICustomizationConfig
+      name: 99-gvisor-annotations
+      content: |
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+          runtime_type = "io.containerd.runsc.v1"
+          pod_annotations = ["dev.gvisor.*"]
+
+        [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc.options]
+          TypeUrl = "io.containerd.runsc.v1.options"
+          ConfigPath = "/etc/cri/conf.d/runsc.toml"
