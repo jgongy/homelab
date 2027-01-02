@@ -22,4 +22,4 @@
   value: tailscale-01.tailscale.internal.jackie.gg.
 '254':
   type: PTR
-  value: operations-center.incus.internal.jackie.gg.
+  value: node-00.operations-center.incus.internal.jackie.gg.

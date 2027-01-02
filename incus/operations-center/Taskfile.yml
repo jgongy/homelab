@@ -68,3 +68,8 @@ tasks:
         {{if .SERVER}}--server "{{.SERVER}}"{{end}}
         {{if .ADDRESS}}--address "{{.ADDRESS}}"{{end}}
         {{.CLI_ARGS}}
+
+  configure-ui:
+    desc: Sync upstream TLS pin ConfigMap, configure Platform Authentik OIDC + OpenFGA viewer role, and verify read-only entitlements.
+    cmds:
+      - ./scripts/oc.py configure-ui {{.CLI_ARGS}}

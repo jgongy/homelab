@@ -8,3 +8,4 @@ resources:
   - gateway.yaml
   - traffic-policies.yaml
   - hubble-oidc.yaml
+  - operations-center.yaml

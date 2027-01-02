@@ -1,0 +1,24 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openfga
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  interval: 5m
+  releaseName: openfga
+  targetNamespace: openfga
+  storageNamespace: openfga
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: openfga-values

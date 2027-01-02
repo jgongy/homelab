@@ -31,7 +31,7 @@
   value: hp-prodesk-600-01.incus.internal.jackie.gg.
 '4.5.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
-  value: operations-center.incus.internal.jackie.gg.
+  value: node-00.operations-center.incus.internal.jackie.gg.
 '5.0.2.0.0.0.0.0.0.0.0.0.0.0.0.0':
   type: PTR
   value: hp-prodesk-600-02.incus.internal.jackie.gg.

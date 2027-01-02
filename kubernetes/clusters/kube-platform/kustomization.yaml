@@ -21,6 +21,7 @@ resources:
   - platform-harbor-db.yaml
   - platform-harbor.yaml
   - platform-authentik.yaml
+  - platform-openfga.yaml
   - platform-homelab-mcp.yaml
   - platform-forgejo.yaml
   - platform-rightsizing-bot.yaml

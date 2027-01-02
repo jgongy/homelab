@@ -1071,3 +1071,35 @@ spec:
   policies:
   - external-secrets-authentik
   tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-openfga
+  namespace: openbao
+spec:
+  type: acl
+  policy: |
+    path "apps/data/openfga/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/openfga/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-openfga
+  namespace: openbao
+spec:
+  path: kubernetes
+  targetServiceAccounts:
+  - external-secrets-openfga
+  targetNamespaces:
+    targetNamespaces:
+    - openfga
+  policies:
+  - external-secrets-openfga
+  tokenTTL: 300

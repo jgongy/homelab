@@ -22,6 +22,7 @@ spec:
             - port: "10443"
               protocol: TCP
     - fromCIDR:
+        - fd0d:5283:9200:1000::254/128
         - fd0d:5283:9200:a000::24/128
         - fd0d:5283:9200:a000::80/128
         - fd0d:5283:9200:a100::10/128
@@ -134,6 +135,20 @@ spec:
       toPorts:
         - ports:
             - port: "3000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: openfga
+            app.kubernetes.io/name: openfga
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:1000::254/128
+      toPorts:
+        - ports:
+            - port: "8443"
               protocol: TCP
 ---
 apiVersion: cilium.io/v2

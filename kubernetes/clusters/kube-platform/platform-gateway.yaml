@@ -21,3 +21,7 @@ spec:
       gateway_ipv6: "fd0d:5283:9200:ca00::10"
       tenant_api_gateway_ipv6: "fd0d:5283:9200:ca00::11"
       tenant_internal_api_gateway_ipv6: "fd0d:5283:9200:ca00::12"
+    substituteFrom:
+      - kind: ConfigMap
+        name: operations-center-upstream-tls
+        optional: true

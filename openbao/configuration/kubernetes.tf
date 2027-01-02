@@ -9,8 +9,11 @@ locals {
       paths = ["${vault_mount.kv["infra"].path}/data/kubernetes/kube-platform/incus-csi"]
     }
     gateway_tls = {
-      name  = "kube-platform-gateway-tls"
-      paths = ["${vault_mount.kv["certmate"].path}/data/certmate/certificates/platform.kube.internal.jackie.gg"]
+      name = "kube-platform-gateway-tls"
+      paths = [
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/platform.kube.internal.jackie.gg",
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/incus.internal.jackie.gg",
+      ]
     }
     oci_apps_tls = {
       name = "kube-platform-oci-apps-tls"

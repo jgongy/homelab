@@ -121,6 +121,11 @@ address_groups:
       members:
         - "fd0d:5283:9200:ca10::11..13"
         - "fd0d:5283:9200:ca20::11"
+  kube-platform-iap:
+    ipv6:
+      description: "kube-platform IAP nodes running internal Envoy Gateway."
+      members:
+        - "fd0d:5283:9200:ca10::41..42"
   primary-icmp:
     ipv4:
       description: "Internal IPv4 targets reachable via ICMP from Primary LAN."

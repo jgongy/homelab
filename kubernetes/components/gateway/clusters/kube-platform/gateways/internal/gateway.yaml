@@ -29,3 +29,14 @@ spec:
           selector:
             matchLabels:
               gateway.homelab/expose: "true"
+    - name: https-incus
+      protocol: HTTPS
+      port: 443
+      hostname: "*.incus.internal.jackie.gg"
+      tls:
+        certificateRefs:
+          - group: ""
+            name: incus-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Same

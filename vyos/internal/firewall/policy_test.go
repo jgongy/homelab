@@ -540,6 +540,48 @@ func TestForwardPolicy(t *testing.T) {
 				expected: "drop",
 			},
 			{
+				label: "kube-platform IAP node allowed to Operations Center :8443",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.88",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:ca10::41",
+					DestinationIP:     "fd0d:5283:9200:1000::254",
+					DestinationPort:   8443,
+				},
+				expected: "accept",
+			},
+			{
+				label: "kube-platform IAP node blocked from Operations Center :443",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.88",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:ca10::41",
+					DestinationIP:     "fd0d:5283:9200:1000::254",
+					DestinationPort:   443,
+				},
+				expected: "drop",
+			},
+			{
+				label: "non-IAP kube-platform worker blocked from Operations Center :8443",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.88",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:ca10::11",
+					DestinationIP:     "fd0d:5283:9200:1000::254",
+					DestinationPort:   8443,
+				},
+				expected: "drop",
+			},
+			{
 				label: "Primary LAN allowed HTTPS to CertMate on eth0.88",
 				packet: firewall.Packet{
 					Family:            "ipv6",

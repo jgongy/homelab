@@ -1,0 +1,37 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-openfga-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-openbao-config
+    - name: platform-external-secrets-config
+    - name: platform-network-policies
+    - name: platform-admission-policies
+  timeout: 5m
+  path: ./kubernetes/components/openfga/clusters/kube-platform/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-platform-openfga
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-openfga
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: platform-openfga-prereqs
+    - name: platform-incus-csi
+    - name: platform-gateway
+  timeout: 10m
+  path: ./kubernetes/components/openfga/clusters/kube-platform/app
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-platform-openfga
+  postBuild:
+    substitute:
+      cluster_name: kube-platform
+      cluster_domain: platform.kube.internal.jackie.gg

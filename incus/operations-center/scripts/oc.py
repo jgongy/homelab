@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-import argparse, datetime, gzip, hashlib, ipaddress, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import argparse, base64, datetime, gzip, hashlib, ipaddress, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 from typing import Any
 
 import yaml
@@ -339,6 +339,112 @@ def cmd_configure(args: argparse.Namespace) -> int:
     return 0
 
 
+def _openfga_req(base_url: str, token: str, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(f"{base_url.rstrip('/')}{path}", method=method, data=data, headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        raw = resp.read().decode("utf-8").strip()
+        return json.loads(raw) if raw else {}
+
+
+def _read_openfga_token(args: argparse.Namespace) -> str:
+    if args.openfga_token_file:
+        tok = pathlib.Path(args.openfga_token_file).expanduser().read_text(encoding="utf-8").strip()
+    elif env_tok := os.environ.get("OPENFGA_API_TOKEN", "").strip():
+        tok = env_tok
+    else:
+        b64 = run("homelabctl", "kube", "--cluster", args.cluster, "--", "kubectl", "get", "secret", "-n", "openfga", "openfga-auth", "-o", "jsonpath={.data.api_token}", capture=True).stdout.strip()
+        tok = base64.b64decode(b64).decode("utf-8").strip()
+    if not tok:
+        raise RuntimeError("OpenFGA API token is empty.")
+    return tok
+
+
+def cmd_configure_ui(args: argparse.Namespace) -> int:
+    cli = oc_cli(args.cli_path)
+    cert_info = oc_json(cli, "system", "certificate", "show") or {}
+    fp = str(cert_info.get("fingerprint") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", fp):
+        raise RuntimeError(f"Unexpected Operations Center certificate fingerprint: {fp!r}")
+
+    if not args.skip_gateway_pin:
+        cm = {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {"name": "operations-center-upstream-tls", "namespace": "flux-system"},
+            "data": {"operations_center_cert_sha256": fp},
+        }
+        run("homelabctl", "kube", "--cluster", args.cluster, "--", "kubectl", "apply", "-f", "-", stdin=json.dumps(cm), capture=True)
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        run("homelabctl", "kube", "--cluster", args.cluster, "--", "kubectl", "annotate", "-n", "flux-system", "kustomization/platform-gateway", f"reconcile.fluxcd.io/requestedAt={ts}", "--overwrite", capture=True)
+        print(f"Synced upstream TLS pin ConfigMap flux-system/operations-center-upstream-tls ({fp[:12]}...) and requested platform-gateway reconcile.")
+
+    token = _read_openfga_token(args)
+    stores_resp = _openfga_req(args.openfga_url, token, "GET", "/stores")
+    store = next((s for s in (stores_resp.get("stores") or []) if s.get("name") == args.openfga_store_name), None)
+    if store is None:
+        store = _openfga_req(args.openfga_url, token, "POST", "/stores", {"name": args.openfga_store_name})
+        print(f"Created OpenFGA store '{args.openfga_store_name}' ({store['id']}).")
+    else:
+        print(f"Using OpenFGA store '{args.openfga_store_name}' ({store['id']}).")
+    store_id = str(store["id"])
+
+    sec = yaml.safe_load(run(cli, "system", "security", "show", capture=True).stdout) or {}
+    desired_oidc = {
+        "issuer": args.oidc_issuer,
+        "client_id": args.oidc_client_id,
+        "scopes": args.oidc_scopes,
+        "audience": "",
+        "claim": args.oidc_claim,
+    }
+    desired_openfga = {
+        "api_token": token,
+        "api_url": args.openfga_url.rstrip("/"),
+        "store_id": store_id,
+    }
+    if (sec.get("oidc") or {}) != desired_oidc or (sec.get("openfga") or {}) != desired_openfga:
+        sec["oidc"] = desired_oidc
+        sec["openfga"] = desired_openfga
+        run(cli, "system", "security", "edit", stdin=yaml.safe_dump(sec, sort_keys=False), capture=True)
+        print("Updated Operations Center OIDC and OpenFGA security configuration.")
+    else:
+        print("Operations Center OIDC and OpenFGA security configuration already up to date.")
+
+    poll_until(60, "OpenFGA authorization model upload by Operations Center", lambda: bool((_openfga_req(args.openfga_url, token, "GET", f"/stores/{store_id}/authorization-models").get("authorization_models") or [])))
+
+    desired_viewers = {u.strip() for u in args.viewer_users.split(",") if u.strip()}
+    if not desired_viewers:
+        raise RuntimeError("At least one viewer user/role must be specified via --viewer-users.")
+    target_obj = "server:operations-center"
+    existing_resp = _openfga_req(args.openfga_url, token, "POST", f"/stores/{store_id}/read", {"tuple_key": {"object": target_obj}})
+    existing = {(t["key"]["user"], t["key"]["relation"], t["key"]["object"]) for t in (existing_resp.get("tuples") or []) if isinstance(t, dict) and isinstance(t.get("key"), dict)}
+    desired = {(f"user:{u}", "viewer", target_obj) for u in desired_viewers}
+    keep = desired | {("user:*", "authenticated", target_obj)}
+    to_write = [{"user": u, "relation": r, "object": o} for u, r, o in sorted(desired - existing)]
+    to_delete = [{"user": u, "relation": r, "object": o} for u, r, o in sorted(existing - keep)]
+    if to_write or to_delete:
+        body: dict[str, Any] = {}
+        if to_write:
+            body["writes"] = {"tuple_keys": to_write}
+        if to_delete:
+            body["deletes"] = {"tuple_keys": to_delete}
+        _openfga_req(args.openfga_url, token, "POST", f"/stores/{store_id}/write", body)
+        print(f"Reconciled OpenFGA tuples on {target_obj} (+{len(to_write)} / -{len(to_delete)}).")
+    else:
+        print(f"OpenFGA tuples on {target_obj} already match desired viewer-only set.")
+
+    for u in sorted(desired_viewers):
+        for rel, expected in (("can_view", True), ("can_view_metrics", True), ("can_edit", False), ("can_create", False), ("can_delete", False), ("can_admin", False), ("can_debug", False)):
+            res = _openfga_req(args.openfga_url, token, "POST", f"/stores/{store_id}/check", {"tuple_key": {"user": f"user:{u}", "relation": rel, "object": target_obj}})
+            if bool(res.get("allowed")) is not expected:
+                raise RuntimeError(f"OpenFGA check mismatch for user:{u} {rel}: got {res.get('allowed')}, expected {expected}.")
+    print(f"Verified OpenFGA read-only viewer entitlements for {', '.join(sorted(desired_viewers))}.")
+    return 0
+
+
 COMMANDS: list[tuple[str, Any, list[tuple[str, dict[str, Any]]]]] = [
     ("cli", cmd_cli, [("--version", {"default": "v0.12.0"}), ("--install-path", {"default": "~/.local/bin/operations-center"}), ("--config-dir", {"default": "~/Library/Application Support/operations-center"})]),
     ("vm", cmd_vm, [("--remote", {"default": "control"}), ("--project", {"default": "underlay"}), ("--target", {}), ("--bridge", {"default": "lan0"}), ("--cli-path", {}), ("--wait-timeout", {"type": int, "default": 600})]),
@@ -346,6 +452,7 @@ COMMANDS: list[tuple[str, Any, list[tuple[str, dict[str, Any]]]]] = [
     ("bootstrap-image", cmd_bootstrap_image, [("--host", {"required": True}), ("--output", {}), ("--channel", {"default": "stable"}), ("--print-seed", {"action": "store_true"})]),
     ("image", cmd_image, [("--cli-path", {}), ("--seed", {"default": str(OC_ROOT / "seeds" / "bare-metal-nvme.yaml")}), ("--output", {"default": str(pathlib.Path(tempfile.gettempdir()) / "incusos-oc-bare-metal-nvme.img")}), ("--token-description", {"default": "homelab-bare-metal"}), ("--uses", {"type": int, "default": 10})]),
     ("configure", cmd_configure, [("--host", {"required": True}), ("--server", {}), ("--address", {}), ("--cli-path", {}), ("--wait-timeout", {"type": int, "default": 300})]),
+    ("configure-ui", cmd_configure_ui, [("--cli-path", {}), ("--cluster", {"default": "kube-platform"}), ("--openfga-url", {"default": "https://openfga.platform.kube.internal.jackie.gg"}), ("--openfga-store-name", {"default": "operations-center"}), ("--openfga-token-file", {}), ("--oidc-issuer", {"default": "https://authentik.platform.kube.internal.jackie.gg/application/o/operations-center/"}), ("--oidc-client-id", {"default": "operations-center"}), ("--oidc-scopes", {"default": "openid, operations_center_role, offline_access"}), ("--oidc-claim", {"default": "operations_center_role"}), ("--viewer-users", {"default": "developer"}), ("--skip-gateway-pin", {"action": "store_true"})]),
 ]
 
 

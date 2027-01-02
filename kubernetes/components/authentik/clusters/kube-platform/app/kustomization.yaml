@@ -13,6 +13,7 @@ configMapGenerator:
       - 00-core.yaml=00-core.blueprint
       - 05-users.yaml=05-users.blueprint
       - 10-homelab-mcp.yaml=10-homelab-mcp.blueprint
+      - 15-operations-center.yaml=15-operations-center.blueprint
   - name: authentik-server-values
     namespace: flux-system
     files:

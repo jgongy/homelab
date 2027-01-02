@@ -44,8 +44,11 @@ hp-prodesk-600-02:
     value: 10.0.1.205
   - type: AAAA
     value: fd0d:5283:9200:1000::205
-operations-center:
+node-00.operations-center:
   - type: A
     value: 10.0.1.254
   - type: AAAA
     value: fd0d:5283:9200:1000::254
+operations-center:
+  - type: AAAA
+    value: fd0d:5283:9200:ca00::10

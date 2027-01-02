@@ -43,10 +43,10 @@ spec:
     - name: platform-envoy-gateway-crds
     - name: platform-envoy-gateway-prereqs
   timeout: 10m
-  path: ./kubernetes/components/envoy-gateway/base/release
+  path: ./kubernetes/components/envoy-gateway/clusters/kube-platform/release
   sourceRef:
     kind: ExternalArtifact
-    name: base-envoy-gateway
+    name: kube-platform-envoy-gateway
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
