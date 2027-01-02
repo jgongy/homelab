@@ -316,6 +316,12 @@ patches:
                   metric: 2048
                 - network: "fd0d:5283:9200:ca10::1/128"
                   source: "fd0d:5283:9200:ca10::21"
+  - name: hcp-00-gvisor-sysctls
+    inline:
+      machine:
+        sysctls:
+          # gVisor (runsc) gofer sandboxes require CLONE_NEWUSER; Talos defaults user.max_user_namespaces=0.
+          user.max_user_namespaces: "11255"
 ---
 kind: Workers
 name: hcp-01
@@ -353,3 +359,9 @@ patches:
                   metric: 2048
                 - network: "fd0d:5283:9200:ca10::1/128"
                   source: "fd0d:5283:9200:ca10::22"
+  - name: hcp-01-gvisor-sysctls
+    inline:
+      machine:
+        sysctls:
+          # gVisor (runsc) gofer sandboxes require CLONE_NEWUSER; Talos defaults user.max_user_namespaces=0.
+          user.max_user_namespaces: "11255"
