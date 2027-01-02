@@ -13,3 +13,11 @@
           - sync
       when: not ansible_check_mode
       changed_when: false
+
+    - name: Refresh sanitized VyOS drift snapshot after commit
+      ansible.builtin.command:
+        argv:
+          - /config/scripts/vyos-drift-snapshot.sh
+          - sync
+      when: not ansible_check_mode
+      changed_when: false

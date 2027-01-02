@@ -90,12 +90,18 @@ dump_snapshot() {
 
 action="${1:-}"
 if [[ -z "${action}" && "${0##*/}" == "99-vyos-drift-snapshot" ]]; then
-  # Detach from VyOS commit post-hooks so vyos-configd releases its commit lock before show configuration runs.
-  nohup bash -c 'sleep 2 && sudo -n /config/scripts/vyos-drift-snapshot.sh sync' >/run/vyos-drift-snapshot-hook.log 2>&1 </dev/null &
-  exit 0
+  action="hook"
 fi
 
 case "${action}" in
+  hook)
+    if [[ "${EUID}" -ne 0 ]]; then
+      exec sudo -n /config/scripts/vyos-drift-snapshot.sh hook
+    fi
+    # Detach from VyOS commit post-hooks so vyos-configd releases its commit lock before show configuration runs.
+    mkdir -p "${STATE_DIR}"
+    nohup /bin/bash -c 'sleep 2 && /config/scripts/vyos-drift-snapshot.sh sync' >"${STATE_DIR}/hook.log" 2>&1 </dev/null &
+    ;;
   sync|boot)
     if [[ "${EUID}" -ne 0 ]]; then
       exec sudo -n /config/scripts/vyos-drift-snapshot.sh "${action}"
@@ -106,7 +112,7 @@ case "${action}" in
     dump_snapshot
     ;;
   *)
-    echo "Usage: $0 {sync|boot|dump}" >&2
+    echo "Usage: $0 {sync|boot|hook|dump}" >&2
     exit 2
     ;;
 esac
