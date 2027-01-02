@@ -29,5 +29,7 @@ spec:
       mode: PERMISSIVE
     "19001":
       mode: PERMISSIVE
+    "19002":
+      mode: PERMISSIVE
     "19003":
       mode: PERMISSIVE

@@ -85,6 +85,8 @@ spec:
         - ports:
             - port: "19001"
               protocol: TCP
+            - port: "19002"
+              protocol: TCP
             - port: "19003"
               protocol: TCP
   egress:

@@ -248,7 +248,7 @@ spec:
             cpu: 100m
             memory: 256Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=kube-apiserver
           limits:
-            memory: 1024Mi
+            memory: 2048Mi
         controllerManager:
           requests:
             cpu: 25m
