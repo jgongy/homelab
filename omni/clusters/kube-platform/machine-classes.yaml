@@ -50,7 +50,7 @@ spec:
       node: hp-prodesk-600-00
       set_hostname_patch: true
       cores: 4
-      memory: 8192
+      memory: 6144
       disk_size: 40
       storage_pool: local
       network: kube-platform
@@ -90,7 +90,7 @@ spec:
       node: hp-prodesk-600-01
       set_hostname_patch: true
       cores: 4
-      memory: 8192
+      memory: 6144
       disk_size: 40
       storage_pool: local
       network: kube-platform
@@ -130,7 +130,7 @@ spec:
       node: hp-prodesk-600-02
       set_hostname_patch: true
       cores: 4
-      memory: 8192
+      memory: 6144
       disk_size: 40
       storage_pool: local
       network: kube-platform
