@@ -38,8 +38,18 @@ resources:
     memory: 384Mi
   limits:
     memory: 1Gi
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: false
 hubble:
   enabled: true
+  metrics:
+    enableOpenMetrics: false
+    serviceMonitor:
+      enabled: false
+    enabled:
+      - "drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace,traffic_direction"
   ui:
     enabled: true
     backend:

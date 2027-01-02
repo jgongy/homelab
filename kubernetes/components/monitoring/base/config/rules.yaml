@@ -211,3 +211,35 @@ spec:
           annotations:
             summary: "vlagent dropping log rows on {{ $labels.pod }}"
             description: "VictoriaLogs collector {{ $labels.pod }} is dropping log rows before ingestion."
+    - name: cilium.network
+      rules:
+        - alert: CiliumPolicyDropsHigh
+          expr: |
+            (
+              sum by (source_namespace, source, destination_namespace, destination, traffic_direction, reason) (
+                increase(hubble_drop_total{reason=~"Policy denied.*", protocol!="ICMPv6"}[5m])
+              ) > 50
+            )
+            unless
+            (
+              sum by (source_namespace, source, destination_namespace, destination, traffic_direction, reason) (
+                hubble_drop_total{destination=~"reserved:host|host", traffic_direction=~"EGRESS|egress"}
+              )
+            )
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Cilium policy drops on {{ $labels.destination_namespace }}/{{ $labels.destination }}"
+            description: "{{ printf \"%.0f\" $value }} {{ $labels.traffic_direction }} packets dropped ({{ $labels.reason }}) from {{ $labels.source_namespace }}/{{ $labels.source }} to {{ $labels.destination_namespace }}/{{ $labels.destination }} over 5m."
+        - alert: CiliumDatapathDropsHigh
+          expr: |
+            sum by (node, reason, direction) (
+              rate(cilium_drop_count_total{reason!~"Policy denied.*|Stale or unroutable IP|Invalid source ip|Unsupported L3 protocol|Unsupported L2 protocol"}[5m])
+            ) > 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Cilium datapath drops on {{ $labels.node }} ({{ $labels.reason }})"
+            description: "Cilium is dropping {{ printf \"%.2f\" $value }} {{ $labels.direction }} packets/s on {{ $labels.node }} due to {{ $labels.reason }}."
