@@ -1,0 +1,64 @@
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: argocd-internal
+  namespace: argocd
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            namespaces:
+              - argocd
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: argocd-server
+  namespace: argocd
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-server
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-webhooks
+              - homelab.local/ns/monitoring/sa/gatus
+      to:
+        - operation:
+            ports:
+              - "8080"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8083"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: argocd-metrics
+  namespace: argocd
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: argocd
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8082"
+              - "8084"

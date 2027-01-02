@@ -1,0 +1,68 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: EventSource
+metadata:
+  name: forgejo-artifacts
+  namespace: argo-events
+spec:
+  eventBusName: default
+  service:
+    ports:
+      - name: webhook
+        port: 12000
+        targetPort: 12000
+  template:
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 9731
+      runAsGroup: 9731
+      fsGroup: 9731
+      seccompProfile:
+        type: RuntimeDefault
+    container:
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi # rightsizing: ns=argo-events deploy=forgejo-artifacts-eventsource c=main match_prefix=true
+        limits:
+          memory: 192Mi
+  github:
+    artifacts:
+      repositories:
+        - owner: homelab
+          names:
+            - artifacts
+      events:
+        - push
+      contentType: json
+      active: true
+      webhookSecret:
+        name: forgejo-webhook-secret
+        key: secret
+      webhook:
+        endpoint: /forgejo/artifacts
+        method: POST
+        port: "12000"
+        url: https://webhooks.${cluster_domain}
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-webhooks-eventsource
+  namespace: argo-events
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: gateway-system
+  to:
+    - group: ""
+      kind: Service
+      name: forgejo-artifacts-eventsource-svc

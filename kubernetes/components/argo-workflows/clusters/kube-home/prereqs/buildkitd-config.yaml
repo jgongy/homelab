@@ -1,0 +1,28 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: buildkitd-config
+  namespace: argo-builds
+data:
+  buildkitd.toml: |
+    [registry."docker.io"]
+      mirrors = ["harbor.platform.kube.internal.jackie.gg/proxy-dockerhub"]
+
+    [registry."registry-1.docker.io"]
+      mirrors = ["harbor.platform.kube.internal.jackie.gg/proxy-dockerhub"]
+
+    [registry."ghcr.io"]
+      mirrors = ["harbor.platform.kube.internal.jackie.gg/proxy-ghcr"]
+
+    [registry."quay.io"]
+      mirrors = ["harbor.platform.kube.internal.jackie.gg/proxy-quay"]
+
+    [registry."registry.k8s.io"]
+      mirrors = ["harbor.platform.kube.internal.jackie.gg/proxy-registry-k8s"]
+
+    [registry."gcr.io"]
+      mirrors = ["harbor.platform.kube.internal.jackie.gg/proxy-gcr"]
+
+    [registry."mcr.microsoft.com"]
+      mirrors = ["harbor.platform.kube.internal.jackie.gg/proxy-mcr"]

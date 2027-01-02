@@ -22,6 +22,10 @@ resources:
   - home-unbound.yaml
   - home-seaweedfs.yaml
   - home-nfs-ganesha.yaml
+  - home-argo-events.yaml
+  - home-argo-workflows.yaml
+  - home-argocd-agent.yaml
+  - home-argocd.yaml
   - home-external-dns.yaml
   - home-network-policies.yaml
   - home-metrics-server.yaml

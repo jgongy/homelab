@@ -1,0 +1,56 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-argo-events-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-cilium-config
+    - name: home-external-secrets-config
+    - name: home-cert-manager-config
+    - name: home-network-policies
+    - name: home-istio-ambient-config
+  timeout: 5m
+  path: ./kubernetes/components/argo-events/clusters/kube-home/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-argo-events
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-argo-events-release
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-argo-events-prereqs
+    - name: home-admission-policies
+  timeout: 5m
+  path: ./kubernetes/components/argo-events/clusters/kube-home/release
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-argo-events
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-argo-events-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-argo-events-release
+    - name: home-incus-csi
+  timeout: 5m
+  path: ./kubernetes/components/argo-events/clusters/kube-home/config
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-argo-events
+  postBuild:
+    substitute:
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg

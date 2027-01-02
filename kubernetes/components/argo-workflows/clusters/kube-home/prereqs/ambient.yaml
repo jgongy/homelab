@@ -1,0 +1,41 @@
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: argo-workflows-server
+  namespace: argo-workflows
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argo-workflows-server
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/monitoring/sa/gatus
+      to:
+        - operation:
+            ports:
+              - "2746"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: argo-workflows-workflow-controller
+  namespace: argo-workflows
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argo-workflows-workflow-controller
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "9090"

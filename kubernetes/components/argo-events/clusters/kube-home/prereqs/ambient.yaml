@@ -1,0 +1,33 @@
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: argo-events-internal
+  namespace: argo-events
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            namespaces:
+              - argo-events
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: forgejo-artifacts-eventsource
+  namespace: argo-events
+spec:
+  selector:
+    matchLabels:
+      eventsource-name: forgejo-artifacts
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-webhooks
+      to:
+        - operation:
+            ports:
+              - "12000"

@@ -97,6 +97,12 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
             app.kubernetes.io/name: gatus
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argo-workflows
+            app.kubernetes.io/name: argo-workflows-server
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/name: argocd-server
       toPorts:
         - ports:
             - port: "10443"

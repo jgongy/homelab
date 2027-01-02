@@ -51,6 +51,38 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 120h"
     alerts:
       - type: ntfy
+  - name: Argo Workflows
+    group: Cluster
+    url: "https://workflows.home.homelab.tenants.platform.kube.internal.jackie.gg/healthz"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: Argo CD
+    group: Cluster
+    url: "https://argocd.home.homelab.tenants.platform.kube.internal.jackie.gg/healthz"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: Kubernetes Home API
+    group: Cluster
+    url: "https://kubernetes.default.svc/livez"
+    interval: 30s
+    client:
+      insecure: true
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] == any(200, 401, 403)"
+    alerts:
+      - type: ntfy
+        provider-override:
+          topic: homelab-critical
+          priority: 4
   - name: Grafana
     group: Monitoring
     url: "https://grafana.home.homelab.tenants.platform.kube.internal.jackie.gg/api/health"

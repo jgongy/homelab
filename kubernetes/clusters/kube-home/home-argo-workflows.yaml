@@ -1,0 +1,63 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-argo-workflows-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-external-secrets-config
+    - name: home-gateway
+    - name: home-network-policies
+    - name: home-istio-ambient-config
+    - name: home-argo-events-config
+  timeout: 10m
+  path: ./kubernetes/components/argo-workflows/clusters/kube-home/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-argo-workflows
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+      auth_gateway_ipv6: "fd0d:5283:9200:8901::14"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-argo-workflows-release
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-argo-workflows-prereqs
+    - name: home-cilium-config
+    - name: home-coredns
+    - name: home-trust-manager-config
+    - name: home-authentik-internal-app
+  timeout: 15m
+  path: ./kubernetes/components/argo-workflows/clusters/kube-home/release
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-argo-workflows
+  postBuild:
+    substitute:
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-argo-workflows-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-argo-workflows-release
+    - name: home-argo-events-config
+  timeout: 10m
+  path: ./kubernetes/components/argo-workflows/clusters/kube-home/config
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-argo-workflows
+  postBuild:
+    substitute:
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg

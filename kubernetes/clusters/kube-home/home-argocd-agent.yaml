@@ -1,0 +1,16 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-argocd-agent
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-network-policies
+    - name: home-admission-policies
+    - name: home-external-secrets-config
+  timeout: 5m
+  path: ./kubernetes/components/argocd-agent/clusters/kube-home
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-argocd-agent
