@@ -39,6 +39,19 @@ spec:
           hostDNS:
             enabled: true
             forwardKubeDNSToHost: true
+      - name: cluster-ptp-kvm-module
+        inline: |
+          machine:
+            kernel:
+              modules:
+                - name: ptp_kvm
+      - name: cluster-time-sync
+        inline: |
+          apiVersion: v1alpha1
+          kind: TimeSyncConfig
+          ptp:
+            devices:
+              - /dev/ptp0
       - name: cluster-kubelet
         inline: |
           apiVersion: v1alpha1
@@ -347,6 +360,7 @@ spec:
                     routes:
                       - network: "::/0"
                         gateway: "fd0d:5283:9200:8900::1"
+                        source: "fd0d:5283:9200:8900::11"
                         metric: 2048
                       - network: "fd0d:5283:9200:8900::1/128"
                         source: "fd0d:5283:9200:8900::11"
@@ -381,6 +395,7 @@ spec:
                     routes:
                       - network: "::/0"
                         gateway: "fd0d:5283:9200:8900::1"
+                        source: "fd0d:5283:9200:8900::12"
                         metric: 2048
                       - network: "fd0d:5283:9200:8900::1/128"
                         source: "fd0d:5283:9200:8900::12"
@@ -415,6 +430,7 @@ spec:
                     routes:
                       - network: "::/0"
                         gateway: "fd0d:5283:9200:8900::1"
+                        source: "fd0d:5283:9200:8900::13"
                         metric: 2048
                       - network: "fd0d:5283:9200:8900::1/128"
                         source: "fd0d:5283:9200:8900::13"
@@ -449,6 +465,7 @@ spec:
                     routes:
                       - network: "::/0"
                         gateway: "fd0d:5283:9200:8900::1"
+                        source: "fd0d:5283:9200:8900::21"
                         metric: 2048
                       - network: "fd0d:5283:9200:8900::1/128"
                         source: "fd0d:5283:9200:8900::21"
