@@ -39,7 +39,6 @@ spec:
         name: envoy-authentik-edge
         type: LoadBalancer
         externalTrafficPolicy: Local
-        allocateLoadBalancerNodePorts: false
         annotations:
           loadbalancer.incus.cloud/ips: "${authentik_edge_ipv6}"
       envoyDeployment:

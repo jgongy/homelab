@@ -42,9 +42,19 @@ rules:
   - apiGroups:
       - ""
     resources:
+      - persistentvolumeclaims
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+  - apiGroups:
+      - ""
+    resources:
       - pods
       - events
-      - persistentvolumeclaims
     verbs:
       - get
       - list

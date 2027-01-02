@@ -37,16 +37,3 @@ spec:
   resources:
     requests:
       storage: 200Gi
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: media-download-qbt-config
-  namespace: media-download
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: incus-zfs-retain
-  resources:
-    requests:
-      storage: 2Gi

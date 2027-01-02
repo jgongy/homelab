@@ -169,6 +169,10 @@ service:
 httpRoute:
   enabled: true
   name: authentik
+  parentRefs:
+    - name: auth
+      namespace: gateway-system
+      sectionName: https
   hostnames:
     - "external.authentik.${cluster_domain}"
   rules:
@@ -214,6 +218,7 @@ networkPolicy:
   allowHostIngress: true
   envoyGateway:
     enabled: true
+    gatewayName: auth
   ingressPorts:
     - port: "9000"
       protocol: TCP
@@ -265,6 +270,7 @@ networkPolicy:
 authorizationPolicy:
   enabled: true
   allowGateways:
+    - envoy-auth
     - envoy-internal
     - envoy-authentik-edge
     - envoy-authentik-oidc-bridge
