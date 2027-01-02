@@ -486,3 +486,73 @@ spec:
                         metric: 2048
                       - network: "fd0d:5283:9200:8900::1/128"
                         source: "fd0d:5283:9200:8900::21"
+    - name: iap-00
+      machineClass:
+        name: kube-home-iap-00
+        size: 1
+      updateStrategy: Rolling
+      patches:
+        - name: iap-00-kube-node
+          inline: |
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            nodeIP:
+              validSubnets:
+                - fd0d:5283:9200:8900::/64
+            labels:
+              role.homelab/pool: "iap"
+            taints:
+              role.homelab/pool: "iap:NoSchedule"
+        - name: iap-00-network
+          inline: |
+            machine:
+              network:
+                interfaces:
+                  - deviceSelector:
+                      driver: virtio_net
+                    dhcp: false
+                    mtu: 1422
+                    addresses:
+                      - fd0d:5283:9200:8900::41/64
+                    routes:
+                      - network: "::/0"
+                        gateway: "fd0d:5283:9200:8900::1"
+                        source: "fd0d:5283:9200:8900::41"
+                        metric: 2048
+                      - network: "fd0d:5283:9200:8900::1/128"
+                        source: "fd0d:5283:9200:8900::41"
+    - name: iap-01
+      machineClass:
+        name: kube-home-iap-01
+        size: 1
+      updateStrategy: Rolling
+      patches:
+        - name: iap-01-kube-node
+          inline: |
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            nodeIP:
+              validSubnets:
+                - fd0d:5283:9200:8900::/64
+            labels:
+              role.homelab/pool: "iap"
+            taints:
+              role.homelab/pool: "iap:NoSchedule"
+        - name: iap-01-network
+          inline: |
+            machine:
+              network:
+                interfaces:
+                  - deviceSelector:
+                      driver: virtio_net
+                    dhcp: false
+                    mtu: 1422
+                    addresses:
+                      - fd0d:5283:9200:8900::42/64
+                    routes:
+                      - network: "::/0"
+                        gateway: "fd0d:5283:9200:8900::1"
+                        source: "fd0d:5283:9200:8900::42"
+                        metric: 2048
+                      - network: "fd0d:5283:9200:8900::1/128"
+                        source: "fd0d:5283:9200:8900::42"

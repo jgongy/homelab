@@ -181,3 +181,87 @@ spec:
         - talos
         - worker
         - egress
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-home-iap-00
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-home
+      node: hp-prodesk-600-00
+      set_hostname_patch: true
+      cores: 2
+      memory: 3072
+      disk_size: 24
+      storage_pool: local
+      network: kube-home
+      security_acls:
+        - kube-home-airgap
+      secure_boot: true
+      tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:8900::41/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:8900::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-home
+        - talos
+        - worker
+        - iap
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-home-iap-01
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-home
+      node: hp-prodesk-600-02
+      set_hostname_patch: true
+      cores: 2
+      memory: 3072
+      disk_size: 24
+      storage_pool: local
+      network: kube-home
+      security_acls:
+        - kube-home-airgap
+      secure_boot: true
+      tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:8900::42/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:8900::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-home
+        - talos
+        - worker
+        - iap

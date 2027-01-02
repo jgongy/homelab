@@ -50,6 +50,7 @@ locals {
       paths = [
         "${vault_mount.kv["certmate"].path}/data/certmate/certificates/home.homelab.tenants.platform.kube.internal.jackie.gg",
         "${vault_mount.kv["certmate"].path}/data/certmate/certificates/authentik.home.homelab.tenants.platform.kube.internal.jackie.gg",
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/authentik.auth.jackie.gg",
       ]
     }
   }
