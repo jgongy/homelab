@@ -11,6 +11,8 @@ encryption:
   enabled: false
 clustermesh:
   useAPIServer: true
+  config:
+    enabled: true
   apiserver:
     replicas: 2
     resources:
