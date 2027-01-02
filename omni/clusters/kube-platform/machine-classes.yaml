@@ -250,7 +250,7 @@ spec:
       node: hp-prodesk-600-01
       set_hostname_patch: true
       cores: 3
-      memory: 4096
+      memory: 5632
       disk_size: 24
       storage_pool: local
       network: kube-platform
@@ -292,7 +292,7 @@ spec:
       node: hp-prodesk-600-02
       set_hostname_patch: true
       cores: 3
-      memory: 4096
+      memory: 5632
       disk_size: 24
       storage_pool: local
       network: kube-platform
