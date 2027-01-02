@@ -48,7 +48,6 @@ UPSTREAMS = (
 
 LOCAL_PROJECTS = (
     ProjectSpec(name="gitops", public="true", auto_scan="false"),
-    ProjectSpec(name="charts", public="true", auto_scan="false"),
     # Keep artifacts private so cluster pulls require auth via robot$artifacts-pull.
     ProjectSpec(name="artifacts", public="false", auto_scan="true"),
 )

@@ -5,15 +5,6 @@ metadata:
   name: ${tenant_name}-${cluster_name}-eso-tsig-push
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: eso-tsig-push-${tenant_name}-${cluster_name}
   type: acl
   policy: |
@@ -31,24 +22,15 @@ metadata:
   name: ${tenant_name}-${cluster_name}-eso-tsig-push
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: eso-tsig-push-${tenant_name}-${cluster_name}
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-tsig-pusher
+  - external-secrets-tsig-pusher
   targetNamespaces:
     targetNamespaces:
-      - openbao-tenants
+    - openbao-tenants
   policies:
-    - eso-tsig-push-${tenant_name}-${cluster_name}
+  - eso-tsig-push-${tenant_name}-${cluster_name}
   tokenTTL: 300
 ---
 apiVersion: external-secrets.io/v1
@@ -65,10 +47,10 @@ spec:
     name: ${tenant_name}-${cluster_name}-external-dns-tsig-source
     creationPolicy: Owner
   data:
-    - secretKey: secret
-      remoteRef:
-        key: ${tsig_source_key}
-        property: secret
+  - secretKey: secret
+    remoteRef:
+      key: ${tsig_source_key}
+      property: secret
 ---
 apiVersion: external-secrets.io/v1
 kind: SecretStore
@@ -102,17 +84,17 @@ spec:
   updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
-    - name: ${tenant_name}-${cluster_name}-tsig-push
-      kind: SecretStore
+  - name: ${tenant_name}-${cluster_name}-tsig-push
+    kind: SecretStore
   selector:
     secret:
       name: ${tenant_name}-${cluster_name}-external-dns-tsig-source
   data:
-    - match:
-        secretKey: secret
-        remoteRef:
-          remoteKey: ${cluster_name}/external-dns/tsig
-          property: secret
+  - match:
+      secretKey: secret
+      remoteRef:
+        remoteKey: ${cluster_name}/external-dns/tsig
+        property: secret
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
@@ -120,16 +102,8 @@ metadata:
   name: ${tenant_name}-${cluster_name}-external-secrets-external-dns
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: external-secrets-external-dns-${cluster_name}
   type: acl
   policy: |
@@ -147,23 +121,15 @@ metadata:
   name: ${tenant_name}-${cluster_name}-external-secrets-external-dns
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: external-secrets-external-dns
   path: clusters/${cluster_name}
   roleType: jwt
   userClaim: sub
   boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
+  - https://kubernetes.default.svc.cluster.local
   boundSubject: system:serviceaccount:external-dns:external-secrets-external-dns
   tokenPolicies:
-    - external-secrets-external-dns-${cluster_name}
+  - external-secrets-external-dns-${cluster_name}
   tokenTTL: 10m

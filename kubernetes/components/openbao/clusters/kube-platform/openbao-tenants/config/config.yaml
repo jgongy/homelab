@@ -29,15 +29,6 @@ metadata:
   name: vault-config-operator
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   type: acl
   policy: |
     path "sys/namespaces" { capabilities = ["read", "list"] }
@@ -78,15 +69,6 @@ metadata:
   name: breakglass-admin
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   type: acl
   policy: |
     path "sys/health" { capabilities = ["read"] }
@@ -121,21 +103,12 @@ metadata:
   name: breakglass
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   path: kubernetes
   targetServiceAccounts:
-    - openbao-breakglass
+  - openbao-breakglass
   targetNamespaces:
     targetNamespaces:
-      - openbao-tenants
+    - openbao-tenants
   policies:
-    - breakglass-admin
+  - breakglass-admin
   tokenTTL: 600

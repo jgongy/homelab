@@ -10,40 +10,38 @@ spec:
       app: harbor
       component: nginx
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: harbor-bootstrap
-        - matchLabels:
-            app.kubernetes.io/name: harbor-chart-mirror
-        - matchLabels:
-            app.kubernetes.io/name: harbor-grafana-plugin-mirror
-        - matchLabels:
-            app.kubernetes.io/name: harbor-jellyfin-plugin-mirror
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+        gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+        gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        app.kubernetes.io/name: harbor-bootstrap
+    - matchLabels:
+        app.kubernetes.io/name: harbor-grafana-plugin-mirror
+    - matchLabels:
+        app.kubernetes.io/name: harbor-jellyfin-plugin-mirror
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: core
-        - matchLabels:
-            app: harbor
-            component: portal
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: core
+    - matchLabels:
+        app: harbor
+        component: portal
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -56,17 +54,17 @@ spec:
       app: harbor
       component: portal
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            app: harbor
-            component: nginx
-        - matchLabels:
-            app: harbor
-            component: core
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        app: harbor
+        component: nginx
+    - matchLabels:
+        app: harbor
+        component: core
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -79,111 +77,94 @@ spec:
       app: harbor
       component: core
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            app: harbor
-            component: nginx
-        - matchLabels:
-            app: harbor
-            component: jobservice
-        - matchLabels:
-            app: harbor
-            component: registry
-        - matchLabels:
-            app: harbor
-            component: trivy
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        app: harbor
+        component: nginx
+    - matchLabels:
+        app: harbor
+        component: jobservice
+    - matchLabels:
+        app: harbor
+        component: registry
+    - matchLabels:
+        app: harbor
+        component: trivy
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            cnpg.io/cluster: harbor-db
-      toPorts:
-        - ports:
-            - port: "5432"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: redis
-      toPorts:
-        - ports:
-            - port: "6379"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:4102:ca00::11/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: registry
-      toPorts:
-        - ports:
-            - port: "5000"
-              protocol: TCP
-            - port: "8080"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: jobservice
-        - matchLabels:
-            app: harbor
-            component: trivy
-        - matchLabels:
-            app: harbor
-            component: portal
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:ca00::10/128
-        - fd0d:5283:9200:4102:ca00::11/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: internal
-      toPorts:
-        - ports:
-            - port: "10443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: authentik
-            app.kubernetes.io/name: authentik
-            app.kubernetes.io/component: server
-      toPorts:
-        - ports:
-            - port: "9000"
-              protocol: TCP
-    - toCIDRSet:
-        - cidr: 2000::/3
-        - cidr: 64:ff9b::/96
-          except:
-            - 64:ff9b::/104
-            - 64:ff9b::a00:0/104
-            - 64:ff9b::6440:0/106
-            - 64:ff9b::7f00:0/104
-            - 64:ff9b::a9fe:0/112
-            - 64:ff9b::ac10:0/108
-            - 64:ff9b::c0a8:0/112
-            - 64:ff9b::e000:0/100
-            - 64:ff9b::f000:0/100
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        cnpg.io/cluster: harbor-db
+    toPorts:
+    - ports:
+      - port: '5432'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: redis
+    toPorts:
+    - ports:
+      - port: '6379'
+        protocol: TCP
+  - toCIDR:
+    - fd0d:5283:9200:4102:ca00::11/128
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: registry
+    toPorts:
+    - ports:
+      - port: '5000'
+        protocol: TCP
+      - port: '8080'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: jobservice
+    - matchLabels:
+        app: harbor
+        component: trivy
+    - matchLabels:
+        app: harbor
+        component: portal
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
+  - toCIDR:
+    - fd0d:5283:9200:ca00::10/128
+    - fd0d:5283:9200:4102:ca00::11/128
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+        gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+        gateway.envoyproxy.io/owning-gateway-name: internal
+    toPorts:
+    - ports:
+      - port: '10443'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: authentik
+        app.kubernetes.io/name: authentik
+        app.kubernetes.io/component: server
+    toPorts:
+    - ports:
+      - port: '9000'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -196,74 +177,57 @@ spec:
       app: harbor
       component: jobservice
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            app: harbor
-            component: core
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        app: harbor
+        component: core
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            cnpg.io/cluster: harbor-db
-      toPorts:
-        - ports:
-            - port: "5432"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: core
-        - matchLabels:
-            app: harbor
-            component: trivy
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: registry
-      toPorts:
-        - ports:
-            - port: "5000"
-              protocol: TCP
-            - port: "8080"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: redis
-      toPorts:
-        - ports:
-            - port: "6379"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:4102:ca00::11/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toCIDRSet:
-        - cidr: 2000::/3
-        - cidr: 64:ff9b::/96
-          except:
-            - 64:ff9b::/104
-            - 64:ff9b::a00:0/104
-            - 64:ff9b::6440:0/106
-            - 64:ff9b::7f00:0/104
-            - 64:ff9b::a9fe:0/112
-            - 64:ff9b::ac10:0/108
-            - 64:ff9b::c0a8:0/112
-            - 64:ff9b::e000:0/100
-            - 64:ff9b::f000:0/100
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        cnpg.io/cluster: harbor-db
+    toPorts:
+    - ports:
+      - port: '5432'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: core
+    - matchLabels:
+        app: harbor
+        component: trivy
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: registry
+    toPorts:
+    - ports:
+      - port: '5000'
+        protocol: TCP
+      - port: '8080'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: redis
+    toPorts:
+    - ports:
+      - port: '6379'
+        protocol: TCP
+  - toCIDR:
+    - fd0d:5283:9200:4102:ca00::11/128
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -276,65 +240,48 @@ spec:
       app: harbor
       component: registry
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            app: harbor
-            component: nginx
-        - matchLabels:
-            app: harbor
-            component: core
-        - matchLabels:
-            app: harbor
-            component: jobservice
-        - matchLabels:
-            app: harbor
-            component: trivy
-      toPorts:
-        - ports:
-            - port: "5000"
-              protocol: TCP
-            - port: "8080"
-              protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        app: harbor
+        component: nginx
+    - matchLabels:
+        app: harbor
+        component: core
+    - matchLabels:
+        app: harbor
+        component: jobservice
+    - matchLabels:
+        app: harbor
+        component: trivy
+    toPorts:
+    - ports:
+      - port: '5000'
+        protocol: TCP
+      - port: '8080'
+        protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: core
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: redis
-      toPorts:
-        - ports:
-            - port: "6379"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:4102:ca00::11/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toCIDRSet:
-        - cidr: 2000::/3
-        - cidr: 64:ff9b::/96
-          except:
-            - 64:ff9b::/104
-            - 64:ff9b::a00:0/104
-            - 64:ff9b::6440:0/106
-            - 64:ff9b::7f00:0/104
-            - 64:ff9b::a9fe:0/112
-            - 64:ff9b::ac10:0/108
-            - 64:ff9b::c0a8:0/112
-            - 64:ff9b::e000:0/100
-            - 64:ff9b::f000:0/100
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: core
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: redis
+    toPorts:
+    - ports:
+      - port: '6379'
+        protocol: TCP
+  - toCIDR:
+    - fd0d:5283:9200:4102:ca00::11/128
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -347,65 +294,48 @@ spec:
       app: harbor
       component: trivy
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            app: harbor
-            component: core
-        - matchLabels:
-            app: harbor
-            component: jobservice
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        app: harbor
+        component: core
+    - matchLabels:
+        app: harbor
+        component: jobservice
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: redis
-      toPorts:
-        - ports:
-            - port: "6379"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:4102:ca00::11/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: registry
-      toPorts:
-        - ports:
-            - port: "5000"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: core
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toCIDRSet:
-        - cidr: 2000::/3
-        - cidr: 64:ff9b::/96
-          except:
-            - 64:ff9b::/104
-            - 64:ff9b::a00:0/104
-            - 64:ff9b::6440:0/106
-            - 64:ff9b::7f00:0/104
-            - 64:ff9b::a9fe:0/112
-            - 64:ff9b::ac10:0/108
-            - 64:ff9b::c0a8:0/112
-            - 64:ff9b::e000:0/100
-            - 64:ff9b::f000:0/100
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: redis
+    toPorts:
+    - ports:
+      - port: '6379'
+        protocol: TCP
+  - toCIDR:
+    - fd0d:5283:9200:4102:ca00::11/128
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: registry
+    toPorts:
+    - ports:
+      - port: '5000'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: core
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -418,23 +348,23 @@ spec:
       app: harbor
       component: redis
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            app: harbor
-            component: core
-        - matchLabels:
-            app: harbor
-            component: jobservice
-        - matchLabels:
-            app: harbor
-            component: registry
-        - matchLabels:
-            app: harbor
-            component: trivy
-      toPorts:
-        - ports:
-            - port: "6379"
-              protocol: TCP
+  - fromEndpoints:
+    - matchLabels:
+        app: harbor
+        component: core
+    - matchLabels:
+        app: harbor
+        component: jobservice
+    - matchLabels:
+        app: harbor
+        component: registry
+    - matchLabels:
+        app: harbor
+        component: trivy
+    toPorts:
+    - ports:
+      - port: '6379'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -446,63 +376,14 @@ spec:
     matchLabels:
       app.kubernetes.io/name: harbor-bootstrap
   egress:
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: nginx
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: harbor-chart-mirror
-  namespace: harbor
-spec:
-  description: Allow harbor-chart-mirror to read Flux HelmChart status/artifact from source-controller and push OCI charts to Harbor.
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: harbor-chart-mirror
-  egress:
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: flux-system
-            app: source-controller
-      toPorts:
-        - ports:
-            - port: "9090"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: nginx
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:ca00::12/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
-      toPorts:
-        - ports:
-            - port: "10443"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: nginx
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -515,46 +396,29 @@ spec:
     matchLabels:
       app.kubernetes.io/name: harbor-grafana-plugin-mirror
   egress:
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: nginx
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:ca00::12/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
-      toPorts:
-        - ports:
-            - port: "10443"
-              protocol: TCP
-    - toCIDRSet:
-        - cidr: 2000::/3
-        - cidr: 64:ff9b::/96
-          except:
-            - 64:ff9b::/104
-            - 64:ff9b::a00:0/104
-            - 64:ff9b::6440:0/106
-            - 64:ff9b::7f00:0/104
-            - 64:ff9b::a9fe:0/112
-            - 64:ff9b::ac10:0/108
-            - 64:ff9b::c0a8:0/112
-            - 64:ff9b::e000:0/100
-            - 64:ff9b::f000:0/100
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: nginx
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
+  - toCIDR:
+    - fd0d:5283:9200:ca00::12/128
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+        gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+        gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+    toPorts:
+    - ports:
+      - port: '10443'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -567,43 +431,26 @@ spec:
     matchLabels:
       app.kubernetes.io/name: harbor-jellyfin-plugin-mirror
   egress:
-    - toEndpoints:
-        - matchLabels:
-            app: harbor
-            component: nginx
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:ca00::12/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
-      toPorts:
-        - ports:
-            - port: "10443"
-              protocol: TCP
-    - toCIDRSet:
-        - cidr: 2000::/3
-        - cidr: 64:ff9b::/96
-          except:
-            - 64:ff9b::/104
-            - 64:ff9b::a00:0/104
-            - 64:ff9b::6440:0/106
-            - 64:ff9b::7f00:0/104
-            - 64:ff9b::a9fe:0/112
-            - 64:ff9b::ac10:0/108
-            - 64:ff9b::c0a8:0/112
-            - 64:ff9b::e000:0/100
-            - 64:ff9b::f000:0/100
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        app: harbor
+        component: nginx
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP
+  - toCIDR:
+    - fd0d:5283:9200:ca00::12/128
+    toPorts:
+    - ports:
+      - port: '443'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+        gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+        gateway.envoyproxy.io/owning-gateway-name: tenant-internal-api
+    toPorts:
+    - ports:
+      - port: '10443'
+        protocol: TCP

@@ -81,12 +81,6 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:8901::14/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

@@ -1,0 +1,19 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: openbao-oidc-${tenant_name}
+  namespace: openbao-tenants
+spec:
+  description: Allow openbao-tenants to reach tenant ${tenant_name} OIDC discovery and token endpoint.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+      component: server
+  egress:
+    - toCIDR:
+        - ${tenant_auth_ipv6}/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

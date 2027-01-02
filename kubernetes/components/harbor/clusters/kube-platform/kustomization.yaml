@@ -2,49 +2,67 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - secrets.yaml
-  - openbao-ca.yaml
-  - helmrelease.yaml
-  - httproute.yaml
-  - bootstrap-job.yaml
-  - chart-mirror-job.yaml
-  - grafana-plugin-mirror-job.yaml
-  - jellyfin-plugin-mirror-job.yaml
-  - networkpolicy.yaml
+- secrets.yaml
+- openbao-ca.yaml
+- helmrelease.yaml
+- httproute.yaml
+- bootstrap-job.yaml
+- grafana-plugin-mirror-job.yaml
+- jellyfin-plugin-mirror-job.yaml
+- networkpolicy.yaml
 configMapGenerator:
-  - name: harbor-values
-    namespace: flux-system
-    options:
-      disableNameSuffixHash: true
-    files:
-      - values.yaml
-  - name: harbor-bootstrap-script
+- name: harbor-values
+  namespace: flux-system
+  options:
+    disableNameSuffixHash: true
+  files:
+  - values.yaml
+- name: harbor-bootstrap-script
+  namespace: harbor
+  options:
+    annotations:
+      kustomize.toolkit.fluxcd.io/substitute: disabled
+  files:
+  - configure-harbor.py
+- name: harbor-bootstrap-config
+  namespace: harbor
+  literals:
+  - HARBOR_API_BASE=http://harbor.harbor.svc.cluster.local
+  - ADMIN_PASSWORD_PATH=/run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
+  - ARTIFACTS_CI_SECRET_PATH=/run/secrets/harbor-artifacts-ci/password
+  - ARTIFACTS_PULL_SECRET_PATH=/run/secrets/harbor-artifacts-pull/password
+  - OIDC_CLIENT_ID_PATH=/run/secrets/harbor-oidc/client_id
+  - OIDC_CLIENT_SECRET_PATH=/run/secrets/harbor-oidc/client_secret
+  - OIDC_ENDPOINT=https://authentik.${cluster_domain}/application/o/harbor/
+  - OIDC_ADMIN_GROUP=developer
+  - PROXY_RETENTION_DAYS=30
+  - READY_ATTEMPTS=60
+  - READY_INTERVAL_SECONDS=5
+patches:
+- target:
+    group: cilium.io
+    version: v2
+    kind: CiliumNetworkPolicy
+    name: ^(harbor-core|harbor-jobservice|harbor-registry|harbor-trivy|harbor-grafana-plugin-mirror|harbor-jellyfin-plugin-mirror)$
     namespace: harbor
-    options:
-      # Hash the script ConfigMap so script edits recreate Job/harbor-bootstrap via Flux.
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - configure-harbor.py
-  - name: harbor-chart-mirror-script
-    namespace: harbor
-    options:
-      disableNameSuffixHash: true
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - mirror-chart.py
-  - name: harbor-bootstrap-config
-    namespace: harbor
-    literals:
-      - HARBOR_API_BASE=http://harbor.harbor.svc.cluster.local
-      - ADMIN_PASSWORD_PATH=/run/secrets/harbor-admin/HARBOR_ADMIN_PASSWORD
-      - ARTIFACTS_CI_SECRET_PATH=/run/secrets/harbor-artifacts-ci/password
-      - ARTIFACTS_PULL_SECRET_PATH=/run/secrets/harbor-artifacts-pull/password
-      - OIDC_CLIENT_ID_PATH=/run/secrets/harbor-oidc/client_id
-      - OIDC_CLIENT_SECRET_PATH=/run/secrets/harbor-oidc/client_secret
-      - OIDC_ENDPOINT=https://authentik.${cluster_domain}/application/o/harbor/
-      - OIDC_ADMIN_GROUP=developer
-      - PROXY_RETENTION_DAYS=30
-      - READY_ATTEMPTS=60
-      - READY_INTERVAL_SECONDS=5
+  patch: |
+    - op: add
+      path: /spec/egress/-
+      value:
+        toCIDRSet:
+        - cidr: 2000::/3
+        - cidr: 64:ff9b::/96
+          except:
+          - 64:ff9b::/104
+          - 64:ff9b::a00:0/104
+          - 64:ff9b::6440:0/106
+          - 64:ff9b::7f00:0/104
+          - 64:ff9b::a9fe:0/112
+          - 64:ff9b::ac10:0/108
+          - 64:ff9b::c0a8:0/112
+          - 64:ff9b::e000:0/100
+          - 64:ff9b::f000:0/100
+        toPorts:
+        - ports:
+          - port: '443'
+            protocol: TCP

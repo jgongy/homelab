@@ -35,32 +35,6 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s:k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:ca00::12/128
-        - fd0d:5283:9200:8901::14/128
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: auth
-      toPorts:
-        - ports:
-            - port: "10443"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
             app: notification-controller
         - matchLabels:
             app: source-watcher
@@ -113,22 +87,6 @@ spec:
       toPorts:
         - ports:
             - port: "9090"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
-            k8s:k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    - toCIDR:
-        - fd0d:5283:9200:ca00::12/128
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
 ---
 apiVersion: cilium.io/v2
@@ -249,15 +207,6 @@ spec:
       toPorts:
         - ports:
             - port: "9090"
-              protocol: TCP
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: webhooks
-      toPorts:
-        - ports:
-            - port: "9292"
               protocol: TCP
     - fromEndpoints:
         - matchLabels:

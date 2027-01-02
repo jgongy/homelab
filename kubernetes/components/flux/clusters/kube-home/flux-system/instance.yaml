@@ -110,7 +110,7 @@ spec:
             value: --requeue-dependency=2s
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=12
+            value: --concurrent=6
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --default-service-account=default
@@ -126,7 +126,7 @@ spec:
             value: --requeue-dependency=5s
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=8
+            value: --concurrent=4
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --default-service-account=default

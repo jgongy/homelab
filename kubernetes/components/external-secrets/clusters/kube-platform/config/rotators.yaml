@@ -1,0 +1,499 @@
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-rotate-rotator
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-eso-rotator/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-rotator
+  namespace: external-secrets
+spec:
+  refreshInterval: 24h
+  target:
+    name: openbao-approle-rotator
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-rotate-rotator
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-incus-ccm
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-incus-ccm/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-incus-ccm
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-incus-ccm
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-incus-ccm
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-incus-ccm
+spec:
+  conditions:
+  - namespaces:
+    - kube-system
+  provider:
+    vault:
+      path: infra
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-incus-ccm
+          secretRef:
+            name: openbao-approle-incus-ccm
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-incus-csi
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-incus-csi/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-incus-csi
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-incus-csi
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-incus-csi
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-incus-csi
+spec:
+  conditions:
+  - namespaces:
+    - csi-incus
+  provider:
+    vault:
+      path: infra
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-incus-csi
+          secretRef:
+            name: openbao-approle-incus-csi
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-openbao-autounseal
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-openbao-autounseal/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-openbao-autounseal
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-openbao-autounseal
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-openbao-autounseal
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-openbao-tls
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-openbao-tls/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-openbao-tls
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-openbao-tls
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-openbao-tls
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-openbao-ca-signer
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-openbao-ca-signer/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-openbao-ca-signer
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-openbao-ca-signer
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-openbao-ca-signer
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-gateway-tls
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-gateway-tls/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-gateway-tls
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-gateway-tls
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-gateway-tls
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-gateway-tls
+spec:
+  conditions:
+  - namespaces:
+    - gateway-system
+  provider:
+    vault:
+      path: certmate
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-gateway-tls
+          secretRef:
+            name: openbao-approle-gateway-tls
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-cluster-kube-home-incus
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-cluster-kube-home-incus/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-cluster-kube-home-incus
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-cluster-kube-home-incus
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-cluster-kube-home-incus
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-cluster-kube-home-incus
+spec:
+  conditions:
+  - namespaces:
+    - cluster-kube-home
+  provider:
+    vault:
+      path: infra
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-cluster-kube-home-incus
+          secretRef:
+            name: openbao-approle-cluster-kube-home-incus
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-omni-kamaji-connector
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-omni-kamaji-connector/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-omni-kamaji-connector
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-omni-kamaji-connector
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-omni-kamaji-connector
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-omni-kamaji-connector
+spec:
+  conditions:
+  - namespaces:
+    - kamaji-system
+  provider:
+    vault:
+      path: infra
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-omni-kamaji-connector
+          secretRef:
+            name: openbao-approle-omni-kamaji-connector
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-openbao-tenants-ca-signer
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-openbao-tenants-ca-signer/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-openbao-tenants-ca-signer
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-openbao-tenants-ca-signer
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-openbao-tenants-ca-signer
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-kamaji-oci-tailscale
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-kamaji-oci-tailscale/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-kamaji-oci-tailscale
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-kamaji-oci-tailscale
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-kamaji-oci-tailscale
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-kamaji-oci-tailscale
+spec:
+  conditions:
+  - namespaces:
+    - tenant-oci
+    - flux-system
+  provider:
+    vault:
+      path: infra
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-kamaji-oci-tailscale
+          secretRef:
+            name: openbao-approle-kamaji-oci-tailscale
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-kube-oci-bootstrap
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-kube-oci-bootstrap/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-kube-oci-bootstrap
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-kube-oci-bootstrap
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-kube-oci-bootstrap
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-kube-oci-bootstrap
+spec:
+  conditions:
+  - namespaces:
+    - tenant-oci
+  provider:
+    vault:
+      path: infra
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-kube-oci-bootstrap
+          secretRef:
+            name: openbao-approle-kube-oci-bootstrap
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-oci-apps-tls
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-oci-apps-tls/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-oci-apps-tls
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-oci-apps-tls
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-oci-apps-tls
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-oci-apps-tls
+spec:
+  conditions:
+  - namespaces:
+    - tenant-oci
+  provider:
+    vault:
+      path: certmate
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-oci-apps-tls
+          secretRef:
+            name: openbao-approle-oci-apps-tls
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-authentik-infra-oidc
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-authentik-infra-oidc/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-authentik-infra-oidc
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-authentik-infra-oidc
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-authentik-infra-oidc
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-authentik-infra-oidc
+spec:
+  conditions:
+  - namespaces:
+    - authentik
+  provider:
+    vault:
+      path: infra
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-authentik-infra-oidc
+          secretRef:
+            name: openbao-approle-authentik-infra-oidc

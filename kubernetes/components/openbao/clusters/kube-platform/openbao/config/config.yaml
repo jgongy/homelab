@@ -17,15 +17,10 @@ metadata:
   name: apps
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: kv
   description: Application secrets
   options:
-    version: "2"
+    version: '2'
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount
@@ -33,15 +28,10 @@ metadata:
   name: pki
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: pki
   description: Workload server TLS intermediate CA
   config:
-    maxLeaseTTL: "26280h"
+    maxLeaseTTL: 26280h
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
@@ -49,11 +39,6 @@ metadata:
   name: cert-manager
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "pki/sign/cert-manager" {
@@ -70,11 +55,6 @@ metadata:
   name: openbao-ca-importer
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "pki/issuers" {
@@ -115,19 +95,14 @@ metadata:
   name: cert-manager
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - cert-manager
+  - cert-manager
   targetNamespaces:
     targetNamespaces:
-      - cert-manager
-  policies:
     - cert-manager
+  policies:
+  - cert-manager
   tokenTTL: 3600
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -136,19 +111,14 @@ metadata:
   name: openbao-ca-importer
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - openbao-ca-importer
+  - openbao-ca-importer
   targetNamespaces:
     targetNamespaces:
-      - openbao
+    - openbao
   policies:
-    - openbao-ca-importer
+  - openbao-ca-importer
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -157,16 +127,11 @@ metadata:
   name: cert-manager
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: pki
   allowedDomains:
-    - ${cluster_domain}
-    - cluster.local
-    - svc
+  - ${cluster_domain}
+  - cluster.local
+  - svc
   allowSubdomains: true
   allowBareDomains: true
   serverFlag: true
@@ -187,11 +152,6 @@ metadata:
   name: vault-config-operator
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "sys/mounts" { capabilities = ["read"] }
@@ -223,11 +183,6 @@ metadata:
   name: cluster-admin
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "sys/health" { capabilities = ["read"] }
@@ -265,19 +220,14 @@ metadata:
   name: breakglass
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - openbao-breakglass
+  - openbao-breakglass
   targetNamespaces:
     targetNamespaces:
-      - openbao
+    - openbao
   policies:
-    - cluster-admin
+  - cluster-admin
   tokenTTL: 600
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -286,11 +236,6 @@ metadata:
   name: external-secrets-dns
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/technitium/*" {
@@ -307,19 +252,14 @@ metadata:
   name: external-secrets-dns
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-dns
+  - external-secrets-dns
   targetNamespaces:
     targetNamespaces:
-      - dns
+    - dns
   policies:
-    - external-secrets-dns
+  - external-secrets-dns
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -328,11 +268,6 @@ metadata:
   name: external-secrets-external-dns
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/technitium/tsig" {
@@ -349,19 +284,14 @@ metadata:
   name: external-secrets-external-dns
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-external-dns
+  - external-secrets-external-dns
   targetNamespaces:
     targetNamespaces:
-      - external-dns
+    - external-dns
   policies:
-    - external-secrets-external-dns
+  - external-secrets-external-dns
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -370,11 +300,6 @@ metadata:
   name: external-secrets-harbor
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/harbor/*" {
@@ -391,19 +316,14 @@ metadata:
   name: external-secrets-harbor
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-harbor
+  - external-secrets-harbor
   targetNamespaces:
     targetNamespaces:
-      - harbor
+    - harbor
   policies:
-    - external-secrets-harbor
+  - external-secrets-harbor
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -412,11 +332,6 @@ metadata:
   name: external-secrets-homelab-mcp-harbor-pull
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/harbor/artifacts-pull" {
@@ -433,19 +348,14 @@ metadata:
   name: external-secrets-homelab-mcp-harbor-pull
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-homelab-mcp-harbor-pull
+  - external-secrets-homelab-mcp-harbor-pull
   targetNamespaces:
     targetNamespaces:
-      - homelab-mcp
+    - homelab-mcp
   policies:
-    - external-secrets-homelab-mcp-harbor-pull
+  - external-secrets-homelab-mcp-harbor-pull
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -454,11 +364,6 @@ metadata:
   name: external-secrets-oci-zot-pull
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/zot/cloud-pull" {
@@ -475,19 +380,14 @@ metadata:
   name: external-secrets-oci-zot-pull
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-oci-zot-pull
+  - external-secrets-oci-zot-pull
   targetNamespaces:
     targetNamespaces:
-      - tenant-oci
+    - tenant-oci
   policies:
-    - external-secrets-oci-zot-pull
+  - external-secrets-oci-zot-pull
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -496,11 +396,6 @@ metadata:
   name: external-secrets-forgejo
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/forgejo/*" {
@@ -517,19 +412,14 @@ metadata:
   name: external-secrets-forgejo
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-forgejo
+  - external-secrets-forgejo
   targetNamespaces:
     targetNamespaces:
-      - forgejo
+    - forgejo
   policies:
-    - external-secrets-forgejo
+  - external-secrets-forgejo
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -538,11 +428,6 @@ metadata:
   name: external-secrets-rightsizing-bot
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/forgejo/rightsizing-bot" {
@@ -583,19 +468,14 @@ metadata:
   name: external-secrets-rightsizing-bot
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-rightsizing-bot
+  - external-secrets-rightsizing-bot
   targetNamespaces:
     targetNamespaces:
-      - rightsizing-bot
+    - rightsizing-bot
   policies:
-    - external-secrets-rightsizing-bot
+  - external-secrets-rightsizing-bot
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -604,11 +484,6 @@ metadata:
   name: external-secrets-internal-ci-source
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/harbor/artifacts-ci" {
@@ -673,19 +548,14 @@ metadata:
   name: external-secrets-internal-ci-source
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-internal-ci-source
+  - external-secrets-internal-ci-source
   targetNamespaces:
     targetNamespaces:
-      - tenant-internal
+    - tenant-internal
   policies:
-    - external-secrets-internal-ci-source
+  - external-secrets-internal-ci-source
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -694,11 +564,6 @@ metadata:
   name: external-secrets-pulp
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/pulp/*" {
@@ -723,19 +588,14 @@ metadata:
   name: external-secrets-pulp
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-pulp
+  - external-secrets-pulp
   targetNamespaces:
     targetNamespaces:
-      - pulp
+    - pulp
   policies:
-    - external-secrets-pulp
+  - external-secrets-pulp
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -744,11 +604,6 @@ metadata:
   name: external-secrets-monitoring
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/monitoring/*" {
@@ -765,19 +620,14 @@ metadata:
   name: external-secrets-monitoring
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-monitoring
+  - external-secrets-monitoring
   targetNamespaces:
     targetNamespaces:
-      - monitoring
+    - monitoring
   policies:
-    - external-secrets-monitoring
+  - external-secrets-monitoring
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -786,18 +636,13 @@ metadata:
   name: external-secrets-tenants-tsig-source
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
-    path "apps/data/technitium/tsig-homelab-home" {
+    path "apps/data/technitium/tsig-*" {
       capabilities = ["read"]
     }
 
-    path "apps/metadata/technitium/tsig-homelab-home" {
+    path "apps/metadata/technitium/tsig-*" {
       capabilities = ["read", "list"]
     }
 ---
@@ -807,19 +652,14 @@ metadata:
   name: external-secrets-tenants-tsig-source
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-tsig-source
+  - external-secrets-tsig-source
   targetNamespaces:
     targetNamespaces:
-      - openbao-tenants
+    - openbao-tenants
   policies:
-    - external-secrets-tenants-tsig-source
+  - external-secrets-tenants-tsig-source
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -828,11 +668,6 @@ metadata:
   name: external-secrets-tenants-flux-git-source
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/forgejo/flux-reader" {
@@ -849,19 +684,14 @@ metadata:
   name: external-secrets-tenants-flux-git-source
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-flux-git-source
+  - external-secrets-flux-git-source
   targetNamespaces:
     targetNamespaces:
-      - openbao-tenants
+    - openbao-tenants
   policies:
-    - external-secrets-tenants-flux-git-source
+  - external-secrets-tenants-flux-git-source
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -870,11 +700,6 @@ metadata:
   name: external-secrets-flux-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/authentik/oidc-flux" {
@@ -891,19 +716,14 @@ metadata:
   name: external-secrets-flux-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-flux-oidc
+  - external-secrets-flux-oidc
   targetNamespaces:
     targetNamespaces:
-      - flux-system
+    - flux-system
   policies:
-    - external-secrets-flux-oidc
+  - external-secrets-flux-oidc
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -912,11 +732,6 @@ metadata:
   name: external-secrets-flux-webhook
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/forgejo/flux-platform-webhook" {
@@ -933,19 +748,14 @@ metadata:
   name: external-secrets-flux-webhook
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-flux-webhook
+  - external-secrets-flux-webhook
   targetNamespaces:
     targetNamespaces:
-      - flux-system
+    - flux-system
   policies:
-    - external-secrets-flux-webhook
+  - external-secrets-flux-webhook
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -954,11 +764,6 @@ metadata:
   name: external-secrets-flux-git
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/forgejo/flux-reader" {
@@ -975,19 +780,14 @@ metadata:
   name: external-secrets-flux-git
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-flux-git
+  - external-secrets-flux-git
   targetNamespaces:
     targetNamespaces:
-      - flux-system
+    - flux-system
   policies:
-    - external-secrets-flux-git
+  - external-secrets-flux-git
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -996,11 +796,6 @@ metadata:
   name: transit
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: transit
   description: Tenant OpenBao cluster auto-unseal Transit engine
 ---
@@ -1010,15 +805,10 @@ metadata:
   name: pki-tenants
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: pki
   description: Tenant OpenBao pathlen:1 PKI intermediate CA
   config:
-    maxLeaseTTL: "26280h"
+    maxLeaseTTL: 26280h
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -1032,11 +822,6 @@ metadata:
   name: openbao-tenants-ca-importer
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "pki-tenants/issuers" {
@@ -1077,19 +862,14 @@ metadata:
   name: openbao-tenants-ca-importer
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - openbao-tenants-ca-importer
+  - openbao-tenants-ca-importer
   targetNamespaces:
     targetNamespaces:
-      - openbao
+    - openbao
   policies:
-    - openbao-tenants-ca-importer
+  - openbao-tenants-ca-importer
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -1098,11 +878,6 @@ metadata:
   name: external-secrets-harbor-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/authentik/oidc-harbor" {
@@ -1119,19 +894,14 @@ metadata:
   name: external-secrets-harbor-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-harbor-oidc
+  - external-secrets-harbor-oidc
   targetNamespaces:
     targetNamespaces:
-      - harbor
+    - harbor
   policies:
-    - external-secrets-harbor-oidc
+  - external-secrets-harbor-oidc
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -1140,11 +910,6 @@ metadata:
   name: external-secrets-forgejo-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/authentik/oidc-forgejo" {
@@ -1161,19 +926,14 @@ metadata:
   name: external-secrets-forgejo-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-forgejo-oidc
+  - external-secrets-forgejo-oidc
   targetNamespaces:
     targetNamespaces:
-      - forgejo
+    - forgejo
   policies:
-    - external-secrets-forgejo-oidc
+  - external-secrets-forgejo-oidc
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -1182,11 +942,6 @@ metadata:
   name: external-secrets-grafana-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/authentik/oidc-grafana" {
@@ -1203,19 +958,14 @@ metadata:
   name: external-secrets-grafana-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-grafana-oidc
+  - external-secrets-grafana-oidc
   targetNamespaces:
     targetNamespaces:
-      - monitoring
+    - monitoring
   policies:
-    - external-secrets-grafana-oidc
+  - external-secrets-grafana-oidc
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -1224,11 +974,6 @@ metadata:
   name: external-secrets-gatus-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/authentik/oidc-gatus" {
@@ -1245,19 +990,14 @@ metadata:
   name: external-secrets-gatus-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-gatus-oidc
+  - external-secrets-gatus-oidc
   targetNamespaces:
     targetNamespaces:
-      - monitoring
+    - monitoring
   policies:
-    - external-secrets-gatus-oidc
+  - external-secrets-gatus-oidc
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -1266,11 +1006,6 @@ metadata:
   name: external-secrets-hubble-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/authentik/oidc-hubble" {
@@ -1287,19 +1022,14 @@ metadata:
   name: external-secrets-hubble-oidc
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-hubble-oidc
+  - external-secrets-hubble-oidc
   targetNamespaces:
     targetNamespaces:
-      - gateway-system
+    - gateway-system
   policies:
-    - external-secrets-hubble-oidc
+  - external-secrets-hubble-oidc
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -1308,11 +1038,6 @@ metadata:
   name: external-secrets-authentik
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   type: acl
   policy: |
     path "apps/data/authentik/*" {
@@ -1329,18 +1054,12 @@ metadata:
   name: external-secrets-authentik
   namespace: openbao
 spec:
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator-controller-manager
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-authentik
+  - external-secrets-authentik
   targetNamespaces:
     targetNamespaces:
-      - authentik
+    - authentik
   policies:
-    - external-secrets-authentik
+  - external-secrets-authentik
   tokenTTL: 300
-

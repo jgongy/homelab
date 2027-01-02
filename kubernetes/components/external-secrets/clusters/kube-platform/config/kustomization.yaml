@@ -1,0 +1,70 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- rotators.yaml
+- networkpolicy.yaml
+patches:
+- target:
+    group: generators.external-secrets.io
+    version: v1alpha1
+    kind: VaultDynamicSecret
+  patch: |
+    apiVersion: generators.external-secrets.io/v1alpha1
+    kind: VaultDynamicSecret
+    metadata:
+      name: placeholder
+    spec:
+      method: POST
+      parameters: {}
+      resultType: Data
+      provider:
+        server: https://openbao.internal.jackie.gg
+        auth:
+          appRole:
+            path: approle
+            roleRef:
+              name: openbao-approle-rotator
+              key: role_id
+            secretRef:
+              name: openbao-approle-rotator
+              key: secret_id
+- target:
+    group: external-secrets.io
+    version: v1
+    kind: ExternalSecret
+  patch: |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: placeholder
+    spec:
+      target:
+        creationPolicy: Merge
+        template:
+          engineVersion: v2
+          data:
+            secret_id: '{{ .secret_id }}'
+- target:
+    group: external-secrets.io
+    version: v1
+    kind: ClusterSecretStore
+  patch: |
+    apiVersion: external-secrets.io/v1
+    kind: ClusterSecretStore
+    metadata:
+      name: placeholder
+    spec:
+      provider:
+        vault:
+          server: https://openbao.internal.jackie.gg
+          version: v2
+          auth:
+            appRole:
+              path: approle
+              roleRef:
+                namespace: external-secrets
+                key: role_id
+              secretRef:
+                namespace: external-secrets
+                key: secret_id

@@ -5,16 +5,8 @@ metadata:
   name: ${tenant_name}-${cluster_name}
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   path: clusters
   name: ${cluster_name}
   type: jwt
@@ -28,15 +20,6 @@ metadata:
   name: ${tenant_name}-${cluster_name}-openbao-tenant-auth-sync
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: openbao-tenant-auth-sync-${cluster_name}
   type: acl
   policy: |
@@ -50,24 +33,15 @@ metadata:
   name: ${tenant_name}-${cluster_name}-openbao-tenant-auth-sync
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: openbao-tenant-auth-sync-${cluster_name}
   path: kubernetes
   targetServiceAccounts:
-    - openbao-tenant-auth-sync
+  - openbao-tenant-auth-sync
   targetNamespaces:
     targetNamespaces:
-      - cluster-${cluster_name}
+    - cluster-${cluster_name}
   policies:
-    - openbao-tenant-auth-sync-${cluster_name}
+  - openbao-tenant-auth-sync-${cluster_name}
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -76,53 +50,18 @@ metadata:
   name: ${tenant_name}-${cluster_name}-cert-manager
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: cert-manager
   path: clusters/${cluster_name}
   roleType: jwt
   userClaim: sub
   boundAudiences:
-    - vault://openbao-internal
+  - vault://openbao-internal
   boundSubject: system:serviceaccount:cert-manager:cert-manager
   tokenPolicies:
-    - cert-manager
+  - cert-manager
   tokenTTL: 1h
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: JWTOIDCAuthEngineRole
-metadata:
-  name: ${tenant_name}-${cluster_name}-external-secrets-monitoring
-  namespace: openbao-tenants
-spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
-  name: external-secrets-monitoring
-  path: clusters/${cluster_name}
-  roleType: jwt
-  userClaim: sub
-  boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
-  boundSubject: system:serviceaccount:monitoring:external-secrets-monitoring
-  tokenPolicies:
-    - external-secrets-monitoring
-  tokenTTL: 10m
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
@@ -130,16 +69,8 @@ metadata:
   name: ${tenant_name}-${cluster_name}-external-secrets-istio-cacerts
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: external-secrets-istio-cacerts-${cluster_name}
   type: acl
   policy: |
@@ -157,25 +88,17 @@ metadata:
   name: ${tenant_name}-${cluster_name}-external-secrets-istio-cacerts
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: external-secrets-istio-cacerts
   path: clusters/${cluster_name}
   roleType: jwt
   userClaim: sub
   boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
+  - https://kubernetes.default.svc.cluster.local
   boundSubject: system:serviceaccount:istio-system:external-secrets-istio
   tokenPolicies:
-    - external-secrets-istio-cacerts-${cluster_name}
+  - external-secrets-istio-cacerts-${cluster_name}
   tokenTTL: 10m
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -184,25 +107,17 @@ metadata:
   name: ${tenant_name}-${cluster_name}-external-secrets-flux-git
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: external-secrets-flux-git
   path: clusters/${cluster_name}
   roleType: jwt
   userClaim: sub
   boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
+  - https://kubernetes.default.svc.cluster.local
   boundSubject: system:serviceaccount:flux-system:external-secrets-flux-git
   tokenPolicies:
-    - external-secrets-flux-git
+  - external-secrets-flux-git
   tokenTTL: 10m
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -211,23 +126,15 @@ metadata:
   name: ${tenant_name}-${cluster_name}-breakglass
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: breakglass
   path: clusters/${cluster_name}
   roleType: jwt
   userClaim: sub
   boundAudiences:
-    - https://kubernetes.default.svc.cluster.local
+  - https://kubernetes.default.svc.cluster.local
   boundSubject: system:serviceaccount:openbao:openbao-breakglass
   tokenPolicies:
-    - cluster-admin
+  - cluster-admin
   tokenTTL: 10m

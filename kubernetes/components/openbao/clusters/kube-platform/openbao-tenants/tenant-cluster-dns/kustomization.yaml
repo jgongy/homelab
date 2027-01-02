@@ -2,4 +2,23 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - tsig.yaml
+- tsig.yaml
+patches:
+- target:
+    group: redhatcop.redhat.io
+    version: v1alpha1
+  patch: |
+    apiVersion: redhatcop.redhat.io/v1alpha1
+    kind: Policy
+    metadata:
+      name: placeholder
+    spec:
+      connection:
+        address: https://openbao.openbao-tenants.svc.cluster.local:8200
+        tLSConfig:
+          cacert: /openbao/tls/ca.crt
+      authentication:
+        path: kubernetes
+        role: vault-config-operator
+        serviceAccount:
+          name: vault-config-operator

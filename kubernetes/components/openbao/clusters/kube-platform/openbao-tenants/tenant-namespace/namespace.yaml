@@ -5,15 +5,6 @@ metadata:
   name: ${tenant_name}
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: ${tenant_name}
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -22,15 +13,6 @@ metadata:
   name: ${tenant_name}-openbao-ca-importer
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: openbao-ca-importer-${tenant_name}
   type: acl
   policy: |
@@ -72,24 +54,15 @@ metadata:
   name: ${tenant_name}-openbao-ca-importer
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: openbao-ca-importer-${tenant_name}
   path: kubernetes
   targetServiceAccounts:
-    - openbao-ca-importer-${tenant_name}
+  - openbao-ca-importer-${tenant_name}
   targetNamespaces:
     targetNamespaces:
-      - openbao-tenants
+    - openbao-tenants
   policies:
-    - openbao-ca-importer-${tenant_name}
+  - openbao-ca-importer-${tenant_name}
   tokenTTL: 300
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
@@ -98,15 +71,6 @@ metadata:
   name: ${tenant_name}-openbao-mesh-ca-init
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: openbao-mesh-ca-init-${tenant_name}
   type: acl
   policy: |
@@ -124,22 +88,13 @@ metadata:
   name: ${tenant_name}-openbao-mesh-ca-init
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: openbao-mesh-ca-init-${tenant_name}
   path: kubernetes
   targetServiceAccounts:
-    - openbao-mesh-ca-init-${tenant_name}
+  - openbao-mesh-ca-init-${tenant_name}
   targetNamespaces:
     targetNamespaces:
-      - openbao-tenants
+    - openbao-tenants
   policies:
-    - openbao-mesh-ca-init-${tenant_name}
+  - openbao-mesh-ca-init-${tenant_name}
   tokenTTL: 300

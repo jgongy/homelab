@@ -56,8 +56,6 @@ patches:
                   maxUnavailable: 0
                   maxSurge: 1
               pod:
-                labels:
-                  istio.io/dataplane-mode: ambient
                 securityContext:
                   runAsNonRoot: true
                   runAsUser: 65532

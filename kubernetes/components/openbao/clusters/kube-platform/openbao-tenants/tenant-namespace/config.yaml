@@ -5,21 +5,13 @@ metadata:
   name: ${tenant_name}-apps
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: apps
   type: kv
   description: Application secrets for tenant ${tenant_name}
   options:
-    version: "2"
+    version: '2'
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount
@@ -27,21 +19,13 @@ metadata:
   name: ${tenant_name}-pki
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: pki
   type: pki
   description: Workload server TLS intermediate CA for tenant ${tenant_name}
   config:
-    maxLeaseTTL: "26280h"
+    maxLeaseTTL: 26280h
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: SecretEngineMount
@@ -49,21 +33,13 @@ metadata:
   name: ${tenant_name}-pki-mesh
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: pki-mesh
   type: pki
   description: Self-contained SPIFFE Mesh Root CA (pathlen:1) for tenant ${tenant_name}
   config:
-    maxLeaseTTL: "87600h"
+    maxLeaseTTL: 87600h
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: PKISecretEngineRole
@@ -71,22 +47,14 @@ metadata:
   name: ${tenant_name}-cert-manager
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: cert-manager
   path: pki
   allowedDomains:
-    - ${tenant_domain}
-    - cluster.local
-    - svc
+  - ${tenant_domain}
+  - cluster.local
+  - svc
   allowSubdomains: true
   allowBareDomains: true
   serverFlag: true
@@ -107,16 +75,8 @@ metadata:
   name: ${tenant_name}-cert-manager
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: cert-manager
   type: acl
   policy: |
@@ -131,46 +91,11 @@ spec:
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
 metadata:
-  name: ${tenant_name}-external-secrets-monitoring
-  namespace: openbao-tenants
-spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
-  name: external-secrets-monitoring
-  type: acl
-  policy: |
-    path "apps/data/monitoring/*" {
-      capabilities = ["read"]
-    }
-
-    path "apps/metadata/monitoring/*" {
-      capabilities = ["read", "list"]
-    }
----
-apiVersion: redhatcop.redhat.io/v1alpha1
-kind: Policy
-metadata:
   name: ${tenant_name}-cluster-admin
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: cluster-admin
   type: acl
   policy: |
@@ -199,16 +124,8 @@ metadata:
   name: ${tenant_name}-alphanumeric-32
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: alphanumeric-32
   passwordPolicy: |
     length = 32

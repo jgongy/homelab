@@ -5,15 +5,6 @@ metadata:
   name: ${tenant_name}-eso-flux-git-push
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: eso-flux-git-push-${tenant_name}
   type: acl
   policy: |
@@ -31,24 +22,15 @@ metadata:
   name: ${tenant_name}-eso-flux-git-push
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
-  authentication:
-    path: kubernetes
-    role: vault-config-operator
-    serviceAccount:
-      name: vault-config-operator
   name: eso-flux-git-push-${tenant_name}
   path: kubernetes
   targetServiceAccounts:
-    - external-secrets-flux-git-pusher
+  - external-secrets-flux-git-pusher
   targetNamespaces:
     targetNamespaces:
-      - openbao-tenants
+    - openbao-tenants
   policies:
-    - eso-flux-git-push-${tenant_name}
+  - eso-flux-git-push-${tenant_name}
   tokenTTL: 300
 ---
 apiVersion: external-secrets.io/v1
@@ -65,10 +47,10 @@ spec:
     name: ${tenant_name}-flux-forgejo-git-source
     creationPolicy: Owner
   data:
-    - secretKey: password
-      remoteRef:
-        key: forgejo/flux-reader
-        property: password
+  - secretKey: password
+    remoteRef:
+      key: forgejo/flux-reader
+      property: password
 ---
 apiVersion: external-secrets.io/v1
 kind: SecretStore
@@ -102,17 +84,17 @@ spec:
   updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
-    - name: ${tenant_name}-flux-git-push
-      kind: SecretStore
+  - name: ${tenant_name}-flux-git-push
+    kind: SecretStore
   selector:
     secret:
       name: ${tenant_name}-flux-forgejo-git-source
   data:
-    - match:
-        secretKey: password
-        remoteRef:
-          remoteKey: flux/forgejo-git
-          property: password
+  - match:
+      secretKey: password
+      remoteRef:
+        remoteKey: flux/forgejo-git
+        property: password
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy
@@ -120,16 +102,8 @@ metadata:
   name: ${tenant_name}-external-secrets-flux-git
   namespace: openbao-tenants
 spec:
-  connection:
-    address: https://openbao.openbao-tenants.svc.cluster.local:8200
-    tLSConfig:
-      cacert: /openbao/tls/ca.crt
   authentication:
-    path: kubernetes
-    role: vault-config-operator
     targetNamespace: ${tenant_name}
-    serviceAccount:
-      name: vault-config-operator
   name: external-secrets-flux-git
   type: acl
   policy: |
