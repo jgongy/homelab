@@ -321,6 +321,7 @@ patches:
       machine:
         sysctls:
           # gVisor (runsc) gofer sandboxes require CLONE_NEWUSER; Talos defaults user.max_user_namespaces=0.
+          # 11255 matches the upstream Talos documentation recommendation and kube-oci's Talos config.
           user.max_user_namespaces: "11255"
 ---
 kind: Workers
@@ -364,4 +365,5 @@ patches:
       machine:
         sysctls:
           # gVisor (runsc) gofer sandboxes require CLONE_NEWUSER; Talos defaults user.max_user_namespaces=0.
+          # 11255 matches the upstream Talos documentation recommendation and kube-oci's Talos config.
           user.max_user_namespaces: "11255"
