@@ -19,6 +19,8 @@ spec:
         - kube-home-airgap
       secure_boot: true
       tpm: true
+      system_extensions:
+        - siderolabs/i915
       gpu_devices:
         - name: gpu0
           gpu_type: physical
@@ -65,6 +67,8 @@ spec:
         - kube-home-airgap
       secure_boot: true
       tpm: true
+      system_extensions:
+        - siderolabs/i915
       gpu_devices:
         - name: gpu0
           gpu_type: physical
@@ -111,6 +115,8 @@ spec:
         - kube-home-airgap
       secure_boot: true
       tpm: true
+      system_extensions:
+        - siderolabs/i915
       gpu_devices:
         - name: gpu0
           gpu_type: physical

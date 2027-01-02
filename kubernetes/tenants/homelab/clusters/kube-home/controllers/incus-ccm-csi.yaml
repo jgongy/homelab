@@ -214,7 +214,7 @@ spec:
   chart:
     spec:
       chart: incus-csi-plugin
-      version: 0.1.0
+      version: 0.2.0
       sourceRef:
         kind: HelmRepository
         name: jgongy
@@ -260,7 +260,7 @@ spec:
         operator: In
         values:
           - incus-ccm
-          - incus-csi-plugin
+          - incus-csi-plugin-controller
   egress:
     - toEndpoints:
         - matchLabels:

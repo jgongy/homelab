@@ -46,16 +46,6 @@ spec:
           extraArgs:
             cloud-provider: external
             rotate-server-certificates: "true"
-      - name: disable-flannel
-        inline: |
-          apiVersion: v1alpha1
-          kind: KubeFlannelCNIConfig
-          $patch: delete
-      - name: disable-kube-proxy
-        inline: |
-          apiVersion: v1alpha1
-          kind: KubeProxyConfig
-          enabled: false
       - name: disable-workload-isolation
         inline: |
           # TODO: Re-enable workloadIsolation once upstream Tetragon supports nested PID namespaces.

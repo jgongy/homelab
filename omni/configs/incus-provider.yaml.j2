@@ -18,5 +18,6 @@ clusters:
 {% endfor %}
     defaultStoragePool: {{ cluster.default_storage_pool | to_json }}
     memberMemoryReserveMiB: {{ cluster.member_memory_reserve_mib | int }}
+    memoryAccounting: {{ cluster.memory_accounting | default("live") | to_json }}
     imageCleanupMinAge: {{ cluster.image_cleanup_min_age | to_json }}
 {% endfor %}

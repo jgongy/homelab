@@ -256,6 +256,8 @@ spec:
       network: kube-platform
       secure_boot: true
       tpm: true
+      system_extensions:
+        - siderolabs/gvisor
       cloud_init_network_config: |
         version: 2
         ethernets:
@@ -296,6 +298,8 @@ spec:
       network: kube-platform
       secure_boot: true
       tpm: true
+      system_extensions:
+        - siderolabs/gvisor
       cloud_init_network_config: |
         version: 2
         ethernets:

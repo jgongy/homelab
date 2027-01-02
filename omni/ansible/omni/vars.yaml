@@ -1,7 +1,7 @@
 ---
 omni_version: "1.14.1"
 omni_image: "ghcr.io/siderolabs/omni:v{{ omni_version }}"
-omni_incus_provider_image: "ghcr.io/jgongy/omni-infra-provider-incus:v0.2.0"
+omni_incus_provider_image: "ghcr.io/jgongy/omni-infra-provider-incus:v0.3.0"
 omni_omnictl_url: "https://github.com/siderolabs/omni/releases/download/v{{ omni_version }}/omnictl-linux-amd64"
 omni_omnictl_sha256: "9ca176d8e0330d0041e8fdb4ef55f5d1bdf6ed8b850c0decc319567c1d0a38b3"
 
@@ -69,9 +69,10 @@ omni_incus_providers:
           - "kube-platform"
           - "kube-home"
         default_storage_pool: "local"
-        # Incus /1.0/resources counts reclaimable ZFS ARC in memory.used on compute nodes,
-        # and worker MachineClasses explicitly pin their target member.
-        member_memory_reserve_mib: 0
+        # Use allocated memory accounting so reclaimable OpenZFS ARC on IncusOS does not
+        # inflate host memory usage, reserving 2 GiB for host OS + OpenBao + OVN containers.
+        member_memory_reserve_mib: 2048
+        memory_accounting: "allocated"
         image_cleanup_min_age: "24h"
       - name: "control"
         openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus-control"
@@ -82,9 +83,10 @@ omni_incus_providers:
         allowed_projects:
           - "kube-platform"
         default_storage_pool: "local"
-        # Incus /1.0/resources counts reclaimable ZFS ARC in memory.used on 16 GiB control nodes,
-        # and control-plane MachineClasses explicitly pin their target member.
-        member_memory_reserve_mib: 0
+        # Use allocated memory accounting so reclaimable OpenZFS ARC on IncusOS does not
+        # block placement on 16 GiB control nodes, reserving 2 GiB for host OS + underlay VMs.
+        member_memory_reserve_mib: 2048
+        memory_accounting: "allocated"
         image_cleanup_min_age: "24h"
 
 omni_managed_service_accounts:

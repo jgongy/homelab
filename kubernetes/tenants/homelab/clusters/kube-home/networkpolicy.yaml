@@ -14,7 +14,7 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: incus-ccm
         - matchLabels:
-            app.kubernetes.io/name: incus-csi-plugin
+            app.kubernetes.io/name: incus-csi-plugin-controller
       toPorts:
         - ports:
             - port: "6443"

@@ -436,7 +436,7 @@ spec:
         operator: NotIn
         values:
           - proxmox-csi-plugin
-          - incus-csi-plugin
+          - incus-csi-plugin-node
           - binfmt-setup
       - key: ci.homelab/buildkit
         operator: NotIn
@@ -535,7 +535,7 @@ spec:
         operator: NotIn
         values:
           - proxmox-csi-plugin
-          - incus-csi-plugin
+          - incus-csi-plugin-node
           - binfmt-setup
       - key: ci.homelab/buildkit
         operator: NotIn
