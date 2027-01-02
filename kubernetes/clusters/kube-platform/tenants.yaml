@@ -63,6 +63,7 @@ metadata:
   namespace: flux-system
 spec:
   dependsOn:
+    - name: platform-openbao-config
     - name: tenant-homelab-openbao
     - name: cluster-kube-home-openbao
   timeout: 10m

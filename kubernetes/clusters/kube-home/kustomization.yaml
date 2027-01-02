@@ -17,6 +17,7 @@ resources:
   - home-trust-manager.yaml
   - home-envoy-gateway.yaml
   - home-gateway.yaml
+  - home-authentik.yaml
   - home-external-dns.yaml
   - home-network-policies.yaml
   - home-metrics-server.yaml

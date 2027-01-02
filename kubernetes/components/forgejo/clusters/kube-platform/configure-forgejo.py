@@ -475,6 +475,19 @@ def ensure_push_webhook(
     print(f"Reconciled Forgejo push webhook id={hook_id} on {org_name}/{repo_name} -> {safe_label}", flush=True)
 
 
+def prune_stale_webhooks(client: ForgejoClient, org_name: str, repo_name: str, stale_prefix: str) -> None:
+    """Delete legacy webhooks whose URL starts with a retired host prefix."""
+    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
+    hooks = client.request("GET", f"{repo_path}/hooks") or []
+    for hook in hooks:
+        if not isinstance(hook, dict):
+            continue
+        url = str((hook.get("config") or {}).get("url") or "")
+        if url.startswith(stale_prefix):
+            client.request("DELETE", f"{repo_path}/hooks/{hook['id']}")
+            print(f"Deleted retired webhook id={hook['id']} on {org_name}/{repo_name}", flush=True)
+
+
 def main() -> int:
     """Run Forgejo bootstrap reconciliation."""
     cfg = load_config()
@@ -499,6 +512,8 @@ def main() -> int:
         cfg.artifacts_push_mirror_token,
         private=True,
     )
+    for repo in (cfg.homelab_repo_name, cfg.artifacts_repo_name):
+        prune_stale_webhooks(client, cfg.org_name, repo, "https://webhooks.dmz.tenants.platform.kube.internal.jackie.gg/")
     ensure_scoped_bot_user(
         client,
         cfg.org_name,

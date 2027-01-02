@@ -24,3 +24,24 @@ spec:
       gateway_ipv6: "fd0d:5283:9200:8901::10"
       auth_gateway_ipv6: "fd0d:5283:9200:8901::14"
       webhooks_gateway_ipv6: "fd0d:5283:9200:8901::25"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-gateway-hubble
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-gateway
+    - name: home-authentik-internal-app
+  timeout: 5m
+  path: ./kubernetes/components/gateway/clusters/kube-home/hubble
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-gateway
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
