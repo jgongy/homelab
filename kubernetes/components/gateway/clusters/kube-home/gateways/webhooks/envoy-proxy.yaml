@@ -17,6 +17,14 @@ spec:
       envoyDeployment:
         name: envoy-webhooks
         replicas: 1
+        pod:
+          nodeSelector:
+            role.homelab/pool: iap
+          tolerations:
+            - key: role.homelab/pool
+              operator: Equal
+              value: iap
+              effect: NoSchedule
         container:
           resources:
             requests:

@@ -234,10 +234,6 @@ networkPolicy:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: authentik
             gateway.envoyproxy.io/owning-gateway-name: authentik-edge
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: media-management
-            gateway.envoyproxy.io/owning-gateway-name: authentik-oidc-bridge
       toPorts:
         - ports:
             - port: "9000"
@@ -273,7 +269,6 @@ authorizationPolicy:
     - envoy-auth
     - envoy-internal
     - envoy-authentik-edge
-    - envoy-authentik-oidc-bridge
   principals:
     - homelab.local/ns/authentik/sa/authentik-worker
     - homelab.local/ns/monitoring/sa/gatus

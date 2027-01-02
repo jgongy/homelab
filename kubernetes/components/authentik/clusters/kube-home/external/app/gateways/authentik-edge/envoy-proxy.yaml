@@ -50,6 +50,13 @@ spec:
             maxUnavailable: 0
             maxSurge: 1
         pod:
+          nodeSelector:
+            role.homelab/pool: iap
+          tolerations:
+            - key: role.homelab/pool
+              operator: Equal
+              value: iap
+              effect: NoSchedule
           labels:
             istio.io/dataplane-mode: ambient
           securityContext:

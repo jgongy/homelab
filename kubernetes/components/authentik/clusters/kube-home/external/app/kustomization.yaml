@@ -5,7 +5,7 @@ resources:
   - certificate.yaml
   - oidc-blueprints.yaml
   - helmreleases.yaml
-  - reference-grant.yaml
+  - public-oidc-route.yaml
   - gateways/authentik-edge
 generatorOptions:
   disableNameSuffixHash: true

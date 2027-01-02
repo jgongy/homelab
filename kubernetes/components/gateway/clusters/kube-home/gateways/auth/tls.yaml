@@ -27,3 +27,32 @@ spec:
       remoteRef:
         key: kube-home/gateway/auth-tls
         property: tls.key
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: public-oidc-tls
+  namespace: gateway-system
+spec:
+  refreshInterval: 6h
+  secretStoreRef:
+    name: openbao-gateway-tls
+    kind: SecretStore
+  target:
+    name: public-oidc-tls
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/tls
+      engineVersion: v2
+      data:
+        tls.crt: "{{ .tls_crt }}"
+        tls.key: "{{ .tls_key }}"
+  data:
+    - secretKey: tls_crt
+      remoteRef:
+        key: kube-home/gateway/public-oidc-tls
+        property: tls.crt
+    - secretKey: tls_key
+      remoteRef:
+        key: kube-home/gateway/public-oidc-tls
+        property: tls.key

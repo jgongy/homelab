@@ -20,6 +20,13 @@ spec:
         name: envoy-internal
         replicas: 2
         pod:
+          nodeSelector:
+            role.homelab/pool: iap
+          tolerations:
+            - key: role.homelab/pool
+              operator: Equal
+              value: iap
+              effect: NoSchedule
           topologySpreadConstraints:
             - maxSkew: 1
               topologyKey: kubernetes.io/hostname

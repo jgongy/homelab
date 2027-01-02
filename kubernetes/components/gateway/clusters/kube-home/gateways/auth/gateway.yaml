@@ -28,3 +28,17 @@ spec:
           selector:
             matchLabels:
               gateway.homelab/expose: "true"
+    - name: public-oidc
+      protocol: HTTPS
+      port: 443
+      hostname: authentik.auth.jackie.gg
+      tls:
+        certificateRefs:
+          - group: ""
+            name: public-oidc-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: authentik
