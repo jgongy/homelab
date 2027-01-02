@@ -70,6 +70,30 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: platform-openbao-oidc
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: platform-openbao-config
+    - name: platform-authentik-app
+    - name: platform-gateway
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao/oidc
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-platform-openbao
+  postBuild:
+    substitute:
+      cluster_domain: platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: platform-openbao-tenants
   namespace: flux-system
 spec:

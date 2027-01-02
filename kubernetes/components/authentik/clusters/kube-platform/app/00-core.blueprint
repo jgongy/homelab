@@ -25,33 +25,26 @@ entries:
     attrs:
       is_superuser: false
 
+  # Prune deprecated per-cluster read-only groups (replaced by cluster-wide readonly-admin).
   - model: authentik_core.group
-    id: readonly_admins_platform_group
+    state: absent
     identifiers:
       name: readonly-admin-platform
-    attrs:
-      is_superuser: false
 
   - model: authentik_core.group
-    id: readonly_admins_internal_group
+    state: absent
     identifiers:
       name: readonly-admin-internal
-    attrs:
-      is_superuser: false
 
   - model: authentik_core.group
-    id: readonly_admins_dmz_group
+    state: absent
     identifiers:
       name: readonly-admin-dmz
-    attrs:
-      is_superuser: false
 
   - model: authentik_core.group
-    id: readonly_admins_oci_group
+    state: absent
     identifiers:
       name: readonly-admin-oci
-    attrs:
-      is_superuser: false
 
   - model: authentik_providers_oauth2.scopemapping
     id: oidc_groups_scope

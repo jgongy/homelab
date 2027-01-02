@@ -25,6 +25,33 @@ spec:
       openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
       tsig_source_key: technitium/tsig-homelab-home
 ---
+# Unsuspend once kube-home's authentik-internal is live with an `openbao` OIDC provider
+# and VyOS + openbao-tenants CiliumNetworkPolicy allow HTTPS egress to kube-home's internal Gateway VIP.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-homelab-openbao-oidc
+  namespace: flux-system
+spec:
+  suspend: true
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: tenant-homelab-openbao
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-oidc
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-platform-openbao
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      tenant_auth_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

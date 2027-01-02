@@ -460,7 +460,7 @@ grafana:
       email_attribute_path: email
       login_attribute_path: preferred_username
       name_attribute_path: name
-      role_attribute_path: "contains(groups[*], 'admin') && 'Admin' || 'Viewer'"
+      role_attribute_path: "(contains(groups[*], 'admin') || contains(groups[*], 'developer')) && 'Admin' || 'Viewer'"
       role_attribute_strict: true
       allow_assign_grafana_admin: true
     analytics:

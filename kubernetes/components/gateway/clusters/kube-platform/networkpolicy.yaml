@@ -61,6 +61,10 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: rightsizing-bot
             app.kubernetes.io/name: rightsizing-bot
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: openbao
+            app.kubernetes.io/name: openbao
+            component: server
       toPorts:
         - ports:
             - port: "10443"

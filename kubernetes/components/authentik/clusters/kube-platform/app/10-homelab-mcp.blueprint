@@ -61,35 +61,3 @@ entries:
     attrs:
       enabled: true
       order: 0
-
-  - model: authentik_policies.policybinding
-    identifiers:
-      target: !KeyOf homelab_mcp_app
-      group: !Find [authentik_core.group, [name, readonly-admin-platform]]
-    attrs:
-      enabled: true
-      order: 1
-
-  - model: authentik_policies.policybinding
-    identifiers:
-      target: !KeyOf homelab_mcp_app
-      group: !Find [authentik_core.group, [name, readonly-admin-internal]]
-    attrs:
-      enabled: true
-      order: 2
-
-  - model: authentik_policies.policybinding
-    identifiers:
-      target: !KeyOf homelab_mcp_app
-      group: !Find [authentik_core.group, [name, readonly-admin-dmz]]
-    attrs:
-      enabled: true
-      order: 3
-
-  - model: authentik_policies.policybinding
-    identifiers:
-      target: !KeyOf homelab_mcp_app
-      group: !Find [authentik_core.group, [name, readonly-admin-oci]]
-    attrs:
-      enabled: true
-      order: 4

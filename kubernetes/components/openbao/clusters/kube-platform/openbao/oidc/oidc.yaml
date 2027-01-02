@@ -1,0 +1,97 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: AuthEngineMount
+metadata:
+  name: oidc
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: oidc
+  description: Authentik OIDC authentication backend for human administrators
+  config:
+    defaultLeaseTTL: 1h
+    maxLeaseTTL: 8h
+    listingVisibility: unauth
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineConfig
+metadata:
+  name: oidc
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: oidc
+  OIDCDiscoveryURL: https://authentik.${cluster_domain}/application/o/openbao-platform/
+  OIDCClientID: openbao-platform
+  OIDCCredentials:
+    randomSecret:
+      name: authentik-oidc-openbao-platform
+  defaultRole: developer
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: JWTOIDCAuthEngineRole
+metadata:
+  name: developer
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: oidc
+  name: developer
+  roleType: oidc
+  userClaim: preferred_username
+  groupsClaim: groups
+  OIDCScopes:
+    - openid
+    - profile
+    - email
+    - groups
+  boundClaims:
+    groups: developer
+  allowedRedirectURIs:
+    - https://openbao.${cluster_domain}/ui/vault/auth/oidc/oidc/callback
+    - http://localhost:8250/oidc/callback
+  tokenTTL: 1h
+  tokenMaxTTL: 8h
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Group
+metadata:
+  name: developer
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: developer
+  type: external
+  policies:
+    - cluster-admin
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: GroupAlias
+metadata:
+  name: developer-oidc
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  name: developer
+  groupName: developer
+  authEngineMountPath: oidc

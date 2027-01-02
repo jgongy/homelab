@@ -9,6 +9,8 @@ omni_account_id: "d5bc9211-fa8e-4f36-a11e-66f759cc5532"
 omni_account_name: "homelab"
 omni_eula_name: "Homelab Admin"
 omni_eula_email: "admin@internal.jackie.gg"
+omni_initial_users:
+  - "gongjackiegong@gmail.com"
 
 omni_domain: "omni.talos.internal.jackie.gg"
 omni_node_domain: "node-00.omni.talos.internal.jackie.gg"

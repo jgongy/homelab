@@ -37,7 +37,9 @@ services:
 
 auth:
   initialUsers:
-    - "{{ omni_eula_email }}"
+{% for email in omni_initial_users %}
+    - "{{ email }}"
+{% endfor %}
   oidc:
     enabled: true
     providerURL: "{{ omni_oidc_provider_url }}"

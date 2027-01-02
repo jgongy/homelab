@@ -71,9 +71,19 @@ spec:
               protocol: TCP
     - toCIDR:
         - fd0d:5283:9200:80::10/128
+        - fd0d:5283:9200:ca00::10/128
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
               protocol: TCP
 ---
 apiVersion: cilium.io/v2

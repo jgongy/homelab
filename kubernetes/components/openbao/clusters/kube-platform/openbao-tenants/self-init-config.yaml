@@ -45,11 +45,10 @@ data:
             path "+/sys/auth" { capabilities = ["read"] }
             path "+/sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
             path "+/auth/kube-*/*" { capabilities = ["create", "read", "update", "delete", "list"] }
-            path "+/auth/userpass/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+            path "+/auth/oidc/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/pki/roles/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/pki/config/*" { capabilities = ["create", "read", "update", "delete", "list"] }
-            path "+/admin/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "+/apps/*" { capabilities = ["create", "read", "update", "delete", "list"] }
             path "sys/raw/*" { capabilities = ["deny"] }
             path "sys/generate-root/*" { capabilities = ["deny"] }
@@ -70,6 +69,51 @@ data:
           bound_service_account_namespaces = ["openbao-tenants"]
           token_policies                   = ["vault-config-operator"]
           token_ttl                        = 3600
+        }
+      }
+
+      request "create-breakglass-admin-policy" {
+        operation = "create"
+        path      = "sys/policies/acl/breakglass-admin"
+        data = {
+          policy = <<-EOP
+            path "sys/health" { capabilities = ["read"] }
+            path "sys/seal-status" { capabilities = ["read"] }
+            path "sys/leader" { capabilities = ["read"] }
+            path "sys/ha-status" { capabilities = ["read"] }
+            path "sys/host-info" { capabilities = ["read"] }
+            path "sys/metrics" { capabilities = ["read"] }
+            path "sys/namespaces" { capabilities = ["read", "list"] }
+            path "sys/namespaces/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+            path "sys/policies/acl" { capabilities = ["list"] }
+            path "sys/policies/acl/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+            path "sys/auth" { capabilities = ["read"] }
+            path "sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "sys/mounts" { capabilities = ["read"] }
+            path "sys/mounts/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "sys/leases/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "sys/storage/raft/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "identity/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "+/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
+            path "sys/raw/*" { capabilities = ["deny"] }
+            path "sys/generate-root/*" { capabilities = ["deny"] }
+            path "sys/rekey*" { capabilities = ["deny"] }
+            path "+/sys/raw/*" { capabilities = ["deny"] }
+            path "+/sys/generate-root/*" { capabilities = ["deny"] }
+            path "+/sys/rekey*" { capabilities = ["deny"] }
+          EOP
+        }
+      }
+
+      request "create-breakglass-role" {
+        operation = "create"
+        path      = "auth/kubernetes/role/breakglass"
+        data = {
+          bound_service_account_names      = ["openbao-breakglass"]
+          bound_service_account_namespaces = ["openbao-tenants"]
+          token_policies                   = ["breakglass-admin"]
+          token_ttl                        = 600
         }
       }
     }
