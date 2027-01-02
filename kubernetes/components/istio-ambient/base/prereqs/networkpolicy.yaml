@@ -1,0 +1,147 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: istiod
+  namespace: istio-system
+spec:
+  description: Allow ztunnel xDS/CA, konnectivity webhook, probe/metrics ingress and kube-apiserver/DNS egress for istiod.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: istiod
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "15014"
+              protocol: TCP
+            - port: "15017"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: konnectivity-agent
+      toPorts:
+        - ports:
+            - port: "15017"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: ztunnel
+      toPorts:
+        - ports:
+            - port: "15012"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "15014"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: istio-cni
+  namespace: istio-system
+spec:
+  description: Allow kubelet health probes, vmagent scraping, and kube-apiserver egress for istio-cni.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: istio-cni
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "15014"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ztunnel
+  namespace: istio-system
+spec:
+  description: Allow kubelet health probes, vmagent metrics, istiod xDS/CA, and kube-apiserver egress for ztunnel.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: ztunnel
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "15020"
+              protocol: TCP
+            - port: "15021"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "15020"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: istiod
+      toPorts:
+        - ports:
+            - port: "15012"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: konnectivity-agent-istiod
+  namespace: kube-system
+spec:
+  description: Allow konnectivity-agent to call the istiod validating webhook.
+  endpointSelector:
+    matchLabels:
+      k8s-app: konnectivity-agent
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: istio-system
+            app.kubernetes.io/name: istiod
+      toPorts:
+        - ports:
+            - port: "15017"
+              protocol: TCP

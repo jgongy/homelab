@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: csi-incus
+  labels:
+    # Privileged PSA is isolated to the Incus CSI node DaemonSet for host block device mounts.
+    pod-security.kubernetes.io/enforce: privileged
+    istio.io/dataplane-mode: none

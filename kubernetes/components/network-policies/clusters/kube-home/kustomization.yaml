@@ -1,0 +1,42 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base/tenant
+  - clustermesh-apiserver.yaml
+patches:
+  - target:
+      group: cilium.io
+      version: v2
+      kind: CiliumNetworkPolicy
+      name: konnectivity-agent
+      namespace: kube-system
+    patch: |
+      - op: add
+        path: /spec/egress/3/toEndpoints/0
+        value:
+          matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+            app.kubernetes.io/name: cloudnative-pg
+      - op: add
+        path: /spec/egress/-
+        value:
+          toEndpoints:
+            - matchLabels:
+                k8s:io.kubernetes.pod.namespace: monitoring
+                app.kubernetes.io/name: vmauth
+          toPorts:
+            - ports:
+                - port: "8427"
+                  protocol: TCP
+      - op: add
+        path: /spec/egress/-
+        value:
+          toEndpoints:
+            - matchLabels:
+                k8s:io.kubernetes.pod.namespace: monitoring
+                app.kubernetes.io/name: vmalertmanager
+          toPorts:
+            - ports:
+                - port: "9093"
+                  protocol: TCP

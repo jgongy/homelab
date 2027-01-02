@@ -6,11 +6,11 @@ metadata:
 spec:
   vault:
     server: https://${openbao_tenants_domain}
-    namespace: ${cluster_name}
+    namespace: ${tenant_name}
     path: pki/sign/cert-manager
     auth:
       kubernetes:
-        mountPath: /v1/auth/kubernetes
+        mountPath: /v1/auth/clusters/${cluster_name}
         role: cert-manager
         serviceAccountRef:
           name: cert-manager

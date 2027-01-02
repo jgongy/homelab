@@ -14,11 +14,14 @@ pmtuDiscovery:
   enabled: true
 loadBalancer:
   algorithm: maglev
-  mode: dsr
-  dsrDispatch: geneve
+  # Use SNAT instead of DSR across Incus OVN and OCI VCN so cross-node NodePort replies
+  # are not dropped by port-security/source-dest checks; externalTrafficPolicy: Local remains zero-hop.
+  mode: snat
 kubeProxyReplacement: true
 cni:
   exclusive: false
+socketLB:
+  hostNamespaceOnly: true
 k8sServiceHost: 127.0.0.1
 k8sServicePort: 7445
 bpf:
@@ -26,7 +29,7 @@ bpf:
 enableIPv4Masquerade: false
 enableIPv6Masquerade: true
 bgpControlPlane:
-  enabled: true
+  enabled: false
 gatewayAPI:
   enabled: false
 resources:

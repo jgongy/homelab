@@ -1,0 +1,19 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-intel-gpu-plugin
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: platform-tetragon-policies
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/intel-gpu-plugin/clusters/kube-home
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-intel-gpu-plugin

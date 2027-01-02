@@ -1,0 +1,44 @@
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: incus-zfs
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: csi.incus.cloud
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  pool: local
+  storageScope: local
+  ioBus: virtio-scsi
+  csi.storage.k8s.io/fstype: ext4
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: incus-zfs-retain
+provisioner: csi.incus.cloud
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  pool: local
+  storageScope: local
+  ioBus: virtio-scsi
+  csi.storage.k8s.io/fstype: ext4
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: incus-media
+provisioner: csi.incus.cloud
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  pool: media
+  storageScope: local
+  ioBus: virtio-scsi
+  csi.storage.k8s.io/fstype: ext4

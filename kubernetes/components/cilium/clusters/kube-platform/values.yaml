@@ -9,14 +9,6 @@ encryption:
   enabled: true
   type: wireguard
   nodeEncryption: true
-loadBalancer:
-  # Use SNAT instead of DSR on Incus OVN so cross-node NodePort replies are not dropped
-  # by OVN port-security; externalTrafficPolicy: Local services remain zero-hop.
-  mode: snat
-bgpControlPlane:
-  enabled: false
-socketLB:
-  hostNamespaceOnly: true
 hubble:
   ui:
     nodeSelector:

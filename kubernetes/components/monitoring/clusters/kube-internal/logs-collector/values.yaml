@@ -1,3 +1,0 @@
----
-collector:
-  extraFields: '{"cluster":"kube-internal"}'

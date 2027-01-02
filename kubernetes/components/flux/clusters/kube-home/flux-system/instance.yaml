@@ -1,0 +1,162 @@
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  distribution:
+    version: "2.10.2"
+    registry: harbor.platform.kube.internal.jackie.gg/proxy-ghcr/fluxcd
+    artifact: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/controlplaneio-fluxcd/flux-operator-manifests@sha256:d8a1ee02af0a65e1412836b6090a60e145a16cda859ccbbfedf15788a1a73f66
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    - source-watcher
+  cluster:
+    type: kubernetes
+    domain: cluster.local
+    multitenant: false
+    networkPolicy: false
+    tenantDefaultServiceAccount: default
+  kustomize:
+    patches:
+      - target:
+          kind: Deployment
+          name: "(source-controller|kustomize-controller|helm-controller|notification-controller|source-watcher)"
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: flux-controller
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: manager
+                    resources:
+                      requests:
+                        cpu: 15m
+                        memory: 64Mi # rightsizing: ns=flux-system deploy=source-controller,notification-controller,source-watcher c=manager
+                      limits:
+                        memory: 512Mi
+                tolerations:
+                  - key: node.cloudprovider.kubernetes.io/uninitialized
+                    operator: Exists
+                    effect: NoSchedule
+      - target:
+          kind: Deployment
+          name: "(source-controller|kustomize-controller|helm-controller|notification-controller|source-watcher)"
+        patch: |
+          - op: remove
+            path: /spec/template/spec/containers/0/resources/limits/cpu
+      - target:
+          kind: Deployment
+          name: kustomize-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: kustomize-controller
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: manager
+                    resources:
+                      requests:
+                        memory: 128Mi # rightsizing: ns=flux-system deploy=kustomize-controller c=manager
+                      limits:
+                        memory: 1Gi
+      - target:
+          kind: Deployment
+          name: helm-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: helm-controller
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: manager
+                    resources:
+                      requests:
+                        memory: 96Mi # rightsizing: ns=flux-system deploy=helm-controller c=manager
+                      limits:
+                        memory: 1Gi
+      - target:
+          kind: Namespace
+          name: flux-system
+        patch: |
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: flux-system
+            labels:
+              gateway.homelab/expose: "true"
+              istio.io/dataplane-mode: none
+      - target:
+          kind: Deployment
+          name: kustomize-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --requeue-dependency=2s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=12
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --default-service-account=default
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --no-remote-bases=true
+      - target:
+          kind: Deployment
+          name: helm-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --requeue-dependency=5s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=8
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --default-service-account=default
+      - target:
+          kind: Deployment
+          name: source-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=6
+      - target:
+          kind: GitRepository
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/ignore
+            value: |
+              /*
+              !/kubernetes
+      - target:
+          kind: Kustomization
+          name: flux-system
+        patch: |
+          - op: add
+            path: /spec/serviceAccountName
+            value: flux-reconciler
+  sync:
+    kind: GitRepository
+    interval: 30m
+    url: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+    ref: refs/heads/main
+    path: kubernetes/clusters/kube-home
+    name: flux-system

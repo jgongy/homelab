@@ -1,0 +1,3 @@
+providerRegex: "^kube-home-(worker|egress)-.*$"
+providerIpPrefixes:
+  - "fd0d:5283:9200:8900::/64"

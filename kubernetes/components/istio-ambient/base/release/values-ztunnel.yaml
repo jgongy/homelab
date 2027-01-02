@@ -1,0 +1,12 @@
+---
+hub: docker.io/istio
+tag: "1.32.2"
+network: ${cluster_name}
+multiCluster:
+  clusterName: ${cluster_name}
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

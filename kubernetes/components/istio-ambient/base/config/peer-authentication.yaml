@@ -1,0 +1,33 @@
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: istio-system
+spec:
+  mtls:
+    mode: STRICT
+---
+# Envoy Gateway proxy pods accept external/LAN TLS on 10080/10443 while originating
+# HBONE STRICT mTLS to enrolled backend workloads.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: envoy-gateway-external
+  namespace: envoy-gateway-system
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/managed-by: envoy-gateway
+      app.kubernetes.io/component: proxy
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "10080":
+      mode: PERMISSIVE
+    "10443":
+      mode: PERMISSIVE
+    "19001":
+      mode: PERMISSIVE
+    "19003":
+      mode: PERMISSIVE

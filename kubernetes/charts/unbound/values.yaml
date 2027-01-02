@@ -54,6 +54,7 @@ egress:
 resources:
   requests:
     cpu: 10m
-    memory: 32Mi
+    # TODO: Remove ignore once kube-home egress proxy consumes charts/unbound.
+    memory: 32Mi # rightsizing: ignore
   limits:
     memory: 192Mi

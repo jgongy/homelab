@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-system
+  labels:
+    # Privileged PSA is scoped to istio-system for istio-cni and ztunnel; istiod runs unprivileged.
+    pod-security.kubernetes.io/enforce: privileged
+    istio.io/dataplane-mode: none

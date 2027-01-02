@@ -1,0 +1,25 @@
+---
+# Istio Ambient SNATs kubelet health probes from the host into ambient-enrolled pod netns
+# using link-local synthetic probe addresses (IPv6 fd16:9254:7127:1337:ffff:ffff:ffff:ffff/128
+# and IPv4 169.254.7.127/32). Permit those probe sources across enrolled namespaces without
+# disabling default-deny on any workload.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-kubelet-ambient-probes
+spec:
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: Exists
+      - key: k8s:io.cilium.k8s.namespace.labels.istio.io/dataplane-mode
+        operator: In
+        values:
+          - ambient
+  ingress:
+    - fromCIDR:
+        - fd16:9254:7127:1337:ffff:ffff:ffff:ffff/128
+        - 169.254.7.127/32

@@ -1,0 +1,92 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-istio-ambient-prereqs
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: platform-cilium-config
+    - name: platform-external-secrets-config
+    - name: platform-network-policies
+    - name: platform-admission-policies
+    - name: platform-tetragon-policies
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/istio-ambient/base/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-istio-ambient
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-istio-ambient-base
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: platform-istio-ambient-prereqs
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  # Never prune Istio CRDs automatically to avoid cascade deletion of PeerAuthentication and AuthorizationPolicy resources.
+  prune: false
+  path: ./kubernetes/components/istio-ambient/base/base
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-istio-ambient
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-istio-ambient-release
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: platform-istio-ambient-prereqs
+    - name: platform-istio-ambient-base
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/istio-ambient/base/release
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-istio-ambient
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-istio-ambient-config
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: platform-istio-ambient-release
+    - name: platform-envoy-gateway-prereqs
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/istio-ambient/base/config
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-istio-ambient

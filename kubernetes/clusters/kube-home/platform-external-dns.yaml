@@ -1,0 +1,26 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: platform-external-dns
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  dependsOn:
+    - name: platform-external-secrets-config
+    - name: platform-gateway
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./kubernetes/components/external-dns/clusters/kube-home
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-external-dns
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+      dns_ipv6: "fd0d:5283:9200:ca00::53"

@@ -33,14 +33,14 @@ spec:
       message: "app.kubernetes.io/part-of=tetragon is restricted to namespace tetragon."
     - expression: "!((('app.kubernetes.io/part-of' in variables.objLabels) && variables.objLabels['app.kubernetes.io/part-of'] == 'csi-seaweedfs') || (('app.kubernetes.io/part-of' in variables.podLabels) && variables.podLabels['app.kubernetes.io/part-of'] == 'csi-seaweedfs')) || request.namespace == 'csi-seaweedfs'"
       message: "app.kubernetes.io/part-of=csi-seaweedfs is restricted to namespace csi-seaweedfs."
-    - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'proxmox-csi-plugin') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'proxmox-csi-plugin')) || request.namespace == 'csi-proxmox'"
-      message: "app.kubernetes.io/name=proxmox-csi-plugin is restricted to namespace csi-proxmox."
     - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'incus-csi-plugin-node') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'incus-csi-plugin-node')) || request.namespace == 'csi-incus'"
       message: "app.kubernetes.io/name=incus-csi-plugin-node is restricted to namespace csi-incus."
     - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'binfmt-setup') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'binfmt-setup')) || request.namespace == 'binfmt-setup'"
       message: "app.kubernetes.io/name=binfmt-setup is restricted to namespace binfmt-setup."
     - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] == 'forgejo') || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] == 'forgejo')) || request.namespace == 'forgejo'"
       message: "app.kubernetes.io/name=forgejo is restricted to namespace forgejo."
+    - expression: "!((('app.kubernetes.io/name' in variables.objLabels) && variables.objLabels['app.kubernetes.io/name'] in ['istio-cni', 'ztunnel']) || (('app.kubernetes.io/name' in variables.podLabels) && variables.podLabels['app.kubernetes.io/name'] in ['istio-cni', 'ztunnel'])) || request.namespace == 'istio-system'"
+      message: "app.kubernetes.io/name in [istio-cni, ztunnel] is restricted to namespace istio-system."
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

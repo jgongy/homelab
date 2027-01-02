@@ -1,0 +1,60 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-istio
+  namespace: istio-system
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: openbao-istio-cacerts
+  namespace: istio-system
+spec:
+  provider:
+    vault:
+      server: https://${openbao_tenants_domain}
+      namespace: ${tenant_name}
+      path: apps
+      version: v2
+      auth:
+        jwt:
+          path: clusters/${cluster_name}
+          role: external-secrets-istio-cacerts
+          kubernetesServiceAccountToken:
+            serviceAccountRef:
+              name: external-secrets-istio
+            audiences:
+              - https://kubernetes.default.svc.cluster.local
+            expirationSeconds: 600
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cacerts
+  namespace: istio-system
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-istio-cacerts
+    kind: SecretStore
+  target:
+    name: cacerts
+    creationPolicy: Owner
+  data:
+    - secretKey: ca-cert.pem
+      remoteRef:
+        key: ${cluster_name}/istio-cacerts
+        property: ca-cert.pem
+    - secretKey: ca-key.pem
+      remoteRef:
+        key: ${cluster_name}/istio-cacerts
+        property: ca-key.pem
+    - secretKey: root-cert.pem
+      remoteRef:
+        key: ${cluster_name}/istio-cacerts
+        property: root-cert.pem
+    - secretKey: cert-chain.pem
+      remoteRef:
+        key: ${cluster_name}/istio-cacerts
+        property: cert-chain.pem

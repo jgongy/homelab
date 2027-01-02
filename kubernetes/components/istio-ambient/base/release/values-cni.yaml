@@ -1,0 +1,18 @@
+---
+profile: ambient
+global:
+  hub: docker.io/istio
+  tag: "1.32.2"
+cniBinDir: /opt/cni/bin
+cniConfDir: /etc/cni/net.d
+chained: true
+ambient:
+  enabled: true
+  ipv6: true
+  dnsCapture: true
+resources:
+  requests:
+    cpu: 15m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

@@ -322,6 +322,8 @@ def _resolve_helm_release(
         cm_name, cm_key = str(vf["name"]), str(vf.get("valuesKey") or "values.yaml")
         cm_entry = cms.get((hr_ns, cm_name)) or cms.get((target_ns, cm_name))
         if cm_entry is None or cm_key not in cm_entry.data:
+            if vf.get("optional"):
+                continue
             raise ValueError(f"HelmRelease {cluster}/{ks_name}/{hr_name}: missing ConfigMap {cm_name}[{cm_key!r}]")
         values_yamls.append(substitute_vars(cm_entry.data[cm_key], cm_entry.subs, cm_entry.substitute_enabled))
 

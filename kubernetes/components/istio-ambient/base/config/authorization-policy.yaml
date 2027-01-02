@@ -1,0 +1,29 @@
+---
+# Mesh-wide default-deny: every ambient-enrolled workload must have an explicit AuthorizationPolicy.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: deny-all
+  namespace: istio-system
+spec: {}
+---
+# Allow external/LAN/monitoring ingress to Envoy Gateway data-plane proxy listeners.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-envoy-gateway-listeners
+  namespace: envoy-gateway-system
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/managed-by: envoy-gateway
+      app.kubernetes.io/component: proxy
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "10080"
+              - "10443"
+              - "19001"
+              - "19003"

@@ -1,3 +1,0 @@
-providerRegex: "^kube-dmz-worker-.*$"
-providerIpPrefixes:
-  - "fd0d:5283:9200:4102::/64"

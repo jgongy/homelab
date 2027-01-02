@@ -1,3 +1,0 @@
-providerRegex: "^kube-internal-worker-.*$"
-providerIpPrefixes:
-  - "fd0d:5283:9200:4101::/64"

@@ -1,0 +1,57 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: clustermesh-apiserver
+  namespace: kube-system
+spec:
+  description: Allow remote ClusterMesh peers, health probes, metrics, and kube-apiserver/DNS egress for clustermesh-apiserver.
+  endpointSelector:
+    matchLabels:
+      k8s-app: clustermesh-apiserver
+  ingress:
+    - fromEntities:
+        - cluster
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "2379"
+              protocol: TCP
+            - port: "9880"
+              protocol: TCP
+            - port: "9881"
+              protocol: TCP
+    - fromCIDR:
+        - fd0d:5283:9200::/48
+        - fd7a:115c:a1e0::/48
+      toPorts:
+        - ports:
+            - port: "2379"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9962"
+              protocol: TCP
+            - port: "9963"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP

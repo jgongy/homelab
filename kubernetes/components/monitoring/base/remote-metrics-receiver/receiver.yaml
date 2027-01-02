@@ -51,13 +51,15 @@ spec:
   resources:
     requests:
       cpu: 25m
-      memory: 256Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 256Mi # rightsizing: ignore
     limits:
       memory: 512Mi
   configReloaderResources:
     requests:
       cpu: 5m
-      memory: 24Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 24Mi # rightsizing: ignore
     limits:
       memory: 64Mi
 ---
@@ -132,13 +134,15 @@ spec:
   resources:
     requests:
       cpu: 10m
-      memory: 24Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 24Mi # rightsizing: ignore
     limits:
       memory: 128Mi
   configReloaderResources:
     requests:
       cpu: 5m
-      memory: 24Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 24Mi # rightsizing: ignore
     limits:
       memory: 64Mi
 ---
@@ -201,13 +205,15 @@ spec:
   resources:
     requests:
       cpu: 10m
-      memory: 24Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 24Mi # rightsizing: ignore
     limits:
       memory: 128Mi
   configReloaderResources:
     requests:
       cpu: 5m
-      memory: 24Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 24Mi # rightsizing: ignore
     limits:
       memory: 64Mi
   unauthorizedUserAccessSpec:
@@ -245,12 +251,14 @@ spec:
   resources:
     requests:
       cpu: 10m
-      memory: 32Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 32Mi # rightsizing: ignore
     limits:
       memory: 128Mi
   configReloaderResources:
     requests:
       cpu: 5m
-      memory: 24Mi
+      # TODO: Remove ignore once kube-home monitoring consumes remote-metrics-receiver.
+      memory: 24Mi # rightsizing: ignore
     limits:
       memory: 64Mi

@@ -1,0 +1,97 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr-prereqs
+  namespace: flux-oci
+spec:
+  serviceAccountName: flux-oci-reconciler
+  dependsOn:
+    - name: oci-network-policies
+    - name: oci-admission-policies
+    - name: oci-argocd-agent
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-oci-prowlarr
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr-secrets-push
+  namespace: flux-oci
+spec:
+  serviceAccountName: flux-oci-reconciler
+  # TODO: Replace secrets-push with in-cluster ESO when migrating kube-oci to autonomous Flux.
+  dependsOn:
+    - name: oci-prowlarr-prereqs
+  interval: 30m
+  retryInterval: 1m
+  timeout: 5m
+  # AirVPN credentials and migrated API key are populated manually in OpenBao; do not block platform-oci.
+  wait: false
+  prune: true
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/secrets-push
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-oci-prowlarr
+    namespace: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr-proxy
+  namespace: flux-oci
+spec:
+  serviceAccountName: flux-oci-reconciler
+  dependsOn:
+    - name: oci-prowlarr-prereqs
+    - name: oci-reloader-release
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  wait: false
+  prune: true
+  kubeConfig:
+    secretRef:
+      name: kube-oci-kubeconfig
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/proxy
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-oci-prowlarr
+    namespace: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: kube-oci-prowlarr-proxy-endpoint
+        optional: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: oci-prowlarr-proxy-workloads
+  namespace: flux-oci
+spec:
+  serviceAccountName: flux-oci-reconciler
+  dependsOn:
+    - name: oci-prowlarr-proxy
+    - name: oci-reloader-release
+  interval: 30m
+  retryInterval: 1m
+  timeout: 10m
+  wait: false
+  prune: true
+  path: ./kubernetes/components/prowlarr/clusters/kube-oci/proxy-workloads
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-oci-prowlarr
+    namespace: flux-system

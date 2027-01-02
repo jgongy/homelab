@@ -1,0 +1,30 @@
+---
+profile: ambient
+global:
+  hub: docker.io/istio
+  tag: "1.32.2"
+  meshID: ${tenant_name}
+  network: ${cluster_name}
+  multiCluster:
+    clusterName: ${cluster_name}
+pilot:
+  autoscaleEnabled: false
+  replicaCount: 2
+  trustedZtunnelNamespace: istio-system
+  seccompProfile:
+    type: RuntimeDefault
+  env:
+    PILOT_ENABLE_GATEWAY_API: "false"
+    PILOT_NODE_UNTAINT_CHECK_ZTUNNEL: "true"
+    ISTIO_DUAL_STACK: "true"
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+meshConfig:
+  trustDomain: ${tenant_name}.local
+  defaultConfig:
+    proxyMetadata:
+      ISTIO_META_DNS_CAPTURE: "true"

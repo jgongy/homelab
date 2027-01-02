@@ -1,0 +1,18 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: incus-csi-node
+  namespace: csi-incus
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: incus-csi-plugin-node
+      app.kubernetes.io/component: node
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

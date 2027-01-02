@@ -1,0 +1,134 @@
+---
+# Gateway CiliumNetworkPolicies enforce perimeter ingress and non-mesh backend egress.
+# East-west traffic between ambient-enrolled Envoy proxies and enrolled backends travels
+# over HBONE (TCP/15008) governed by Istio PeerAuthentication (STRICT) and AuthorizationPolicy.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-internal
+  namespace: envoy-gateway-system
+spec:
+  description: Allow LAN, VPN, and Gatus probes to admin IAP Gateway internal and permit non-mesh backend egress.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+      gateway.envoyproxy.io/owning-gateway-name: internal
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200:2000::/64
+        - fd0d:5283:9200:3000::/64
+        - fd0d:5283:9200:3478::/64
+      toPorts:
+        - ports:
+            - port: "10080"
+              protocol: TCP
+            - port: "10443"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10080"
+              protocol: TCP
+            - port: "10443"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: hubble-ui
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app.kubernetes.io/name: flux-operator
+      toPorts:
+        - ports:
+            - port: "9080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-auth
+  namespace: envoy-gateway-system
+spec:
+  description: Allow LAN, VPN, kube-platform OpenBao OIDC backchannel, and in-cluster callers to Gateway auth.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+      gateway.envoyproxy.io/owning-gateway-name: auth
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200:2000::/64
+        - fd0d:5283:9200:3000::/64
+        - fd0d:5283:9200:3478::/64
+        - fd0d:5283:9200:ca10::/64
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app.kubernetes.io/name: flux-operator
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argocd
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: argo-workflows
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+  egress: []
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-webhooks
+  namespace: envoy-gateway-system
+spec:
+  description: Allow Forgejo on kube-platform to reach Gateway webhooks and permit non-mesh Flux receiver egress.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+      gateway.envoyproxy.io/owning-gateway-name: webhooks
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200:ca10::/64
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app: notification-controller
+      toPorts:
+        - ports:
+            - port: "9292"
+              protocol: TCP

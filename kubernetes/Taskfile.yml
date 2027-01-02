@@ -104,41 +104,23 @@ tasks:
           kubectl wait --for=condition=Ready fluxinstance/flux -n flux-system --timeout=5m
         '
 
-  kube-internal:bootstrap:
-    desc: Bootstrap Cilium, Flux Operator, and air-gapped FluxInstance for kube-internal
+  kube-home:bootstrap:
+    desc: Bootstrap Cilium, Flux Operator, and air-gapped FluxInstance for kube-home
     cmds:
-      - homelabctl kube --cluster kube-internal --ttl 15m -- task kube-internal:bootstrap:apply
+      - homelabctl kube --cluster kube-home --ttl 15m -- task kube-home:bootstrap:apply
 
-  kube-internal:bootstrap:apply:
+  kube-home:bootstrap:apply:
     cmds:
       - kubectl get crd gatewayclasses.gateway.networking.k8s.io > /dev/null 2>&1 || kubectl apply --server-side -f components/gateway-api-crds/base/standard-install.yaml
       - |
-        helm status cilium -n kube-system 2>/dev/null | grep -qx 'STATUS: deployed' || helm upgrade --install cilium oci://harbor.platform.kube.internal.jackie.gg/proxy-quay/cilium/charts/cilium --version {{.CILIUM_VERSION}} --namespace kube-system -f components/cilium/base/values.yaml -f components/cilium/clusters/kube-internal/values.yaml --wait
+        helm status cilium -n kube-system 2>/dev/null | grep -qx 'STATUS: deployed' || helm upgrade --install cilium oci://harbor.platform.kube.internal.jackie.gg/proxy-quay/cilium/charts/cilium --version {{.CILIUM_VERSION}} --namespace kube-system -f components/cilium/base/values.yaml -f components/cilium/clusters/kube-home/values.yaml --wait
       - |
         helm status flux-operator -n flux-system 2>/dev/null | grep -qx 'STATUS: deployed' || helm upgrade --install flux-operator oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/controlplaneio-fluxcd/charts/flux-operator --version {{.FLUX_OPERATOR_VERSION}} --namespace flux-system --create-namespace -f components/flux/base/values.yaml --wait
-      - kubectl apply -f clusters/kube-internal/flux-reconciler-rbac.yaml
-      - kubectl get fluxinstance flux -n flux-system > /dev/null 2>&1 || kubectl apply -f components/flux/clusters/kube-internal/flux-system/instance.yaml
+      - kubectl apply -f clusters/kube-home/flux-reconciler-rbac.yaml
+      - kubectl get fluxinstance flux -n flux-system > /dev/null 2>&1 || kubectl apply -f components/flux/clusters/kube-home/flux-system/instance.yaml
       - kubectl wait --for=condition=Ready fluxinstance/flux -n flux-system --timeout=5m
       - kubectl wait --for=condition=Ready kustomization/flux-system -n flux-system --timeout=5m
-      - kubectl wait --for=condition=Ready kustomization --all -n flux-system --timeout=10m
-
-  kube-dmz:bootstrap:
-    desc: Pre-seed scoped Flux RBAC on kube-dmz, wait for OpenBao kubeconfig sync, and reconcile remote DMZ infrastructure from kube-internal
-    cmds:
-      - homelabctl kube --cluster kube-dmz --ttl 5m -- kubectl apply -k components/flux-rbac/clusters/kube-dmz
-      - |
-        homelabctl kube --cluster kube-platform --ttl 15m -- bash -o pipefail -ec '
-          kubectl wait --for=condition=Ready certificate/kube-dmz-flux-client certificate/kube-dmz-eso-client -n tenant-dmz --timeout=5m
-          kubectl wait --for=condition=Ready pushsecret/push-kube-dmz-kubeconfig pushsecret/push-kube-dmz-eso-kubeconfig -n tenant-dmz --timeout=5m
-        '
-      - homelabctl kube --cluster kube-internal --ttl 15m -- task kube-dmz:bootstrap:apply
-
-  kube-dmz:bootstrap:apply:
-    cmds:
-      - kubectl annotate --overwrite gitrepository/flux-system -n flux-system "reconcile.fluxcd.io/requestedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-      - kubectl wait --for=condition=Ready kustomization/flux-system kustomization/platform-dmz -n flux-system --timeout=5m
-      - kubectl wait --for=condition=Ready externalsecret/kube-dmz-kubeconfig externalsecret/kube-dmz-eso-kubeconfig -n flux-dmz --timeout=5m
-      - kubectl wait --for=condition=Ready kustomization --all -n flux-dmz --timeout=15m
+      - kubectl wait --for=condition=Ready kustomization --all -n flux-system --timeout=15m
 
   kube-oci:bootstrap:
     desc: Pre-seed scoped Flux RBAC on kube-oci, wait for OpenBao kubeconfig sync, and reconcile remote OCI infrastructure from kube-internal

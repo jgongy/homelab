@@ -41,7 +41,8 @@ containers:
     resources:
       requests:
         cpu: 10m
-        memory: 32Mi
+        # TODO: Remove ignore once kube-home argocd manages kube-oci applications.
+        memory: 32Mi # rightsizing: ignore
       limits:
         memory: 128Mi
     volumeMounts:
