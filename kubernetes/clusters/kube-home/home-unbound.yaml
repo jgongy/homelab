@@ -1,0 +1,15 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-unbound
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-cilium-config
+    - name: home-network-policies
+  timeout: 5m
+  path: ./kubernetes/components/unbound/clusters/kube-home
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-unbound

@@ -1,0 +1,307 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-master
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-master
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: csi-seaweedfs
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-filer
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-volume
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-volume
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: csi-seaweedfs
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-filer
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-filer
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: csi-seaweedfs
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: seaweedfs
+        - matchLabels:
+            k8s:io.cilium.k8s.namespace.labels.storage.homelab/s3-backups: "true"
+      toPorts:
+        - ports:
+            - port: "8333"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: seaweedfs-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-filer
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-configure
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-configure
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-master
+      toPorts:
+        - ports:
+            - port: "9333"
+              protocol: TCP
+            - port: "19333"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-filer
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+            - port: "18888"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-volume
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "18080"
+              protocol: TCP
+---
+# csi-seaweedfs runs privileged FUSE mounts outside ambient mesh; allow non-mesh CSI
+# connections on master/volume/filer ports while CiliumNetworkPolicies restrict sources.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: seaweedfs-master
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-master
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "9333":
+      mode: PERMISSIVE
+    "19333":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: seaweedfs-volume
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-volume
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "8080":
+      mode: PERMISSIVE
+    "18080":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: seaweedfs-filer
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-filer
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "8888":
+      mode: PERMISSIVE
+    "18888":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: seaweedfs-master
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-master
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "9333"
+              - "19333"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: seaweedfs-volume
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-volume
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "8080"
+              - "18080"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: seaweedfs-filer
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs-filer
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "8888"
+              - "18888"
+    - from:
+        - source:
+            namespaces:
+              - seaweedfs
+      to:
+        - operation:
+            ports:
+              - "8333"

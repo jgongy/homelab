@@ -1,0 +1,63 @@
+---
+vmagent:
+  spec:
+    externalLabels:
+      cluster: kube-home
+
+vmalert:
+  spec:
+    externalLabels:
+      cluster: kube-home
+
+alertmanager:
+  config:
+    receivers:
+      - name: ntfy-critical
+        webhook_configs:
+          - url: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-critical?template=alertmanager
+            send_resolved: true
+            max_alerts: 10
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/ntfy-publisher/token
+      - name: ntfy-warning
+        webhook_configs:
+          - url: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-warning?template=alertmanager
+            send_resolved: true
+            max_alerts: 10
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/ntfy-publisher/token
+
+kubeControllerManager:
+  enabled: false
+
+kubeScheduler:
+  enabled: false
+
+kubeEtcd:
+  enabled: false
+
+grafana:
+  annotations:
+    secret.reloader.stakater.com/reload: "grafana-oidc,monitoring-db-grafana,monitoring-db-ca"
+    configmap.reloader.stakater.com/reload: "homelab-root-ca"
+  extraConfigmapMounts:
+    - name: homelab-root-ca
+      mountPath: /etc/grafana/homelab-ca
+      configMap: homelab-root-ca
+      readOnly: true
+  grafana.ini:
+    server:
+      domain: grafana.${cluster_domain}
+      root_url: https://grafana.${cluster_domain}
+    security:
+      cookie_secure: true
+    auth.generic_oauth:
+      auth_url: https://internal.authentik.${cluster_domain}/application/o/authorize/
+      token_url: https://internal.authentik.${cluster_domain}/application/o/token/
+      api_url: https://internal.authentik.${cluster_domain}/application/o/userinfo/
+      signout_redirect_url: https://internal.authentik.${cluster_domain}/application/o/grafana/end-session/
+      tls_client_ca: /etc/grafana/homelab-ca/ca.crt

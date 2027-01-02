@@ -1,0 +1,81 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-monitoring-db
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-cnpg
+    - name: home-incus-csi
+    - name: home-external-secrets-config
+    - name: home-istio-ambient-config
+  timeout: 10m
+  path: ./kubernetes/components/monitoring/clusters/kube-home/db
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-monitoring
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-monitoring-release
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-monitoring-db
+    - name: home-authentik-internal-app
+    - name: home-gateway
+    - name: home-network-policies
+    - name: home-trust-manager-config
+    - name: home-vpa-crds
+  timeout: 15m
+  path: ./kubernetes/components/monitoring/clusters/kube-home/release
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-monitoring
+  postBuild:
+    substitute:
+      cluster_name: kube-home
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+      gateway_ipv6: "fd0d:5283:9200:8901::10"
+      auth_gateway_ipv6: "fd0d:5283:9200:8901::14"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-monitoring-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-monitoring-release
+  timeout: 10m
+  path: ./kubernetes/components/monitoring/clusters/kube-home/config
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-monitoring
+  postBuild:
+    substitute:
+      cluster_name: kube-home
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+      gateway_ipv6: "fd0d:5283:9200:8901::10"
+      auth_gateway_ipv6: "fd0d:5283:9200:8901::14"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-monitoring-logs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-monitoring-config
+  timeout: 10m
+  path: ./kubernetes/components/monitoring/clusters/kube-home/logs-collector
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-monitoring

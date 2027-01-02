@@ -1,0 +1,106 @@
+# Use SSL_CERT_DIR instead of SSL_CERT_FILE so Go loads both system roots and Homelab CA.
+homelabCA:
+  enabled: true
+  mountPath: /etc/gatus/homelab-ca
+
+reloader:
+  secrets:
+    - gatus-oidc
+    - monitoring-db-gatus
+    - monitoring-db-ca
+    - ntfy-publisher
+
+containers:
+  gatus:
+    env:
+      GATUS_OIDC_CLIENT_ID:
+        secretKeyRef:
+          name: gatus-oidc
+          key: client_id
+      GATUS_OIDC_CLIENT_SECRET:
+        secretKeyRef:
+          name: gatus-oidc
+          key: client_secret
+
+networkPolicy:
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: monitoring-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - toCIDR:
+        - "${gateway_ipv6}/128"
+        - "${auth_gateway_ipv6}/128"
+        - fd0d:5283:9200:ca00::12/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: auth
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+            app.kubernetes.io/name: flux-operator
+      toPorts:
+        - ports:
+            - port: "9080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: hubble-ui
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik-internal
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: grafana
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
+authorizationPolicy:
+  enabled: true
+  allowGateways:
+    - envoy-internal
+  principals:
+    - homelab.local/ns/monitoring/sa/vmagent-vm
+  ports:
+    - "8080"

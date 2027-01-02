@@ -178,7 +178,7 @@ authorizationPolicy:
     - from:
         - source:
             principals:
-              - homelab.local/ns/monitoring/sa/vmagent
+              - homelab.local/ns/monitoring/sa/vmagent-vm
       to:
         - operation:
             ports:

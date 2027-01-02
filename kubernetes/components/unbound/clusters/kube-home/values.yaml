@@ -1,0 +1,33 @@
+---
+dns64:
+  enabled: true
+  prefix: "64:ff9b::/96"
+  serviceClusterIP: "fd00:10:160::53"
+
+privateDomains:
+  - "cluster.local"
+
+domainInsecure:
+  - "cluster.local"
+
+forwardZones:
+  - name: "cluster.local"
+    forwardTlsUpstream: false
+    forwardAddrs:
+      - "fd00:10:160::a"
+  - name: "."
+    forwardTlsUpstream: false
+    forwardAddrs:
+      - "fd0d:5283:9200:53::53"
+
+ingress:
+  extraFromEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: egress-proxy
+        app.kubernetes.io/name: egress-proxy
+
+egress:
+  allowPublicInternet: false
+  allowDoT: false
+  allowedDnsCidrs:
+    - "fd0d:5283:9200:53::53/128"

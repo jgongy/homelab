@@ -28,3 +28,18 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: base-reloader
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-reloader-monitoring
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-reloader-prereqs
+    - name: home-monitoring-release
+  timeout: 5m
+  path: ./kubernetes/components/reloader/base/monitoring
+  sourceRef:
+    kind: ExternalArtifact
+    name: base-reloader

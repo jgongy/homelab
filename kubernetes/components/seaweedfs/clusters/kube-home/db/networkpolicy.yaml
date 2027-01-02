@@ -1,0 +1,102 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seaweedfs-db
+  namespace: seaweedfs
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: seaweedfs-db
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: seaweedfs-filer
+        - matchLabels:
+            cnpg.io/cluster: seaweedfs-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+            app.kubernetes.io/name: cloudnative-pg
+        - matchLabels:
+            cnpg.io/cluster: seaweedfs-db
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9187"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: seaweedfs-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+            - port: "8000"
+              protocol: TCP
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: seaweedfs-db
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: seaweedfs-db
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "8000":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: seaweedfs-db
+  namespace: seaweedfs
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: seaweedfs-db
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/seaweedfs/sa/seaweedfs-filer
+              - homelab.local/ns/seaweedfs/sa/seaweedfs-db
+      to:
+        - operation:
+            ports:
+              - "5432"
+    - to:
+        - operation:
+            ports:
+              - "8000"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "9187"

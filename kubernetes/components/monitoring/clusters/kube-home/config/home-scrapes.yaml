@@ -1,0 +1,53 @@
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: istio-ambient
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - istio-system
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - istiod
+          - istio-cni
+          - ztunnel
+  podMetricsEndpoints:
+    - port: http-monitoring
+    - port: metrics
+    - port: ztunnel-stats
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: clustermesh-apiserver
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  selector:
+    matchLabels:
+      k8s-app: clustermesh-apiserver
+  podMetricsEndpoints:
+    - port: apiserver-metrics
+    - port: kvstoremesh-metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: authentik-internal
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - authentik-internal
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik
+  podMetricsEndpoints:
+    - port: metrics

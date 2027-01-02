@@ -33,6 +33,14 @@ spec:
               protocol: TCP
             - port: "10443"
               protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
   egress:
     - toEndpoints:
         - matchLabels:
@@ -83,6 +91,12 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: flux-system
             app.kubernetes.io/name: flux-operator
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: grafana
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: gatus
       toPorts:
         - ports:
             - port: "10443"

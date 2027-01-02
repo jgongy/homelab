@@ -1,0 +1,284 @@
+---
+# Targeted PERMISSIVE exceptions for non-mesh callers (konnectivity-agent webhook/services-proxy
+# and monitoring-logs vlagent-collector); CiliumNetworkPolicies restrict exact sources.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: victoria-metrics-operator
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-metrics-operator
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "9443":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: vmauth
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmauth
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "8427":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: vmalertmanager
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmalertmanager
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "9093":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: vlsingle
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vlsingle
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    "9428":
+      mode: PERMISSIVE
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: victoria-metrics-operator
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: victoria-metrics-operator
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "9443"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8080"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vmagent
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmagent
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmalert-vm
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+              - homelab.local/ns/monitoring/sa/vmauth-vm-query
+              - homelab.local/ns/monitoring/sa/vmauth-vl-query
+      to:
+        - operation:
+            ports:
+              - "8429"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8435"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vmsingle
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmsingle
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+              - homelab.local/ns/monitoring/sa/vmauth-vm-query
+      to:
+        - operation:
+            ports:
+              - "8428"
+              - "8429"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8435"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vlsingle
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vlsingle
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "9428"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vmauth
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmauth
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "8427"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8435"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vmalert
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmalert
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8080"
+              - "8435"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: vmalertmanager
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vmalertmanager
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            ports:
+              - "9093"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8435"
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmalertmanager-vm
+      to:
+        - operation:
+            ports:
+              - "9094"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: kube-state-metrics
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "8080"
+              - "8081"
+              - "8435"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/monitoring/sa/gatus
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "3000"

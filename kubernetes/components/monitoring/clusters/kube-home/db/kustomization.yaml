@@ -1,0 +1,35 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../base/db
+  - openbao-store.yaml
+  - grafana-oidc-secret.yaml
+  - gatus-oidc-secret.yaml
+  - ntfy-publisher-secret.yaml
+  - ambient.yaml
+patches:
+  - target:
+      version: v1
+      kind: Namespace
+      name: monitoring
+    patch: |
+      - op: add
+        path: /metadata/labels/istio.io~1dataplane-mode
+        value: ambient
+  - target:
+      version: v1
+      kind: Namespace
+      name: monitoring-node-exporter
+    patch: |
+      - op: add
+        path: /metadata/labels/istio.io~1dataplane-mode
+        value: none
+  - target:
+      version: v1
+      kind: Namespace
+      name: monitoring-logs
+    patch: |
+      - op: add
+        path: /metadata/labels/istio.io~1dataplane-mode
+        value: none

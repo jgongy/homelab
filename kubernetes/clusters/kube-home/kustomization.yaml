@@ -18,6 +18,10 @@ resources:
   - home-envoy-gateway.yaml
   - home-gateway.yaml
   - home-authentik.yaml
+  - home-monitoring.yaml
+  - home-unbound.yaml
+  - home-seaweedfs.yaml
+  - home-nfs-ganesha.yaml
   - home-external-dns.yaml
   - home-network-policies.yaml
   - home-metrics-server.yaml

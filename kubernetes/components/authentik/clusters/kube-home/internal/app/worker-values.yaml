@@ -183,6 +183,6 @@ networkPolicy:
 authorizationPolicy:
   enabled: true
   principals:
-    - homelab.local/ns/monitoring/sa/vmagent
+    - homelab.local/ns/monitoring/sa/vmagent-vm
   ports:
     - "9300"
