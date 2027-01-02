@@ -5,7 +5,7 @@ metadata:
   name: vmagent-home
   namespace: monitoring
 spec:
-  description: Allow kube-home vmagent to scrape Envoy Gateway, Authentik, Istio Ambient, and Unpackerr metrics.
+  description: Allow kube-home vmagent to scrape Envoy Gateway, Authentik, and Istio Ambient metrics.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: vmagent
@@ -36,11 +36,4 @@ spec:
             - port: "15014"
               protocol: TCP
             - port: "15020"
-              protocol: TCP
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: media-management
-      toPorts:
-        - ports:
-            - port: "5656"
               protocol: TCP
