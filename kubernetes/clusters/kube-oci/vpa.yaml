@@ -4,12 +4,10 @@ kind: Kustomization
 metadata:
   name: oci-vpa-crds
   namespace: flux-oci
+  annotations:
+    flux.homelab/no-prune: "true"
 spec:
-  serviceAccountName: flux-oci-reconciler
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
   # Never prune CRDs automatically to prevent cascade deletion of VerticalPodAutoscalers.
   prune: false
   kubeConfig:
@@ -18,8 +16,7 @@ spec:
   path: ./kubernetes/components/vpa/base/crds
   sourceRef:
     kind: ExternalArtifact
-    name: kube-oci-vpa
-    namespace: flux-system
+    name: oci-base-vpa
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -27,23 +24,17 @@ metadata:
   name: oci-vpa
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-vpa-crds
     - name: oci-cilium-config
     - name: oci-network-policies
     - name: oci-admission-policies
     - name: oci-metrics-server
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/vpa/base/recommender
   sourceRef:
     kind: ExternalArtifact
-    name: kube-oci-vpa
-    namespace: flux-system
+    name: oci-base-vpa

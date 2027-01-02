@@ -4,12 +4,10 @@ kind: Kustomization
 metadata:
   name: platform-gateway-api-crds
   namespace: flux-system
+  annotations:
+    flux.homelab/no-prune: "true"
 spec:
-  serviceAccountName: flux-reconciler
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
   # Never prune CRDs automatically to prevent cascade deletion of Gateways and Routes.
   prune: false
   path: ./kubernetes/components/gateway-api-crds/base

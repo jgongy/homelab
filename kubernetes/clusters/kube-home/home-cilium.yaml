@@ -5,14 +5,9 @@ metadata:
   name: home-cilium
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-gateway-api-crds
-  interval: 30m
-  retryInterval: 1m
   timeout: 15m
-  wait: true
-  prune: true
   path: ./kubernetes/components/cilium/clusters/kube-home
   sourceRef:
     kind: ExternalArtifact
@@ -24,14 +19,9 @@ metadata:
   name: home-cilium-config
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-cilium
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/cilium/clusters/kube-home/config
   sourceRef:
     kind: ExternalArtifact

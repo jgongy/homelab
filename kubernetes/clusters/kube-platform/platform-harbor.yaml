@@ -5,17 +5,12 @@ metadata:
   name: platform-harbor
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-harbor-db
     - name: platform-authentik-app
     - name: platform-gateway
     - name: platform-network-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/harbor/clusters/kube-platform
   sourceRef:
     kind: ExternalArtifact

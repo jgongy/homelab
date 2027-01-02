@@ -5,16 +5,11 @@ metadata:
   name: platform-forgejo-db
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cnpg
     - name: platform-incus-csi
     - name: platform-openbao-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/forgejo/clusters/kube-platform/db
   sourceRef:
     kind: ExternalArtifact
@@ -26,18 +21,13 @@ metadata:
   name: platform-forgejo
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-forgejo-db
     - name: platform-authentik-app
     - name: platform-gateway
     - name: platform-network-policies
     - name: platform-tetragon-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/forgejo/clusters/kube-platform
   sourceRef:
     kind: ExternalArtifact

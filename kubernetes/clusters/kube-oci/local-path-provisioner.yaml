@@ -5,15 +5,10 @@ metadata:
   name: oci-local-path-provisioner
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium-config
     - name: oci-admission-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -21,4 +16,3 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-local-path-provisioner
-    namespace: flux-system

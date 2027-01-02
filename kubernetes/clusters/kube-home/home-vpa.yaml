@@ -4,12 +4,10 @@ kind: Kustomization
 metadata:
   name: home-vpa-crds
   namespace: flux-system
+  annotations:
+    flux.homelab/no-prune: "true"
 spec:
-  serviceAccountName: flux-reconciler
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
   # Never prune CRDs automatically to prevent cascade deletion of VerticalPodAutoscalers.
   prune: false
   path: ./kubernetes/components/vpa/base/crds
@@ -23,18 +21,13 @@ metadata:
   name: home-vpa
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-vpa-crds
     - name: home-cilium-config
     - name: home-network-policies
     - name: home-admission-policies
     - name: home-metrics-server
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/vpa/base/recommender
   sourceRef:
     kind: ExternalArtifact

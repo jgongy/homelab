@@ -4,15 +4,13 @@ kind: Kustomization
 metadata:
   name: platform-envoy-gateway-crds
   namespace: flux-system
+  annotations:
+    flux.homelab/no-prune: "true"
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-gateway-api-crds
     - name: platform-cilium-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
   # Never prune CRDs automatically to prevent cascade deletion of EnvoyProxy and traffic policies.
   prune: false
   path: ./kubernetes/components/envoy-gateway/base/crds
@@ -26,15 +24,10 @@ metadata:
   name: platform-envoy-gateway-prereqs
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-network-policies
     - name: platform-admission-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/envoy-gateway/base/prereqs-base
   sourceRef:
     kind: ExternalArtifact
@@ -46,15 +39,10 @@ metadata:
   name: platform-envoy-gateway-release
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-envoy-gateway-crds
     - name: platform-envoy-gateway-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/envoy-gateway/base/release
   sourceRef:
     kind: ExternalArtifact
@@ -66,15 +54,10 @@ metadata:
   name: platform-envoy-gateway-monitoring
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-envoy-gateway-prereqs
     - name: platform-monitoring-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/envoy-gateway/base/monitoring
   sourceRef:
     kind: ExternalArtifact

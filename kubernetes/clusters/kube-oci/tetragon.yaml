@@ -5,16 +5,11 @@ metadata:
   name: oci-tetragon-prereqs
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium-config
     - name: oci-network-policies
     - name: oci-admission-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -22,7 +17,6 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-tetragon
-    namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -30,19 +24,13 @@ metadata:
   name: oci-tetragon-release
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-tetragon-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/tetragon/clusters/kube-oci/release
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-tetragon
-    namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -50,15 +38,10 @@ metadata:
   name: oci-tetragon-policies
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-tetragon-release
     - name: oci-monitoring-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -66,4 +49,3 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-tetragon
-    namespace: flux-system

@@ -5,19 +5,13 @@ metadata:
   name: oci-coredns
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/coredns/base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-oci-coredns
-    namespace: flux-system
+    name: oci-base-coredns

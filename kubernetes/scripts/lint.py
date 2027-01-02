@@ -366,6 +366,8 @@ def _walk_flux_dir(
             elif kind == "Kustomization" and api_ver.startswith(FLUX_KS_PREFIX):
                 flux_ks.append(doc)
 
+        _check_ks_patch_overrides(resolved, state.name, flux_ks, state.errors)
+
         if ag_docs:
             state.ag_count += len(ag_docs)
             root_arts, root_charts = _expand_artifact_generators(state.name, ag_docs, state.errors)
@@ -414,6 +416,35 @@ def _walk_flux_dir(
     finally:
         active.remove(resolved)
         visited.add(resolved)
+
+
+KS_PATCH_GUARDED_FIELDS = ("interval", "retryInterval", "serviceAccountName", "prune", "wait", "timeout")
+
+
+def _check_ks_patch_overrides(dir_path: Path, cluster: str, rendered_ks: list[dict], errors: list[str]) -> None:
+    """Fail if cluster-level Kustomize patches silently overwrite an explicit field in a raw Flux Kustomization."""
+    rendered_by_key = {
+        (str((d.get("metadata") or {}).get("namespace") or "flux-system"), str((d.get("metadata") or {}).get("name") or "")): d
+        for d in rendered_ks
+    }
+    for path in sorted(dir_path.glob("*.yaml")):
+        if path.name == "kustomization.yaml":
+            continue
+        for raw in yaml.safe_load_all(path.read_text(encoding="utf-8")):
+            if not (isinstance(raw, dict) and raw.get("kind") == "Kustomization" and str(raw.get("apiVersion", "")).startswith(FLUX_KS_PREFIX)):
+                continue
+            rm, rspec = raw.get("metadata") or {}, raw.get("spec") or {}
+            key = (str(rm.get("namespace") or "flux-system"), str(rm.get("name") or ""))
+            rendered = rendered_by_key.get(key)
+            if not rendered:
+                continue
+            kspec = rendered.get("spec") or {}
+            for field in KS_PATCH_GUARDED_FIELDS:
+                if field in rspec and kspec.get(field) != rspec[field]:
+                    errors.append(
+                        f"Flux KS {cluster}/{key[0]}/{key[1]} ({path.name}): explicit spec.{field}={rspec[field]!r} "
+                        f"was overwritten to {kspec.get(field)!r} by kustomization.yaml patch (missing opt-out annotation?)"
+                    )
 
 
 def load_flux_clusters(root: Path, cache: dict[Path, str]) -> list[ClusterFluxState]:

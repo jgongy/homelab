@@ -5,15 +5,10 @@ metadata:
   name: tenant-homelab-openbao
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants-config
     - name: platform-external-secrets-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-namespace
   sourceRef:
     kind: ExternalArtifact
@@ -30,14 +25,9 @@ metadata:
   name: cluster-kube-home-openbao
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: tenant-homelab-openbao
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-cluster
   sourceRef:
     kind: ExternalArtifact
@@ -53,14 +43,9 @@ metadata:
   name: cluster-kube-home-openbao-dns
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: cluster-kube-home-openbao
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-cluster-dns
   sourceRef:
     kind: ExternalArtifact
@@ -77,15 +62,10 @@ metadata:
   name: tenant-homelab-secrets
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: tenant-homelab-openbao
     - name: cluster-kube-home-openbao
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/tenants/homelab/secrets
   sourceRef:
     kind: ExternalArtifact
@@ -100,15 +80,10 @@ metadata:
   namespace: flux-system
 spec:
   suspend: true
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: tenant-homelab-openbao
     - name: tenant-homelab-secrets
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/tenant-oidc
   sourceRef:
     kind: ExternalArtifact
@@ -126,19 +101,17 @@ kind: Kustomization
 metadata:
   name: cluster-kube-home
   namespace: flux-system
+  annotations:
+    flux.homelab/no-wait: "true"
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-kamaji
     - name: platform-omni-kamaji-connector
     - name: platform-external-secrets-config
     - name: platform-openbao-config
     - name: cluster-kube-home-openbao
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
   wait: false
-  prune: true
   path: ./kubernetes/tenants/homelab/clusters/kube-home
   sourceRef:
     kind: ExternalArtifact
@@ -150,16 +123,11 @@ metadata:
   name: cluster-kube-home-controllers
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: cluster-kube-home
     - name: platform-cert-manager-config
     - name: platform-homelab-mcp-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/tenants/homelab/clusters/kube-home/controllers
   sourceRef:
     kind: ExternalArtifact
@@ -172,14 +140,9 @@ metadata:
   namespace: flux-system
 spec:
   suspend: true
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-external-secrets-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/tenants/oci-tailnet
   sourceRef:
     kind: ExternalArtifact
@@ -192,7 +155,6 @@ metadata:
   namespace: flux-system
 spec:
   suspend: true
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-kamaji
     - name: platform-cert-manager-config
@@ -203,11 +165,7 @@ spec:
     - name: tenant-homelab-openbao
     - name: tenant-oci-tailnet
     - name: platform-reloader-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/tenants/oci
   sourceRef:
     kind: ExternalArtifact

@@ -5,17 +5,12 @@ metadata:
   name: oci-palworld-prereqs
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
     - name: oci-monitoring-release
     - name: oci-argocd-agent
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -23,25 +18,21 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-palworld
-    namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: oci-palworld-secrets-push
   namespace: flux-oci
+  annotations:
+    flux.homelab/no-wait: "true"
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-palworld-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
   # apps/palworld/server is entered manually in OpenBao; do not block platform-oci while waiting for user input.
   wait: false
-  prune: true
   path: ./kubernetes/components/palworld/clusters/kube-oci/secrets-push
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-palworld
-    namespace: flux-system

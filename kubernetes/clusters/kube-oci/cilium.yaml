@@ -5,21 +5,15 @@ metadata:
   name: oci-cilium
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-gateway-api-crds
-  interval: 30m
-  retryInterval: 1m
   # Match HelmRelease/cilium's 15m timeout so Kustomization wait does not time out while
   # cilium-agent finishes BPF endpoint regeneration on dense 2-vCPU workers.
   timeout: 15m
-  wait: true
-  prune: true
   path: ./kubernetes/components/cilium/clusters/kube-oci
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-cilium
-    namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -27,14 +21,9 @@ metadata:
   name: oci-cilium-config
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-cilium
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -42,4 +31,3 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-cilium
-    namespace: flux-system

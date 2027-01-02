@@ -5,16 +5,11 @@ metadata:
   name: platform-openbao
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-incus-csi
     - name: platform-external-secrets-config
     - name: platform-tetragon-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao
   sourceRef:
     kind: ExternalArtifact
@@ -29,15 +24,10 @@ metadata:
   name: platform-vault-config-operator
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cert-manager
     - name: platform-openbao
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/vault-config-operator/clusters/kube-platform
   sourceRef:
     kind: ExternalArtifact
@@ -49,15 +39,10 @@ metadata:
   name: platform-openbao-config
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-vault-config-operator
     - name: platform-gateway-api-crds
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao/config
   sourceRef:
     kind: ExternalArtifact
@@ -73,16 +58,11 @@ metadata:
   name: platform-openbao-oidc
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-config
     - name: platform-authentik-app
     - name: platform-gateway
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao/oidc
   sourceRef:
     kind: ExternalArtifact
@@ -97,17 +77,12 @@ metadata:
   name: platform-openbao-tenants
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-incus-csi
     - name: platform-openbao-config
     - name: platform-cert-manager-config
     - name: platform-tetragon-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants
   sourceRef:
     kind: ExternalArtifact
@@ -119,16 +94,11 @@ metadata:
   name: platform-openbao-tenants-config
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-tenants
     - name: platform-vault-config-operator
     - name: platform-gateway-api-crds
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/openbao/clusters/kube-platform/openbao-tenants/config
   sourceRef:
     kind: ExternalArtifact

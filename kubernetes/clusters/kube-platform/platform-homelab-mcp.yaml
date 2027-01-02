@@ -5,18 +5,13 @@ metadata:
   name: platform-homelab-mcp-prereqs
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-agent-rbac
     - name: platform-cert-manager-config
     - name: platform-external-secrets-config
     - name: platform-network-policies
     - name: platform-openbao-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/homelab-mcp/clusters/kube-platform/prereqs
   sourceRef:
     kind: ExternalArtifact
@@ -28,18 +23,13 @@ metadata:
   name: platform-homelab-mcp
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-homelab-mcp-prereqs
     - name: platform-authentik-app
     - name: platform-gateway
     - name: platform-harbor
     - name: platform-network-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/homelab-mcp/clusters/kube-platform/app
   sourceRef:
     kind: ExternalArtifact

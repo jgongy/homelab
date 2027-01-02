@@ -5,15 +5,10 @@ metadata:
   name: home-trust-manager
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-cert-manager
     - name: home-cilium
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/trust-manager/base
   sourceRef:
     kind: ExternalArtifact
@@ -25,14 +20,9 @@ metadata:
   name: home-trust-manager-config
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-trust-manager
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/trust-manager/base/config
   sourceRef:
     kind: ExternalArtifact

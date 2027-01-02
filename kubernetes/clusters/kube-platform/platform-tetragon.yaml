@@ -5,16 +5,11 @@ metadata:
   name: platform-tetragon-prereqs
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-network-policies
     - name: platform-admission-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/tetragon/base/prereqs
   sourceRef:
     kind: ExternalArtifact
@@ -26,14 +21,9 @@ metadata:
   name: platform-tetragon-release
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-tetragon-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/tetragon/clusters/kube-platform/release
   sourceRef:
     kind: ExternalArtifact
@@ -45,14 +35,9 @@ metadata:
   name: platform-tetragon-policies
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-tetragon-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/tetragon/base/policies
   sourceRef:
     kind: ExternalArtifact
@@ -64,15 +49,10 @@ metadata:
   name: platform-tetragon-monitoring
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-tetragon-release
     - name: platform-monitoring-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/tetragon/base/monitoring
   sourceRef:
     kind: ExternalArtifact

@@ -5,17 +5,12 @@ metadata:
   name: home-gateway
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-cilium-config
     - name: home-cert-manager-config
     - name: home-external-secrets-config
     - name: home-envoy-gateway-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/gateway/clusters/kube-home
   sourceRef:
     kind: ExternalArtifact

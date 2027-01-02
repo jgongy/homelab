@@ -5,15 +5,10 @@ metadata:
   name: platform-descheduler
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-network-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/descheduler/clusters/kube-platform
   sourceRef:
     kind: ExternalArtifact

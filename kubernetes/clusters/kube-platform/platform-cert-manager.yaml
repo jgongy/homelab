@@ -5,15 +5,10 @@ metadata:
   name: platform-cert-manager
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-gateway-api-crds
     - name: platform-incus-ccm
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/cert-manager/base
   sourceRef:
     kind: ExternalArtifact
@@ -25,15 +20,10 @@ metadata:
   name: platform-cert-manager-config
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cert-manager
     - name: platform-openbao-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/cert-manager/base/config
   sourceRef:
     kind: ExternalArtifact

@@ -5,15 +5,10 @@ metadata:
   name: home-external-dns
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-external-secrets-config
     - name: home-gateway
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/external-dns/clusters/kube-home
   sourceRef:
     kind: ExternalArtifact

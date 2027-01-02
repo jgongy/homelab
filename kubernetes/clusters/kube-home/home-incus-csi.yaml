@@ -5,16 +5,11 @@ metadata:
   name: home-incus-csi
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-cilium-config
     - name: home-network-policies
     - name: home-admission-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/incus-csi/clusters/kube-home
   sourceRef:
     kind: ExternalArtifact

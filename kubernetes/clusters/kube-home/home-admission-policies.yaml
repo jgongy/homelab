@@ -5,14 +5,9 @@ metadata:
   name: home-admission-policies
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-cilium-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/admission-policies/base
   sourceRef:
     kind: ExternalArtifact

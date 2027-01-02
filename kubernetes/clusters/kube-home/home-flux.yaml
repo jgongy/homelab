@@ -5,14 +5,9 @@ metadata:
   name: home-flux
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-cilium
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/flux/clusters/kube-home/flux-system
   sourceRef:
     kind: ExternalArtifact
@@ -24,15 +19,10 @@ metadata:
   name: home-flux-secrets
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-flux
     - name: home-external-secrets-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/flux/clusters/kube-home/flux-secrets
   sourceRef:
     kind: ExternalArtifact

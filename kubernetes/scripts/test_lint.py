@@ -421,6 +421,35 @@ spec:
         self.assertIn("task lint:harbor-login", msg)
         self.assertIn("RIGHTSIZING_LINT_IMAGE", msg)
 
+    def test_check_ks_patch_overrides_catches_silent_overwrite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            d = Path(tmpdir)
+            (d / "crds.yaml").write_text(
+                "apiVersion: kustomize.toolkit.fluxcd.io/v1\n"
+                "kind: Kustomization\n"
+                "metadata:\n"
+                "  name: demo-crds\n"
+                "  namespace: flux-system\n"
+                "spec:\n"
+                "  prune: false\n",
+                encoding="utf-8",
+            )
+            rendered = [{
+                "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+                "kind": "Kustomization",
+                "metadata": {"name": "demo-crds", "namespace": "flux-system"},
+                "spec": {"prune": True},
+            }]
+            errs: list[str] = []
+            lint._check_ks_patch_overrides(d, "demo", rendered, errs)
+            self.assertEqual(len(errs), 1)
+            self.assertIn("spec.prune=False", errs[0])
+
+            rendered[0]["spec"]["prune"] = False
+            errs.clear()
+            lint._check_ks_patch_overrides(d, "demo", rendered, errs)
+            self.assertEqual(errs, [])
+
 
 if __name__ == "__main__":
     unittest.main()

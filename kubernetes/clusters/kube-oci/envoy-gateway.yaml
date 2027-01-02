@@ -5,16 +5,11 @@ metadata:
   name: oci-envoy-gateway-prereqs
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-network-policies
     - name: oci-admission-policies
     - name: oci-monitoring-release
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
@@ -22,22 +17,19 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-envoy-gateway
-    namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: oci-envoy-gateway-crds
   namespace: flux-oci
+  annotations:
+    flux.homelab/no-prune: "true"
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-gateway-api-crds
     - name: oci-cilium-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
   # Never prune CRDs automatically to prevent cascade deletion of EnvoyProxy and traffic policies.
   prune: false
   kubeConfig:
@@ -47,7 +39,6 @@ spec:
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-envoy-gateway
-    namespace: flux-system
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -55,17 +46,11 @@ metadata:
   name: oci-envoy-gateway-release
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
   dependsOn:
     - name: oci-envoy-gateway-crds
     - name: oci-envoy-gateway-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/envoy-gateway/clusters/kube-oci/release
   sourceRef:
     kind: ExternalArtifact
     name: kube-oci-envoy-gateway
-    namespace: flux-system

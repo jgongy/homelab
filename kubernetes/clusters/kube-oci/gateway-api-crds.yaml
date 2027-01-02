@@ -5,17 +5,11 @@ metadata:
   name: oci-gateway-api-crds
   namespace: flux-oci
 spec:
-  serviceAccountName: flux-oci-reconciler
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   kubeConfig:
     secretRef:
       name: kube-oci-kubeconfig
   path: ./kubernetes/components/gateway-api-crds/base
   sourceRef:
     kind: ExternalArtifact
-    name: kube-oci-gateway-api-crds
-    namespace: flux-system
+    name: oci-base-gateway-api-crds

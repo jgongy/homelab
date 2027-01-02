@@ -5,18 +5,13 @@ metadata:
   name: home-istio-ambient-prereqs
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-cilium-config
     - name: home-external-secrets-config
     - name: home-network-policies
     - name: home-admission-policies
     - name: home-tetragon-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/istio-ambient/base/prereqs
   sourceRef:
     kind: ExternalArtifact
@@ -32,14 +27,12 @@ kind: Kustomization
 metadata:
   name: home-istio-ambient-base
   namespace: flux-system
+  annotations:
+    flux.homelab/no-prune: "true"
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-istio-ambient-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
   # Never prune Istio CRDs automatically to avoid cascade deletion of PeerAuthentication and AuthorizationPolicy resources.
   prune: false
   path: ./kubernetes/components/istio-ambient/base/base
@@ -53,15 +46,10 @@ metadata:
   name: home-istio-ambient-release
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-istio-ambient-prereqs
     - name: home-istio-ambient-base
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/istio-ambient/base/release
   sourceRef:
     kind: ExternalArtifact
@@ -77,15 +65,10 @@ metadata:
   name: home-istio-ambient-config
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: home-istio-ambient-release
     - name: home-envoy-gateway-prereqs
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/istio-ambient/base/config
   sourceRef:
     kind: ExternalArtifact

@@ -6,7 +6,6 @@ metadata:
   namespace: flux-system
 spec:
   suspend: true
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-openbao-config
     - name: platform-external-secrets-config
@@ -14,11 +13,7 @@ spec:
     - name: platform-network-policies
     - name: platform-homelab-mcp-prereqs
     - name: cluster-kube-home
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/rightsizing-bot/clusters/kube-platform/prereqs
   sourceRef:
     kind: ExternalArtifact
@@ -31,17 +26,12 @@ metadata:
   namespace: flux-system
 spec:
   suspend: true
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-rightsizing-bot-prereqs
     - name: platform-forgejo
     - name: platform-monitoring-config
     - name: platform-network-policies
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/rightsizing-bot/clusters/kube-platform/app
   sourceRef:
     kind: ExternalArtifact

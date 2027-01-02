@@ -5,12 +5,7 @@ metadata:
   name: platform-coredns
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
-  interval: 30m
-  retryInterval: 1m
   timeout: 5m
-  wait: true
-  prune: true
   path: ./kubernetes/components/coredns/base
   sourceRef:
     kind: ExternalArtifact

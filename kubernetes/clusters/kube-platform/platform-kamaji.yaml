@@ -5,16 +5,11 @@ metadata:
   name: platform-kamaji
   namespace: flux-system
 spec:
-  serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-cilium-config
     - name: platform-incus-csi
     - name: platform-cert-manager-config
-  interval: 30m
-  retryInterval: 1m
   timeout: 10m
-  wait: true
-  prune: true
   path: ./kubernetes/components/kamaji/clusters/kube-platform
   sourceRef:
     kind: ExternalArtifact

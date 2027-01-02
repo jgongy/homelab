@@ -38,3 +38,33 @@ resources:
   - platform-agent-rbac.yaml
   - platform-tetragon.yaml
   - tenants.yaml
+patches:
+  - target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+    patch: |
+      - op: add
+        path: /spec/interval
+        value: 30m
+      - op: add
+        path: /spec/retryInterval
+        value: 1m
+      - op: add
+        path: /spec/serviceAccountName
+        value: flux-reconciler
+  - target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      annotationSelector: "!flux.homelab/no-prune"
+    patch: |
+      - op: add
+        path: /spec/prune
+        value: true
+  - target:
+      group: kustomize.toolkit.fluxcd.io
+      kind: Kustomization
+      annotationSelector: "!flux.homelab/no-wait"
+    patch: |
+      - op: add
+        path: /spec/wait
+        value: true
