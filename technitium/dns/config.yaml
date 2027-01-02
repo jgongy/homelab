@@ -14,8 +14,6 @@ providers:
   config:
     class: octodns.provider.yaml.YamlProvider
     directory: ./zones
-    default_ttl: 3600
-    enforce_order: true
     escaped_semicolons: true
 
   technitium-00:
@@ -35,57 +33,23 @@ providers:
     root_ns_warnings: false
 
 zones:
-  ap.internal.jackie.gg.:
+  ap.internal.jackie.gg.: &zone_defaults
     sources: [config]
     targets: [technitium-00, technitium-01]
-  certmate.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  dns.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  incus.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  openbao.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  switches.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  talos.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  tailscale.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  vyos.internal.jackie.gg.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.0.10.in-addr.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  1.0.10.in-addr.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  53.0.10.in-addr.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.0.3.5.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.8.0.0.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.0.9.8.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
-  0.0.1.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
+  certmate.internal.jackie.gg.: *zone_defaults
+  dns.internal.jackie.gg.: *zone_defaults
+  incus.internal.jackie.gg.: *zone_defaults
+  openbao.internal.jackie.gg.: *zone_defaults
+  switches.internal.jackie.gg.: *zone_defaults
+  talos.internal.jackie.gg.: *zone_defaults
+  tailscale.internal.jackie.gg.: *zone_defaults
+  vyos.internal.jackie.gg.: *zone_defaults
+  0.0.10.in-addr.arpa.: *zone_defaults
+  1.0.10.in-addr.arpa.: *zone_defaults
+  53.0.10.in-addr.arpa.: *zone_defaults
+  0.0.0.1.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.: *zone_defaults
+  0.0.3.5.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.: *zone_defaults
+  0.8.0.0.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.: *zone_defaults
+  0.0.9.8.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.: *zone_defaults
+  0.0.0.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.: *zone_defaults
+  0.0.1.a.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.: *zone_defaults

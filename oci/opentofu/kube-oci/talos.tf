@@ -66,14 +66,11 @@ locals {
       [
         {
           version = "v1alpha1"
-          debug   = false
-          persist = true
           machine = {
             type  = "worker"
             token = data.vault_kv_secret_v2.talos_secrets.data["token"]
             ca = {
               crt = local.talos_ca_crt_b64
-              key = ""
             }
             certSANs = ["worker-${key}.kube-oci.talos.internal.jackie.gg"]
             sysctls = {
@@ -154,7 +151,6 @@ locals {
           apiVersion = "v1alpha1"
           kind       = "KubeletConfig"
           image      = "ghcr.io/siderolabs/kubelet:${var.kubernetes_version}"
-          config     = {}
           extraArgs = {
             "rotate-server-certificates" = "true"
           }
@@ -163,7 +159,6 @@ locals {
         {
           apiVersion = "v1alpha1"
           kind       = "KubeNetworkConfig"
-          dnsDomain  = "cluster.local"
           # TODO: Secondary IPv4 pod and service CIDRs gated on enable_dual_stack_ipv4; remove once IPv4 is not needed.
           podSubnets     = concat([var.pod_cidr], var.enable_dual_stack_ipv4 ? [var.pod_cidr_v4] : [])
           serviceSubnets = concat([var.service_cidr], var.enable_dual_stack_ipv4 ? [var.service_cidr_v4] : [])
@@ -232,10 +227,9 @@ locals {
       var.enable_dual_stack_ipv4 ? [
         {
           # TODO: Explicit DHCPv4Config on eth0 is required because adding WireguardConfig disables Talos default auto-DHCP; remove once IPv4 is not needed.
-          apiVersion  = "v1alpha1"
-          kind        = "DHCPv4Config"
-          name        = "eth0"
-          routeMetric = 1024
+          apiVersion = "v1alpha1"
+          kind       = "DHCPv4Config"
+          name       = "eth0"
         },
       ] : [],
       local.oci_zot_tailscale_ipv6 != "" ? [
@@ -266,15 +260,11 @@ locals {
           apiVersion = "v1alpha1"
           kind       = "UserVolumeConfig"
           name       = "oci-data"
-          volumeType = "partition"
           provisioning = {
             diskSelector = {
               match = "!system_disk && disk.size >= 90u * GB"
             }
             minSize = "90GB"
-          }
-          filesystem = {
-            type = "xfs"
           }
         },
       ] : []

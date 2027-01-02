@@ -438,8 +438,13 @@ def download_verified_file(url: str, expected_sha256: str) -> tuple[Path, str]:
         raise
 
 
-def ensure_file_content(client: PulpClient, relative_path: str, url: str, expected_sha256: str) -> str:
-    """Return existing FileContent pulp_href or upload verified artifact and create FileContent."""
+def _ensure_file_unit(
+    client: PulpClient,
+    relative_path: str,
+    expected_sha256: str,
+    upload_fn: callable,
+) -> str:
+    """Return existing FileContent pulp_href or upload artifact via upload_fn and create FileContent."""
     rp_q = urllib.parse.quote(relative_path, safe="")
     sha_q = urllib.parse.quote(expected_sha256, safe="")
     existing_units = client.list_paginated(f"/pulp/api/v3/content/file/files/?relative_path={rp_q}&sha256={sha_q}")
@@ -447,14 +452,7 @@ def ensure_file_content(client: PulpClient, relative_path: str, url: str, expect
         return str(existing_units[0]["pulp_href"])
 
     artifacts = client.list_paginated(f"/pulp/api/v3/artifacts/?sha256={sha_q}")
-    if artifacts:
-        artifact_href = str(artifacts[0]["pulp_href"])
-    else:
-        temp_path, filename = download_verified_file(url, expected_sha256)
-        try:
-            artifact_href = client.upload_artifact_stream(temp_path, filename, expected_sha256)
-        finally:
-            temp_path.unlink(missing_ok=True)
+    artifact_href = str(artifacts[0]["pulp_href"]) if artifacts else upload_fn()
 
     resp = client.request(
         "POST",
@@ -472,48 +470,37 @@ def ensure_file_content(client: PulpClient, relative_path: str, url: str, expect
     if not created_units:
         raise RuntimeError(f"FileContent created for {relative_path} could not be queried back")
     return str(created_units[0]["pulp_href"])
+
+
+def ensure_file_content(client: PulpClient, relative_path: str, url: str, expected_sha256: str) -> str:
+    """Return existing FileContent pulp_href or upload verified artifact and create FileContent."""
+
+    def _upload() -> str:
+        temp_path, filename = download_verified_file(url, expected_sha256)
+        try:
+            return client.upload_artifact_stream(temp_path, filename, expected_sha256)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+    return _ensure_file_unit(client, relative_path, expected_sha256, _upload)
 
 
 def ensure_inline_file_content(client: PulpClient, relative_path: str, payload: bytes) -> str:
     """Return existing FileContent pulp_href or upload inline bytes and create FileContent."""
     expected_sha256 = hashlib.sha256(payload).hexdigest()
-    rp_q = urllib.parse.quote(relative_path, safe="")
-    sha_q = urllib.parse.quote(expected_sha256, safe="")
-    existing_units = client.list_paginated(f"/pulp/api/v3/content/file/files/?relative_path={rp_q}&sha256={sha_q}")
-    if existing_units:
-        return str(existing_units[0]["pulp_href"])
 
-    artifacts = client.list_paginated(f"/pulp/api/v3/artifacts/?sha256={sha_q}")
-    if artifacts:
-        artifact_href = str(artifacts[0]["pulp_href"])
-    else:
-        tmp_dir = tempfile.gettempdir()
-        fd, raw_path = tempfile.mkstemp(prefix="pulp-inline-", dir=tmp_dir)
+    def _upload() -> str:
+        fd, raw_path = tempfile.mkstemp(prefix="pulp-inline-", dir=tempfile.gettempdir())
         os.close(fd)
         temp_path = Path(raw_path)
         try:
             temp_path.write_bytes(payload)
             filename = Path(relative_path).name or "artifact.bin"
-            artifact_href = client.upload_artifact_stream(temp_path, filename, expected_sha256)
+            return client.upload_artifact_stream(temp_path, filename, expected_sha256)
         finally:
             temp_path.unlink(missing_ok=True)
 
-    resp = client.request(
-        "POST",
-        "/pulp/api/v3/content/file/files/",
-        {"artifact": artifact_href, "relative_path": relative_path},
-    )
-    res = client.wait_if_async(resp)
-    if isinstance(res, dict):
-        if "created_resources" in res and res["created_resources"]:
-            return str(res["created_resources"][0])
-        if "pulp_href" in res:
-            return str(res["pulp_href"])
-
-    created_units = client.list_paginated(f"/pulp/api/v3/content/file/files/?relative_path={rp_q}&sha256={sha_q}")
-    if not created_units:
-        raise RuntimeError(f"FileContent created for {relative_path} could not be queried back")
-    return str(created_units[0]["pulp_href"])
+    return _ensure_file_unit(client, relative_path, expected_sha256, _upload)
 
 
 def _url_origin(url: str) -> tuple[str, str]:

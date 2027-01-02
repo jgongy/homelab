@@ -3,14 +3,10 @@
 package openbao
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,8 +18,6 @@ import (
 // DefaultAddr is the homelab OpenBao HTTPS endpoint.
 const DefaultAddr = "https://openbao.internal.jackie.gg"
 
-const maxResponseBytes = 4 << 20
-
 // Client talks to an OpenBao HTTP API.
 type Client struct {
 	baseURL    string
@@ -33,10 +27,9 @@ type Client struct {
 // NewClient creates an OpenBao client targeting baseURL. If httpClient is nil,
 // a default client with a 30s timeout is created.
 func NewClient(baseURL string, httpClient *http.Client) (*Client, error) {
-	trimmed := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	parsed, err := url.Parse(trimmed)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return nil, fmt.Errorf("invalid OpenBao base URL %q", baseURL)
+	trimmed, err := repo.ParseBaseURL(baseURL, "OpenBao")
+	if err != nil {
+		return nil, err
 	}
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 30 * time.Second}
@@ -54,59 +47,16 @@ func (c *Client) Request(ctx context.Context, method, path, token string, payloa
 }
 
 func (c *Client) request(ctx context.Context, method, path, token string, payload, dst any, extraSecrets ...string) error {
-	var body io.Reader
-	if payload != nil {
-		raw, err := json.Marshal(payload)
-		if err != nil {
-			return fmt.Errorf("marshaling OpenBao request body: %w", err)
-		}
-		defer clear(raw)
-		body = bytes.NewReader(raw)
-	}
-
-	reqURL := c.baseURL + "/" + strings.TrimLeft(path, "/")
-	req, err := http.NewRequestWithContext(ctx, method, reqURL, body)
-	if err != nil {
-		return fmt.Errorf("building OpenBao %s %s request: %w", method, path, err)
-	}
-	req.Header.Set("Accept", "application/json")
-	if token != "" {
-		req.Header.Set("X-Vault-Token", token)
-	}
-	if payload != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-
-	secrets := append([]string{token}, extraSecrets...)
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return fmt.Errorf("OpenBao %s %s: %w", method, path, ctx.Err())
-		}
-		return fmt.Errorf("OpenBao %s %s: %s", method, path, repo.Sanitize(err.Error(), secrets...))
-	}
-	defer resp.Body.Close()
-
-	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	defer clear(respBytes)
-	if err != nil {
-		if ctx.Err() != nil {
-			return fmt.Errorf("reading OpenBao %s %s response: %w", method, path, ctx.Err())
-		}
-		return fmt.Errorf("reading OpenBao %s %s response: %s", method, path, repo.Sanitize(err.Error(), secrets...))
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		detail := repo.TruncateUTF8(strings.TrimSpace(repo.Sanitize(string(respBytes), secrets...)), 200)
-		return fmt.Errorf("OpenBao %s %s failed with HTTP %d: %s", method, path, resp.StatusCode, detail)
-	}
-	if dst == nil || len(bytes.TrimSpace(respBytes)) == 0 {
-		return nil
-	}
-	if err := json.Unmarshal(respBytes, dst); err != nil {
-		return fmt.Errorf("decoding OpenBao %s %s response: %w", method, path, err)
-	}
-	return nil
+	return repo.DoJSON(ctx, c.httpClient, repo.JSONRequest{
+		Service:     "OpenBao",
+		Method:      method,
+		URL:         c.baseURL + "/" + strings.TrimLeft(path, "/"),
+		DisplayPath: path,
+		Headers:     map[string]string{"X-Vault-Token": token},
+		Payload:     payload,
+		Dst:         dst,
+		Secrets:     append([]string{token}, extraSecrets...),
+	})
 }
 
 // LoginAppRole exchanges an AppRole role_id and secret_id for a client token.

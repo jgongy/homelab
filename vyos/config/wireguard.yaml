@@ -13,7 +13,6 @@ interfaces:
       - name: "macbook"
         secret_key: "macbook"
         description: "MacBook."
-        has_endpoint: false
         allowed_ips:
           - "10.0.30.2/32"
           - "fd0d:5283:9200:3000::2/128"

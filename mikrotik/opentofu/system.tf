@@ -1,5 +1,16 @@
 locals {
   mikrotik_admin_addresses = "10.0.0.0/23,10.0.2.0/23,10.0.30.0/24,fd0d:5283:9200:1000::/64,fd0d:5283:9200:2000::/64,fd0d:5283:9200:3000::/64"
+
+  ip_services = {
+    www-ssl = { port = 443, disabled = false, certificate = "crs304-tls", tls_version = "only-1.2" }
+    www     = { port = 80, disabled = true }
+    ssh     = { port = 22, disabled = false }
+    winbox  = { port = 8291, disabled = false }
+    telnet  = { port = 23, disabled = true }
+    ftp     = { port = 21, disabled = true }
+    api     = { port = 8728, disabled = true }
+    api-ssl = { port = 8729, disabled = true }
+  }
 }
 
 resource "routeros_system_identity" "identity" {
@@ -11,62 +22,55 @@ resource "routeros_system_clock" "clock" {
   time_zone_autodetect = true
 }
 
-resource "routeros_ip_service" "www_ssl" {
-  numbers     = "www-ssl"
-  port        = 443
-  disabled    = false
-  certificate = "crs304-tls"
-  tls_version = "only-1.2"
+moved {
+  from = routeros_ip_service.www_ssl
+  to   = routeros_ip_service.this["www-ssl"]
+}
+
+moved {
+  from = routeros_ip_service.www
+  to   = routeros_ip_service.this["www"]
+}
+
+moved {
+  from = routeros_ip_service.ssh
+  to   = routeros_ip_service.this["ssh"]
+}
+
+moved {
+  from = routeros_ip_service.winbox
+  to   = routeros_ip_service.this["winbox"]
+}
+
+moved {
+  from = routeros_ip_service.telnet
+  to   = routeros_ip_service.this["telnet"]
+}
+
+moved {
+  from = routeros_ip_service.ftp
+  to   = routeros_ip_service.this["ftp"]
+}
+
+moved {
+  from = routeros_ip_service.api
+  to   = routeros_ip_service.this["api"]
+}
+
+moved {
+  from = routeros_ip_service.api_ssl
+  to   = routeros_ip_service.this["api-ssl"]
+}
+
+resource "routeros_ip_service" "this" {
+  for_each = local.ip_services
+
+  numbers     = each.key
+  port        = each.value.port
+  disabled    = each.value.disabled
+  certificate = try(each.value.certificate, null)
+  tls_version = try(each.value.tls_version, null)
   address     = local.mikrotik_admin_addresses
-}
-
-resource "routeros_ip_service" "www" {
-  numbers  = "www"
-  port     = 80
-  disabled = true
-  address  = local.mikrotik_admin_addresses
-}
-
-resource "routeros_ip_service" "ssh" {
-  numbers  = "ssh"
-  port     = 22
-  disabled = false
-  address  = local.mikrotik_admin_addresses
-}
-
-resource "routeros_ip_service" "winbox" {
-  numbers  = "winbox"
-  port     = 8291
-  disabled = false
-  address  = local.mikrotik_admin_addresses
-}
-
-resource "routeros_ip_service" "telnet" {
-  numbers  = "telnet"
-  port     = 23
-  disabled = true
-  address  = local.mikrotik_admin_addresses
-}
-
-resource "routeros_ip_service" "ftp" {
-  numbers  = "ftp"
-  port     = 21
-  disabled = true
-  address  = local.mikrotik_admin_addresses
-}
-
-resource "routeros_ip_service" "api" {
-  numbers  = "api"
-  port     = 8728
-  disabled = true
-  address  = local.mikrotik_admin_addresses
-}
-
-resource "routeros_ip_service" "api_ssl" {
-  numbers  = "api-ssl"
-  port     = 8729
-  disabled = true
-  address  = local.mikrotik_admin_addresses
 }
 
 resource "routeros_ip_ssh_server" "ssh" {

@@ -10,7 +10,6 @@ dhcp_subnets:
         stop: "10.0.0.14"
       - start: "10.0.0.21"
         stop: "10.0.1.200"
-    static_mappings: []
   - name: "primary"
     subnet_id: 2
     cidr: "10.0.2.0/23"
@@ -31,7 +30,6 @@ dhcp_subnets:
     ranges:
       - start: "10.0.4.11"
         stop: "10.0.5.254"
-    static_mappings: []
   - name: "guest"
     subnet_id: 8
     cidr: "10.0.8.0/23"
@@ -40,7 +38,6 @@ dhcp_subnets:
     ranges:
       - start: "10.0.8.11"
         stop: "10.0.9.254"
-    static_mappings: []
 
 mdns_repeater:
   interfaces:

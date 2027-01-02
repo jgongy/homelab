@@ -197,28 +197,16 @@ func buildSessions(refreshTokens, accessTokens []oauthToken, userFilter string, 
 	for _, entry := range grouped {
 		slices.Sort(entry.refreshPKs)
 		slices.Sort(entry.accessPKs)
-		refreshPKs := entry.refreshPKs
-		if refreshPKs == nil {
-			refreshPKs = []int{}
-		}
-		accessPKs := entry.accessPKs
-		if accessPKs == nil {
-			accessPKs = []int{}
-		}
-		scopes := slices.Sorted(maps.Keys(entry.scopes))
-		if scopes == nil {
-			scopes = []string{}
-		}
 		sessions = append(sessions, sessionView{
 			Session:        entry.session,
 			User:           entry.user,
 			AuthTime:       entry.authTime,
 			LoggedInUTC:    formatUTC(entry.authTime),
-			RefreshPKs:     refreshPKs,
-			AccessPKs:      accessPKs,
+			RefreshPKs:     nonNilSlice(entry.refreshPKs),
+			AccessPKs:      nonNilSlice(entry.accessPKs),
 			RefreshExpires: maxExpiry(entry.refreshExp),
 			AccessExpires:  maxExpiry(entry.accessExp),
-			Scopes:         scopes,
+			Scopes:         nonNilSlice(slices.Sorted(maps.Keys(entry.scopes))),
 			Inactive:       entry.allInactive,
 		})
 	}
@@ -347,9 +335,12 @@ func uniqueSortedPKs(items []tokenMeta, match func(tokenMeta) bool) []int {
 			seen[m.PK] = true
 		}
 	}
-	out := slices.Sorted(maps.Keys(seen))
-	if out == nil {
-		return []int{}
+	return nonNilSlice(slices.Sorted(maps.Keys(seen)))
+}
+
+func nonNilSlice[T any](s []T) []T {
+	if s == nil {
+		return []T{}
 	}
-	return out
+	return s
 }

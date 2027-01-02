@@ -1,11 +1,28 @@
+variable "type" {
+  description = "Incus instance type ('virtual-machine' or 'container')."
+  type        = string
+  default     = "virtual-machine"
+
+  validation {
+    condition     = contains(["virtual-machine", "container"], var.type)
+    error_message = "type must be 'virtual-machine' or 'container'."
+  }
+}
+
+variable "remote" {
+  description = "Default Incus remote where instances are created unless overridden per node."
+  type        = string
+  default     = "control"
+}
+
 variable "project" {
-  description = "Default Incus project where VMs are created unless overridden per node."
+  description = "Default Incus project where instances are created unless overridden per node."
   type        = string
   default     = "infrastructure"
 }
 
 variable "image" {
-  description = "Incus VM image reference for Debian cloud instances."
+  description = "Incus image reference for Debian cloud instances."
   type        = string
   default     = "images:debian/13/cloud"
 }
@@ -17,7 +34,7 @@ variable "admin_ssh_public_key_file" {
 }
 
 variable "storage_pool" {
-  description = "Incus storage pool backing each VM root disk."
+  description = "Incus storage pool backing each instance root disk."
   type        = string
   default     = "local"
 }
@@ -35,7 +52,7 @@ variable "dns_servers" {
 }
 
 variable "nic" {
-  description = "Default eth0 NIC configuration applied to all VMs unless overridden per node."
+  description = "Default eth0 NIC configuration applied to all instances unless overridden per node."
   type = object({
     network = optional(string)
     nictype = optional(string)
@@ -48,7 +65,7 @@ variable "nic" {
 }
 
 variable "nodes" {
-  description = "Map of Incus Debian virtual machines keyed by instance name."
+  description = "Map of Incus Debian instances keyed by instance name."
   type = map(object({
     remote             = optional(string)
     target             = string
@@ -58,7 +75,8 @@ variable "nodes" {
     memory             = optional(string, "1GiB")
     disk_size          = optional(string, "8GiB")
     autostart_priority = optional(number, 80)
-    interface          = optional(string, "enp5s0")
+    nesting            = optional(bool, false)
+    interface          = optional(string)
     ipv4_address       = optional(string)
     ipv4_gateway       = optional(string)
     ipv6_address       = string

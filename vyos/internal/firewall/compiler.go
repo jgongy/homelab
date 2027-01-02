@@ -2,11 +2,11 @@
 package firewall
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 
 	"github.com/jackie/homelab/vyos/internal/config"
@@ -154,7 +154,7 @@ func DeriveForwardBands(files []config.ForwardPolicyFile) ([]ForwardBand, error)
 			rules:     file.Rules,
 		})
 	}
-	sort.Slice(parsed, func(i, j int) bool { return parsed[i].prefix < parsed[j].prefix })
+	slices.SortFunc(parsed, func(a, b parsedFile) int { return cmp.Compare(a.prefix, b.prefix) })
 
 	bands := make([]ForwardBand, 0, len(parsed))
 	for i, item := range parsed {

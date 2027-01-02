@@ -37,9 +37,7 @@ resource "incus_instance" "tailscale" {
   project = "underlay"
   name    = each.key
   image   = "ghcr:tailscale/tailscale:v${var.tailscale_version}"
-  type    = "container"
   target  = each.value.target
-  running = true
 
   config = {
     "boot.autostart"                            = "true"

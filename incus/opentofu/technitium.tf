@@ -1,5 +1,10 @@
+moved {
+  from = module.technitium.incus_instance.vm
+  to   = module.technitium.incus_instance.this
+}
+
 module "technitium" {
-  source = "../../opentofu/vm/incus"
+  source = "../../opentofu/instance/incus"
 
   project                   = incus_project.underlay.name
   admin_ssh_public_key_file = var.admin_ssh_public_key_file
@@ -9,9 +14,7 @@ module "technitium" {
       remote             = "control"
       target             = config.target
       fqdn               = "${name}.dns.internal.jackie.gg"
-      cpu                = 1
       memory             = "1536MiB"
-      disk_size          = "8GiB"
       autostart_priority = 90
       ipv4_address       = config.ipv4_address
       ipv4_gateway       = "10.0.53.1"

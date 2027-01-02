@@ -5,16 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"github.com/jackie/homelab/tools/internal/repo"
 )
-
-const maxAuthentikResponseBytes = 4 << 20
 
 type oauthProvider struct {
 	PK       int    `json:"pk"`
@@ -97,10 +93,9 @@ type authentikClient struct {
 }
 
 func newAuthentikClient(baseURL, token string, httpClient *http.Client) (*authentikClient, error) {
-	trimmed := strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	parsed, err := url.Parse(trimmed)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return nil, fmt.Errorf("invalid Authentik base URL %q", baseURL)
+	trimmed, err := repo.ParseBaseURL(baseURL, "Authentik")
+	if err != nil {
+		return nil, err
 	}
 	return &authentikClient{
 		baseURL:    trimmed,
@@ -114,37 +109,15 @@ func (c *authentikClient) requestJSON(ctx context.Context, method, path string, 
 	if len(query) > 0 {
 		reqURL += "?" + query.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, method, reqURL, nil)
-	if err != nil {
-		return fmt.Errorf("building Authentik %s %s request: %w", method, path, err)
-	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return fmt.Errorf("Authentik API %s %s failed: %w", method, path, ctx.Err())
-		}
-		return fmt.Errorf("Authentik API %s %s failed: %s", method, path, repo.Sanitize(err.Error(), c.token))
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAuthentikResponseBytes))
-	if err != nil {
-		return fmt.Errorf("reading Authentik API %s %s response: %s", method, path, repo.Sanitize(err.Error(), c.token))
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		detail := repo.TruncateUTF8(strings.TrimSpace(repo.Sanitize(string(body), c.token)), 200)
-		return fmt.Errorf("Authentik API %s %s failed with HTTP %d: %s", method, path, resp.StatusCode, detail)
-	}
-	if dst == nil || len(bytes.TrimSpace(body)) == 0 {
-		return nil
-	}
-	if err := json.Unmarshal(body, dst); err != nil {
-		return fmt.Errorf("decoding Authentik API %s %s response: %s", method, path, repo.Sanitize(err.Error(), c.token))
-	}
-	return nil
+	return repo.DoJSON(ctx, c.httpClient, repo.JSONRequest{
+		Service:     "Authentik API",
+		Method:      method,
+		URL:         reqURL,
+		DisplayPath: path,
+		Headers:     map[string]string{"Authorization": "Bearer " + c.token},
+		Dst:         dst,
+		Secrets:     []string{c.token},
+	})
 }
 
 func listPaginated[T any](ctx context.Context, c *authentikClient, path string, baseQuery url.Values) ([]T, error) {

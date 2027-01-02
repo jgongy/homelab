@@ -44,6 +44,21 @@ ipv6_network_groups:
       - "64:ff9b::c0a8:0/112"
       - "64:ff9b::e000:0/100"
       - "64:ff9b::f000:0/100"
+  infrastructure-ovn:
+    description: "Control and compute infrastructure OVN VM prefixes."
+    networks:
+      - "@prefixes.infrastructure_v6"
+      - "@prefixes.compute_infra_v6"
+  omni-clients:
+    description: "Talos and workload Kubernetes node prefixes managed by Omni."
+    networks:
+      - "@prefixes.talos_v6"
+      - "@prefixes.kube_home_workers_v6"
+  k8s-ovn:
+    description: "Kubernetes and Talos OVN cluster prefixes permitted ICMPv6 within ULA."
+    networks:
+      - "@prefixes.talos_v6"
+      - "@prefixes.kube_home_v6"
 
 address_groups:
   hypervisors:

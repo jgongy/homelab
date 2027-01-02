@@ -1,17 +1,28 @@
 locals {
   admin_ssh_public_key = trimspace(file(pathexpand(var.admin_ssh_public_key_file)))
+
+  default_interface = var.type == "container" ? "eth0" : "enp5s0"
+
+  node_nic = {
+    for name, config in var.nodes :
+    name => [for n in [config.nic, var.nic] : n if n != null][0]
+  }
+
+  node_dns_servers = {
+    for name, config in var.nodes :
+    name => [for servers in [config.dns_servers, var.dns_servers] : servers if servers != null][0]
+  }
 }
 
-resource "incus_instance" "container" {
+resource "incus_instance" "this" {
   for_each = var.nodes
 
   name    = each.key
-  remote  = var.remote
-  project = var.project
+  remote  = coalesce(each.value.remote, var.remote)
+  project = coalesce(each.value.project, var.project)
   image   = var.image
-  type    = "container"
+  type    = var.type
   target  = each.value.target
-  running = true
 
   config = merge(
     {
@@ -45,7 +56,7 @@ resource "incus_instance" "container" {
       "cloud-init.network-config" = yamlencode({
         version = 2
         ethernets = {
-          eth0 = {
+          (coalesce(each.value.interface, local.default_interface)) = {
             dhcp4     = false
             dhcp6     = false
             accept-ra = false
@@ -55,8 +66,8 @@ resource "incus_instance" "container" {
               [{ to = "::/0", via = each.value.ipv6_gateway }],
             )
             nameservers = {
-              search    = ["internal"]
-              addresses = var.dns_servers
+              search    = var.dns_search
+              addresses = local.node_dns_servers[each.key]
             }
           }
         }
@@ -75,11 +86,23 @@ resource "incus_instance" "container" {
     }
   }
 
+  dynamic "device" {
+    for_each = var.type == "virtual-machine" ? [1] : []
+
+    content {
+      name = "cloud-init"
+      type = "disk"
+      properties = {
+        source = "cloud-init:config"
+      }
+    }
+  }
+
   device {
     name = "eth0"
     type = "nic"
     properties = {
-      for k, v in var.nic : k => v if v != null
+      for k, v in local.node_nic[each.key] : k => v if v != null
     }
   }
 }

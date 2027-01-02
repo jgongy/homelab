@@ -13,21 +13,6 @@ resource "incus_project" "underlay" {
   }
 }
 
-resource "incus_profile" "underlay_default" {
-  remote  = "control"
-  project = incus_project.underlay.name
-  name    = "default"
-
-  device {
-    name = "root"
-    type = "disk"
-    properties = {
-      path = "/"
-      pool = "local"
-    }
-  }
-}
-
 resource "incus_project" "infrastructure" {
   for_each = toset(["control", "compute"])
 
@@ -42,23 +27,6 @@ resource "incus_project" "infrastructure" {
     "features.profiles"        = "true"
     "features.storage.buckets" = "false"
     "features.storage.volumes" = "true"
-  }
-}
-
-resource "incus_profile" "infrastructure_default" {
-  for_each = incus_project.infrastructure
-
-  remote  = each.key
-  project = each.value.name
-  name    = "default"
-
-  device {
-    name = "root"
-    type = "disk"
-    properties = {
-      path = "/"
-      pool = "local"
-    }
   }
 }
 
@@ -83,21 +51,6 @@ resource "incus_project" "kube_platform_control" {
     "restricted.networks.integrations" = "homelab-ic"
     "restricted.networks.subnets"      = "uplink-vlan88:fd0d:5283:9200:ca20::/63"
     "restricted.networks.uplinks"      = "uplink-vlan88"
-  }
-}
-
-resource "incus_profile" "kube_platform_control_default" {
-  remote  = "control"
-  project = incus_project.kube_platform_control.name
-  name    = "default"
-
-  device {
-    name = "root"
-    type = "disk"
-    properties = {
-      path = "/"
-      pool = "local"
-    }
   }
 }
 
@@ -126,21 +79,6 @@ resource "incus_project" "kube_platform" {
   }
 }
 
-resource "incus_profile" "kube_platform_default" {
-  remote  = "compute"
-  project = incus_project.kube_platform.name
-  name    = "default"
-
-  device {
-    name = "root"
-    type = "disk"
-    properties = {
-      path = "/"
-      pool = "local"
-    }
-  }
-}
-
 resource "incus_project" "kube_home" {
   depends_on = [incus_network.uplink_vlan88]
 
@@ -166,9 +104,52 @@ resource "incus_project" "kube_home" {
   }
 }
 
-resource "incus_profile" "kube_home_default" {
-  remote  = "compute"
-  project = incus_project.kube_home.name
+locals {
+  default_profiles = {
+    underlay               = { remote = "control", project = incus_project.underlay.name }
+    infrastructure_control = { remote = "control", project = incus_project.infrastructure["control"].name }
+    infrastructure_compute = { remote = "compute", project = incus_project.infrastructure["compute"].name }
+    kube_platform_control  = { remote = "control", project = incus_project.kube_platform_control.name }
+    kube_platform          = { remote = "compute", project = incus_project.kube_platform.name }
+    kube_home              = { remote = "compute", project = incus_project.kube_home.name }
+  }
+}
+
+moved {
+  from = incus_profile.underlay_default
+  to   = incus_profile.default["underlay"]
+}
+
+moved {
+  from = incus_profile.infrastructure_default["control"]
+  to   = incus_profile.default["infrastructure_control"]
+}
+
+moved {
+  from = incus_profile.infrastructure_default["compute"]
+  to   = incus_profile.default["infrastructure_compute"]
+}
+
+moved {
+  from = incus_profile.kube_platform_control_default
+  to   = incus_profile.default["kube_platform_control"]
+}
+
+moved {
+  from = incus_profile.kube_platform_default
+  to   = incus_profile.default["kube_platform"]
+}
+
+moved {
+  from = incus_profile.kube_home_default
+  to   = incus_profile.default["kube_home"]
+}
+
+resource "incus_profile" "default" {
+  for_each = local.default_profiles
+
+  remote  = each.value.remote
+  project = each.value.project
   name    = "default"
 
   device {

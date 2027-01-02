@@ -1,5 +1,10 @@
+moved {
+  from = module.vm.incus_instance.vm
+  to   = module.vm.incus_instance.this
+}
+
 module "vm" {
-  source = "../../opentofu/vm/incus"
+  source = "../../opentofu/instance/incus"
 
   nodes = {
     "omni-00" = {

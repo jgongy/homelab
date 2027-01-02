@@ -1,12 +1,23 @@
 package firewall
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/jackie/homelab/vyos/internal/config"
 )
+
+// ChainOrder defines the canonical rendering and linting order for VyOS firewall chains.
+var ChainOrder = []ChainKey{
+	{Family: "ipv4", Hook: "input", Table: "filter"},
+	{Family: "ipv6", Hook: "prerouting", Table: "raw"},
+	{Family: "ipv6", Hook: "input", Table: "filter"},
+	{Family: "ipv4", Hook: "forward", Table: "filter"},
+	{Family: "ipv4", Hook: "output", Table: "filter"},
+	{Family: "ipv6", Hook: "forward", Table: "filter"},
+}
 
 type compiledGroups struct {
 	net4  config.OrderedMap[GroupEntry]
@@ -35,13 +46,9 @@ func Compile(cfg *config.VyosConfig, host config.HostContext) (*Config, error) {
 	}
 	groups := compiledGroups{net4: net4, net6: net6, addr4: addr4, addr6: addr6}
 
-	chainRules := map[ChainKey][]Rule{
-		{Family: "ipv6", Hook: "prerouting", Table: "raw"}: nil,
-		{Family: "ipv4", Hook: "input", Table: "filter"}:   nil,
-		{Family: "ipv6", Hook: "input", Table: "filter"}:   nil,
-		{Family: "ipv4", Hook: "forward", Table: "filter"}: nil,
-		{Family: "ipv6", Hook: "forward", Table: "filter"}: nil,
-		{Family: "ipv4", Hook: "output", Table: "filter"}:  nil,
+	chainRules := make(map[ChainKey][]Rule, len(ChainOrder))
+	for _, key := range ChainOrder {
+		chainRules[key] = nil
 	}
 
 	compileList := func(rules []config.RuleSpec, hook, table string, startRule int, sourceFile string, upperBound int) error {
@@ -98,7 +105,7 @@ func Compile(cfg *config.VyosConfig, host config.HostContext) (*Config, error) {
 	}
 	chains := make(map[ChainKey]Chain, len(chainRules))
 	for key, rules := range chainRules {
-		sort.Slice(rules, func(i, j int) bool { return rules[i].RuleNumber < rules[j].RuleNumber })
+		slices.SortFunc(rules, func(a, b Rule) int { return cmp.Compare(a.RuleNumber, b.RuleNumber) })
 		chains[key] = Chain{
 			Family:        key.Family,
 			Hook:          key.Hook,

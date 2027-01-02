@@ -149,11 +149,7 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 	approleMount := fs.String("approle-mount", defaultAppRoleMount, "OpenBao AppRole auth mount path")
 	var caFile string
 	var caFileSet bool
-	fs.Func("ca-file", "CA certificate path for OpenBao TLS (empty string uses system CAs)", func(v string) error {
-		caFile = v
-		caFileSet = true
-		return nil
-	})
+	cli.RegisterCAFileFlag(fs, "CA certificate path for OpenBao TLS (empty string uses system CAs)", &caFile, &caFileSet)
 	kubeconfig := fs.String("kubeconfig", "", "Path to kubeconfig file (defaults to KUBECONFIG or ephemeral kube-platform)")
 
 	if err := cli.ParseFlags(fs, args); err != nil {

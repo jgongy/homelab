@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -158,7 +157,7 @@ func ipMatches(pktIP, exactAddr, groupType, groupName, family string, fw *Config
 		return prefix.Contains(addr), nil
 	}
 	bareName, negated := strings.CutPrefix(groupName, "!")
-	entry, ok := lookupGroupMembers(groupType, bareName, family, fw)
+	entry, ok := fw.LookupGroup(groupType, bareName, family)
 	if !ok {
 		return false, fmt.Errorf("unknown %s group %q", family, bareName)
 	}
@@ -179,16 +178,17 @@ func ipMatches(pktIP, exactAddr, groupType, groupName, family string, fw *Config
 	return matched, nil
 }
 
-func lookupGroupMembers(groupType, bareName, family string, fw *Config) (GroupEntry, bool) {
+// LookupGroup returns a compiled address-group or network-group entry by type, name, and address family.
+func (c *Config) LookupGroup(groupType, bareName, family string) (GroupEntry, bool) {
 	switch {
 	case groupType == "address-group" && family == "ipv4":
-		return fw.AddressGroups.Get(bareName)
+		return c.AddressGroups.Get(bareName)
 	case groupType == "address-group":
-		return fw.IPv6AddressGroups.Get(bareName)
+		return c.IPv6AddressGroups.Get(bareName)
 	case family == "ipv4":
-		return fw.NetworkGroups.Get(bareName)
+		return c.NetworkGroups.Get(bareName)
 	default:
-		return fw.IPv6NetworkGroups.Get(bareName)
+		return c.IPv6NetworkGroups.Get(bareName)
 	}
 }
 
@@ -258,7 +258,7 @@ func ParseVyOSLines(lines []string) (*Config, error) {
 		for n := range ruleMap {
 			nums = append(nums, n)
 		}
-		sort.Ints(nums)
+		slices.Sort(nums)
 		rules := make([]Rule, 0, len(nums))
 		for _, n := range nums {
 			rules = append(rules, *ruleMap[n])

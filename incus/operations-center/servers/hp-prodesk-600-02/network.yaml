@@ -1,45 +1,10 @@
-version: "1"
 dns:
   hostname: hp-prodesk-600-02
-  domain: incus.internal.jackie.gg
-  search_domains:
-    - incus.internal.jackie.gg
-    - internal.jackie.gg
-  nameservers:
-    - 10.16.0.53
-    - fd0d:5283:9200:53::53
-time:
-  ntp_servers:
-    - 0.pool.ntp.org
-    - 1.pool.ntp.org
-    - 2.pool.ntp.org
-  timezone: UTC
 interfaces:
   - name: lan0
     hwaddr: "10:62:e5:18:44:d7"
-    required_for_online: "no"
-    roles:
-      - instances
-    vlan_tags:
-      - 2
-      - 4
-      - 8
-      - 53
-      - 88
-      - 99
 vlans:
   - name: lan0.99
-    parent: lan0
-    id: 99
-    required_for_online: "both"
-    roles:
-      - management
-      - cluster
     addresses:
       - 10.0.1.205/23
       - fd0d:5283:9200:1000::205/64
-    routes:
-      - to: 0.0.0.0/0
-        via: 10.0.0.1
-      - to: "::/0"
-        via: fd0d:5283:9200:1000::1

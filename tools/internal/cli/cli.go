@@ -76,6 +76,16 @@ func ParseFlags(fs *flag.FlagSet, args []string) error {
 	return &ExitError{Code: 2}
 }
 
+// RegisterCAFileFlag registers a --ca-file flag that tracks whether the flag
+// was explicitly supplied (allowing an empty string to force system CAs).
+func RegisterCAFileFlag(fs *flag.FlagSet, usage string, value *string, specified *bool) {
+	fs.Func("ca-file", usage, func(v string) error {
+		*value = v
+		*specified = true
+		return nil
+	})
+}
+
 // Run parses global flags, dispatches to the matching subcommand, and returns
 // the process exit code.
 func Run(ctx context.Context, env Env, commands []Command, args []string) int {

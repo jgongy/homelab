@@ -5,7 +5,6 @@ locals {
       frame_types       = "admit-only-vlan-tagged"
       ingress_filtering = true
       pvid              = 1
-      hw                = true
       trusted           = true
       edge              = "auto"
       bpdu_guard        = false
@@ -15,7 +14,6 @@ locals {
       frame_types       = "admit-only-untagged-and-priority-tagged"
       ingress_filtering = true
       pvid              = 2
-      hw                = true
       trusted           = false
       edge              = "yes"
       bpdu_guard        = true
@@ -25,7 +23,6 @@ locals {
       frame_types       = "admit-only-untagged-and-priority-tagged"
       ingress_filtering = true
       pvid              = 99
-      hw                = true
       trusted           = false
       edge              = "yes"
       bpdu_guard        = true
@@ -35,7 +32,6 @@ locals {
       frame_types       = "admit-only-untagged-and-priority-tagged"
       ingress_filtering = true
       pvid              = 99
-      hw                = true
       trusted           = false
       edge              = "yes"
       bpdu_guard        = true
@@ -45,7 +41,6 @@ locals {
       frame_types       = "admit-all"
       ingress_filtering = true
       pvid              = 99
-      hw                = true
       trusted           = false
       edge              = "auto"
       bpdu_guard        = true
@@ -87,9 +82,8 @@ resource "routeros_interface_bridge" "bridge" {
   comment           = "defconf"
   pvid              = 99
   vlan_filtering    = true
-  ingress_filtering = true
+  ingress_filtering = true # Explicitly enforce VLAN tag filtering on the bridge.
   dhcp_snooping     = true
-  protocol_mode     = "rstp"
 }
 
 resource "routeros_interface_bridge_port" "ports" {
@@ -101,7 +95,6 @@ resource "routeros_interface_bridge_port" "ports" {
   frame_types       = each.value.frame_types
   ingress_filtering = each.value.ingress_filtering
   pvid              = each.value.pvid
-  hw                = each.value.hw
   trusted           = each.value.trusted
   edge              = each.value.edge
   bpdu_guard        = each.value.bpdu_guard

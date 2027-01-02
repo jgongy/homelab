@@ -44,14 +44,18 @@ includes:
     dir: ./tools
 
 tasks:
-  lint:tofu:
-    desc: Check OpenTofu formatting across standalone infrastructure stacks
+  lint:tofu:standalone:
+    internal: true
     cmds:
-      - tofu fmt -check -recursive opentofu/vm/incus
-      - tofu fmt -check -recursive opentofu/container/incus
-      - tofu fmt -check -recursive incus/opentofu
+      - tofu fmt -check -recursive opentofu/instance/incus
       - tofu fmt -check -recursive openbao/opentofu
       - tofu fmt -check -recursive openbao/configuration
+
+  lint:tofu:
+    desc: Check OpenTofu formatting across all infrastructure stacks
+    cmds:
+      - task: lint:tofu:standalone
+      - tofu fmt -check -recursive incus/opentofu
       - tofu fmt -check -recursive certmate/opentofu
       - tofu fmt -check -recursive omni/opentofu
       - tofu fmt -check -recursive mikrotik/opentofu
@@ -91,7 +95,7 @@ tasks:
       - task: porkbun:lint
       - task: kubernetes:lint
       - task: tools:lint
-      - task: lint:tofu
+      - task: lint:tofu:standalone
 
   test:
     desc: Run all Molecule integration, Kubernetes, and Go CLI unit test suites sequentially

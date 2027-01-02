@@ -32,54 +32,26 @@ def wait_for_postgres() -> None:
     raise RuntimeError("PostgreSQL did not become reachable after 60 attempts")
 
 
-def ensure_admin_password() -> None:
-    """Create or reconcile the Django admin user from mounted Secret without printing secrets."""
+def _ensure_user(
+    username: str,
+    password: str,
+    *,
+    is_superuser: bool,
+    is_staff: bool,
+    label: str,
+) -> None:
+    """Create or reconcile a Django user with the desired flags and password."""
     from django.contrib.auth import get_user_model
-
-    secret_path = Path("/run/secrets/pulp-admin/password")
-    password = secret_path.read_text(encoding="utf-8").strip()
-    if not password:
-        raise RuntimeError("Mounted Pulp admin password file is empty")
-
-    user_model = get_user_model()
-    user, created = user_model.objects.get_or_create(
-        username="admin",
-        defaults={"is_superuser": True, "is_staff": True},
-    )
-    dirty = False
-    if not user.is_superuser or not user.is_staff:
-        user.is_superuser = True
-        user.is_staff = True
-        dirty = True
-    if created or not user.check_password(password):
-        user.set_password(password)
-        dirty = True
-    if dirty:
-        user.save()
-        action = "Created" if created else "Updated"
-        print(f"{action} Pulp admin user credentials", flush=True)
-    else:
-        print("Pulp admin user credentials already up to date", flush=True)
-
-
-def ensure_reader_user() -> None:
-    """Create or reconcile the non-staff read-only Django user from mounted Secret."""
-    from django.contrib.auth import get_user_model
-
-    username = Path("/run/secrets/pulp-artifacts-reader/username").read_text(encoding="utf-8").strip()
-    password = Path("/run/secrets/pulp-artifacts-reader/password").read_text(encoding="utf-8").strip()
-    if not username or not password:
-        raise RuntimeError("Mounted Pulp reader credentials file is empty")
 
     user_model = get_user_model()
     user, created = user_model.objects.get_or_create(
         username=username,
-        defaults={"is_superuser": False, "is_staff": False, "is_active": True},
+        defaults={"is_superuser": is_superuser, "is_staff": is_staff, "is_active": True},
     )
     dirty = False
-    if user.is_superuser or user.is_staff or not user.is_active:
-        user.is_superuser = False
-        user.is_staff = False
+    if user.is_superuser != is_superuser or user.is_staff != is_staff or not user.is_active:
+        user.is_superuser = is_superuser
+        user.is_staff = is_staff
         user.is_active = True
         dirty = True
     if created or not user.check_password(password):
@@ -88,9 +60,26 @@ def ensure_reader_user() -> None:
     if dirty:
         user.save()
         action = "Created" if created else "Updated"
-        print(f"{action} Pulp reader user {username} credentials", flush=True)
+        print(f"{action} {label} credentials", flush=True)
     else:
-        print(f"Pulp reader user {username} credentials already up to date", flush=True)
+        print(f"{label} credentials already up to date", flush=True)
+
+
+def ensure_admin_password() -> None:
+    """Create or reconcile the Django admin user from mounted Secret without printing secrets."""
+    password = Path("/run/secrets/pulp-admin/password").read_text(encoding="utf-8").strip()
+    if not password:
+        raise RuntimeError("Mounted Pulp admin password file is empty")
+    _ensure_user("admin", password, is_superuser=True, is_staff=True, label="Pulp admin user")
+
+
+def ensure_reader_user() -> None:
+    """Create or reconcile the non-staff read-only Django user from mounted Secret."""
+    username = Path("/run/secrets/pulp-artifacts-reader/username").read_text(encoding="utf-8").strip()
+    password = Path("/run/secrets/pulp-artifacts-reader/password").read_text(encoding="utf-8").strip()
+    if not username or not password:
+        raise RuntimeError("Mounted Pulp reader credentials file is empty")
+    _ensure_user(username, password, is_superuser=False, is_staff=False, label=f"Pulp reader user {username}")
 
 
 def main() -> int:

@@ -5,11 +5,6 @@ tasks:
   lint:
     desc: Check OCI OpenTofu formatting
     cmds:
-      - task: lint:tofu
-
-  lint:tofu:
-    desc: Check OCI OpenTofu formatting
-    cmds:
       - tofu fmt -check -recursive opentofu
 
   prepare:image:

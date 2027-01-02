@@ -1,83 +1,95 @@
-resource "tailscale_tailnet_key" "kamaji_oci_proxy" {
-  reusable            = false
-  ephemeral           = false
-  preauthorized       = true
-  tags                = ["tag:kamaji-oci"]
-  expiry              = 3600
-  recreate_if_invalid = "never"
-  description         = "1h key for kamaji-oci proxy"
+locals {
+  tailscale_proxies = {
+    kamaji_oci = {
+      hostname    = "kamaji-oci"
+      tag         = "tag:kamaji-oci"
+      description = "1h key for kamaji-oci proxy"
+    }
+    oci_metrics = {
+      hostname    = "oci-metrics"
+      tag         = "tag:oci-metrics"
+      description = "1h key for oci-metrics proxy"
+    }
+    oci_zot = {
+      hostname    = "oci-zot"
+      tag         = "tag:oci-zot"
+      description = "1h key for oci-zot proxy"
+    }
+    oci_edge = {
+      hostname    = "oci-edge"
+      tag         = "tag:oci-edge"
+      description = "1h key for oci-edge proxy"
+    }
+    oci_vpn_egress = {
+      hostname    = "oci-vpn-egress"
+      tag         = "tag:oci-vpn-egress"
+      description = "1h key for oci-vpn-egress proxy"
+    }
+    oci_prowlarr_proxy = {
+      hostname = "oci-prowlarr-proxy"
+      tag      = "tag:oci-prowlarr-proxy"
+      # Description retains historical "kube-dmz" text because tailscale_tailnet_key.description is ForceNew.
+      description = "1h key for oci-prowlarr-proxy on kube-dmz"
+    }
+    oci_prowlarr = {
+      hostname    = "oci-prowlarr"
+      tag         = "tag:oci-prowlarr"
+      description = "1h key for oci-prowlarr on kube-oci"
+    }
+  }
 
-  depends_on = [tailscale_acl.this]
+  proxy_tailscale_ipv6 = {
+    for k, dev in data.tailscale_devices.proxies : k => try(
+      [for addr in dev.devices[0].addresses : addr if strcontains(addr, ":")][0],
+      ""
+    )
+  }
 }
 
-resource "tailscale_tailnet_key" "oci_metrics_proxy" {
-  reusable            = false
-  ephemeral           = false
-  preauthorized       = true
-  tags                = ["tag:oci-metrics"]
-  expiry              = 3600
-  recreate_if_invalid = "never"
-  description         = "1h key for oci-metrics proxy"
-
-  depends_on = [tailscale_acl.this]
+moved {
+  from = tailscale_tailnet_key.kamaji_oci_proxy
+  to   = tailscale_tailnet_key.proxies["kamaji_oci"]
 }
 
-resource "tailscale_tailnet_key" "oci_zot_proxy" {
-  reusable            = false
-  ephemeral           = false
-  preauthorized       = true
-  tags                = ["tag:oci-zot"]
-  expiry              = 3600
-  recreate_if_invalid = "never"
-  description         = "1h key for oci-zot proxy"
-
-  depends_on = [tailscale_acl.this]
+moved {
+  from = tailscale_tailnet_key.oci_metrics_proxy
+  to   = tailscale_tailnet_key.proxies["oci_metrics"]
 }
 
-resource "tailscale_tailnet_key" "oci_edge_proxy" {
-  reusable            = false
-  ephemeral           = false
-  preauthorized       = true
-  tags                = ["tag:oci-edge"]
-  expiry              = 3600
-  recreate_if_invalid = "never"
-  description         = "1h key for oci-edge proxy"
-
-  depends_on = [tailscale_acl.this]
+moved {
+  from = tailscale_tailnet_key.oci_zot_proxy
+  to   = tailscale_tailnet_key.proxies["oci_zot"]
 }
 
-resource "tailscale_tailnet_key" "oci_vpn_egress_proxy" {
-  reusable            = false
-  ephemeral           = false
-  preauthorized       = true
-  tags                = ["tag:oci-vpn-egress"]
-  expiry              = 3600
-  recreate_if_invalid = "never"
-  description         = "1h key for oci-vpn-egress proxy"
-
-  depends_on = [tailscale_acl.this]
+moved {
+  from = tailscale_tailnet_key.oci_edge_proxy
+  to   = tailscale_tailnet_key.proxies["oci_edge"]
 }
 
-resource "tailscale_tailnet_key" "oci_prowlarr_proxy" {
-  reusable            = false
-  ephemeral           = false
-  preauthorized       = true
-  tags                = ["tag:oci-prowlarr-proxy"]
-  expiry              = 3600
-  recreate_if_invalid = "never"
-  description         = "1h key for oci-prowlarr-proxy on kube-dmz"
-
-  depends_on = [tailscale_acl.this]
+moved {
+  from = tailscale_tailnet_key.oci_vpn_egress_proxy
+  to   = tailscale_tailnet_key.proxies["oci_vpn_egress"]
 }
 
-resource "tailscale_tailnet_key" "oci_prowlarr" {
-  reusable            = false
-  ephemeral           = false
+moved {
+  from = tailscale_tailnet_key.oci_prowlarr_proxy
+  to   = tailscale_tailnet_key.proxies["oci_prowlarr_proxy"]
+}
+
+moved {
+  from = tailscale_tailnet_key.oci_prowlarr
+  to   = tailscale_tailnet_key.proxies["oci_prowlarr"]
+}
+
+resource "tailscale_tailnet_key" "proxies" {
+  for_each = local.tailscale_proxies
+
+  reusable            = false # Single-use bootstrap auth key only.
   preauthorized       = true
-  tags                = ["tag:oci-prowlarr"]
+  tags                = [each.value.tag]
   expiry              = 3600
   recreate_if_invalid = "never"
-  description         = "1h key for oci-prowlarr on kube-oci"
+  description         = each.value.description
 
   depends_on = [tailscale_acl.this]
 }
@@ -85,8 +97,7 @@ resource "tailscale_tailnet_key" "oci_prowlarr" {
 resource "tailscale_tailnet_key" "kube_oci_workers" {
   for_each = toset(["00", "01"])
 
-  reusable            = false
-  ephemeral           = false
+  reusable            = false # Single-use bootstrap auth key only.
   preauthorized       = true
   tags                = ["tag:kube-oci"]
   expiry              = 3600
@@ -99,8 +110,7 @@ resource "tailscale_tailnet_key" "kube_oci_workers" {
 resource "tailscale_tailnet_key" "homelab_routers" {
   for_each = toset(["00", "01"])
 
-  reusable            = false
-  ephemeral           = false
+  reusable            = false # Single-use bootstrap auth key only.
   preauthorized       = true
   tags                = ["tag:homelab-router"]
   expiry              = 3600
@@ -110,132 +120,34 @@ resource "tailscale_tailnet_key" "homelab_routers" {
   depends_on = [tailscale_acl.this]
 }
 
-data "tailscale_devices" "kamaji_oci" {
+data "tailscale_devices" "proxies" {
+  for_each = local.tailscale_proxies
+
   filter {
     name   = "hostname"
-    values = ["kamaji-oci"]
+    values = [each.value.hostname]
   }
-}
-
-data "tailscale_devices" "oci_metrics" {
-  filter {
-    name   = "hostname"
-    values = ["oci-metrics"]
-  }
-}
-
-data "tailscale_devices" "oci_zot" {
-  filter {
-    name   = "hostname"
-    values = ["oci-zot"]
-  }
-}
-
-data "tailscale_devices" "oci_edge" {
-  filter {
-    name   = "hostname"
-    values = ["oci-edge"]
-  }
-}
-
-data "tailscale_devices" "oci_vpn_egress" {
-  filter {
-    name   = "hostname"
-    values = ["oci-vpn-egress"]
-  }
-}
-
-data "tailscale_devices" "oci_prowlarr_proxy" {
-  filter {
-    name   = "hostname"
-    values = ["oci-prowlarr-proxy"]
-  }
-}
-
-data "tailscale_devices" "oci_prowlarr" {
-  filter {
-    name   = "hostname"
-    values = ["oci-prowlarr"]
-  }
-}
-
-locals {
-  kamaji_oci_tailscale_ipv6 = try(
-    [
-      for addr in data.tailscale_devices.kamaji_oci.devices[0].addresses :
-      addr if strcontains(addr, ":")
-    ][0],
-    ""
-  )
-
-  oci_metrics_tailscale_ipv6 = try(
-    [
-      for addr in data.tailscale_devices.oci_metrics.devices[0].addresses :
-      addr if strcontains(addr, ":")
-    ][0],
-    ""
-  )
-
-  oci_zot_tailscale_ipv6 = try(
-    [
-      for addr in data.tailscale_devices.oci_zot.devices[0].addresses :
-      addr if strcontains(addr, ":")
-    ][0],
-    ""
-  )
-
-  oci_tailscale_ipv6 = try(
-    [
-      for addr in data.tailscale_devices.oci_edge.devices[0].addresses :
-      addr if strcontains(addr, ":")
-    ][0],
-    ""
-  )
-
-  oci_vpn_egress_tailscale_ipv6 = try(
-    [
-      for addr in data.tailscale_devices.oci_vpn_egress.devices[0].addresses :
-      addr if strcontains(addr, ":")
-    ][0],
-    ""
-  )
-
-  oci_prowlarr_proxy_tailscale_ipv6 = try(
-    [
-      for addr in data.tailscale_devices.oci_prowlarr_proxy.devices[0].addresses :
-      addr if strcontains(addr, ":")
-    ][0],
-    ""
-  )
-
-  oci_prowlarr_tailscale_ipv6 = try(
-    [
-      for addr in data.tailscale_devices.oci_prowlarr.devices[0].addresses :
-      addr if strcontains(addr, ":")
-    ][0],
-    ""
-  )
 }
 
 resource "vault_kv_secret_v2" "kamaji_oci_tailscale" {
   mount = "infra"
   name  = "kubernetes/kube-platform/kamaji-oci-tailscale"
   data_json = jsonencode({
-    auth_key                          = tailscale_tailnet_key.kamaji_oci_proxy.key
-    oci_metrics_auth_key              = tailscale_tailnet_key.oci_metrics_proxy.key
-    oci_zot_auth_key                  = tailscale_tailnet_key.oci_zot_proxy.key
-    oci_edge_auth_key                 = tailscale_tailnet_key.oci_edge_proxy.key
-    oci_vpn_egress_auth_key           = tailscale_tailnet_key.oci_vpn_egress_proxy.key
-    oci_prowlarr_proxy_auth_key       = tailscale_tailnet_key.oci_prowlarr_proxy.key
-    oci_prowlarr_auth_key             = tailscale_tailnet_key.oci_prowlarr.key
+    auth_key                          = tailscale_tailnet_key.proxies["kamaji_oci"].key
+    oci_metrics_auth_key              = tailscale_tailnet_key.proxies["oci_metrics"].key
+    oci_zot_auth_key                  = tailscale_tailnet_key.proxies["oci_zot"].key
+    oci_edge_auth_key                 = tailscale_tailnet_key.proxies["oci_edge"].key
+    oci_vpn_egress_auth_key           = tailscale_tailnet_key.proxies["oci_vpn_egress"].key
+    oci_prowlarr_proxy_auth_key       = tailscale_tailnet_key.proxies["oci_prowlarr_proxy"].key
+    oci_prowlarr_auth_key             = tailscale_tailnet_key.proxies["oci_prowlarr"].key
     tailnet_dns_name                  = data.sops_file.tailscale.data["tailnet_dns_name"]
-    tailscale_ipv6                    = local.kamaji_oci_tailscale_ipv6
-    oci_metrics_tailscale_ipv6        = local.oci_metrics_tailscale_ipv6
-    oci_zot_tailscale_ipv6            = local.oci_zot_tailscale_ipv6
-    oci_tailscale_ipv6                = local.oci_tailscale_ipv6
-    oci_vpn_egress_tailscale_ipv6     = local.oci_vpn_egress_tailscale_ipv6
-    oci_prowlarr_proxy_tailscale_ipv6 = local.oci_prowlarr_proxy_tailscale_ipv6
-    oci_prowlarr_tailscale_ipv6       = local.oci_prowlarr_tailscale_ipv6
+    tailscale_ipv6                    = local.proxy_tailscale_ipv6["kamaji_oci"]
+    oci_metrics_tailscale_ipv6        = local.proxy_tailscale_ipv6["oci_metrics"]
+    oci_zot_tailscale_ipv6            = local.proxy_tailscale_ipv6["oci_zot"]
+    oci_tailscale_ipv6                = local.proxy_tailscale_ipv6["oci_edge"]
+    oci_vpn_egress_tailscale_ipv6     = local.proxy_tailscale_ipv6["oci_vpn_egress"]
+    oci_prowlarr_proxy_tailscale_ipv6 = local.proxy_tailscale_ipv6["oci_prowlarr_proxy"]
+    oci_prowlarr_tailscale_ipv6       = local.proxy_tailscale_ipv6["oci_prowlarr"]
   })
 }
 

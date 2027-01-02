@@ -100,7 +100,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca20::11/64
@@ -133,7 +132,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca10::11/64
@@ -166,7 +164,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca10::12/64
@@ -199,7 +196,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca10::13/64
@@ -234,7 +230,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca10::41/64
@@ -269,7 +264,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca10::42/64
@@ -306,7 +300,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca10::21/64
@@ -363,7 +356,6 @@ patches:
           interfaces:
             - deviceSelector:
                 driver: virtio_net
-              dhcp: false
               mtu: 1422
               addresses:
                 - fd0d:5283:9200:ca10::22/64

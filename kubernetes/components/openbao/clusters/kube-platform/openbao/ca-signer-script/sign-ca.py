@@ -100,11 +100,6 @@ class Config:
         )
 
     @property
-    def common_name(self) -> str:
-        """Return the intermediate CA Common Name."""
-        return self.ca_common_name
-
-    @property
     def permitted_dns_domains(self) -> str:
         """Return comma-separated X.509 Name Constraints DNS domains for this cluster."""
         return ",".join((self.cluster_domain, *self.extra_permitted_domains))
@@ -112,7 +107,7 @@ class Config:
     def subject_payload(self) -> dict[str, str]:
         """Return X.509 subject attributes shared across CSR generation and signing."""
         return {
-            "common_name": self.common_name,
+            "common_name": self.ca_common_name,
             "country": self.country,
             "province": self.province,
             "locality": self.locality,
@@ -166,24 +161,16 @@ class OpenBaoClient:
             body = exc.read().decode("utf-8", errors="replace")
             raise RuntimeError(f"OpenBao {method} {path} failed ({exc.code}): {body}") from exc
 
-    def get(self, path: str, *, use_namespace: bool = True) -> dict:
-        """Send an HTTP GET request to OpenBao."""
-        return self.request("GET", path, use_namespace=use_namespace)
-
-    def post(self, path: str, payload: dict | None = None, *, use_namespace: bool = True) -> dict:
-        """Send an HTTP POST request to OpenBao."""
-        return self.request("POST", path, payload, use_namespace=use_namespace)
-
     def login_kubernetes(self, role: str, jwt: str) -> None:
         """Authenticate using root-namespace Kubernetes auth and store the client token."""
-        resp = self.post("/v1/auth/kubernetes/login", {"role": role, "jwt": jwt}, use_namespace=False)
+        resp = self.request("POST", "/v1/auth/kubernetes/login", {"role": role, "jwt": jwt}, use_namespace=False)
         self.token = (resp.get("auth") or {}).get("client_token") or None
         if not self.token:
             raise RuntimeError("OpenBao Kubernetes login did not return a client token.")
 
     def login_approle(self, role_id: str, secret_id: str) -> None:
         """Authenticate using AppRole and store the client token."""
-        resp = self.post("/v1/auth/approle/login", {"role_id": role_id, "secret_id": secret_id}, use_namespace=False)
+        resp = self.request("POST", "/v1/auth/approle/login", {"role_id": role_id, "secret_id": secret_id}, use_namespace=False)
         self.token = (resp.get("auth") or {}).get("client_token") or None
         if not self.token:
             raise RuntimeError("External OpenBao AppRole login did not return a client token.")
@@ -193,7 +180,7 @@ class OpenBaoClient:
         if not self.token:
             return
         try:
-            self.post("/v1/auth/token/revoke-self", use_namespace=False)
+            self.request("POST", "/v1/auth/token/revoke-self", use_namespace=False)
         except Exception:
             pass
         finally:
@@ -211,7 +198,7 @@ def connect_internal(cfg: Config) -> OpenBaoClient:
         try:
             jwt = cfg.sa_token_path.read_text(encoding="utf-8").strip()
             client.login_kubernetes(cfg.kubernetes_auth_role, jwt)
-            client.get(f"/v1/{cfg.internal_pki_mount}/config/issuers")
+            client.request("GET", f"/v1/{cfg.internal_pki_mount}/config/issuers")
             return client
         except Exception as exc:
             client.revoke()
@@ -237,7 +224,7 @@ def fetch_parent_ca_pem(cfg: Config) -> str:
 def ca_needs_renewal(internal: OpenBaoClient, cfg: Config) -> bool:
     """Return True unless the default issuer exists, matches parent CA, and has sufficient lifetime."""
     try:
-        resp = internal.get(f"/v1/{cfg.internal_pki_mount}/issuer/default")
+        resp = internal.request("GET", f"/v1/{cfg.internal_pki_mount}/issuer/default")
     except RuntimeError:
         return True
 
@@ -277,7 +264,8 @@ def ca_needs_renewal(internal: OpenBaoClient, cfg: Config) -> bool:
 def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
     """Generate an internal CSR, sign it via the upstream OpenBao PKI mount, and activate the new issuer."""
     print("Generating internal intermediate CSR inside target OpenBao...", flush=True)
-    gen = internal.post(
+    gen = internal.request(
+        "POST",
         f"/v1/{cfg.internal_pki_mount}/intermediate/generate/internal",
         {"key_type": cfg.key_type, "key_bits": cfg.key_bits, **cfg.subject_payload()},
     )
@@ -298,7 +286,8 @@ def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
                 (cfg.approle_dir / "role_id").read_text(encoding="utf-8").strip(),
                 (cfg.approle_dir / "secret_id").read_text(encoding="utf-8").strip(),
             )
-        sign = external.post(
+        sign = external.request(
+            "POST",
             f"/v1/{cfg.external_pki_mount}/root/sign-intermediate",
             {
                 "csr": csr,
@@ -314,14 +303,15 @@ def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
         signed_pem = (sign_data.get("certificate") or "").strip()
         expiration = int(sign_data["expiration"])
 
-        chain_resp = external.get(f"/v1/{cfg.external_pki_mount}/cert/ca_chain")
+        chain_resp = external.request("GET", f"/v1/{cfg.external_pki_mount}/cert/ca_chain")
         parent_chain = ((chain_resp.get("data") or {}).get("certificate") or "").strip()
 
     if "BEGIN CERTIFICATE" not in signed_pem or "BEGIN CERTIFICATE" not in parent_chain:
         raise RuntimeError("Signed certificate or parent CA chain from upstream OpenBao is empty.")
 
     print("Importing signed intermediate certificate bundle into target OpenBao...", flush=True)
-    imported = internal.post(
+    imported = internal.request(
+        "POST",
         f"/v1/{cfg.internal_pki_mount}/intermediate/set-signed",
         {"certificate": f"{signed_pem}\n{parent_chain}\n"},
     )
@@ -330,22 +320,24 @@ def rotate_intermediate_ca(internal: OpenBaoClient, cfg: Config) -> None:
     if not new_issuer_id:
         raise RuntimeError(f"Could not resolve imported issuer ID for key_id {key_id}.")
 
-    internal.post(f"/v1/{cfg.internal_pki_mount}/issuer/{new_issuer_id}", {"issuer_name": f"exp-{expiration}"})
-    internal.post(f"/v1/{cfg.internal_pki_mount}/config/issuers", {"default": new_issuer_id})
+    internal.request("POST", f"/v1/{cfg.internal_pki_mount}/issuer/{new_issuer_id}", {"issuer_name": f"exp-{expiration}"})
+    internal.request("POST", f"/v1/{cfg.internal_pki_mount}/config/issuers", {"default": new_issuer_id})
     print(f"Set default issuer {new_issuer_id} (exp-{expiration}).", flush=True)
 
 
 def configure_pki_metadata(internal: OpenBaoClient, cfg: Config) -> None:
     """Configure AIA issuing URLs and CRL settings on the target PKI mount."""
     mount_url = cfg.public_pki_base_url or f"{cfg.internal_addr.rstrip('/')}/v1/{cfg.internal_pki_mount}"
-    internal.post(
+    internal.request(
+        "POST",
         f"/v1/{cfg.internal_pki_mount}/config/urls",
         {
             "issuing_certificates": [f"{mount_url}/ca"],
             "crl_distribution_points": [f"{mount_url}/crl"],
         },
     )
-    internal.post(
+    internal.request(
+        "POST",
         f"/v1/{cfg.internal_pki_mount}/config/crl",
         {"expiry": cfg.crl_expiry, "auto_rebuild": True, "ocsp_disable": True},
     )

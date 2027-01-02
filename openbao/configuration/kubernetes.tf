@@ -1,93 +1,151 @@
-resource "vault_policy" "kube_platform_incus_ccm" {
-  name = "kube-platform-incus-ccm"
-
-  policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/incus-ccm" {
-      capabilities = ["read"]
+locals {
+  kube_platform_read_policies = {
+    incus_ccm = {
+      name  = "kube-platform-incus-ccm"
+      paths = ["${vault_mount.kv["infra"].path}/data/kubernetes/kube-platform/incus-ccm"]
     }
-  EOT
+    incus_csi = {
+      name  = "kube-platform-incus-csi"
+      paths = ["${vault_mount.kv["infra"].path}/data/kubernetes/kube-platform/incus-csi"]
+    }
+    gateway_tls = {
+      name  = "kube-platform-gateway-tls"
+      paths = ["${vault_mount.kv["certmate"].path}/data/certmate/certificates/platform.kube.internal.jackie.gg"]
+    }
+    oci_apps_tls = {
+      name = "kube-platform-oci-apps-tls"
+      paths = [
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/apps.jackie.gg",
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/authentik.auth.jackie.gg",
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/trpt-data.apps.jackie.gg",
+      ]
+    }
+    kamaji_oci_tailscale = {
+      name  = "kube-platform-kamaji-oci-tailscale"
+      paths = ["${vault_mount.kv["infra"].path}/data/kubernetes/kube-platform/kamaji-oci-tailscale"]
+    }
+    cluster_kube_home_incus = {
+      name = "kube-platform-cluster-kube-home-incus"
+      paths = [
+        "${vault_mount.kv["infra"].path}/data/kubernetes/kube-home/incus-ccm",
+        "${vault_mount.kv["infra"].path}/data/kubernetes/kube-home/incus-csi",
+      ]
+    }
+    omni_kamaji_connector = {
+      name = "kube-platform-omni-kamaji-connector"
+      paths = [
+        "${vault_mount.kv["infra"].path}/data/omni/sa/omni-kamaji-connector",
+        "${vault_mount.kv["infra"].path}/data/omni/siderolink",
+      ]
+    }
+    authentik_infra_oidc = {
+      name  = "kube-platform-authentik-infra-oidc"
+      paths = [for service in sort(keys(var.authentik_infra_oidc_clients)) : "${vault_mount.kv["infra"].path}/data/${service}/oidc"]
+    }
+  }
+
+  # Ordered to preserve the exact policy HCL string of kube-platform-eso-rotator.
+  kube_platform_eso_rotator_roles = [
+    "kube-platform-incus-ccm",
+    "kube-platform-incus-csi",
+    "kube-platform-eso-rotator",
+    "kube-platform-openbao-autounseal",
+    "kube-platform-openbao-tls",
+    "kube-platform-openbao-ca-signer",
+    "kube-platform-gateway-tls",
+    "kube-platform-cluster-kube-home-incus",
+    "kube-platform-omni-kamaji-connector",
+    "kube-platform-openbao-tenants-ca-signer",
+    "kube-platform-kamaji-oci-tailscale",
+    "kube-platform-kube-oci-bootstrap",
+    "kube-platform-oci-apps-tls",
+    "kube-platform-authentik-infra-oidc",
+  ]
+
+  kube_platform_approles = {
+    openbao_tls               = { role_name = "kube-platform-openbao-tls", policy = vault_policy.kube_platform_openbao_tls.name }
+    openbao_autounseal        = { role_name = "kube-platform-openbao-autounseal", policy = vault_policy.kube_platform_autounseal.name, token_ttl = 3600, token_max_ttl = 86400 }
+    openbao_ca_signer         = { role_name = "kube-platform-openbao-ca-signer", policy = vault_policy.kube_platform_openbao_ca_signer.name, token_ttl = 60, token_max_ttl = 120 }
+    incus_ccm                 = { role_name = "kube-platform-incus-ccm", policy = vault_policy.kube_platform_read["incus_ccm"].name }
+    incus_csi                 = { role_name = "kube-platform-incus-csi", policy = vault_policy.kube_platform_read["incus_csi"].name }
+    eso_rotator               = { role_name = "kube-platform-eso-rotator", policy = vault_policy.kube_platform_eso_rotator.name, secret_id_ttl = 604800 }
+    gateway_tls               = { role_name = "kube-platform-gateway-tls", policy = vault_policy.kube_platform_read["gateway_tls"].name }
+    oci_apps_tls              = { role_name = "kube-platform-oci-apps-tls", policy = vault_policy.kube_platform_read["oci_apps_tls"].name }
+    kamaji_oci_tailscale      = { role_name = "kube-platform-kamaji-oci-tailscale", policy = vault_policy.kube_platform_read["kamaji_oci_tailscale"].name }
+    cluster_kube_home_incus   = { role_name = "kube-platform-cluster-kube-home-incus", policy = vault_policy.kube_platform_read["cluster_kube_home_incus"].name }
+    omni_kamaji_connector     = { role_name = "kube-platform-omni-kamaji-connector", policy = vault_policy.kube_platform_read["omni_kamaji_connector"].name }
+    openbao_tenants_ca_signer = { role_name = "kube-platform-openbao-tenants-ca-signer", policy = vault_policy.kube_platform_openbao_tenants_ca_signer.name, token_ttl = 60, token_max_ttl = 120 }
+    kube_oci_bootstrap        = { role_name = "kube-platform-kube-oci-bootstrap", policy = vault_policy.kube_platform_kube_oci_bootstrap.name }
+    authentik_infra_oidc      = { role_name = "kube-platform-authentik-infra-oidc", policy = vault_policy.kube_platform_read["authentik_infra_oidc"].name }
+  }
 }
 
-resource "vault_policy" "kube_platform_incus_csi" {
-  name = "kube-platform-incus-csi"
-
-  policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-platform/incus-csi" {
-      capabilities = ["read"]
-    }
-  EOT
+moved {
+  from = vault_policy.kube_platform_incus_ccm
+  to   = vault_policy.kube_platform_read["incus_ccm"]
 }
 
-resource "vault_policy" "kube_platform_gateway_tls" {
-  name = "kube-platform-gateway-tls"
+moved {
+  from = vault_policy.kube_platform_incus_csi
+  to   = vault_policy.kube_platform_read["incus_csi"]
+}
 
-  policy = <<-EOT
-    path "${vault_mount.certmate.path}/data/certmate/certificates/platform.kube.internal.jackie.gg" {
-      capabilities = ["read"]
-    }
-  EOT
+moved {
+  from = vault_policy.kube_platform_gateway_tls
+  to   = vault_policy.kube_platform_read["gateway_tls"]
+}
+
+moved {
+  from = vault_policy.kube_platform_oci_apps_tls
+  to   = vault_policy.kube_platform_read["oci_apps_tls"]
+}
+
+moved {
+  from = vault_policy.kube_platform_kv_approles["kamaji_oci_tailscale"]
+  to   = vault_policy.kube_platform_read["kamaji_oci_tailscale"]
+}
+
+moved {
+  from = vault_policy.kube_platform_cluster_kube_home_incus
+  to   = vault_policy.kube_platform_read["cluster_kube_home_incus"]
+}
+
+moved {
+  from = vault_policy.kube_platform_omni_kamaji_connector
+  to   = vault_policy.kube_platform_read["omni_kamaji_connector"]
+}
+
+moved {
+  from = vault_policy.kube_platform_authentik_infra_oidc
+  to   = vault_policy.kube_platform_read["authentik_infra_oidc"]
+}
+
+resource "vault_policy" "kube_platform_read" {
+  for_each = local.kube_platform_read_policies
+
+  name = each.value.name
+
+  policy = "${join("\n\n", [
+    for p in each.value.paths : trimspace(<<-EOT
+      path "${p}" {
+        capabilities = ["read"]
+      }
+    EOT
+    )
+  ])}\n"
 }
 
 resource "vault_policy" "kube_platform_eso_rotator" {
   name = "kube-platform-eso-rotator"
 
-  policy = <<-EOT
-    path "auth/approle/role/kube-platform-incus-ccm/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-incus-csi/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-eso-rotator/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-openbao-autounseal/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-openbao-tls/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-openbao-ca-signer/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-gateway-tls/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-cluster-kube-home-incus/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-omni-kamaji-connector/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-openbao-tenants-ca-signer/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-kamaji-oci-tailscale/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-kube-oci-bootstrap/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-oci-apps-tls/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-authentik-infra-oidc/secret-id" {
-      capabilities = ["create", "update"]
-    }
-  EOT
+  policy = "${join("\n\n", [
+    for role in local.kube_platform_eso_rotator_roles : trimspace(<<-EOT
+      path "auth/approle/role/${role}/secret-id" {
+        capabilities = ["create", "update"]
+      }
+    EOT
+    )
+  ])}\n"
 }
 
 resource "vault_pki_secret_backend_role" "kube_platform_openbao_server" {
@@ -102,8 +160,8 @@ resource "vault_pki_secret_backend_role" "kube_platform_openbao_server" {
   allow_bare_domains = true
   allow_localhost    = true
   allow_ip_sans      = true
-  server_flag        = true
-  client_flag        = false
+  server_flag        = true  # Server TLS EKU only.
+  client_flag        = false # Prevent server certs from authenticating as mTLS clients.
   max_ttl            = "7776000"
   ttl                = "2592000"
   key_type           = "ec"
@@ -123,28 +181,6 @@ resource "vault_policy" "kube_platform_openbao_tls" {
       capabilities = ["update"]
     }
   EOT
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_openbao_tls" {
-  backend               = "approle"
-  role_name             = "kube-platform-openbao-tls"
-  token_policies        = [vault_policy.kube_platform_openbao_tls.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_openbao_autounseal" {
-  backend               = "approle"
-  role_name             = "kube-platform-openbao-autounseal"
-  token_policies        = [vault_policy.kube_platform_autounseal.name]
-  token_ttl             = 3600
-  token_max_ttl         = 86400
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
 }
 
 resource "vault_policy" "kube_platform_openbao_ca_signer" {
@@ -176,174 +212,6 @@ resource "vault_policy" "kube_platform_openbao_ca_signer" {
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_openbao_ca_signer" {
-  backend               = "approle"
-  role_name             = "kube-platform-openbao-ca-signer"
-  token_policies        = [vault_policy.kube_platform_openbao_ca_signer.name]
-  token_ttl             = 60
-  token_max_ttl         = 120
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_incus_ccm" {
-  backend               = "approle"
-  role_name             = "kube-platform-incus-ccm"
-  token_policies        = [vault_policy.kube_platform_incus_ccm.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_incus_csi" {
-  backend               = "approle"
-  role_name             = "kube-platform-incus-csi"
-  token_policies        = [vault_policy.kube_platform_incus_csi.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_eso_rotator" {
-  backend               = "approle"
-  role_name             = "kube-platform-eso-rotator"
-  token_policies        = [vault_policy.kube_platform_eso_rotator.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 604800
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_gateway_tls" {
-  backend               = "approle"
-  role_name             = "kube-platform-gateway-tls"
-  token_policies        = [vault_policy.kube_platform_gateway_tls.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_policy" "kube_platform_oci_apps_tls" {
-  name = "kube-platform-oci-apps-tls"
-
-  policy = <<-EOT
-    path "${vault_mount.certmate.path}/data/certmate/certificates/apps.jackie.gg" {
-      capabilities = ["read"]
-    }
-
-    path "${vault_mount.certmate.path}/data/certmate/certificates/authentik.auth.jackie.gg" {
-      capabilities = ["read"]
-    }
-
-    path "${vault_mount.certmate.path}/data/certmate/certificates/trpt-data.apps.jackie.gg" {
-      capabilities = ["read"]
-    }
-  EOT
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_oci_apps_tls" {
-  backend               = "approle"
-  role_name             = "kube-platform-oci-apps-tls"
-  token_policies        = [vault_policy.kube_platform_oci_apps_tls.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-locals {
-  kube_platform_kv_approles = {
-    kamaji_oci_tailscale = {
-      name        = "kube-platform-kamaji-oci-tailscale"
-      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-platform/kamaji-oci-tailscale"
-    }
-  }
-}
-
-resource "vault_policy" "kube_platform_kv_approles" {
-  for_each = local.kube_platform_kv_approles
-
-  name = each.value.name
-
-  policy = <<-EOT
-    path "${each.value.secret_path}" {
-      capabilities = ["read"]
-    }
-  EOT
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_kv_approles" {
-  for_each = local.kube_platform_kv_approles
-
-  backend               = "approle"
-  role_name             = each.value.name
-  token_policies        = [vault_policy.kube_platform_kv_approles[each.key].name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_policy" "kube_platform_cluster_kube_home_incus" {
-  name = "kube-platform-cluster-kube-home-incus"
-
-  policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-home/incus-ccm" {
-      capabilities = ["read"]
-    }
-
-    path "${vault_mount.infra.path}/data/kubernetes/kube-home/incus-csi" {
-      capabilities = ["read"]
-    }
-  EOT
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_cluster_kube_home_incus" {
-  backend               = "approle"
-  role_name             = "kube-platform-cluster-kube-home-incus"
-  token_policies        = [vault_policy.kube_platform_cluster_kube_home_incus.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_policy" "kube_platform_omni_kamaji_connector" {
-  name = "kube-platform-omni-kamaji-connector"
-
-  policy = <<-EOT
-    path "${vault_mount.infra.path}/data/omni/sa/omni-kamaji-connector" {
-      capabilities = ["read"]
-    }
-
-    path "${vault_mount.infra.path}/data/omni/siderolink" {
-      capabilities = ["read"]
-    }
-  EOT
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_omni_kamaji_connector" {
-  backend               = "approle"
-  role_name             = "kube-platform-omni-kamaji-connector"
-  token_policies        = [vault_policy.kube_platform_omni_kamaji_connector.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
 resource "vault_policy" "kube_platform_openbao_tenants_ca_signer" {
   name = "kube-platform-openbao-tenants-ca-signer"
 
@@ -373,62 +241,98 @@ resource "vault_policy" "kube_platform_openbao_tenants_ca_signer" {
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_openbao_tenants_ca_signer" {
-  backend               = "approle"
-  role_name             = "kube-platform-openbao-tenants-ca-signer"
-  token_policies        = [vault_policy.kube_platform_openbao_tenants_ca_signer.name]
-  token_ttl             = 60
-  token_max_ttl         = 120
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
 resource "vault_policy" "kube_platform_kube_oci_bootstrap" {
   name = "kube-platform-kube-oci-bootstrap"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-oci/talos-bootstrap/*" {
+    path "${vault_mount.kv["infra"].path}/data/kubernetes/kube-oci/talos-bootstrap/*" {
       capabilities = ["create", "read", "update", "delete"]
     }
 
-    path "${vault_mount.infra.path}/metadata/kubernetes/kube-oci/talos-bootstrap/*" {
+    path "${vault_mount.kv["infra"].path}/metadata/kubernetes/kube-oci/talos-bootstrap/*" {
       capabilities = ["create", "read", "update", "delete"]
     }
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_kube_oci_bootstrap" {
-  backend               = "approle"
-  role_name             = "kube-platform-kube-oci-bootstrap"
-  token_policies        = [vault_policy.kube_platform_kube_oci_bootstrap.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_openbao_tls
+  to   = vault_approle_auth_backend_role.kube_platform["openbao_tls"]
 }
 
-resource "vault_policy" "kube_platform_authentik_infra_oidc" {
-  name = "kube-platform-authentik-infra-oidc"
-
-  policy = "${join("\n\n", [
-    for service in sort(keys(var.authentik_infra_oidc_clients)) : trimspace(<<-EOT
-      path "${vault_mount.infra.path}/data/${service}/oidc" {
-        capabilities = ["read"]
-      }
-    EOT
-    )
-  ])}\n"
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_openbao_autounseal
+  to   = vault_approle_auth_backend_role.kube_platform["openbao_autounseal"]
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_authentik_infra_oidc" {
-  backend               = "approle"
-  role_name             = "kube-platform-authentik-infra-oidc"
-  token_policies        = [vault_policy.kube_platform_authentik_infra_oidc.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_openbao_ca_signer
+  to   = vault_approle_auth_backend_role.kube_platform["openbao_ca_signer"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_incus_ccm
+  to   = vault_approle_auth_backend_role.kube_platform["incus_ccm"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_incus_csi
+  to   = vault_approle_auth_backend_role.kube_platform["incus_csi"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_eso_rotator
+  to   = vault_approle_auth_backend_role.kube_platform["eso_rotator"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_gateway_tls
+  to   = vault_approle_auth_backend_role.kube_platform["gateway_tls"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_oci_apps_tls
+  to   = vault_approle_auth_backend_role.kube_platform["oci_apps_tls"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_kv_approles["kamaji_oci_tailscale"]
+  to   = vault_approle_auth_backend_role.kube_platform["kamaji_oci_tailscale"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_cluster_kube_home_incus
+  to   = vault_approle_auth_backend_role.kube_platform["cluster_kube_home_incus"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_omni_kamaji_connector
+  to   = vault_approle_auth_backend_role.kube_platform["omni_kamaji_connector"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_openbao_tenants_ca_signer
+  to   = vault_approle_auth_backend_role.kube_platform["openbao_tenants_ca_signer"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_kube_oci_bootstrap
+  to   = vault_approle_auth_backend_role.kube_platform["kube_oci_bootstrap"]
+}
+
+moved {
+  from = vault_approle_auth_backend_role.kube_platform_authentik_infra_oidc
+  to   = vault_approle_auth_backend_role.kube_platform["authentik_infra_oidc"]
+}
+
+resource "vault_approle_auth_backend_role" "kube_platform" {
+  for_each = local.kube_platform_approles
+
+  role_name             = each.value.role_name
+  token_policies        = [each.value.policy]
+  token_ttl             = try(each.value.token_ttl, 30)
+  token_max_ttl         = try(each.value.token_max_ttl, 60)
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
   secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
+  secret_id_ttl         = try(each.value.secret_id_ttl, 172800)
 }

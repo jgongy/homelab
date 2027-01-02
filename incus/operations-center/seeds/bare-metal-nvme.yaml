@@ -5,7 +5,6 @@ applications:
 install:
   version: "1"
   force_install: true
-  force_reboot: false
   target:
     bus: nvme
 network:

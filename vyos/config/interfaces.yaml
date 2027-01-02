@@ -39,13 +39,11 @@ vlans:
     description: "DNS Anycast VLAN."
     ipv4_cidr: "10.0.53.0/24"
     ipv6_cidr: "fd0d:5283:9200:5300::/64"
-    router_advertisements: false
   - id: 88
     name: "sdn-transit"
     description: "SDN transit VLAN."
     ipv4_cidr: "10.0.88.0/24"
     ipv6_cidr: "fd0d:5283:9200:8800::/64"
-    router_advertisements: false
 
 onboarding:
   description: "Untagged IncusOS IPv6 onboarding network."

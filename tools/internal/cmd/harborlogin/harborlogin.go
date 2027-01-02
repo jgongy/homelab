@@ -302,11 +302,7 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 	secretKey := fs.String("secret-key", defaultSecretKey, "Key inside Kubernetes Secret data")
 	var caFile string
 	var caFileSet bool
-	fs.Func("ca-file", "CA certificate path for TLS (empty string uses system CAs; default: $HOMELAB_CA_FILE or <repo-root>/ca-cert/root/ca.crt)", func(v string) error {
-		caFile = v
-		caFileSet = true
-		return nil
-	})
+	cli.RegisterCAFileFlag(fs, "CA certificate path for TLS (empty string uses system CAs; default: $HOMELAB_CA_FILE or <repo-root>/ca-cert/root/ca.crt)", &caFile, &caFileSet)
 	authFile := fs.String("auth-file", defaultAuthFile(), "Target OCI auth.json path")
 	verifyRepo := fs.String("verify-repo", defaultVerifyRepo, "Repository scope for /v2/ verification")
 	skipVerify := fs.Bool("skip-verify", false, "Skip Harbor /v2/ verification before writing")

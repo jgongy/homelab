@@ -1,33 +1,9 @@
-version: "1"
 ignore_service_checks: true
 dns:
   hostname: beelink-eq14-01
-  domain: incus.internal.jackie.gg
-  search_domains:
-    - incus.internal.jackie.gg
-    - internal.jackie.gg
-  nameservers:
-    - 10.16.0.53
-    - fd0d:5283:9200:53::53
-time:
-  ntp_servers:
-    - 0.pool.ntp.org
-    - 1.pool.ntp.org
-    - 2.pool.ntp.org
-  timezone: UTC
 interfaces:
   - name: lan0
     hwaddr: "e8:ff:1e:dd:ba:40"
-    required_for_online: "no"
-    roles:
-      - instances
-    vlan_tags:
-      - 2
-      - 4
-      - 8
-      - 53
-      - 88
-      - 99
   - name: wan0
     hwaddr: "e8:ff:1e:dd:ba:41"
     required_for_online: "no"
@@ -35,17 +11,6 @@ interfaces:
       - instances
 vlans:
   - name: lan0.99
-    parent: lan0
-    id: 99
-    required_for_online: "both"
-    roles:
-      - management
-      - cluster
     addresses:
       - 10.0.1.202/23
       - fd0d:5283:9200:1000::202/64
-    routes:
-      - to: 0.0.0.0/0
-        via: 10.0.0.1
-      - to: "::/0"
-        via: fd0d:5283:9200:1000::1

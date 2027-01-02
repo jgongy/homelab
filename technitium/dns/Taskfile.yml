@@ -46,7 +46,6 @@ tasks:
     desc: Bootstrap zones on one Technitium node over an SSH tunnel to localhost HTTP (0-DNS cold start).
     vars:
       TARGET: '{{.TARGET | default "technitium-00"}}'
-      HOST: '{{.HOST | default ""}}'
       SSH_USER: '{{.SSH_USER | default "admin"}}'
       SSH_KEY: '{{.SSH_KEY | default "~/.ssh/id_rsa"}}'
     preconditions:

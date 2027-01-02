@@ -8,7 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -76,7 +76,7 @@ func Load(configDir string) (*VyosConfig, error) {
 			forwardNames = append(forwardNames, entry.Name())
 		}
 	}
-	sort.Strings(forwardNames)
+	slices.Sort(forwardNames)
 
 	forwardFiles := make([]ForwardPolicyFile, 0, len(forwardNames))
 	for _, name := range forwardNames {

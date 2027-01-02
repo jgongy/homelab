@@ -16,15 +16,13 @@ resource "oci_identity_compartment" "homelab" {
   compartment_id = local.tenancy_ocid
   name           = "homelab"
   description    = "Compartment for homelab OpenTofu state and supporting OCI resources."
-  enable_delete  = false
 }
 
 resource "oci_objectstorage_bucket" "tofu_state" {
   compartment_id = oci_identity_compartment.homelab.id
   namespace      = data.oci_objectstorage_namespace.this.namespace
   name           = "homelab-tofu-state"
-  access_type    = "NoPublicAccess"
-  storage_tier   = "Standard"
+  access_type    = "NoPublicAccess" # Explicitly keep remote state bucket private.
   versioning     = "Enabled"
 }
 
@@ -35,7 +33,6 @@ resource "oci_identity_domains_user" "tofu_state" {
   user_name      = "tofu-state"
   display_name   = "tofu-state"
   description    = "Least-privilege service user for OpenTofu remote state storage."
-  active         = true
   force_delete   = true
 
   name {
@@ -152,22 +149,39 @@ resource "oci_budget_budget" "tenancy_guardrail" {
   description    = "Tenancy-wide $1 monthly guardrail budget to alert on any non-Always-Free spend."
 }
 
-resource "oci_budget_alert_rule" "actual_nonzero" {
-  budget_id      = oci_budget_budget.tenancy_guardrail.id
-  display_name   = "actual-spend-over-zero"
-  type           = "ACTUAL"
-  threshold      = 1
-  threshold_type = "PERCENTAGE"
-  recipients     = data.sops_file.oci.data["budget_alert_email"]
-  message        = "OCI tenancy actual monthly spend has exceeded $0.01 (1% of the $1 Always Free guardrail budget)."
+locals {
+  budget_alert_rules = {
+    actual_nonzero = {
+      display_name = "actual-spend-over-zero"
+      type         = "ACTUAL"
+      message      = "OCI tenancy actual monthly spend has exceeded $0.01 (1% of the $1 Always Free guardrail budget)."
+    }
+    forecast_nonzero = {
+      display_name = "forecast-spend-over-zero"
+      type         = "FORECAST"
+      message      = "OCI tenancy forecasted monthly spend has exceeded $0.01 (1% of the $1 Always Free guardrail budget)."
+    }
+  }
 }
 
-resource "oci_budget_alert_rule" "forecast_nonzero" {
+moved {
+  from = oci_budget_alert_rule.actual_nonzero
+  to   = oci_budget_alert_rule.this["actual_nonzero"]
+}
+
+moved {
+  from = oci_budget_alert_rule.forecast_nonzero
+  to   = oci_budget_alert_rule.this["forecast_nonzero"]
+}
+
+resource "oci_budget_alert_rule" "this" {
+  for_each = local.budget_alert_rules
+
   budget_id      = oci_budget_budget.tenancy_guardrail.id
-  display_name   = "forecast-spend-over-zero"
-  type           = "FORECAST"
+  display_name   = each.value.display_name
+  type           = each.value.type
   threshold      = 1
   threshold_type = "PERCENTAGE"
   recipients     = data.sops_file.oci.data["budget_alert_email"]
-  message        = "OCI tenancy forecasted monthly spend has exceeded $0.01 (1% of the $1 Always Free guardrail budget)."
+  message        = each.value.message
 }

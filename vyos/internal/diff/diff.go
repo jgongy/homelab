@@ -1,9 +1,9 @@
 package diff
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/google/shlex"
@@ -267,12 +267,11 @@ func Compute(runningLines, desiredLines []string, section string) ([]string, err
 	for cmd := range deleteSet {
 		deletes = append(deletes, cmd)
 	}
-	sort.Slice(deletes, func(i, j int) bool {
-		pi, pj := deletePriority(deletes[i]), deletePriority(deletes[j])
-		if pi != pj {
-			return pi < pj
+	slices.SortFunc(deletes, func(a, b string) int {
+		if c := cmp.Compare(deletePriority(a), deletePriority(b)); c != 0 {
+			return c
 		}
-		return deletes[i] < deletes[j]
+		return cmp.Compare(a, b)
 	})
 
 	var sets []string
@@ -281,12 +280,11 @@ func Compute(runningLines, desiredLines []string, section string) ([]string, err
 			sets = append(sets, item.raw)
 		}
 	}
-	sort.Slice(sets, func(i, j int) bool {
-		pi, pj := setPriority(sets[i]), setPriority(sets[j])
-		if pi != pj {
-			return pi < pj
+	slices.SortFunc(sets, func(a, b string) int {
+		if c := cmp.Compare(setPriority(a), setPriority(b)); c != 0 {
+			return c
 		}
-		return sets[i] < sets[j]
+		return cmp.Compare(a, b)
 	})
 
 	return append(deletes, sets...), nil

@@ -91,15 +91,7 @@ func checkRulesAndShadowing(cfg *config.VyosConfig, hostName string, fw *firewal
 	usedNetGroups := make(map[famGroup]bool)
 	usedIfGroups := make(map[string]bool)
 
-	chainKeys := []firewall.ChainKey{
-		{Family: "ipv4", Hook: "input", Table: "filter"},
-		{Family: "ipv6", Hook: "prerouting", Table: "raw"},
-		{Family: "ipv6", Hook: "input", Table: "filter"},
-		{Family: "ipv4", Hook: "forward", Table: "filter"},
-		{Family: "ipv4", Hook: "output", Table: "filter"},
-		{Family: "ipv6", Hook: "forward", Table: "filter"},
-	}
-	for _, key := range chainKeys {
+	for _, key := range firewall.ChainOrder {
 		chain := fw.Chains[key]
 		seenNums := make(map[int]bool)
 		seenDescs := make(map[string]bool)
@@ -374,18 +366,7 @@ func ruleIPSet(exactAddr, groupType, groupName, family string, fw *firewall.Conf
 	}
 
 	bareName, negated := strings.CutPrefix(groupName, "!")
-	var entry firewall.GroupEntry
-	var ok bool
-	switch {
-	case groupType == "address-group" && family == "ipv4":
-		entry, ok = fw.AddressGroups.Get(bareName)
-	case groupType == "address-group":
-		entry, ok = fw.IPv6AddressGroups.Get(bareName)
-	case family == "ipv4":
-		entry, ok = fw.NetworkGroups.Get(bareName)
-	default:
-		entry, ok = fw.IPv6NetworkGroups.Get(bareName)
-	}
+	entry, ok := fw.LookupGroup(groupType, bareName, family)
 	if !ok {
 		return nil, fmt.Errorf("unknown %s group %q", family, bareName)
 	}

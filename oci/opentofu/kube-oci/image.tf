@@ -6,9 +6,7 @@ resource "oci_objectstorage_bucket" "talos_images" {
   compartment_id = local.compartment_ocid
   namespace      = data.oci_objectstorage_namespace.this.namespace
   name           = "homelab-talos-images"
-  access_type    = "NoPublicAccess"
-  storage_tier   = "Standard"
-  versioning     = "Disabled"
+  access_type    = "NoPublicAccess" # Explicitly keep image staging bucket private.
 }
 
 resource "oci_objectstorage_object" "talos_arm64_vmdk" {
@@ -50,35 +48,17 @@ resource "oci_core_compute_image_capability_schema" "talos_arm64" {
   display_name                                        = "talos-${var.talos_version}-${substr(var.talos_schematic_id, 0, 8)}-arm64-caps"
 
   schema_data = {
-    "Compute.Firmware" = jsonencode({
-      descriptorType = "enumstring"
-      source         = "IMAGE"
-      defaultValue   = "UEFI_64"
-      values         = ["UEFI_64"]
-    })
-    "Compute.LaunchMode" = jsonencode({
-      descriptorType = "enumstring"
-      source         = "IMAGE"
-      defaultValue   = "PARAVIRTUALIZED"
-      values         = ["PARAVIRTUALIZED"]
-    })
-    "Storage.BootVolumeType" = jsonencode({
-      descriptorType = "enumstring"
-      source         = "IMAGE"
-      defaultValue   = "PARAVIRTUALIZED"
-      values         = ["PARAVIRTUALIZED"]
-    })
-    "Storage.RemoteDataVolumeType" = jsonencode({
-      descriptorType = "enumstring"
-      source         = "IMAGE"
-      defaultValue   = "PARAVIRTUALIZED"
-      values         = ["PARAVIRTUALIZED"]
-    })
-    "Network.AttachmentType" = jsonencode({
-      descriptorType = "enumstring"
-      source         = "IMAGE"
-      defaultValue   = "PARAVIRTUALIZED"
-      values         = ["PARAVIRTUALIZED"]
+    for k, v in {
+      "Compute.Firmware"             = "UEFI_64"
+      "Compute.LaunchMode"           = "PARAVIRTUALIZED"
+      "Storage.BootVolumeType"       = "PARAVIRTUALIZED"
+      "Storage.RemoteDataVolumeType" = "PARAVIRTUALIZED"
+      "Network.AttachmentType"       = "PARAVIRTUALIZED"
+      } : k => jsonencode({
+        descriptorType = "enumstring"
+        source         = "IMAGE"
+        defaultValue   = v
+        values         = [v]
     })
   }
 }

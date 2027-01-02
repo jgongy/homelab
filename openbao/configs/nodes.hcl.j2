@@ -34,7 +34,6 @@ storage "raft" {
 seal "transit" {
   address         = "{{ operator_url }}"
   token           = "{{ autounseal_token }}"
-  disable_renewal = "false"
   tls_server_name = "{{ operator_node_fqdn }}"
   key_name        = "autounseal-key"
   mount_path      = "transit/"

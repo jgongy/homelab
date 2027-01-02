@@ -57,11 +57,7 @@ func registerCommonFlags(fs *flag.FlagSet) *commonFlags {
 	}
 	fs.StringVar(&cf.baseURL, "url", cf.baseURL, "Authentik base URL")
 	fs.StringVar(&cf.provider, "provider", cf.provider, "OAuth2 provider name or client_id")
-	fs.Func("ca-file", "Path to CA bundle (empty string uses system CAs)", func(v string) error {
-		cf.caFile = v
-		cf.caFileSpecified = true
-		return nil
-	})
+	cli.RegisterCAFileFlag(fs, "Path to CA bundle (empty string uses system CAs)", &cf.caFile, &cf.caFileSpecified)
 	fs.StringVar(&cf.namespace, "namespace", cf.namespace, "Kubernetes namespace of revoker Secret")
 	fs.StringVar(&cf.secretName, "secret-name", cf.secretName, "Kubernetes Secret holding API token")
 	fs.StringVar(&cf.secretKey, "secret-key", cf.secretKey, "Key inside the revoker Secret")
@@ -170,29 +166,25 @@ func executeSessions(ctx context.Context, client *authentikClient, provider, use
 	}
 
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	header := "SESSION\tUSER\tLOGGED IN (UTC)\tREFRESH EXPIRES\tACCESS EXPIRES\tREFRESH PK\tACCESS PKS\tSCOPES"
 	if includeRevoked {
-		fmt.Fprintln(tw, "SESSION\tUSER\tLOGGED IN (UTC)\tREFRESH EXPIRES\tACCESS EXPIRES\tREFRESH PK\tACCESS PKS\tSCOPES\tSTATUS")
-	} else {
-		fmt.Fprintln(tw, "SESSION\tUSER\tLOGGED IN (UTC)\tREFRESH EXPIRES\tACCESS EXPIRES\tREFRESH PK\tACCESS PKS\tSCOPES")
+		header += "\tSTATUS"
 	}
+	fmt.Fprintln(tw, header)
 	for _, s := range sessions {
-		refreshCell := joinInts(s.RefreshPKs)
-		accessCell := joinInts(s.AccessPKs)
 		scopesCell := strings.Join(s.Scopes, " ")
 		if scopesCell == "" {
 			scopesCell = "-"
 		}
+		statusSuffix := ""
 		if includeRevoked {
-			status := "active"
+			statusSuffix = "\tactive"
 			if s.Inactive {
-				status = "inactive"
+				statusSuffix = "\tinactive"
 			}
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-				s.Session, s.User, s.LoggedInUTC, s.RefreshExpires, s.AccessExpires, refreshCell, accessCell, scopesCell, status)
-		} else {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-				s.Session, s.User, s.LoggedInUTC, s.RefreshExpires, s.AccessExpires, refreshCell, accessCell, scopesCell)
 		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n",
+			s.Session, s.User, s.LoggedInUTC, s.RefreshExpires, s.AccessExpires, joinInts(s.RefreshPKs), joinInts(s.AccessPKs), scopesCell, statusSuffix)
 	}
 	return tw.Flush()
 }

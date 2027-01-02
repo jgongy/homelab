@@ -77,7 +77,6 @@ resource "oci_core_volume" "worker_00_data" {
   availability_domain = local.availability_domain
   display_name        = "kube-oci-worker-00-data"
   size_in_gbs         = var.worker_00_data_volume_gb
-  vpus_per_gb         = 10
 
   lifecycle {
     prevent_destroy = true

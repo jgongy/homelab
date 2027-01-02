@@ -32,26 +32,32 @@ locals {
     ]) : pair.key => pair
   }
 
-  apps_nlb_public_ipv4  = oci_core_public_ip.apps_nlb.ip_address
+  nlb_public_ips = {
+    apps  = "kube-oci-apps-nlb-ipv4"
+    games = "kube-oci-games-nlb-ipv4"
+  }
+
+  apps_nlb_public_ipv4  = oci_core_public_ip.nlb["apps"].ip_address
   apps_nlb_public_ipv6  = [for ip in oci_network_load_balancer_network_load_balancer.apps.ip_addresses : ip.ip_address if ip.ip_version == "IPV6"][0]
-  games_nlb_public_ipv4 = oci_core_public_ip.games_nlb.ip_address
+  games_nlb_public_ipv4 = oci_core_public_ip.nlb["games"].ip_address
   games_nlb_public_ipv6 = [for ip in oci_network_load_balancer_network_load_balancer.games.ip_addresses : ip.ip_address if ip.ip_version == "IPV6"][0]
 }
 
-resource "oci_core_public_ip" "apps_nlb" {
-  compartment_id = local.compartment_ocid
-  display_name   = "kube-oci-apps-nlb-ipv4"
-  lifetime       = "RESERVED"
-
-  lifecycle {
-    # OCI attaches the NLB's internal private_ip_id server-side via reserved_ips.
-    ignore_changes = [private_ip_id]
-  }
+moved {
+  from = oci_core_public_ip.apps_nlb
+  to   = oci_core_public_ip.nlb["apps"]
 }
 
-resource "oci_core_public_ip" "games_nlb" {
+moved {
+  from = oci_core_public_ip.games_nlb
+  to   = oci_core_public_ip.nlb["games"]
+}
+
+resource "oci_core_public_ip" "nlb" {
+  for_each = local.nlb_public_ips
+
   compartment_id = local.compartment_ocid
-  display_name   = "kube-oci-games-nlb-ipv4"
+  display_name   = each.value
   lifetime       = "RESERVED"
 
   lifecycle {
@@ -63,13 +69,12 @@ resource "oci_core_public_ip" "games_nlb" {
 resource "oci_network_load_balancer_network_load_balancer" "apps" {
   compartment_id             = local.compartment_ocid
   display_name               = "kube-oci-apps-nlb"
-  is_private                 = false
   nlb_ip_version             = "IPV4_AND_IPV6"
   subnet_id                  = oci_core_subnet.nlb.id
   network_security_group_ids = [oci_core_network_security_group.apps_nlb.id]
 
   reserved_ips {
-    id = oci_core_public_ip.apps_nlb.id
+    id = oci_core_public_ip.nlb["apps"].id
   }
 }
 
@@ -83,11 +88,8 @@ resource "oci_network_load_balancer_backend_set" "apps" {
   policy                   = "FIVE_TUPLE"
 
   health_checker {
-    protocol           = "TCP"
-    port               = each.value.backend_port
-    interval_in_millis = 10000
-    timeout_in_millis  = 3000
-    retries            = 3
+    protocol = "TCP"
+    port     = each.value.backend_port
   }
 }
 
@@ -115,13 +117,12 @@ resource "oci_network_load_balancer_listener" "apps" {
 resource "oci_network_load_balancer_network_load_balancer" "games" {
   compartment_id             = local.compartment_ocid
   display_name               = "kube-oci-games-nlb"
-  is_private                 = false
   nlb_ip_version             = "IPV4_AND_IPV6"
   subnet_id                  = oci_core_subnet.nlb.id
   network_security_group_ids = [oci_core_network_security_group.games_nlb.id]
 
   reserved_ips {
-    id = oci_core_public_ip.games_nlb.id
+    id = oci_core_public_ip.nlb["games"].id
   }
 }
 
@@ -131,15 +132,12 @@ resource "oci_network_load_balancer_backend_set" "palworld_udp_v4" {
   network_load_balancer_id = oci_network_load_balancer_network_load_balancer.games.id
   ip_version               = "IPV4"
   is_preserve_source       = true
-  is_fail_open             = false
+  is_fail_open             = false # Fail closed if all backends are unhealthy.
   policy                   = "FIVE_TUPLE"
 
   health_checker {
-    protocol           = "TCP"
-    port               = var.palworld_health_nodeport_tcp
-    interval_in_millis = 10000
-    timeout_in_millis  = 3000
-    retries            = 3
+    protocol = "TCP"
+    port     = var.palworld_health_nodeport_tcp
   }
 }
 

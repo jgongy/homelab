@@ -26,13 +26,13 @@ rules:
     inbound_interface: "eth0.88"
     source: "@hosts.omni_v6"
     outbound_interface: "eth0.88"
-    destination: "@prefixes.talos_v6"
+    destination_group: "omni-clients"
 
   - action: "accept"
     families: ["ipv6"]
     description: "Allow Talos and Kubernetes nodes to reach Omni API, Machine API, and Kubernetes Proxy."
     inbound_interface: "eth0.88"
-    source: "@prefixes.talos_v6"
+    source_group: "omni-clients"
     outbound_interface: "eth0.88"
     protocol: "tcp"
     destination: "@hosts.omni_v6"
@@ -42,7 +42,7 @@ rules:
     families: ["ipv6"]
     description: "Allow Talos and Kubernetes nodes SideroLink WireGuard traffic to Omni."
     inbound_interface: "eth0.88"
-    source: "@prefixes.talos_v6"
+    source_group: "omni-clients"
     outbound_interface: "eth0.88"
     protocol: "udp"
     destination: "@hosts.omni_v6"
@@ -78,9 +78,9 @@ rules:
 
   - action: "accept"
     families: ["ipv6"]
-    description: "Allow control infrastructure OVN VMs to reach kube-platform Envoy Gateway for Authentik OIDC."
+    description: "Allow infrastructure OVN VMs to reach kube-platform Envoy Gateway for Authentik OIDC."
     inbound_interface: "eth0.88"
-    source: "@prefixes.infrastructure_v6"
+    source_group: "infrastructure-ovn"
     outbound_interface: "eth0.88"
     protocol: "tcp"
     destination: "@hosts.kube_platform_gateway_v6"
@@ -88,30 +88,11 @@ rules:
 
   - action: "accept"
     families: ["ipv6"]
-    description: "Allow compute infrastructure OVN VMs to reach kube-platform Envoy Gateway for Authentik OIDC."
-    inbound_interface: "eth0.88"
-    source: "@prefixes.compute_infra_v6"
-    outbound_interface: "eth0.88"
-    protocol: "tcp"
-    destination: "@hosts.kube_platform_gateway_v6"
-    destination_port: 443
-
-  - action: "accept"
-    families: ["ipv6"]
-    description: "Allow Primary LAN SSH to control infrastructure OVN VMs."
+    description: "Allow Primary LAN SSH to infrastructure OVN VMs."
     inbound_interface: "eth0.2"
     outbound_interface: "eth0.88"
     protocol: "tcp"
-    destination: "@prefixes.infrastructure_v6"
-    destination_port: 22
-
-  - action: "accept"
-    families: ["ipv6"]
-    description: "Allow Primary LAN SSH to compute infrastructure OVN VMs."
-    inbound_interface: "eth0.2"
-    outbound_interface: "eth0.88"
-    protocol: "tcp"
-    destination: "@prefixes.compute_infra_v6"
+    destination_group: "infrastructure-ovn"
     destination_port: 22
 
   - action: "accept"
@@ -152,47 +133,11 @@ rules:
 
   - action: "accept"
     families: ["ipv6"]
-    description: "Allow control infrastructure OVN VMs ICMPv6 within internal ULA prefix."
+    description: "Allow infrastructure OVN VMs ICMPv6 within internal ULA prefix."
     inbound_interface: "eth0.88"
-    source: "@prefixes.infrastructure_v6"
+    source_group: "infrastructure-ovn"
     protocol: "ipv6-icmp"
     destination: "@prefixes.ula_v6"
-
-  - action: "accept"
-    families: ["ipv6"]
-    description: "Allow compute infrastructure OVN VMs ICMPv6 within internal ULA prefix."
-    inbound_interface: "eth0.88"
-    source: "@prefixes.compute_infra_v6"
-    protocol: "ipv6-icmp"
-    destination: "@prefixes.ula_v6"
-
-  - action: "accept"
-    families: ["ipv6"]
-    description: "Allow Omni to reach kube-home workers on SDN transit."
-    inbound_interface: "eth0.88"
-    source: "@hosts.omni_v6"
-    outbound_interface: "eth0.88"
-    destination: "@prefixes.kube_home_workers_v6"
-
-  - action: "accept"
-    families: ["ipv6"]
-    description: "Allow kube-home workers to reach Omni API, Machine API, and Kubernetes Proxy."
-    inbound_interface: "eth0.88"
-    source: "@prefixes.kube_home_workers_v6"
-    outbound_interface: "eth0.88"
-    protocol: "tcp"
-    destination: "@hosts.omni_v6"
-    destination_port: "443,8090,8091,8092,8093,8100"
-
-  - action: "accept"
-    families: ["ipv6"]
-    description: "Allow kube-home workers SideroLink WireGuard traffic to Omni."
-    inbound_interface: "eth0.88"
-    source: "@prefixes.kube_home_workers_v6"
-    outbound_interface: "eth0.88"
-    protocol: "udp"
-    destination: "@hosts.omni_v6"
-    destination_port: 50180
 
   - action: "accept"
     families: ["ipv6"]
@@ -214,14 +159,6 @@ rules:
     families: ["ipv6"]
     description: "Allow Talos and Kubernetes OVN VMs ICMPv6 within internal ULA prefix."
     inbound_interface: "eth0.88"
-    source: "@prefixes.talos_v6"
-    protocol: "ipv6-icmp"
-    destination: "@prefixes.ula_v6"
-
-  - action: "accept"
-    families: ["ipv6"]
-    description: "Allow kube-home OVN VMs ICMPv6 within internal ULA prefix."
-    inbound_interface: "eth0.88"
-    source: "@prefixes.kube_home_v6"
+    source_group: "k8s-ovn"
     protocol: "ipv6-icmp"
     destination: "@prefixes.ula_v6"

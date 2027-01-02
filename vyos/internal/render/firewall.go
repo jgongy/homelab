@@ -37,15 +37,7 @@ func Firewall(fw *firewall.Config) []string {
 		}
 	}
 
-	chainOrder := []firewall.ChainKey{
-		{Family: "ipv4", Hook: "input", Table: "filter"},
-		{Family: "ipv6", Hook: "prerouting", Table: "raw"},
-		{Family: "ipv6", Hook: "input", Table: "filter"},
-		{Family: "ipv4", Hook: "forward", Table: "filter"},
-		{Family: "ipv4", Hook: "output", Table: "filter"},
-		{Family: "ipv6", Hook: "forward", Table: "filter"},
-	}
-	for _, key := range chainOrder {
+	for _, key := range firewall.ChainOrder {
 		chain := fw.Chains[key]
 		c := b.at(fmt.Sprintf("firewall %s %s %s", key.Family, key.Hook, key.Table))
 		c.set("default-action", chain.DefaultAction)

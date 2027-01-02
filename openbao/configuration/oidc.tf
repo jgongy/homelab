@@ -9,7 +9,7 @@ resource "random_password" "infra_oidc_client_secret" {
 resource "vault_kv_secret_v2" "infra_oidc" {
   for_each = var.authentik_infra_oidc_clients
 
-  mount = vault_mount.infra.path
+  mount = vault_mount.kv["infra"].path
   name  = "${each.key}/oidc"
   data_json = jsonencode({
     client_id     = each.value
@@ -57,7 +57,7 @@ resource "vault_jwt_auth_backend_role" "authentik_admin" {
     "${var.cluster_address}/ui/vault/auth/oidc/oidc/callback",
     "http://localhost:8250/oidc/callback",
   ]
-  token_policies = []
+  token_policies = [] # Permissions come from the Authentik external group, not the OIDC role.
   token_ttl      = 3600
   token_max_ttl  = 28800
 }

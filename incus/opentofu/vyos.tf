@@ -13,7 +13,6 @@ resource "incus_instance" "vyos" {
   image   = var.vyos_image_alias
   type    = "virtual-machine"
   target  = each.value.target
-  running = true
 
   config = {
     "boot.autostart"          = "true"

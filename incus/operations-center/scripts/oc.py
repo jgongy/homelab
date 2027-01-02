@@ -212,17 +212,71 @@ def cmd_save_recovery(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_bootstrap_image(args: argparse.Namespace) -> int:
-    net_path = OC_ROOT / "servers" / args.host / "network.yaml"
+def _merge_named_list(defaults: list[dict[str, Any]], overrides: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    default_by_name = {item["name"]: item for item in defaults if isinstance(item, dict) and "name" in item}
+    merged = []
+    for item in overrides:
+        base = default_by_name.get(item.get("name")) if isinstance(item, dict) else None
+        if base is None:
+            merged.append(dict(item))
+            continue
+        out: dict[str, Any] = {}
+        for k, v in base.items():
+            out[k] = item[k] if k in item else v
+            if k == "name" and "hwaddr" in item and "hwaddr" not in base:
+                out["hwaddr"] = item["hwaddr"]
+            if k == "roles" and "addresses" in item and "addresses" not in base:
+                out["addresses"] = item["addresses"]
+        for k, v in item.items():
+            out.setdefault(k, v)
+        merged.append(out)
+    return merged
+
+
+def load_server_network(host: str) -> dict[str, Any]:
+    net_path = OC_ROOT / "servers" / host / "network.yaml"
     if not net_path.is_file():
         raise RuntimeError(f"Server network file not found: {net_path}")
+    defaults_path = OC_ROOT / "servers" / "_defaults.yaml"
+    defaults = yaml.safe_load(defaults_path.read_text()) or {} if defaults_path.is_file() else {}
+    host_cfg = yaml.safe_load(net_path.read_text()) or {}
+
+    merged: dict[str, Any] = {}
+    if "version" in defaults or "version" in host_cfg:
+        merged["version"] = host_cfg.get("version", defaults.get("version"))
+    if "ignore_service_checks" in host_cfg:
+        merged["ignore_service_checks"] = host_cfg["ignore_service_checks"]
+    if "dns" in defaults or "dns" in host_cfg:
+        dns_host = host_cfg.get("dns") or {}
+        dns_def = defaults.get("dns") or {}
+        dns_out: dict[str, Any] = {}
+        if "hostname" in dns_host:
+            dns_out["hostname"] = dns_host["hostname"]
+        for k, v in dns_def.items():
+            dns_out[k] = dns_host.get(k, v)
+        for k, v in dns_host.items():
+            dns_out.setdefault(k, v)
+        merged["dns"] = dns_out
+    if "time" in defaults or "time" in host_cfg:
+        merged["time"] = {**(defaults.get("time") or {}), **(host_cfg.get("time") or {})}
+    if "interfaces" in host_cfg or "interfaces" in defaults:
+        merged["interfaces"] = _merge_named_list(defaults.get("interfaces") or [], host_cfg.get("interfaces") or [])
+    if "vlans" in host_cfg or "vlans" in defaults:
+        merged["vlans"] = _merge_named_list(defaults.get("vlans") or [], host_cfg.get("vlans") or [])
+    for k, v in host_cfg.items():
+        merged.setdefault(k, v)
+    return merged
+
+
+def cmd_bootstrap_image(args: argparse.Namespace) -> int:
+    net_cfg = load_server_network(args.host)
     try:
         cert_pem = find_client_certs()[0].read_text()
     except RuntimeError:
         if not args.print_seed:
             raise
         cert_pem = "<local-incus-client-cert-pem>"
-    payload = {"type": "raw", "architecture": "x86_64", "channel": args.channel, "seeds": {"install": {"version": "1", "force_install": True, "force_reboot": False, "target": {"bus": "nvme"}}, "applications": {"version": "1", "applications": [{"name": "incus"}]}, "incus": {"version": "1", "apply_defaults": True, "preseed": {"certificates": [{"name": "homelab-admin", "type": "client", "description": "Admin workstation Incus client certificate", "certificate": cert_pem}]}}, "network": yaml.safe_load(net_path.read_text())}}
+    payload = {"type": "raw", "architecture": "x86_64", "channel": args.channel, "seeds": {"install": {"version": "1", "force_install": True, "force_reboot": False, "target": {"bus": "nvme"}}, "applications": {"version": "1", "applications": [{"name": "incus"}]}, "incus": {"version": "1", "apply_defaults": True, "preseed": {"certificates": [{"name": "homelab-admin", "type": "client", "description": "Admin workstation Incus client certificate", "certificate": cert_pem}]}}, "network": net_cfg}}
     if args.print_seed:
         print(json.dumps(payload, indent=2))
         return 0
@@ -258,7 +312,7 @@ def cmd_image(args: argparse.Namespace) -> int:
 
 
 def cmd_configure(args: argparse.Namespace) -> int:
-    cli, net_path = oc_cli(args.cli_path), OC_ROOT / "servers" / args.host / "network.yaml"
+    cli = oc_cli(args.cli_path)
     servers = oc_json(cli, "provisioning", "server", "list") or []
     configured = {p.name for p in (OC_ROOT / "servers").iterdir() if p.is_dir()} if (OC_ROOT / "servers").is_dir() else set()
     server = args.server or (args.host if any(s.get("name") == args.host for s in servers) else None)
@@ -269,7 +323,7 @@ def cmd_configure(args: argparse.Namespace) -> int:
         server = cands[0]
     if server != args.host:
         run(cli, "provisioning", "server", "rename", server, args.host)
-    net_cfg = yaml.safe_load(net_path.read_text()) or {}
+    net_cfg = load_server_network(args.host)
     net_cfg.pop("version", None)
     try:
         proc = run(cli, "provisioning", "server", "system", "network", "edit", args.host, stdin=yaml.safe_dump({"config": {"confirmation_timeout": "5m", **net_cfg}}, sort_keys=False), capture=True, check=False, timeout=45)
@@ -287,11 +341,11 @@ def cmd_configure(args: argparse.Namespace) -> int:
 
 COMMANDS: list[tuple[str, Any, list[tuple[str, dict[str, Any]]]]] = [
     ("cli", cmd_cli, [("--version", {"default": "v0.12.0"}), ("--install-path", {"default": "~/.local/bin/operations-center"}), ("--config-dir", {"default": "~/Library/Application Support/operations-center"})]),
-    ("vm", cmd_vm, [("--remote", {"default": "control"}), ("--project", {"default": "underlay"}), ("--target", {"default": None}), ("--bridge", {"default": "lan0"}), ("--cli-path", {"default": None}), ("--wait-timeout", {"type": int, "default": 600})]),
-    ("save-recovery", cmd_save_recovery, [("--hostname", {"default": "operations-center"}), ("--output", {"default": str(INCUS_ROOT / "recovery" / "operations-center.sops.yaml")}), ("--cli-path", {"default": None})]),
-    ("bootstrap-image", cmd_bootstrap_image, [("--host", {"required": True}), ("--output", {"default": None}), ("--channel", {"default": "stable"}), ("--print-seed", {"action": "store_true"})]),
-    ("image", cmd_image, [("--cli-path", {"default": None}), ("--seed", {"default": str(OC_ROOT / "seeds" / "bare-metal-nvme.yaml")}), ("--output", {"default": str(pathlib.Path(tempfile.gettempdir()) / "incusos-oc-bare-metal-nvme.img")}), ("--token-description", {"default": "homelab-bare-metal"}), ("--uses", {"type": int, "default": 10})]),
-    ("configure", cmd_configure, [("--host", {"required": True}), ("--server", {"default": None}), ("--address", {"default": None}), ("--cli-path", {"default": None}), ("--wait-timeout", {"type": int, "default": 300})]),
+    ("vm", cmd_vm, [("--remote", {"default": "control"}), ("--project", {"default": "underlay"}), ("--target", {}), ("--bridge", {"default": "lan0"}), ("--cli-path", {}), ("--wait-timeout", {"type": int, "default": 600})]),
+    ("save-recovery", cmd_save_recovery, [("--hostname", {"default": "operations-center"}), ("--output", {"default": str(INCUS_ROOT / "recovery" / "operations-center.sops.yaml")}), ("--cli-path", {})]),
+    ("bootstrap-image", cmd_bootstrap_image, [("--host", {"required": True}), ("--output", {}), ("--channel", {"default": "stable"}), ("--print-seed", {"action": "store_true"})]),
+    ("image", cmd_image, [("--cli-path", {}), ("--seed", {"default": str(OC_ROOT / "seeds" / "bare-metal-nvme.yaml")}), ("--output", {"default": str(pathlib.Path(tempfile.gettempdir()) / "incusos-oc-bare-metal-nvme.img")}), ("--token-description", {"default": "homelab-bare-metal"}), ("--uses", {"type": int, "default": 10})]),
+    ("configure", cmd_configure, [("--host", {"required": True}), ("--server", {}), ("--address", {}), ("--cli-path", {}), ("--wait-timeout", {"type": int, "default": 300})]),
 ]
 
 

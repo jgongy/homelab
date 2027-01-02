@@ -1,12 +1,16 @@
+moved {
+  from = module.container.incus_instance.container
+  to   = module.container.incus_instance.this
+}
+
 module "container" {
-  source = "../../opentofu/container/incus"
+  source = "../../opentofu/instance/incus"
+  type   = "container"
 
   nodes = {
     "certmate-00" = {
       target             = "beelink-eq14-01"
       fqdn               = "node-00.certmate.internal.jackie.gg"
-      cpu                = 1
-      memory             = "1GiB"
       disk_size          = "16GiB"
       autostart_priority = 85
       nesting            = true

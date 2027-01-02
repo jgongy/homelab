@@ -3,37 +3,33 @@ data "sops_file" "ovn_ic" {
 }
 
 locals {
+  uplink_common = {
+    "bgp.peers.vyos.address" = "fd0d:5283:9200:1000::1"
+    "bgp.peers.vyos.asn"     = "64864"
+    "dns.nameservers"        = "fd0d:5283:9200:53::53"
+    "ipv4.gateway"           = "10.0.88.1/24"
+    "ipv6.gateway"           = "fd0d:5283:9200:8800::1/64"
+    "ovn.ingress_mode"       = "routed"
+    "vlan"                   = "88"
+  }
+
   ovn_clusters = {
     control = {
       members = ["beelink-eq14-00", "beelink-eq14-01"]
-      uplink_config = {
-        "bgp.peers.vyos.address" = "fd0d:5283:9200:1000::1"
-        "bgp.peers.vyos.asn"     = "64864"
-        "dns.nameservers"        = "fd0d:5283:9200:53::53"
-        "ipv4.gateway"           = "10.0.88.1/24"
-        "ipv4.ovn.ranges"        = "10.0.88.60-10.0.88.90"
-        "ipv6.gateway"           = "fd0d:5283:9200:8800::1/64"
-        "ipv6.ovn.ranges"        = "fd0d:5283:9200:8800::60-fd0d:5283:9200:8800::90"
-        "ipv6.routes"            = "fd0d:5283:9200:a000::/64,fd0d:5283:9200:ca20::/63"
-        "ovn.ingress_mode"       = "routed"
-        "vlan"                   = "88"
-      }
+      uplink_config = merge(local.uplink_common, {
+        "ipv4.ovn.ranges" = "10.0.88.60-10.0.88.90"
+        "ipv6.ovn.ranges" = "fd0d:5283:9200:8800::60-fd0d:5283:9200:8800::90"
+        "ipv6.routes"     = "fd0d:5283:9200:a000::/64,fd0d:5283:9200:ca20::/63"
+      })
       vpc_cidr_v6 = "fd0d:5283:9200:a000::1/64"
     }
     compute = {
       members = ["hp-prodesk-600-00", "hp-prodesk-600-01", "hp-prodesk-600-02"]
-      uplink_config = {
-        "bgp.peers.vyos.address" = "fd0d:5283:9200:1000::1"
-        "bgp.peers.vyos.asn"     = "64864"
-        "dns.nameservers"        = "fd0d:5283:9200:53::53"
-        "ipv4.gateway"           = "10.0.88.1/24"
-        "ipv4.ovn.ranges"        = "10.0.88.10-10.0.88.50"
-        "ipv6.gateway"           = "fd0d:5283:9200:8800::1/64"
-        "ipv6.ovn.ranges"        = "fd0d:5283:9200:8800::10-fd0d:5283:9200:8800::50"
-        "ipv6.routes"            = "fd0d:5283:9200:a100::/64,fd0d:5283:9200:80::/64,fd0d:5283:9200:ca00::/60,fd0d:5283:9200:ca10::/64,fd0d:5283:9200:8900::/56"
-        "ovn.ingress_mode"       = "routed"
-        "vlan"                   = "88"
-      }
+      uplink_config = merge(local.uplink_common, {
+        "ipv4.ovn.ranges" = "10.0.88.10-10.0.88.50"
+        "ipv6.ovn.ranges" = "fd0d:5283:9200:8800::10-fd0d:5283:9200:8800::50"
+        "ipv6.routes"     = "fd0d:5283:9200:a100::/64,fd0d:5283:9200:80::/64,fd0d:5283:9200:ca00::/60,fd0d:5283:9200:ca10::/64,fd0d:5283:9200:8900::/56"
+      })
       vpc_cidr_v6 = "fd0d:5283:9200:a100::1/64"
     }
   }

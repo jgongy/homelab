@@ -11,14 +11,21 @@ tasks:
       - tofu -chdir=opentofu fmt -check
       - tofu -chdir=opentofu init -backend=false -input=false >/dev/null
       - tofu -chdir=opentofu validate
-      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+      - task: lint:ansible
       - python3 -c 'import pathlib, sys; [compile(pathlib.Path(p).read_text(), p, "exec") for p in sys.argv[1:]]' configs/omni-key-renew.py configs/omni-oidc-bootstrap-stub.py ansible/molecule/default/files/mock_oidc.py
       - omnictl cluster template validate -f clusters/kube-platform/cluster.yaml
 
+  lint:ansible:
+    internal: true
+    dir: ansible
+    cmds:
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-lint --profile production
+
   test:
     desc: Run Podman Molecule integration test suite for Omni Ansible
+    dir: ansible
     cmds:
-      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" molecule test {{.CLI_ARGS}}
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" molecule test {{.CLI_ARGS}}
 
   ctl:
     desc: Run omnictl authenticated via OpenBao infra/omni/sa/ansible
@@ -58,13 +65,15 @@ tasks:
 
   bootstrap:
     desc: Run full Omni Ansible bootstrap (OS prerequisites, OpenBao Agent, Omni, Incus provider)
+    dir: ansible
     cmds:
-      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml bootstrap.yaml {{.CLI_ARGS}}
 
   deploy:
     desc: Run Omni service playbook (OpenBao Agent, Omni, Incus provider)
+    dir: ansible
     cmds:
-      - cd ansible && PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml omni/bootstrap.yaml {{.CLI_ARGS}}
+      - PATH="{{.ANSIBLE_VENV}}:$PATH" ansible-playbook -i hosts.yaml omni/bootstrap.yaml {{.CLI_ARGS}}
 
   up:
     desc: Day-0 standup of Omni from scratch before kube-platform Authentik is up (OpenBao, CertMate, DNS, VM, Omni, Incus provider)
