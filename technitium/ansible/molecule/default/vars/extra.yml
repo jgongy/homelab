@@ -13,6 +13,7 @@ technitium_forwarder_zones:
       - "fd0d:5283:9200:ca00::53"
       - "10.16.16.53"
 technitium_notify_allowed_networks: []
+technitium_oidc_enabled: false
 technitium_split_horizon_network_group_map:
   "10.0.4.0/23": "vlan4"
   "10.0.8.0/23": "vlan8"

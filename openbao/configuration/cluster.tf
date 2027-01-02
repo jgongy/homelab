@@ -122,7 +122,11 @@ locals {
         "fd0d:5283:9200:5300::5/128",
         "fd0d:5283:9200:5300::6/128",
       ]
-      token_policies = [vault_policy.cert_reader["technitium"].name, vault_policy.pki_mtls_renew["technitium"].name]
+      token_policies = [
+        vault_policy.cert_reader["technitium"].name,
+        vault_policy.pki_mtls_renew["technitium"].name,
+        vault_policy.technitium_oidc_reader.name,
+      ]
     }
     omni_cert_reader = {
       name                 = "omni-cert-reader"
@@ -369,6 +373,16 @@ resource "vault_policy" "cert_reader" {
 
   policy = <<-EOT
     path "certmate/data/certmate/certificates/${each.value.domain}" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_policy" "technitium_oidc_reader" {
+  name = "technitium-oidc-reader"
+
+  policy = <<-EOT
+    path "${vault_mount.kv["infra"].path}/data/${vault_kv_secret_v2.infra_oidc["technitium"].name}" {
       capabilities = ["read"]
     }
   EOT

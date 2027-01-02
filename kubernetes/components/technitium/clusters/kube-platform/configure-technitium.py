@@ -51,6 +51,13 @@ class Config:
     tsig_algorithm: str
     tsig_secret: str
     admin_password: str
+    ipv6_mode: str
+    reverse_proxy_addresses: str
+    sso_authority: str
+    sso_client_id: str
+    sso_client_secret: str
+    sso_scopes: str
+    sso_group_map: str
     update_network_acl: str
     zone_transfer_network_acl: str
     notify_name_servers: str | None
@@ -158,6 +165,17 @@ def load_config() -> Config:
             ready_attempts=ready_attempts,
             ready_interval_seconds=ready_interval_seconds,
         ),
+        ipv6_mode=require_env("IPV6_MODE"),
+        reverse_proxy_addresses=require_env("WEB_SERVICE_REVERSE_PROXY_ADDRESSES"),
+        sso_authority=require_env("SSO_AUTHORITY"),
+        sso_client_id=require_env("SSO_CLIENT_ID"),
+        sso_client_secret=read_secret(
+            require_env("SSO_CLIENT_SECRET_PATH"),
+            ready_attempts=ready_attempts,
+            ready_interval_seconds=ready_interval_seconds,
+        ),
+        sso_scopes=require_env("SSO_SCOPES"),
+        sso_group_map=require_env("SSO_GROUP_MAP"),
         update_network_acl=require_env("UPDATE_NETWORK_ACL"),
         zone_transfer_network_acl=require_env("ZONE_TRANSFER_NETWORK_ACL"),
         notify_name_servers=os.environ.get("NOTIFY_NAME_SERVERS", "").strip() or None,
@@ -325,10 +343,20 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
 
     current_recursion = str(response.get("recursion", ""))
     recursion_changed = current_recursion != cfg.recursion
+    current_ipv6_mode = str(response.get("ipv6Mode", ""))
+    ipv6_mode_changed = current_ipv6_mode.lower() != cfg.ipv6_mode.lower()
+    desired_proxy_addrs = [a.strip() for a in cfg.reverse_proxy_addresses.split(",") if a.strip()]
+    current_proxy_addrs = [str(a).strip() for a in (response.get("webServiceReverseProxyAddresses") or [])]
+    proxy_addrs_changed = sorted(a.lower() for a in current_proxy_addrs) != sorted(
+        a.lower() for a in desired_proxy_addrs
+    )
     key_names = ", ".join(entry["keyName"] for entry in desired_entries)
 
-    if not tsig_changed and not recursion_changed:
-        print(f"TSIG keys ({key_names}) and recursion={cfg.recursion} already configured")
+    if not tsig_changed and not recursion_changed and not ipv6_mode_changed and not proxy_addrs_changed:
+        print(
+            f"TSIG keys ({key_names}), recursion={cfg.recursion}, ipv6Mode={cfg.ipv6_mode}, "
+            f"and reverseProxyAddresses already configured"
+        )
         return
 
     form: dict[str, str] = {"token": token}
@@ -338,6 +366,10 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
         )
     if recursion_changed:
         form["recursion"] = cfg.recursion
+    if ipv6_mode_changed:
+        form["ipv6Mode"] = cfg.ipv6_mode
+    if proxy_addrs_changed:
+        form["webServiceReverseProxyAddresses"] = ",".join(desired_proxy_addrs)
 
     require_ok(
         api_request(
@@ -348,7 +380,35 @@ def ensure_server_settings(cfg: Config, token: str) -> None:
         ),
         "settings/set",
     )
-    print(f"Configured TSIG keys ({key_names}) with recursion={cfg.recursion}")
+    print(
+        f"Configured TSIG keys ({key_names}) with recursion={cfg.recursion}, "
+        f"ipv6Mode={cfg.ipv6_mode}, reverseProxyAddresses={','.join(desired_proxy_addrs)}"
+    )
+
+
+def ensure_sso_settings(cfg: Config, token: str) -> None:
+    """Reconcile Technitium OIDC Single Sign-On settings idempotently."""
+    # Technitium diffs fields server-side and only restarts the web service when values change.
+    require_ok(
+        api_request(
+            cfg.api_base,
+            "POST",
+            "/api/admin/sso/set",
+            form={
+                "token": token,
+                "ssoEnabled": "true",
+                "ssoAuthority": cfg.sso_authority,
+                "ssoClientId": cfg.sso_client_id,
+                "ssoClientSecret": cfg.sso_client_secret,
+                "ssoScopes": cfg.sso_scopes,
+                "ssoAllowSignup": "true",
+                "ssoAllowSignupOnlyForMappedUsers": "true",
+                "ssoGroupMap": cfg.sso_group_map,
+            },
+        ),
+        "admin/sso/set",
+    )
+    print(f"Reconciled Technitium OIDC SSO (client_id={cfg.sso_client_id}, group_map={cfg.sso_group_map})")
 
 
 def zone_exists(token: str, api_base: str, zone_name: str) -> bool:
@@ -750,6 +810,9 @@ def main() -> int:
                 rdata_field="ipAddress",
                 rdata_value=tz.api_ipv6,
             )
+
+        # Configure SSO last because Technitium asynchronously restarts its web service when SSO changes.
+        ensure_sso_settings(cfg, token)
     finally:
         try:
             api_request(cfg.api_base, "GET", "/api/user/logout", params={"token": token})

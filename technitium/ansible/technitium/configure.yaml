@@ -39,6 +39,10 @@
           ansible.builtin.import_tasks: tasks/forwarder-zones.yaml
           when: technitium_forwarder_zones | default([]) | length > 0
 
+        - name: Reconcile Technitium OIDC Single Sign-On configuration
+          ansible.builtin.import_tasks: tasks/sso.yaml
+          when: technitium_oidc_enabled | default(false) | bool
+
       always:
         - name: Log out temporary Technitium admin session
           ansible.builtin.uri:

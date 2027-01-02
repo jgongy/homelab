@@ -595,6 +595,34 @@ func TestForwardPolicy(t *testing.T) {
 				expected: "accept",
 			},
 			{
+				label: "Technitium DNS node allowed HTTPS to kube-platform internal gateway for Authentik OIDC",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.53",
+					OutboundInterface: "eth0.88",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:5300::5",
+					DestinationIP:     "fd0d:5283:9200:ca00::12",
+					DestinationPort:   443,
+				},
+				expected: "accept",
+			},
+			{
+				label: "Technitium DNS node blocked from non-443 port on kube-platform internal gateway",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.53",
+					OutboundInterface: "eth0.88",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:5300::5",
+					DestinationIP:     "fd0d:5283:9200:ca00::12",
+					DestinationPort:   80,
+				},
+				expected: "drop",
+			},
+			{
 				label: "SDN transit <-> wg1 bidirectional forwarding accepted",
 				packet: firewall.Packet{
 					Family:            "ipv6",

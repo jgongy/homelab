@@ -54,9 +54,13 @@
             secret_path: "certmate/data/certmate/certificates/{{ technitium_domain }}"
             file_keys:
               - "fullchain.pem"
+          - destination: "{{ technitium_oidc_client_secret_file }}"
+            perms: "0600"
+            contents: "{{ '{{ with secret \"' ~ technitium_oidc_openbao_secret_path ~ '\" }}{{ .Data.data.client_secret | trimSpace }}{{ end }}' }}"
         openbao_agent_verify_files:
           - "{{ technitium_tls_dir }}/privkey.pem"
           - "{{ technitium_tls_dir }}/fullchain.pem"
+          - "{{ technitium_oidc_client_secret_file }}"
 
     - name: Wait for OpenBao Agent to replace self-signed bootstrap certificate
       become: true

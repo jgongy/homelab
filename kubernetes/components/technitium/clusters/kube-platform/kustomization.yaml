@@ -6,6 +6,7 @@ resources:
   - secrets.yaml
   - pvc.yaml
   - helmrelease.yaml
+  - httproute-filter.yaml
   - bootstrap-job.yaml
   - networkpolicy.yaml
 configMapGenerator:
@@ -43,6 +44,13 @@ configMapGenerator:
       - TENANT_ZONES_PATH=/opt/config/tenant-zones.json
       - SERVICE_ZONES_PATH=/opt/config/service-zones.json
       - ADMIN_PASSWORD_PATH=/run/secrets/technitium/admin-password
+      - IPV6_MODE=Preferred
+      - WEB_SERVICE_REVERSE_PROXY_ADDRESSES=fd00:172:20::/48
+      - SSO_AUTHORITY=https://authentik.${cluster_domain}/application/o/technitium-platform/
+      - SSO_CLIENT_ID=technitium-platform
+      - SSO_CLIENT_SECRET_PATH=/run/secrets/technitium/oidc-client-secret
+      - SSO_SCOPES=openid|profile|email|groups
+      - SSO_GROUP_MAP=developer|Administrators
       - UPDATE_NETWORK_ACL=fd00:172:20::/48,::1
       - ZONE_TRANSFER_NETWORK_ACL=fd00:172:20::/48
       - SOA_MINIMUM_TTL=60

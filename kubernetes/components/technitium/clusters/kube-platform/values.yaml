@@ -116,6 +116,22 @@ httpRoute:
   hostnames:
     - "dns.${cluster_domain}"
   rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/user/login
+        - path:
+            type: PathPrefix
+            value: /api/login
+        - path:
+            type: PathPrefix
+            value: /api/user/createToken
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: gateway.envoyproxy.io
+            kind: HTTPRouteFilter
+            name: technitium-block-local-login
     - backendRefs:
         - name: "${cluster_name}-technitium"
           port: 5380
@@ -127,6 +143,22 @@ networkPolicy:
   ingressPorts:
     - port: "5380"
       protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: internal
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:ca00::12/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
   ingress:
     - fromEndpoints:
         - matchLabels:

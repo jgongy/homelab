@@ -29,3 +29,13 @@ rules:
     protocol: "tcp_udp"
     destination: "@hosts.kube_platform_dns_v6"
     destination_port: 53
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Technitium DNS nodes to reach kube-platform Authentik over HTTPS for OIDC."
+    inbound_interface: "eth0.53"
+    source_group: "technitium"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "fd0d:5283:9200:ca00::12"
+    destination_port: 443

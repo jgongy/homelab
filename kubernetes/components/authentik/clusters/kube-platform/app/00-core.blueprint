@@ -4,12 +4,15 @@ metadata:
   labels:
     blueprints.goauthentik.io/instantiate: "true"
 entries:
+  # Authentik administration only; never bind this group to downstream OIDC applications.
   - model: authentik_core.group
     id: admins_group
     identifiers:
       name: admin
     attrs:
       is_superuser: true
+      attributes:
+        description: "Authentik administration only; do not bind to downstream applications."
 
   - model: authentik_core.group
     id: developers_group

@@ -10,13 +10,14 @@ entries:
         path: custom/00-core.yaml
       required: false
 
+  # Authentik superuser account restricted to Authentik administration only.
   - model: authentik_core.user
     id: jackie_admin_user
     state: present
     identifiers:
       username: jackie-admin
     attrs:
-      name: "Jackie Admin"
+      name: "Jackie Admin (Authentik Only)"
       email: "admin@platform.kube.internal.jackie.gg"
       is_active: true
       groups:

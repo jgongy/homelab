@@ -14,6 +14,7 @@
     current_forwarder_protocol: "{{ settings_resp.json.response.forwarderProtocol | default('Udp', true) }}"
     current_prefer_ipv6: "{{ settings_resp.json.response.preferIPv6 | default(false) | bool }}"
     current_notify_allowed_networks: "{{ settings_resp.json.response.notifyAllowedNetworks | default([], true) }}"
+    current_reverse_proxy_addresses: "{{ settings_resp.json.response.webServiceReverseProxyAddresses | default([], true) }}"
   no_log: true
 
 - name: Configure IPv6 preference for upstream recursion
@@ -95,4 +96,34 @@
   when: >-
     not (current_blocking_enabled | bool)
     or (missing_blocklist_urls | length > 0)
+  no_log: true
+
+- name: Reconcile trusted reverse proxy addresses for OIDC redirect scheme
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/settings/set"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      webServiceReverseProxyAddresses: "{{ technitium_reverse_proxy_addresses | join(',') }}"
+  register: set_reverse_proxy_addrs_resp
+  changed_when: true
+  failed_when: (set_reverse_proxy_addrs_resp.json.status | default('')) != 'ok'
+  when: >-
+    (technitium_reverse_proxy_addresses | default([]) | length > 0)
+    and (
+      (
+        current_reverse_proxy_addresses
+        | map('regex_replace', '/(32|128)$', '')
+        | map('lower')
+        | sort
+        | list
+      ) != (
+        technitium_reverse_proxy_addresses
+        | map('regex_replace', '/(32|128)$', '')
+        | map('lower')
+        | sort
+        | list
+      )
+    )
   no_log: true

@@ -50,6 +50,9 @@
           - "DNS:{{ technitium_domain }}"
           - "DNS:{{ ansible_facts['hostname'] }}.{{ technitium_domain }}"
         caddy_pqc_proxy_reload_watch: true
+        caddy_pqc_proxy_extra_directives:
+          - '@local_login path /api/user/login /api/user/login/* /api/login /api/login/* /api/user/createToken /api/user/createToken/*'
+          - 'respond @local_login "Local password login is disabled; use OpenID Connect." 403'
 
     - name: Check whether MariaDB storage directory exists
       become: true

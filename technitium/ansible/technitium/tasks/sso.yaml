@@ -1,0 +1,76 @@
+---
+- name: Read Technitium OIDC client secret from OpenBao Agent output
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ technitium_oidc_client_secret_file }}"
+  register: technitium_oidc_secret_slurp
+  no_log: true
+
+- name: Read current Technitium OIDC SSO configuration
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/admin/sso/get?token={{ technitium_session_token | urlencode }}"
+  register: technitium_sso_get_resp
+  failed_when: (technitium_sso_get_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Evaluate desired Technitium OIDC SSO settings
+  vars:
+    sso_resp: "{{ technitium_sso_get_resp.json.response | default({}) }}"
+    current_group_pairs: >-
+      {{
+        (sso_resp.ssoGroupMap | default([], true) | map(attribute='remoteGroup') | list)
+        | zip(sso_resp.ssoGroupMap | default([], true) | map(attribute='localGroup') | list)
+        | map('join', '|')
+        | sort
+        | list
+      }}
+    desired_group_pairs: >-
+      {{
+        (technitium_oidc_group_map | map(attribute='remote_group') | list)
+        | zip(technitium_oidc_group_map | map(attribute='local_group') | list)
+        | map('join', '|')
+        | sort
+        | list
+      }}
+  ansible.builtin.set_fact:
+    technitium_oidc_client_secret_value: "{{ technitium_oidc_secret_slurp.content | b64decode | trim }}"
+    technitium_oidc_group_map_serialized: "{{ desired_group_pairs | join('|') }}"
+    technitium_oidc_visible_changed: >-
+      {{
+        not (sso_resp.ssoEnabled | default(false) | bool)
+        or (sso_resp.ssoAuthority | default('', true)) != technitium_oidc_authority
+        or (sso_resp.ssoClientId | default('', true)) != technitium_oidc_client_id
+        or (sso_resp.ssoClientSecret | default('', true)) | length == 0
+        or (sso_resp.ssoScopes | default([], true) | sort) != (technitium_oidc_scopes | sort)
+        or not (sso_resp.ssoAllowSignup | default(false) | bool)
+        or not (sso_resp.ssoAllowSignupOnlyForMappedUsers | default(false) | bool)
+        or current_group_pairs != desired_group_pairs
+      }}
+  no_log: true
+
+- name: Reconcile Technitium OIDC SSO configuration
+  ansible.builtin.uri:
+    url: "{{ technitium_api_base }}/api/admin/sso/set"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      token: "{{ technitium_session_token }}"
+      ssoEnabled: "true"
+      ssoAuthority: "{{ technitium_oidc_authority }}"
+      ssoClientId: "{{ technitium_oidc_client_id }}"
+      ssoClientSecret: "{{ technitium_oidc_client_secret_value }}"
+      ssoScopes: "{{ technitium_oidc_scopes | join('|') }}"
+      ssoAllowSignup: "true"
+      ssoAllowSignupOnlyForMappedUsers: "true"
+      ssoGroupMap: "{{ technitium_oidc_group_map_serialized }}"
+  register: technitium_sso_set_resp
+  changed_when: technitium_oidc_visible_changed | bool
+  failed_when: (technitium_sso_set_resp.json.status | default('')) != 'ok'
+  no_log: true
+
+- name: Wait for Technitium web service after SSO reconciliation
+  ansible.builtin.wait_for:
+    host: "127.0.0.1"
+    port: 5380
+    timeout: 30
+  when: technitium_oidc_visible_changed | bool

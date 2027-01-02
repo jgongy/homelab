@@ -121,3 +121,19 @@ technitium_forwarder_zones:
     forwarders:
       - "fd0d:5283:9200:ca00::53"
 technitium_notify_allowed_networks: []
+technitium_reverse_proxy_addresses:
+  - "127.0.0.1"
+  - "::1"
+technitium_oidc_enabled: true
+technitium_oidc_authority: "https://authentik.platform.kube.internal.jackie.gg/application/o/technitium-lan/"
+technitium_oidc_client_id: "technitium-lan"
+technitium_oidc_openbao_secret_path: "infra/data/technitium/oidc"
+technitium_oidc_client_secret_file: "{{ technitium_tls_dir }}/oidc-client-secret"
+technitium_oidc_scopes:
+  - "openid"
+  - "profile"
+  - "email"
+  - "groups"
+technitium_oidc_group_map:
+  - remote_group: "developer"
+    local_group: "Administrators"

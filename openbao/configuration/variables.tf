@@ -32,8 +32,9 @@ variable "authentik_infra_oidc_clients" {
   description = "Map of infrastructure service key (OpenBao KV prefix under infra/) to Authentik OIDC client ID."
   type        = map(string)
   default = {
-    openbao  = "openbao"
-    omni     = "omni"
-    certmate = "certmate"
+    openbao    = "openbao"
+    omni       = "omni"
+    certmate   = "certmate"
+    technitium = "technitium-lan"
   }
 }

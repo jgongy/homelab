@@ -23,6 +23,8 @@ spec:
               protocol: TCP
     - fromCIDR:
         - fd0d:5283:9200:1000::254/128
+        - fd0d:5283:9200:5300::5/128
+        - fd0d:5283:9200:5300::6/128
         - fd0d:5283:9200:a000::24/128
         - fd0d:5283:9200:a000::80/128
         - fd0d:5283:9200:a100::10/128
@@ -65,6 +67,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: openbao
             app.kubernetes.io/name: openbao
             component: server
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: dns
+            app.kubernetes.io/name: technitium
       toPorts:
         - ports:
             - port: "10443"
