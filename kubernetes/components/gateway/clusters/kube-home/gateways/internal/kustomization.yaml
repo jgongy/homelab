@@ -7,4 +7,5 @@ components:
 resources:
   - envoy-proxy.yaml
   - gateway.yaml
+  - tls.yaml
   - traffic-policies.yaml

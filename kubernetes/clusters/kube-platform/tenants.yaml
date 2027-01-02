@@ -64,6 +64,7 @@ metadata:
 spec:
   dependsOn:
     - name: platform-openbao-config
+    - name: platform-external-secrets-config
     - name: tenant-homelab-openbao
     - name: cluster-kube-home-openbao
   timeout: 10m

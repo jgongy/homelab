@@ -497,3 +497,45 @@ spec:
             name: openbao-approle-authentik-infra-oidc
           secretRef:
             name: openbao-approle-authentik-infra-oidc
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: VaultDynamicSecret
+metadata:
+  name: openbao-mint-kube-home-gateway-tls
+  namespace: external-secrets
+spec:
+  path: auth/approle/role/${cluster_name}-kube-home-gateway-tls/secret-id
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: rotate-openbao-approle-kube-home-gateway-tls
+  namespace: external-secrets
+spec:
+  refreshInterval: 12h
+  target:
+    name: openbao-approle-kube-home-gateway-tls
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: VaultDynamicSecret
+        name: openbao-mint-kube-home-gateway-tls
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-kube-home-gateway-tls
+spec:
+  conditions:
+  - namespaces:
+    - openbao-tenants
+  provider:
+    vault:
+      path: certmate
+      auth:
+        appRole:
+          roleRef:
+            name: openbao-approle-kube-home-gateway-tls
+          secretRef:
+            name: openbao-approle-kube-home-gateway-tls

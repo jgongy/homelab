@@ -70,6 +70,14 @@ certmate_managed_certs:
     san_domains:
       - "*.platform.kube.internal.jackie.gg"
       - "*.tenants.platform.kube.internal.jackie.gg"
+  - domain: "home.homelab.tenants.platform.kube.internal.jackie.gg"
+    allow_failure: true
+    san_domains:
+      - "*.home.homelab.tenants.platform.kube.internal.jackie.gg"
+  - domain: "authentik.home.homelab.tenants.platform.kube.internal.jackie.gg"
+    allow_failure: true
+    san_domains:
+      - "*.authentik.home.homelab.tenants.platform.kube.internal.jackie.gg"
   - domain: "apps.jackie.gg"
     san_domains:
       - "*.apps.jackie.gg"

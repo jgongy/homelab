@@ -17,7 +17,7 @@ spec:
     - name: https
       protocol: HTTPS
       port: 443
-      hostname: internal.authentik.${cluster_domain}
+      hostname: "*.authentik.${cluster_domain}"
       tls:
         certificateRefs:
           - group: ""

@@ -45,6 +45,13 @@ locals {
       name  = "kube-platform-authentik-infra-oidc"
       paths = [for service in sort(keys(var.authentik_infra_oidc_clients)) : "${vault_mount.kv["infra"].path}/data/${service}/oidc"]
     }
+    kube_home_gateway_tls = {
+      name = "kube-platform-kube-home-gateway-tls"
+      paths = [
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/home.homelab.tenants.platform.kube.internal.jackie.gg",
+        "${vault_mount.kv["certmate"].path}/data/certmate/certificates/authentik.home.homelab.tenants.platform.kube.internal.jackie.gg",
+      ]
+    }
   }
 
   # Ordered to preserve the exact policy HCL string of kube-platform-eso-rotator.
@@ -63,6 +70,7 @@ locals {
     "kube-platform-kube-oci-bootstrap",
     "kube-platform-oci-apps-tls",
     "kube-platform-authentik-infra-oidc",
+    "kube-platform-kube-home-gateway-tls",
   ]
 
   kube_platform_approles = {
@@ -80,6 +88,7 @@ locals {
     openbao_tenants_ca_signer = { role_name = "kube-platform-openbao-tenants-ca-signer", policy = vault_policy.kube_platform_openbao_tenants_ca_signer.name, token_ttl = 60, token_max_ttl = 120 }
     kube_oci_bootstrap        = { role_name = "kube-platform-kube-oci-bootstrap", policy = vault_policy.kube_platform_kube_oci_bootstrap.name }
     authentik_infra_oidc      = { role_name = "kube-platform-authentik-infra-oidc", policy = vault_policy.kube_platform_read["authentik_infra_oidc"].name }
+    kube_home_gateway_tls     = { role_name = "kube-platform-kube-home-gateway-tls", policy = vault_policy.kube_platform_read["kube_home_gateway_tls"].name }
   }
 }
 

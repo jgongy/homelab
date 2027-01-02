@@ -70,17 +70,6 @@ spec:
           memory: 768Mi
     server:
       replicas: 1
-      env:
-        - name: SSL_CERT_DIR
-          value: /etc/argocd/homelab-ca
-      volumes:
-        - name: homelab-root-ca
-          configMap:
-            name: homelab-root-ca
-      volumeMounts:
-        - name: homelab-root-ca
-          mountPath: /etc/argocd/homelab-ca
-          readOnly: true
       resources:
         requests:
           cpu: 25m

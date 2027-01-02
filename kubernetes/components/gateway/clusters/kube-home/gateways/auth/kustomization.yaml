@@ -5,7 +5,7 @@ components:
   - ../../../../base/envoy-common
   - ../ambient
 resources:
-  - certificate.yaml
   - envoy-proxy.yaml
   - gateway.yaml
+  - tls.yaml
   - traffic-policies.yaml

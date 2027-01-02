@@ -43,12 +43,6 @@ kubeEtcd:
 grafana:
   annotations:
     secret.reloader.stakater.com/reload: "grafana-oidc,monitoring-db-grafana,monitoring-db-ca"
-    configmap.reloader.stakater.com/reload: "homelab-root-ca"
-  extraConfigmapMounts:
-    - name: homelab-root-ca
-      mountPath: /etc/grafana/homelab-ca
-      configMap: homelab-root-ca
-      readOnly: true
   grafana.ini:
     server:
       domain: grafana.${cluster_domain}
@@ -60,4 +54,3 @@ grafana:
       token_url: https://internal.authentik.${cluster_domain}/application/o/token/
       api_url: https://internal.authentik.${cluster_domain}/application/o/userinfo/
       signout_redirect_url: https://internal.authentik.${cluster_domain}/application/o/grafana/end-session/
-      tls_client_ca: /etc/grafana/homelab-ca/ca.crt

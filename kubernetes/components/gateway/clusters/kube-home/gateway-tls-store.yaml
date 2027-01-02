@@ -1,0 +1,29 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-gateway-tls
+  namespace: gateway-system
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: openbao-gateway-tls
+  namespace: gateway-system
+spec:
+  provider:
+    vault:
+      server: https://${openbao_tenants_domain}
+      namespace: ${tenant_name}
+      path: apps
+      version: v2
+      auth:
+        jwt:
+          path: clusters/${cluster_name}
+          role: external-secrets-gateway-tls
+          kubernetesServiceAccountToken:
+            serviceAccountRef:
+              name: external-secrets-gateway-tls
+            audiences:
+              - https://kubernetes.default.svc.cluster.local
+            expirationSeconds: 600

@@ -57,6 +57,7 @@ var targets = []appRoleTarget{
 	{RoleSuffix: "kube-oci-bootstrap", Namespace: "external-secrets", SecretName: "openbao-approle-kube-oci-bootstrap"},
 	{RoleSuffix: "oci-apps-tls", Namespace: "external-secrets", SecretName: "openbao-approle-oci-apps-tls"},
 	{RoleSuffix: "authentik-infra-oidc", Namespace: "external-secrets", SecretName: "openbao-approle-authentik-infra-oidc"},
+	{RoleSuffix: "kube-home-gateway-tls", Namespace: "external-secrets", SecretName: "openbao-approle-kube-home-gateway-tls"},
 }
 
 // Command returns the seed-openbao-approle subcommand definition.
