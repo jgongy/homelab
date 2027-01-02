@@ -55,6 +55,7 @@ rules:
     resources:
       - pods
       - events
+      - serviceaccounts
     verbs:
       - get
       - list
