@@ -1,0 +1,190 @@
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: media-management
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: jellyfin
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jellyfin
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-jellyfin-edge
+              - homelab.local/ns/monitoring/sa/gatus
+              - homelab.local/ns/media-management/sa/seerr
+              - homelab.local/ns/media-management/sa/radarr
+              - homelab.local/ns/media-management/sa/sonarr
+              - homelab.local/ns/media-management/sa/bazarr
+      to:
+        - operation:
+            ports:
+              - "8096"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: radarr
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: radarr
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/monitoring/sa/gatus
+              - homelab.local/ns/media-management/sa/bazarr
+              - homelab.local/ns/media-management/sa/seerr
+              - homelab.local/ns/media-management/sa/profilarr
+      to:
+        - operation:
+            ports:
+              - "7878"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: sonarr
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sonarr
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/monitoring/sa/gatus
+              - homelab.local/ns/media-management/sa/bazarr
+              - homelab.local/ns/media-management/sa/seerr
+              - homelab.local/ns/media-management/sa/profilarr
+      to:
+        - operation:
+            ports:
+              - "8989"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: bazarr
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bazarr
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/monitoring/sa/gatus
+      to:
+        - operation:
+            ports:
+              - "6767"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: seerr
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seerr
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-seerr-edge
+              - homelab.local/ns/monitoring/sa/gatus
+      to:
+        - operation:
+            ports:
+              - "5055"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: profilarr
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: profilarr
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/monitoring/sa/gatus
+      to:
+        - operation:
+            ports:
+              - "6868"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: qui
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: qui
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/envoy-gateway-system/sa/envoy-internal
+              - homelab.local/ns/monitoring/sa/gatus
+              - homelab.local/ns/media-management/sa/radarr
+              - homelab.local/ns/media-management/sa/sonarr
+      to:
+        - operation:
+            ports:
+              - "7476"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: unpackerr
+  namespace: media-management
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: unpackerr
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/monitoring/sa/vmagent-vm
+      to:
+        - operation:
+            ports:
+              - "5656"

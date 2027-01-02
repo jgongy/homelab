@@ -111,6 +111,27 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: argocd
             app.kubernetes.io/name: argocd-server
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+            app.kubernetes.io/name: jellyfin
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+            app.kubernetes.io/name: radarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+            app.kubernetes.io/name: sonarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+            app.kubernetes.io/name: bazarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+            app.kubernetes.io/name: seerr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+            app.kubernetes.io/name: profilarr
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+            app.kubernetes.io/name: qui
       toPorts:
         - ports:
             - port: "10443"
@@ -156,6 +177,62 @@ spec:
     matchLabels:
       gateway.envoyproxy.io/owning-gateway-namespace: authentik
       gateway.envoyproxy.io/owning-gateway-name: authentik-edge
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200::/48
+        - fd7a:115c:a1e0::/48
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+  egress: []
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-jellyfin-edge
+  namespace: envoy-gateway-system
+spec:
+  description: Allow authorized edge and LAN callers to reach Gateway jellyfin-edge.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: media-management
+      gateway.envoyproxy.io/owning-gateway-name: jellyfin-edge
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200::/48
+        - fd7a:115c:a1e0::/48
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+  egress: []
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-seerr-edge
+  namespace: envoy-gateway-system
+spec:
+  description: Allow authorized edge and LAN callers to reach Gateway seerr-edge.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: media-management
+      gateway.envoyproxy.io/owning-gateway-name: seerr-edge
   ingress:
     - fromCIDR:
         - fd0d:5283:9200::/48

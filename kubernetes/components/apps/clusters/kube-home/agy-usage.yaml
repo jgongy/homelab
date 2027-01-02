@@ -1,0 +1,25 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: agy-usage
+  namespace: argocd
+spec:
+  project: kube-home
+  source:
+    repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+    targetRevision: main
+    path: kubernetes/components/agy-usage/clusters/kube-home/app
+  destination:
+    name: kube-home
+    namespace: agy-usage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -4,3 +4,5 @@ kind: Kustomization
 resources:
   - appproject.yaml
   - media-download.yaml
+  - media-management.yaml
+  - agy-usage.yaml

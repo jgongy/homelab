@@ -1,0 +1,24 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-agy-usage-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-cilium-config
+    - name: home-external-secrets-config
+    - name: home-egress-proxy-workloads
+    - name: home-argocd-agent
+    - name: home-network-policies
+    - name: home-istio-ambient-config
+  timeout: 5m
+  path: ./kubernetes/components/agy-usage/clusters/kube-home/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-agy-usage
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg

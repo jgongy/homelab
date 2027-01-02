@@ -110,3 +110,66 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 120h"
     alerts:
       - type: ntfy
+  - name: Jellyfin
+    group: Media
+    url: "https://jellyfin.home.homelab.tenants.platform.kube.internal.jackie.gg/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: Radarr
+    group: Media
+    url: "https://radarr.home.homelab.tenants.platform.kube.internal.jackie.gg/ping"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: Sonarr
+    group: Media
+    url: "https://sonarr.home.homelab.tenants.platform.kube.internal.jackie.gg/ping"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: Bazarr
+    group: Media
+    url: "https://bazarr.home.homelab.tenants.platform.kube.internal.jackie.gg/ping"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: Seerr
+    group: Media
+    url: "https://seerr.home.homelab.tenants.platform.kube.internal.jackie.gg/api/v1/status"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: Profilarr
+    group: Media
+    url: "https://profilarr.home.homelab.tenants.platform.kube.internal.jackie.gg/api/v1/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: qui
+    group: Media
+    url: "https://qui.home.homelab.tenants.platform.kube.internal.jackie.gg/healthz/readiness"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy

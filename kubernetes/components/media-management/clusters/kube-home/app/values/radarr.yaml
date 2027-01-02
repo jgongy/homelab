@@ -1,0 +1,182 @@
+reloader:
+  secrets:
+    - radarr-api
+    - radarr-oidc
+    - egress-proxy-auth
+  configMaps:
+    - media-scripts
+
+podLabels:
+  storage.homelab/nfs-remount: "true"
+
+podSecurityContext:
+  runAsNonRoot: null
+  runAsUser: null
+  runAsGroup: null
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+persistence:
+  config:
+    size: 2Gi
+    storageClassName: incus-zfs-retain
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /config
+
+initContainers:
+  - name: init-media-dirs
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - /opt/scripts/init-dirs.py
+      - /media/movies
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    volumeMounts:
+      - name: scripts
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: media-library
+        mountPath: /media
+
+containers:
+  radarr:
+    image:
+      repository: ghcr.io/home-operations/radarr
+      tag: 7.1.1.11035
+    command:
+      - /app/bin/Radarr
+      - --nobrowser
+      - --data=/config
+    env:
+      TZ: UTC
+      HOME: /tmp
+      RADARR__SERVER__BINDADDRESS: "*"
+      RADARR__SERVER__PORT: "7878"
+      RADARR__SERVER__TRUSTEDNETWORKS: "fd00:10:128::/48,fd0d:5283:9200:8900::/56"
+      RADARR__AUTH__METHOD: Oidc
+      RADARR__AUTH__REQUIRED: Enabled
+      RADARR__AUTH__APIKEY:
+        secretKeyRef:
+          name: radarr-api
+          key: api_key
+      RADARR__AUTH__OIDCAUTHORITY: "https://internal.authentik.home.homelab.tenants.platform.kube.internal.jackie.gg/application/o/radarr/"
+      RADARR__AUTH__OIDCCLIENTID: radarr
+      RADARR__AUTH__OIDCCLIENTSECRET:
+        secretKeyRef:
+          name: radarr-oidc
+          key: client_secret
+      RADARR__AUTH__OIDCUSERIDENTIFIER: radarr@internal.jackie.gg
+      RADARR__AUTH__OIDCSCOPES: "openid profile email"
+      RADARR__LOG__ANALYTICSENABLED: "False"
+      RADARR__UPDATE__MECHANISM: External
+      HTTP_PROXY:
+        secretKeyRef:
+          name: egress-proxy-auth
+          key: proxy_url
+      HTTPS_PROXY:
+        secretKeyRef:
+          name: egress-proxy-auth
+          key: proxy_url
+      NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
+    ports:
+      - name: http
+        containerPort: 7878
+        protocol: TCP
+    startupProbe:
+      httpGet:
+        path: /ping
+        port: http
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 36
+    readinessProbe:
+      httpGet:
+        path: /ping
+        port: http
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+    livenessProbe:
+      httpGet:
+        path: /ping
+        port: http
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 50m
+        memory: 192Mi
+      limits:
+        memory: 512Mi
+    volumeMounts:
+      - name: media-library
+        mountPath: /media
+      - name: media-torrents
+        mountPath: /torrents
+        readOnly: true
+  nfs-watch:
+    image:
+      repository: docker.io/library/python
+      tag: 3.13-alpine
+    command:
+      - python3
+      - -B
+      - /opt/scripts/nfs-watch.py
+      - /torrents/.nfs-epoch
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 48Mi
+    skipDefaultMounts: true
+    volumeMounts:
+      - name: scripts
+        mountPath: /opt/scripts
+        readOnly: true
+      - name: media-torrents
+        mountPath: /torrents
+        readOnly: true
+
+volumes:
+  scripts:
+    configMap:
+      name: media-scripts
+      defaultMode: 365
+  media-library:
+    persistentVolumeClaim:
+      claimName: media-library
+  media-torrents:
+    persistentVolumeClaim:
+      claimName: media-torrents
+
+service:
+  ports:
+    http:
+      port: 7878
+      targetPort: http
+      protocol: TCP

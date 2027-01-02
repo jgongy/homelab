@@ -1,0 +1,40 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: jellyfin-edge-tls
+  namespace: media-management
+spec:
+  secretName: jellyfin-edge-tls
+  dnsNames:
+    - jellyfin-edge.${cluster_domain}
+  duration: 336h
+  renewBefore: 168h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: seerr-edge-tls
+  namespace: media-management
+spec:
+  secretName: seerr-edge-tls
+  dnsNames:
+    - seerr-edge.${cluster_domain}
+  duration: 336h
+  renewBefore: 168h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal

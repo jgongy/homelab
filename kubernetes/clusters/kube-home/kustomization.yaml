@@ -29,6 +29,8 @@ resources:
   - home-argocd-agent.yaml
   - home-argocd.yaml
   - home-media-download.yaml
+  - home-media-management.yaml
+  - home-agy-usage.yaml
   - home-apps.yaml
   - home-external-dns.yaml
   - home-network-policies.yaml

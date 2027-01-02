@@ -20,7 +20,7 @@ spec:
       data:
         name: kube-home
         server: "https://[fd0d:5283:9200:ca01::10]:6443"
-        namespaces: media-download
+        namespaces: media-download,media-management,agy-usage
         clusterResources: "false"
         config: '{"bearerToken":"{{ .token }}","tlsClientConfig":{"caData":"{{ .ca_crt | b64enc }}"}}'
   data:

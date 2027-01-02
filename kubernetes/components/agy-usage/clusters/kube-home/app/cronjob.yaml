@@ -1,0 +1,119 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: agy-usage-notifier
+  namespace: agy-usage
+  labels:
+    app.kubernetes.io/name: agy-usage-notifier
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 180
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 180
+      ttlSecondsAfterFinished: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: agy-usage-notifier
+        spec:
+          serviceAccountName: agy-usage-notifier
+          imagePullSecrets:
+            - name: harbor-artifacts-pull
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: notifier
+              image: harbor.platform.kube.internal.jackie.gg/artifacts/agy-usage-notifier:v0.3.0
+              imagePullPolicy: IfNotPresent
+              args:
+                - check
+              env:
+                - name: HOME
+                  value: /tmp/home
+                - name: WORK_DIR
+                  value: /tmp/work
+                - name: ALERT_MARKER_PATH
+                  value: /tmp/alert_sent.json
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: AUTH_SECRET_NAME
+                  value: agy-usage-auth
+                - name: STATE_CONFIGMAP_NAME
+                  value: agy-usage-state
+                - name: NTFY_INFO_URL
+                  value: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-info
+                - name: NTFY_WARNING_URL
+                  value: https://ntfy-relay.platform.kube.internal.jackie.gg/homelab-warning
+                - name: NTFY_TOKEN_PATH
+                  value: /run/secrets/ntfy/token
+                - name: HOMELAB_CA_FILE
+                  value: ""
+                - name: AGY_MODEL
+                  value: gemini-4-hydrogen-low
+                - name: AGY_CLI_DISABLE_AUTO_UPDATE
+                  value: "true"
+                - name: AUTH_ALERT_COOLDOWN_SECONDS
+                  value: "21600"
+                - name: HTTP_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      name: egress-proxy-auth
+                      key: proxy_url
+                - name: HTTPS_PROXY
+                  valueFrom:
+                    secretKeyRef:
+                      name: egress-proxy-auth
+                      key: proxy_url
+                - name: http_proxy
+                  valueFrom:
+                    secretKeyRef:
+                      name: egress-proxy-auth
+                      key: proxy_url
+                - name: https_proxy
+                  valueFrom:
+                    secretKeyRef:
+                      name: egress-proxy-auth
+                      key: proxy_url
+                - name: NO_PROXY
+                  value: localhost,127.0.0.1,[::1],::1,.svc,.svc.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48,kubernetes.default.svc
+                - name: no_proxy
+                  value: localhost,127.0.0.1,[::1],::1,.svc,.svc.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48,kubernetes.default.svc
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                - name: ntfy
+                  mountPath: /run/secrets/ntfy
+                  readOnly: true
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
+            - name: ntfy
+              secret:
+                secretName: ntfy-publisher

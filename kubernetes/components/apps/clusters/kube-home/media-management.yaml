@@ -1,0 +1,92 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: media-management
+  namespace: argocd
+spec:
+  project: kube-home
+  sources:
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/components/media-management/clusters/kube-home/app
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: jellyfin
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/jellyfin.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: radarr
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/radarr.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: sonarr
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/sonarr.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: bazarr
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/bazarr.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: seerr
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/seerr.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: profilarr
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/profilarr.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: qui
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/qui.yaml
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: unpackerr
+        valueFiles:
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/_common.yaml
+          - $values/kubernetes/components/media-management/clusters/kube-home/app/values/unpackerr.yaml
+  destination:
+    name: kube-home
+    namespace: media-management
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -8,6 +8,8 @@ spec:
   dependsOn:
     - name: home-argocd-config
     - name: home-media-download-prereqs
+    - name: home-media-management-prereqs
+    - name: home-agy-usage-prereqs
   timeout: 10m
   path: ./kubernetes/components/apps/clusters/kube-home
   sourceRef:
