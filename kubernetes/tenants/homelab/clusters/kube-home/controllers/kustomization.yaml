@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - openbao-auth-sync.yaml
   - incus-ccm-csi.yaml
+  - homelab-mcp.yaml
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:

@@ -9,19 +9,20 @@ imagePullSecrets:
 
 reloader:
   secrets:
-    - kube-internal-agent-readonly-tls
-    - kube-dmz-agent-readonly-tls
+    - kube-home-agent-readonly-tls
     - kube-oci-agent-readonly-tls
 
 containers:
   mcp:
     image:
       repository: harbor.platform.kube.internal.jackie.gg/artifacts/homelab-mcp
-      tag: v1.5.0
+      tag: v1.6.0
     env:
       MCP_AUDIENCE: homelab-mcp
       MCP_AUTHENTIK_HOST: "authentik.${cluster_domain}"
       MCP_AUTHENTIK_USERINFO_URL: "http://authentik-server.authentik.svc.cluster.local:9000/application/o/userinfo/"
+      MCP_CLUSTERS_JSON: >-
+        {"platform":{"in_cluster":true,"flux_namespaces":["flux-system"],"vm_url":"http://vmauth-vm-query.monitoring.svc.cluster.local:8427","vlogs_url":"http://vmauth-vl-query.monitoring.svc.cluster.local:8427","alertmanager_url":"http://vmalertmanager-vm.monitoring.svc.cluster.local:9093"},"home":{"api_url":"https://kube-home.cluster-kube-home.svc.cluster.local:6443","cert_dir":"home","flux_namespaces":["flux-system","flux-oci"],"vm_proxy_service":"vmauth-vm-query","vlogs_proxy_service":"vmauth-vl-query","alertmanager_proxy_service":"vmalertmanager-vm","argo_builds":true},"oci":{"api_url":"https://kube-oci.tenant-oci.svc.cluster.local:6443","cert_dir":"oci","vm_proxy_cluster":"home","vm_proxy_service":"vmauth-oci-query","vlogs_proxy_cluster":"home","vlogs_proxy_service":"vmauth-oci-logs-query","alertmanager_proxy_cluster":"home","alertmanager_proxy_service":"vmalertmanager-vm"}}
       MCP_ISSUER: "https://authentik.${cluster_domain}/application/o/homelab-mcp/"
       MCP_MAX_TOKEN_TTL_SECONDS: "900"
       MCP_MAX_WAIT_SECONDS: "900"
@@ -54,26 +55,22 @@ containers:
       limits:
         memory: 192Mi
     volumeMounts:
-      - name: cert-internal
-        mountPath: /etc/homelab-mcp/certs/internal
-        readOnly: true
-      - name: cert-dmz
-        mountPath: /etc/homelab-mcp/certs/dmz
+      - name: cert-home
+        mountPath: /etc/homelab-mcp/certs/home
         readOnly: true
       - name: cert-oci
         mountPath: /etc/homelab-mcp/certs/oci
         readOnly: true
 
 volumes:
-  cert-internal:
+  cert-home:
     secret:
-      secretName: kube-internal-agent-readonly-tls
-  cert-dmz:
-    secret:
-      secretName: kube-dmz-agent-readonly-tls
+      secretName: kube-home-agent-readonly-tls
+      optional: true
   cert-oci:
     secret:
       secretName: kube-oci-agent-readonly-tls
+      optional: true
 
 service:
   ports:
@@ -110,11 +107,9 @@ networkPolicy:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tenant-internal
+            k8s:io.cilium.k8s.namespace.labels.cluster.homelab/control-plane: "true"
             kamaji.clastix.io/component: deployment
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tenant-dmz
-            kamaji.clastix.io/component: deployment
+        # TODO: Remove tenant-oci selector once kube-oci migrates to cluster-kube-oci with cluster.homelab/control-plane=true.
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: tenant-oci
             kamaji.clastix.io/component: deployment

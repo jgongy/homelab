@@ -14,6 +14,7 @@ rules:
       - fluxcd.controlplane.io
       - postgresql.cnpg.io
       - kamaji.clastix.io
+      - omni.kamaji.jackie.gg
       - cluster.x-k8s.io
       - infrastructure.cluster.x-k8s.io
       - bootstrap.cluster.x-k8s.io

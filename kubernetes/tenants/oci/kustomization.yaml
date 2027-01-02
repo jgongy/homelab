@@ -13,6 +13,7 @@ resources:
   - openbao-talos-bootstrap-push.yaml
   - apps-tls-sync.yaml
   - ntfy-secrets-sync.yaml
+  - homelab-mcp.yaml
 configMapGenerator:
   - name: kube-oci-control-plane-values
     namespace: flux-system

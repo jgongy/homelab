@@ -5,7 +5,6 @@ metadata:
   name: platform-homelab-mcp-prereqs
   namespace: flux-system
 spec:
-  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-agent-rbac
@@ -13,8 +12,6 @@ spec:
     - name: platform-external-secrets-config
     - name: platform-network-policies
     - name: platform-openbao-config
-    - name: cluster-kube-home
-    - name: tenant-oci
   interval: 30m
   retryInterval: 1m
   timeout: 10m
@@ -31,7 +28,6 @@ metadata:
   name: platform-homelab-mcp
   namespace: flux-system
 spec:
-  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-homelab-mcp-prereqs

@@ -2,23 +2,23 @@
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
-  name: kube-dmz-k8s-ca
-  namespace: tenant-dmz
+  name: kube-home-k8s-ca
+  namespace: cluster-kube-home
 spec:
   ca:
-    secretName: kube-dmz-ca
+    secretName: kube-home-ca
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: agent-readonly-client
-  namespace: tenant-dmz
+  namespace: cluster-kube-home
 spec:
   secretName: agent-readonly-client-tls
-  commonName: agent-readonly-dmz
+  commonName: agent-readonly-home
   subject:
     organizations:
-      - readonly-admin-dmz
+      - readonly-admin-home
   usages:
     - client auth
   duration: 336h
@@ -27,7 +27,7 @@ spec:
     algorithm: ECDSA
     size: 256
   issuerRef:
-    name: kube-dmz-k8s-ca
+    name: kube-home-k8s-ca
     kind: Issuer
     group: cert-manager.io
 ---
@@ -35,13 +35,45 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: external-secrets-homelab-mcp-pusher
-  namespace: tenant-dmz
+  namespace: cluster-kube-home
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: external-secrets-homelab-mcp-cert-pusher-home
+  namespace: homelab-mcp
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames:
+      - kube-home-agent-readonly-tls
+    verbs: ["get", "list", "watch", "update", "patch", "delete"]
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["selfsubjectrulesreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: external-secrets-homelab-mcp-cert-pusher-home
+  namespace: homelab-mcp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: external-secrets-homelab-mcp-cert-pusher-home
+subjects:
+  - kind: ServiceAccount
+    name: external-secrets-homelab-mcp-pusher
+    namespace: cluster-kube-home
 ---
 apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: homelab-mcp-namespace-push
-  namespace: tenant-dmz
+  namespace: cluster-kube-home
 spec:
   provider:
     kubernetes:
@@ -60,7 +92,7 @@ apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret
 metadata:
   name: push-agent-readonly-client-tls
-  namespace: tenant-dmz
+  namespace: cluster-kube-home
 spec:
   refreshInterval: 1h
   updatePolicy: Replace
@@ -81,13 +113,13 @@ spec:
   data:
     - match:
         remoteRef:
-          remoteKey: kube-dmz-agent-readonly-tls
+          remoteKey: kube-home-agent-readonly-tls
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: allow-homelab-mcp
-  namespace: tenant-dmz
+  namespace: cluster-kube-home
 spec:
   endpointSelector:
     matchLabels:
