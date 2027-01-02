@@ -39,7 +39,7 @@ spec:
       name: vault-config-operator
   name: pki
   type: pki
-  description: Workload server WebPKI intermediate CA (pathlen:0) for tenant ${tenant_name}
+  description: Workload server TLS intermediate CA for tenant ${tenant_name}
   config:
     maxLeaseTTL: "26280h"
 ---

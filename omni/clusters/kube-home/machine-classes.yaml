@@ -1,0 +1,177 @@
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-home-worker-00
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-home
+      node: hp-prodesk-600-00
+      set_hostname_patch: true
+      cores: 4
+      memory: 10240
+      disk_size: 40
+      storage_pool: local
+      network: kube-home
+      security_acls:
+        - kube-home-airgap
+      secure_boot: true
+      tpm: true
+      gpu_devices:
+        - name: gpu0
+          gpu_type: physical
+          pci: "0000:00:02.0"
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:8900::11/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:8900::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-home
+        - talos
+        - worker
+        - internal
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-home-worker-01
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-home
+      node: hp-prodesk-600-01
+      set_hostname_patch: true
+      cores: 4
+      memory: 10240
+      disk_size: 40
+      storage_pool: local
+      network: kube-home
+      security_acls:
+        - kube-home-airgap
+      secure_boot: true
+      tpm: true
+      gpu_devices:
+        - name: gpu0
+          gpu_type: physical
+          pci: "0000:00:02.0"
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:8900::12/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:8900::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-home
+        - talos
+        - worker
+        - internal
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-home-worker-02
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-home
+      node: hp-prodesk-600-02
+      set_hostname_patch: true
+      cores: 4
+      memory: 10240
+      disk_size: 40
+      storage_pool: local
+      network: kube-home
+      security_acls:
+        - kube-home-airgap
+      secure_boot: true
+      tpm: true
+      gpu_devices:
+        - name: gpu0
+          gpu_type: physical
+          pci: "0000:00:02.0"
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:8900::13/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:8900::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-home
+        - talos
+        - worker
+        - internal
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-home-egress-00
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-home
+      node: hp-prodesk-600-02
+      set_hostname_patch: true
+      cores: 2
+      memory: 3072
+      disk_size: 24
+      storage_pool: local
+      network: kube-home
+      secure_boot: true
+      tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:8900::21/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:8900::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-home
+        - talos
+        - worker
+        - egress
