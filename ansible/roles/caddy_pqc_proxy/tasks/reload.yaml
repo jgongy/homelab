@@ -4,30 +4,16 @@
   become_user: "{{ caddy_pqc_proxy_user }}"
   environment: "{{ caddy_pqc_proxy_user_env }}"
   block:
-    - name: Live-reload Caddy when Caddyfile or bootstrap TLS changed
-      ansible.builtin.command:
-        argv:
-          - podman
-          - exec
-          - "{{ caddy_pqc_proxy_reload_container }}"
-          - curl
-          - -fsS
-          - --unix-socket
-          - "{{ caddy_pqc_proxy_admin_socket }}"
-          - -X
-          - POST
-          - -H
-          - "Content-Type: text/caddyfile"
-          - -H
-          - "Cache-Control: must-revalidate"
-          - --data-binary
-          - "@/etc/caddy/Caddyfile"
-          - "http://localhost/load"
+    - name: Restart Caddy when Caddyfile or bootstrap TLS changed
+      # Single-file bind mounts retain the old inode across atomic template writes until restart.
+      ansible.builtin.systemd_service:
+        scope: user
+        name: "{{ caddy_pqc_proxy_name }}.service"
+        state: restarted
       when:
         - not (caddy_pqc_proxy_pod_restarted | default(false) | bool)
         - caddy_pqc_proxy_was_active | default(false) | bool
         - caddy_pqc_proxy_config_changed | default(false) | bool
-      changed_when: true
 
     - name: Enable and start Caddy TLS reload path watcher
       ansible.builtin.systemd_service:

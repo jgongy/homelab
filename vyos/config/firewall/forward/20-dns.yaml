@@ -37,5 +37,5 @@ rules:
     source_group: "technitium"
     outbound_interface: "eth0.88"
     protocol: "tcp"
-    destination: "fd0d:5283:9200:ca00::12"
+    destination: "@hosts.kube_platform_gateway_v6"
     destination_port: 443
