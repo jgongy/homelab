@@ -125,7 +125,6 @@ metadata:
   name: cluster-kube-home
   namespace: flux-system
 spec:
-  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-kamaji
@@ -136,7 +135,7 @@ spec:
   interval: 30m
   retryInterval: 1m
   timeout: 10m
-  wait: true
+  wait: false
   prune: true
   path: ./kubernetes/tenants/homelab/clusters/kube-home
   sourceRef:
@@ -149,7 +148,6 @@ metadata:
   name: cluster-kube-home-controllers
   namespace: flux-system
 spec:
-  suspend: true
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: cluster-kube-home
