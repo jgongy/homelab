@@ -346,6 +346,12 @@ spec:
                 - fd0d:5283:9200:8900::/64
             labels:
               role.homelab/pool: "internal"
+        - name: worker-00-user-namespaces
+          inline: |
+            machine:
+              sysctls:
+                # Rootless BuildKit in argo-builds requires CLONE_NEWUSER; Talos defaults to 0.
+                user.max_user_namespaces: "11255"
         - name: worker-00-network
           inline: |
             machine:
@@ -381,6 +387,12 @@ spec:
                 - fd0d:5283:9200:8900::/64
             labels:
               role.homelab/pool: "internal"
+        - name: worker-01-user-namespaces
+          inline: |
+            machine:
+              sysctls:
+                # Rootless BuildKit in argo-builds requires CLONE_NEWUSER; Talos defaults to 0.
+                user.max_user_namespaces: "11255"
         - name: worker-01-network
           inline: |
             machine:
@@ -416,6 +428,12 @@ spec:
                 - fd0d:5283:9200:8900::/64
             labels:
               role.homelab/pool: "internal"
+        - name: worker-02-user-namespaces
+          inline: |
+            machine:
+              sysctls:
+                # Rootless BuildKit in argo-builds requires CLONE_NEWUSER; Talos defaults to 0.
+                user.max_user_namespaces: "11255"
         - name: worker-02-network
           inline: |
             machine:
