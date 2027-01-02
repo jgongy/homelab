@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../../base/config
   - home-scrapes.yaml
+  - rightsizing-rbac.yaml
 configMapGenerator:
   - name: gatus-cluster-values
     namespace: flux-system

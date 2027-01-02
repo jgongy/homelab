@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Initialize Jellyfin IPv6/proxy config and Harbor-verified K0lin/jellyfin-plugin-sso."""
+"""Initialize Jellyfin IPv6/proxy config and SHA-256-verified K0lin/jellyfin-plugin-sso."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
 import io
-import json
 import os
 from pathlib import Path
 import shutil
@@ -26,8 +25,7 @@ PLUGIN_VERSION = "5.1.1"
 PLUGIN_DIR = PLUGINS_DIR / "SSO-Auth_5.1.1.0"
 PLUGIN_STAMP = PLUGIN_DIR / ".sha256"
 EXPECTED_SHA256 = "db126b4763bda3a3754fa2103232fc03ef1bf929cfeda35f2e9af39c875233b1"
-HARBOR_HOST = "https://harbor.platform.kube.internal.jackie.gg"
-HARBOR_REPO = "charts/jellyfin-plugin-sso"
+PLUGIN_URL = f"https://github.com/K0lin/jellyfin-plugin-sso/releases/download/v{PLUGIN_VERSION}/sso-authentication_{PLUGIN_VERSION}.zip"
 
 SSO_CONFIG_XML = PLUGINS_DIR / "configurations" / "SSO-Auth.xml"
 PUBLIC_SECRET_PATH = Path("/run/secrets/jellyfin-oidc/public_client_secret")
@@ -148,34 +146,18 @@ def http_get_bytes(url: str, ctx: ssl.SSLContext, headers: dict[str, str] | None
 
 
 def ensure_plugin_binary(ctx: ssl.SSLContext) -> None:
-    """Download, verify SHA-256, and install the SSO-Auth plugin from Harbor OCI."""
+    """Download, verify SHA-256, and install the SSO-Auth plugin via egress-proxy."""
     PLUGINS_DIR.mkdir(parents=True, exist_ok=True)
     if PLUGIN_STAMP.is_file() and (PLUGIN_DIR / "SSO-Auth.dll").is_file():
         if PLUGIN_STAMP.read_text(encoding="utf-8").strip() == EXPECTED_SHA256:
             print(f"Verified cached SSO-Auth {PLUGIN_VERSION} plugin at {PLUGIN_DIR}.")
             return
 
-    token_url = f"{HARBOR_HOST}/service/token?service=harbor-registry&scope=repository:{HARBOR_REPO}:pull"
-    token = json.loads(http_get_bytes(token_url, ctx))["token"]
-
-    manifest_url = f"{HARBOR_HOST}/v2/{HARBOR_REPO}/manifests/v{PLUGIN_VERSION}"
-    manifest = json.loads(
-        http_get_bytes(
-            manifest_url,
-            ctx,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json",
-            },
-        )
+    archive_bytes = http_get_bytes(
+        PLUGIN_URL,
+        ctx,
+        headers={"User-Agent": "homelab-jellyfin-init"},
     )
-    layers = manifest.get("layers") or []
-    if not layers:
-        raise RuntimeError(f"Harbor OCI manifest missing layers for {HARBOR_REPO}:v{PLUGIN_VERSION}")
-
-    blob_digest = layers[0]["digest"]
-    blob_url = f"{HARBOR_HOST}/v2/{HARBOR_REPO}/blobs/{blob_digest}"
-    archive_bytes = http_get_bytes(blob_url, ctx, headers={"Authorization": f"Bearer {token}"})
 
     actual_sha256 = hashlib.sha256(archive_bytes).hexdigest()
     if actual_sha256 != EXPECTED_SHA256:

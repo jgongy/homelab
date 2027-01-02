@@ -19,7 +19,7 @@ reloader:
     - forgejo-rightsizing-bot
     - forgejo-rightsizing-webhook
     - ntfy-publisher
-    - kube-internal-rightsizing-bot-tls
+    - kube-home-rightsizing-bot-tls
 
 service:
   ports:
@@ -31,7 +31,7 @@ containers:
   bot:
     image:
       repository: harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot
-      tag: v0.4.0
+      tag: v0.5.0
     args:
       - serve
     env:
@@ -55,8 +55,9 @@ containers:
       NTFY_URL: "http://envoy-ntfy-relay.envoy-gateway-system.svc.cluster.local:8080/homelab-info"
       NTFY_TOKEN_PATH: "/run/secrets/ntfy/token"
       PLATFORM_VM_URL: "http://vmauth-vm-query.monitoring.svc.cluster.local:8427"
-      INTERNAL_API_BASE: "https://kube-internal.tenant-internal.svc.cluster.local:6443"
-      INTERNAL_TLS_DIR: "/run/secrets/kube-internal-tls"
+      HOME_API_BASE: "https://kube-home.cluster-kube-home.svc.cluster.local:6443"
+      HOME_TLS_DIR: "/run/secrets/kube-home-tls"
+      CLUSTERS: "kube-platform,kube-home"
       HELM_CACHE_HOME: "/tmp/helm/cache"
       HELM_CONFIG_HOME: "/tmp/helm/config"
       HELM_DATA_HOME: "/tmp/helm/data"
@@ -95,8 +96,8 @@ containers:
       - name: ntfy
         mountPath: /run/secrets/ntfy
         readOnly: true
-      - name: internal-tls
-        mountPath: /run/secrets/kube-internal-tls
+      - name: home-tls
+        mountPath: /run/secrets/kube-home-tls
         readOnly: true
 
 volumes:
@@ -109,6 +110,6 @@ volumes:
   ntfy:
     secret:
       secretName: ntfy-publisher
-  internal-tls:
+  home-tls:
     secret:
-      secretName: kube-internal-rightsizing-bot-tls
+      secretName: kube-home-rightsizing-bot-tls

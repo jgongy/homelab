@@ -5,7 +5,6 @@ metadata:
   name: platform-rightsizing-bot-prereqs
   namespace: flux-system
 spec:
-  suspend: true
   dependsOn:
     - name: platform-openbao-config
     - name: platform-external-secrets-config
@@ -13,6 +12,7 @@ spec:
     - name: platform-network-policies
     - name: platform-homelab-mcp-prereqs
     - name: cluster-kube-home
+    - name: cluster-kube-home-controllers
   timeout: 10m
   path: ./kubernetes/components/rightsizing-bot/clusters/kube-platform/prereqs
   sourceRef:
@@ -25,7 +25,6 @@ metadata:
   name: platform-rightsizing-bot
   namespace: flux-system
 spec:
-  suspend: true
   dependsOn:
     - name: platform-rightsizing-bot-prereqs
     - name: platform-forgejo

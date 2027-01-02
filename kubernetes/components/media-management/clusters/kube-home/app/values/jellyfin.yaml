@@ -44,6 +44,12 @@ initContainers:
       - python3
       - -B
       - /opt/init-scripts/init-jellyfin-sso.py
+    env:
+      HTTPS_PROXY:
+        secretKeyRef:
+          name: egress-proxy-auth
+          key: proxy_url
+      NO_PROXY: "localhost,127.0.0.1,::1,.svc,.cluster.local,.jackie.gg,fd00::/8,fd0d:5283:9200::/48"
     securityContext:
       runAsNonRoot: true
       runAsUser: 1000

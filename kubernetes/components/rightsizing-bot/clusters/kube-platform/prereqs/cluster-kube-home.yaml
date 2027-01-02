@@ -3,7 +3,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: rightsizing-bot-vm-reader
-  namespace: tenant-internal
+  namespace: cluster-kube-home
 spec:
   secretName: rightsizing-bot-vm-reader-tls
   commonName: rightsizing-bot
@@ -18,7 +18,7 @@ spec:
     algorithm: ECDSA
     size: 256
   issuerRef:
-    name: kube-internal-k8s-ca
+    name: kube-home-k8s-ca
     kind: Issuer
     group: cert-manager.io
 ---
@@ -26,13 +26,13 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: external-secrets-rightsizing-bot-pusher
-  namespace: tenant-internal
+  namespace: cluster-kube-home
 ---
 apiVersion: external-secrets.io/v1
 kind: SecretStore
 metadata:
   name: rightsizing-bot-namespace-push
-  namespace: tenant-internal
+  namespace: cluster-kube-home
 spec:
   provider:
     kubernetes:
@@ -51,7 +51,7 @@ apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret
 metadata:
   name: push-rightsizing-bot-vm-reader-tls
-  namespace: tenant-internal
+  namespace: cluster-kube-home
 spec:
   refreshInterval: 1h
   updatePolicy: Replace
@@ -72,13 +72,13 @@ spec:
   data:
     - match:
         remoteRef:
-          remoteKey: kube-internal-rightsizing-bot-tls
+          remoteKey: kube-home-rightsizing-bot-tls
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: allow-rightsizing-bot
-  namespace: tenant-internal
+  namespace: cluster-kube-home
 spec:
   endpointSelector:
     matchLabels:

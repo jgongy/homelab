@@ -29,7 +29,7 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tenant-internal
+            k8s:io.kubernetes.pod.namespace: cluster-kube-home
             kamaji.clastix.io/component: deployment
       toPorts:
         - ports:

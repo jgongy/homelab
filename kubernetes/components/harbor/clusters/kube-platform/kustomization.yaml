@@ -8,7 +8,6 @@ resources:
 - httproute.yaml
 - bootstrap-job.yaml
 - grafana-plugin-mirror-job.yaml
-- jellyfin-plugin-mirror-job.yaml
 - networkpolicy.yaml
 configMapGenerator:
 - name: harbor-values
@@ -43,7 +42,7 @@ patches:
     group: cilium.io
     version: v2
     kind: CiliumNetworkPolicy
-    name: ^(harbor-core|harbor-jobservice|harbor-registry|harbor-trivy|harbor-grafana-plugin-mirror|harbor-jellyfin-plugin-mirror)$
+    name: ^(harbor-core|harbor-jobservice|harbor-registry|harbor-trivy|harbor-grafana-plugin-mirror)$
     namespace: harbor
   patch: |
     - op: add

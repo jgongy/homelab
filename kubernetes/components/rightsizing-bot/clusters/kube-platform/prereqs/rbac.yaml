@@ -11,7 +11,7 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames:
-      - kube-internal-rightsizing-bot-tls
+      - kube-home-rightsizing-bot-tls
     verbs: ["get", "list", "watch", "update", "patch", "delete"]
   - apiGroups: ["authorization.k8s.io"]
     resources: ["selfsubjectrulesreviews"]
@@ -29,7 +29,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: external-secrets-rightsizing-bot-pusher
-    namespace: tenant-internal
+    namespace: cluster-kube-home
 ---
 apiVersion: v1
 kind: ServiceAccount
