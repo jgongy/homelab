@@ -633,6 +633,22 @@ spec:
     path "apps/metadata/monitoring/*" {
       capabilities = ["read", "list"]
     }
+
+    path "apps/data/forgejo/flux-reader" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/flux-reader" {
+      capabilities = ["read"]
+    }
+
+    path "apps/data/harbor/artifacts-pull" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/harbor/artifacts-pull" {
+      capabilities = ["read"]
+    }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: KubernetesAuthEngineRole

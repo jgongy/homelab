@@ -14,7 +14,7 @@ var basePreservedPrefixes = [][]string{
 	{"system", "conntrack"},
 	{"system", "console"},
 	{"system", "syslog"},
-	{"system", "login", "operator-group"},
+	{"system", "login", "operator-group", "default"},
 }
 
 var baseManagedPrefixes = [][]string{
@@ -48,6 +48,7 @@ var baseManagedPrefixes = [][]string{
 	{"system", "time-zone"},
 	{"system", "name-server"},
 	{"system", "option"},
+	{"system", "login", "operator-group"},
 	{"system", "login", "user"},
 }
 
@@ -124,7 +125,10 @@ var collapsibleObjectPatterns = [][]string{
 	{"service", "dhcp-server", "shared-network-name", "", "subnet", "", "static-mapping", ""},
 	{"service", "router-advert", "interface", ""},
 	{"service", "dns", "dynamic", "name", ""},
+	{"system", "login", "operator-group", ""},
+	{"system", "login", "operator-group", "", "command-policy"},
 	{"system", "login", "user", ""},
+	{"system", "login", "user", "", "operator"},
 	{"system", "login", "user", "", "authentication"},
 	{"system", "login", "user", "", "authentication", "public-keys", ""},
 }
@@ -150,6 +154,7 @@ var multiValuePatterns = [][]string{
 	{"firewall", "group", "", "", "address"},
 	{"firewall", "group", "", "", "network"},
 	{"firewall", "group", "", "", "interface"},
+	{"system", "login", "operator-group", "", "command-policy", "allow"},
 }
 
 var valuelessLastTokens = map[string]struct{}{

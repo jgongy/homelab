@@ -202,6 +202,27 @@ func parseSetLines(lines []string) ([]parsedSetLine, error) {
 	return parsed, nil
 }
 
+// CanonicalBaseLines returns sorted canonical managed base-section paths (joined by NUL),
+// excluding preserved OS defaults.
+func CanonicalBaseLines(lines []string) ([]string, error) {
+	parsed, err := parseSetLines(lines)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]struct{}, len(parsed))
+	for _, item := range parsed {
+		if !prefixMatches(item.path, basePreservedPrefixes) && prefixMatches(item.path, baseManagedPrefixes) {
+			seen[pathKey(item.path)] = struct{}{}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for k := range seen {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
 // Compute returns ordered delete and set commands for the given managed section ('base' or 'secrets').
 func Compute(runningLines, desiredLines []string, section string) ([]string, error) {
 	var managed, preserved [][]string

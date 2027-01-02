@@ -74,14 +74,17 @@ func TestHostRendersDifferOnlyOnNodeSpecificSettings(t *testing.T) {
 		"set protocols static route6 ",
 		"set nat source rule 110 ",
 		"set nat66 source rule 110 ",
+		"set nat66 source rule 120 ",
 		"set firewall group address-group primary-icmp-v4 ",
 		"set firewall group ipv6-address-group primary-icmp-v6 ",
 		"set firewall ipv4 input filter rule 70 ",
 		"set firewall ipv4 input filter rule 80 ",
 		"set firewall ipv4 input filter rule 160 ",
 		"set firewall ipv6 input filter rule 160 ",
+		"set firewall ipv6 input filter rule 190 ",
 		"set firewall ipv4 forward filter rule 3170 ",
 		"set firewall ipv6 forward filter rule 3170 ",
+		"set firewall ipv6 forward filter rule 4190 ",
 	}
 	for _, line := range append(only00, only01...) {
 		matched := false

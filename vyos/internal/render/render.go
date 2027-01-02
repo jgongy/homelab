@@ -75,6 +75,19 @@ func renderSystem(b *builder, cfg *config.VyosConfig, host config.HostContext) e
 	pkS.set("type", host.SSHKeyType)
 	pkS.set("key", host.SSHKeyData)
 
+	if dm := sys.SSH.DriftMonitor; dm != nil {
+		ogS := sysS.at("login operator-group " + dm.OperatorGroup)
+		for _, cmd := range dm.AllowCommands {
+			ogS.set("command-policy allow", cmd)
+		}
+		dmUser := sysS.at("login user " + dm.User)
+		dmUser.set("operator group", dm.OperatorGroup)
+		dmKey := dmUser.at("authentication public-keys " + dm.PublicKeyName)
+		dmKey.set("type", dm.PublicKeyType)
+		dmKey.set("key", dm.PublicKeyData)
+		dmKey.ifSet("options", dm.PublicKeyOptions)
+	}
+
 	ntpS := b.at("service ntp")
 	for _, cidr := range sys.NTP.AllowedClientCIDRs {
 		ntpS.set("allow-client address", cidr)

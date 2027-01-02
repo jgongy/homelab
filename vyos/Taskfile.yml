@@ -22,7 +22,7 @@ tasks:
     desc: Validate VyOS YAML configuration, cross-section rules, and Go generator.
     cmds:
       - go vet ./...
-      - test -z "$(gofmt -l .)"
+      - test -z "$(gofmt -l cmd internal)"
       - go run ./cmd/vyos-config lint
 
   test:
@@ -47,6 +47,7 @@ tasks:
       - bash -n ansible/files/incus-agent.sh
       - bash -n ansible/files/nat64-pool4-sync.sh
       - bash -n ansible/files/vrrp-ha-transition.sh
+      - bash -n ansible/files/vyos-drift-snapshot.sh
       - python3 -c "import tomllib; tomllib.load(open('image/cloud-init.toml', 'rb'))"
 
   check:

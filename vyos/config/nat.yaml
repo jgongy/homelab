@@ -43,6 +43,12 @@ nat66_source:
     source_prefix: "fd0d:5283:9200:2000::/64"
     destination_prefix: "@node.ha_peer_v6/128"
     translation_address: "masquerade"
+  - rule: 120
+    description: "Masquerade kube-platform worker IPv6 traffic to standby HA router management IP for symmetric return."
+    outbound_interface: "eth0.99"
+    source_prefix: "@prefixes.kube_platform_workers_v6"
+    destination_prefix: "@node.ha_peer_v6/128"
+    translation_address: "masquerade"
 
 # Forces devices with hardcoded 8.8.8.8 DNS to use internal DNS instead.
 dns_redirect:

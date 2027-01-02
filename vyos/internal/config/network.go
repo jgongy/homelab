@@ -18,11 +18,23 @@ type SystemConfig struct {
 
 // SSHConfig models SSH daemon and admin key configuration.
 type SSHConfig struct {
-	AdminUser        string   `yaml:"admin_user"`
+	AdminUser        string              `yaml:"admin_user"`
+	PublicKeyName    string              `yaml:"public_key_name"`
+	PublicKeyFile    string              `yaml:"public_key_file"`
+	Port             int                 `yaml:"port"`
+	ListenInterfaces []string            `yaml:"listen_interfaces"`
+	DriftMonitor     *DriftMonitorConfig `yaml:"drift_monitor"`
+}
+
+// DriftMonitorConfig models the read-only operator SSH user for drift monitoring.
+type DriftMonitorConfig struct {
+	User             string   `yaml:"user"`
+	OperatorGroup    string   `yaml:"operator_group"`
+	AllowCommands    []string `yaml:"allow_commands"`
 	PublicKeyName    string   `yaml:"public_key_name"`
-	PublicKeyFile    string   `yaml:"public_key_file"`
-	Port             int      `yaml:"port"`
-	ListenInterfaces []string `yaml:"listen_interfaces"`
+	PublicKeyType    string   `yaml:"public_key_type"`
+	PublicKeyData    string   `yaml:"public_key_data"`
+	PublicKeyOptions string   `yaml:"public_key_options"`
 }
 
 // NTPConfig models NTP servers and client CIDR allowlist.

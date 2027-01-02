@@ -1,0 +1,121 @@
+platformPool: true
+
+strategy:
+  type: Recreate
+
+serviceAccount:
+  create: true
+
+imagePullSecrets:
+  - name: harbor-artifacts-pull
+
+reloader:
+  secrets:
+    - vyos-drift-ssh
+    - vyos-drift-forgejo
+  configMaps:
+    - vyos-drift-admin-pubkey
+
+containers:
+  exporter:
+    image:
+      repository: harbor.platform.kube.internal.jackie.gg/artifacts/vyos-drift-exporter
+      tag: v0.1.0
+    env:
+      VYOS_TARGETS: "vyos-00=[fd0d:5283:9200:1000::2]:22,vyos-01=[fd0d:5283:9200:1000::3]:22"
+      VYOS_SSH_USER: "drift-ro"
+      VYOS_SSH_KEY_PATH: "/run/secrets/vyos-ssh/private_key"
+      VYOS_SSH_KNOWN_HOSTS_PATH: "/run/secrets/vyos-ssh/known_hosts"
+      VYOS_ADMIN_SSH_PUBKEY_PATH: "/etc/vyos-drift/admin_id_rsa.pub"
+      FORGEJO_API_BASE: "http://forgejo-http.forgejo.svc.cluster.local:3000"
+      FORGEJO_OWNER: "homelab"
+      FORGEJO_REPO: "homelab"
+      FORGEJO_BRANCH: "main"
+      FORGEJO_USERNAME_PATH: "/run/secrets/forgejo/username"
+      FORGEJO_PASSWORD_PATH: "/run/secrets/forgejo/password"
+      POLL_INTERVAL: "15m"
+      LISTEN_ADDR: ":9100"
+    ports:
+      - name: metrics
+        containerPort: 9100
+        protocol: TCP
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: metrics
+      initialDelaySeconds: 10
+      periodSeconds: 30
+    readinessProbe:
+      httpGet:
+        path: /healthz
+        port: metrics
+      initialDelaySeconds: 5
+      periodSeconds: 15
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: vyos-ssh
+        mountPath: /run/secrets/vyos-ssh
+        readOnly: true
+      - name: forgejo
+        mountPath: /run/secrets/forgejo
+        readOnly: true
+      - name: admin-pubkey
+        mountPath: /etc/vyos-drift
+        readOnly: true
+
+volumes:
+  vyos-ssh:
+    secret:
+      secretName: vyos-drift-ssh
+      defaultMode: 0400
+  forgejo:
+    secret:
+      secretName: vyos-drift-forgejo
+      defaultMode: 0400
+  admin-pubkey:
+    configMap:
+      name: vyos-drift-admin-pubkey
+
+service:
+  ports:
+    metrics:
+      port: 9100
+      targetPort: metrics
+
+serviceScrape:
+  enabled: true
+  port: metrics
+  path: /metrics
+
+networkPolicy:
+  enabled: true
+  description: Allow vmagent to scrape vyos-drift-exporter and allow read-only egress to Forgejo and VyOS management SSH.
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9100"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: forgejo
+            app.kubernetes.io/name: forgejo
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:1000::2/128
+        - fd0d:5283:9200:1000::3/128
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP

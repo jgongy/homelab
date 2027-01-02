@@ -533,6 +533,16 @@ def main() -> int:
         client,
         cfg.org_name,
         cfg.homelab_repo_name,
+        cfg.ci_username,
+        cfg.ci_password,
+        cfg.ci_email,
+        "Artifacts CI Bot",
+        permission="read",
+    )
+    ensure_scoped_bot_user(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
         cfg.rightsizing_bot_username,
         cfg.rightsizing_bot_password,
         cfg.rightsizing_bot_email,

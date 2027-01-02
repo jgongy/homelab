@@ -122,7 +122,7 @@ func TestDiffPrunesStaleNonFirewallAndPreservesOSDefaults(t *testing.T) {
 		"set system conntrack modules ftp",
 		"set system console device ttyS0 speed '115200'",
 		"set system syslog global facility all level 'info'",
-		"set system login operator-group operator command-policy allow '*'",
+		"set system login operator-group default command-policy allow '*'",
 	}
 	staleItems := []string{
 		"set service ntp server time1.vyos.net",

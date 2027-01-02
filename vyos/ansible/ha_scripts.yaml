@@ -16,6 +16,7 @@
       loop:
         - vrrp-ha-transition.sh
         - nat64-pool4-sync.sh
+        - vyos-drift-snapshot.sh
 
     - name: Ensure VyOS DHCP client post-hook directory exists
       ansible.builtin.file:
@@ -41,6 +42,13 @@
         state: link
         force: true
 
+    - name: Hook sanitized drift snapshot into VyOS commit post-hooks
+      ansible.builtin.file:
+        src: /config/scripts/vyos-drift-snapshot.sh
+        dest: /config/scripts/commit/post-hooks.d/99-vyos-drift-snapshot
+        state: link
+        force: true
+
     - name: Ensure VyOS post-config bootup script exists
       ansible.builtin.copy:
         content: "#!/bin/sh\n"
@@ -58,6 +66,23 @@
           if [ -x /config/scripts/vrrp-ha-transition.sh ]; then
               /config/scripts/vrrp-ha-transition.sh boot >/run/vrrp-ha-boot.log 2>&1
           fi
+
+    - name: Hook sanitized drift snapshot into VyOS post-config bootup script
+      ansible.builtin.blockinfile:
+        path: /config/scripts/vyos-postconfig-bootup.script
+        marker: "# {mark} ANSIBLE MANAGED DRIFT SNAPSHOT"
+        block: |
+          if [ -x /config/scripts/vyos-drift-snapshot.sh ]; then
+              /config/scripts/vyos-drift-snapshot.sh boot >/run/vyos-drift-boot.log 2>&1 &
+          fi
+
+    - name: Refresh sanitized VyOS base config snapshot
+      ansible.builtin.command:
+        argv:
+          - /config/scripts/vyos-drift-snapshot.sh
+          - sync
+      when: not ansible_check_mode
+      changed_when: false
 
     - name: Install VRRP HA systemd guards on active-only services
       ansible.builtin.command:

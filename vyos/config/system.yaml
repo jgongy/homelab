@@ -13,6 +13,15 @@ ssh:
   listen_interfaces:
     - "eth0.99"
     - "wg0"
+  drift_monitor:
+    user: "drift-ro"
+    operator_group: "drift-readonly"
+    allow_commands:
+      - "show vrrp"
+    public_key_name: "drift-ro"
+    public_key_type: "ssh-ed25519"
+    public_key_data: "AAAAC3NzaC1lZDI1NTE5AAAAIK3A2nd0tyEK3rsnlnRNO8ssb2SW0wmvkuRwjQ5JwcI3"
+    public_key_options: 'restrict,command="/config/scripts/vyos-drift-snapshot.sh dump"'
 
 ntp:
   servers:

@@ -133,3 +133,12 @@ rules:
     inbound_interface: "eth0.2"
     protocol: "udp"
     destination_port: 51820
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-platform drift exporter SSH to management gateway."
+    inbound_interface: "eth0.88"
+    source_group: "kube-platform-api-clients"
+    protocol: "tcp"
+    destination: "@node.management_v6"
+    destination_port: 22

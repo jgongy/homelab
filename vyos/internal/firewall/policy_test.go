@@ -343,6 +343,32 @@ func TestInputPolicy(t *testing.T) {
 				},
 				expected: "accept",
 			},
+			{
+				label: "kube-platform worker allowed SSH to own IPv6 management IP via eth0.88",
+				packet: firewall.Packet{
+					Family:           "ipv6",
+					Chain:            "input",
+					InboundInterface: "eth0.88",
+					Protocol:         "tcp",
+					SourceIP:         "fd0d:5283:9200:ca10::11",
+					DestinationIP:    host.ManagementV6,
+					DestinationPort:  22,
+				},
+				expected: "accept",
+			},
+			{
+				label: "kube-home worker blocked from SSH to VyOS management IP via eth0.88",
+				packet: firewall.Packet{
+					Family:           "ipv6",
+					Chain:            "input",
+					InboundInterface: "eth0.88",
+					Protocol:         "tcp",
+					SourceIP:         "fd0d:5283:9200:8900::11",
+					DestinationIP:    host.ManagementV6,
+					DestinationPort:  22,
+				},
+				expected: "drop",
+			},
 		}
 	})
 }
@@ -876,6 +902,34 @@ func TestForwardPolicy(t *testing.T) {
 					Protocol:          "tcp",
 					SourceIP:          "10.0.8.50",
 					DestinationIP:     host.HAPeerV4,
+					DestinationPort:   22,
+				},
+				expected: "drop",
+			},
+			{
+				label: "kube-platform worker allowed SSH to standby HA router management IP",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.88",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:ca10::11",
+					DestinationIP:     host.HAPeerV6,
+					DestinationPort:   22,
+				},
+				expected: "accept",
+			},
+			{
+				label: "kube-home worker blocked from SSH to standby HA router management IP",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.88",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:8900::11",
+					DestinationIP:     host.HAPeerV6,
 					DestinationPort:   22,
 				},
 				expected: "drop",

@@ -7,6 +7,8 @@ resources:
   - platform-scrapes.yaml
   - gateways/ntfy-relay
   - tailscale-alerts.yaml
+  - vyos-alerts.yaml
+  - vyos-drift-exporter-helmrelease.yaml
 configMapGenerator:
   - name: gatus-cluster-values
     namespace: flux-system
@@ -22,6 +24,20 @@ configMapGenerator:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - config.yaml=gatus.yaml
+  - name: vyos-drift-exporter-values
+    namespace: flux-system
+    options:
+      disableNameSuffixHash: true
+    files:
+      - values.yaml=vyos-drift-exporter-values.yaml
+  - name: vyos-drift-admin-pubkey
+    namespace: monitoring
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - admin_id_rsa.pub=vyos-admin-id_rsa.pub
 patches:
   - target:
       group: operator.victoriametrics.com
