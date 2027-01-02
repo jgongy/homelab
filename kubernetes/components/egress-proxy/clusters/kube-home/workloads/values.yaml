@@ -1,0 +1,181 @@
+tmpDir:
+  enabled: false
+
+serviceAccount:
+  create: true
+
+nodeSelector:
+  role.homelab/pool: egress
+
+tolerations:
+  - key: role.homelab/pool
+    operator: Equal
+    value: egress
+    effect: NoSchedule
+
+# Only reload on bootstrap envoy.yaml changes; rds.yaml hot-reloads via Envoy watched_directory.
+reloader:
+  configMaps:
+    - egress-proxy-envoy
+
+dnsPolicy: None
+dnsConfig:
+  nameservers:
+    - "fd00:10:160::53"
+
+containers:
+  envoy:
+    image:
+      repository: docker.io/envoyproxy/envoy
+      tag: distroless-v1.40.2
+    args:
+      - -c
+      - /etc/envoy/bootstrap/envoy.yaml
+      - --concurrency
+      - "1"
+      - --log-level
+      - warn
+    ports:
+      - name: proxy
+        containerPort: 3128
+        protocol: TCP
+      - name: smtps
+        containerPort: 1465
+        protocol: TCP
+    livenessProbe:
+      tcpSocket:
+        port: proxy
+      initialDelaySeconds: 5
+      periodSeconds: 15
+      failureThreshold: 3
+    readinessProbe:
+      tcpSocket:
+        port: proxy
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      failureThreshold: 3
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+    volumeMounts:
+      - name: bootstrap
+        mountPath: /etc/envoy/bootstrap
+        readOnly: true
+      - name: rds
+        mountPath: /etc/envoy/rds
+        readOnly: true
+
+volumes:
+  bootstrap:
+    configMap:
+      name: egress-proxy-envoy
+  rds:
+    secret:
+      secretName: egress-proxy-config
+
+service:
+  type: ClusterIP
+  clusterIP: "fd00:10:160::14"
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  ports:
+    proxy:
+      port: 3128
+      targetPort: proxy
+      protocol: TCP
+    smtps:
+      port: 465
+      targetPort: smtps
+      protocol: TCP
+
+networkPolicy:
+  enabled: true
+  description: Allow authorized kube-home callers to reach egress-proxy and restrict egress strictly to Unbound DNS64 and public HTTPS/SMTPS.
+  allowHostIngress: true
+  ingressPorts:
+    - port: "3128"
+      protocol: TCP
+    - port: "1465"
+      protocol: TCP
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: agy-usage
+            app.kubernetes.io/name: agy-usage-notifier
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-management
+      toPorts:
+        - ports:
+            - port: "3128"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: authentik
+            app.kubernetes.io/name: authentik
+            app.kubernetes.io/component: worker
+      toPorts:
+        - ports:
+            - port: "1465"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: unbound
+            app.kubernetes.io/name: unbound
+      toPorts:
+        - ports:
+            - port: "5353"
+              protocol: UDP
+            - port: "5353"
+              protocol: TCP
+    - toCIDRSet:
+        - cidr: "2000::/3"
+        - cidr: "64:ff9b::/96"
+          except:
+            - "64:ff9b::/104"
+            - "64:ff9b::a00:0/104"
+            - "64:ff9b::6440:0/106"
+            - "64:ff9b::7f00:0/104"
+            - "64:ff9b::a9fe:0/112"
+            - "64:ff9b::ac10:0/108"
+            - "64:ff9b::c0a8:0/112"
+            - "64:ff9b::e000:0/100"
+            - "64:ff9b::f000:0/100"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "465"
+              protocol: TCP
+
+authorizationPolicy:
+  enabled: true
+  principals:
+    - homelab.local/ns/authentik/sa/authentik-server
+    - homelab.local/ns/authentik/sa/authentik-worker
+    - homelab.local/ns/agy-usage/sa/agy-usage-notifier
+    - homelab.local/ns/media-management/sa/jellyfin
+    - homelab.local/ns/media-management/sa/radarr
+    - homelab.local/ns/media-management/sa/sonarr
+    - homelab.local/ns/media-management/sa/bazarr
+    - homelab.local/ns/media-management/sa/seerr
+    - homelab.local/ns/media-management/sa/profilarr
+    - homelab.local/ns/media-management/sa/qui
+  ports:
+    - "3128"
+  rules:
+    - from:
+        - source:
+            principals:
+              - homelab.local/ns/authentik/sa/authentik-worker
+      to:
+        - operation:
+            ports:
+              - "1465"

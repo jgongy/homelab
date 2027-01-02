@@ -1,0 +1,22 @@
+version: 1
+metadata:
+  name: Homelab External Authentik Users
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        path: custom/00-core.yaml
+      required: false
+
+  - model: authentik_core.user
+    id: jackie_admin_user
+    state: present
+    identifiers:
+      username: jackie-admin
+    attrs:
+      name: "Jackie Admin"
+      is_active: true
+      groups:
+        - !Find [authentik_core.group, [name, admin]]

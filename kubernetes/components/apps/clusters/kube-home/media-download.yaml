@@ -1,0 +1,35 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: media-download
+  namespace: argocd
+spec:
+  project: kube-home
+  sources:
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/components/media-download/clusters/kube-home/app
+    - repoURL: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+      targetRevision: main
+      path: kubernetes/charts/app
+      helm:
+        releaseName: qbittorrent
+        valueFiles:
+          - $values/kubernetes/components/media-download/clusters/kube-home/app/values/qbittorrent.yaml
+  destination:
+    name: kube-home
+    namespace: media-download
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

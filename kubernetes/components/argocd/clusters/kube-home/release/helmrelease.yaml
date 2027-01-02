@@ -101,6 +101,7 @@ spec:
               - PersistentVolumeClaim
               - Pod
               - Service
+              - ServiceAccount
               - Event
             clusters:
               - "*"

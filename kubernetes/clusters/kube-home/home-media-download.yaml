@@ -1,0 +1,26 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-media-download-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-cilium-config
+    - name: home-external-secrets-config
+    - name: home-incus-csi
+    - name: home-nfs-ganesha
+    - name: home-gateway
+    - name: home-argocd-agent
+    - name: home-network-policies
+  timeout: 5m
+  path: ./kubernetes/components/media-download/clusters/kube-home/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-media-download
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg

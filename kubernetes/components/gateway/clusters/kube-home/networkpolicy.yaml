@@ -58,6 +58,14 @@ spec:
         - ports:
             - port: "9080"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media-download
+            app.kubernetes.io/name: qbittorrent
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -136,3 +144,31 @@ spec:
         - ports:
             - port: "9292"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-proxy-authentik-edge
+  namespace: envoy-gateway-system
+spec:
+  description: Allow authorized edge and LAN callers to reach Gateway authentik-edge.
+  endpointSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: authentik
+      gateway.envoyproxy.io/owning-gateway-name: authentik-edge
+  ingress:
+    - fromCIDR:
+        - fd0d:5283:9200::/48
+        - fd7a:115c:a1e0::/48
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+  egress: []

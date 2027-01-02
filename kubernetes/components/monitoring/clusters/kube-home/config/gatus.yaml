@@ -31,6 +31,15 @@ endpoints:
       - "[CERTIFICATE_EXPIRATION] > 120h"
     alerts:
       - type: ntfy
+  - name: Authentik (External)
+    group: Cluster
+    url: "https://external.authentik.home.homelab.tenants.platform.kube.internal.jackie.gg/-/health/ready/"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
   - name: Authentik (Internal)
     group: Cluster
     url: "https://internal.authentik.home.homelab.tenants.platform.kube.internal.jackie.gg/-/health/ready/"
@@ -86,6 +95,15 @@ endpoints:
   - name: Grafana
     group: Monitoring
     url: "https://grafana.home.homelab.tenants.platform.kube.internal.jackie.gg/api/health"
+    interval: 30s
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 120h"
+    alerts:
+      - type: ntfy
+  - name: qBittorrent
+    group: Media
+    url: "https://qbittorrent.home.homelab.tenants.platform.kube.internal.jackie.gg/"
     interval: 30s
     conditions:
       - "[STATUS] == 200"

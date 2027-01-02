@@ -39,7 +39,7 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: downloads
+            k8s:io.kubernetes.pod.namespace: media-management
       toPorts:
         - ports:
             - port: "5656"

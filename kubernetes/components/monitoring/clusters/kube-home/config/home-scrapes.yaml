@@ -51,3 +51,33 @@ spec:
       app.kubernetes.io/name: authentik
   podMetricsEndpoints:
     - port: metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: authentik
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - authentik
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik
+  podMetricsEndpoints:
+    - port: metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: unpackerr
+  namespace: monitoring
+spec:
+  namespaceSelector:
+    matchNames:
+      - media-management
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: unpackerr
+  podMetricsEndpoints:
+    - port: metrics

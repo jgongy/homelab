@@ -43,7 +43,7 @@ PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_-]+)\}")
 WORKLOAD_KINDS = frozenset({"Deployment", "DaemonSet", "StatefulSet"})
 # Reserve ~174 KiB headroom below Kubernetes's 1,048,576-byte Secret cap for release metadata/fields.
 MAX_HELM_SECRET_BYTES = 850 * 1024
-DEFAULT_RIGHTSIZING_IMAGE = "harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.4.0"
+DEFAULT_RIGHTSIZING_IMAGE = "harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot:v0.5.0"
 
 
 @dataclass(frozen=True)

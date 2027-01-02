@@ -1,0 +1,22 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: authentik-edge
+  namespace: authentik
+spec:
+  gatewayClassName: envoy-home
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: authentik-edge
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: authentik-edge.${cluster_domain}
+      tls:
+        certificateRefs:
+          - group: ""
+            name: authentik-edge-tls

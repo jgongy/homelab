@@ -43,3 +43,49 @@ spec:
       cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
       tenant_domain: homelab.tenants.platform.kube.internal.jackie.gg
       openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-authentik-db
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-cnpg
+    - name: home-incus-csi
+    - name: home-external-secrets-config
+    - name: home-istio-ambient-config
+  timeout: 10m
+  path: ./kubernetes/components/authentik/clusters/kube-home/external/db
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-authentik
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-authentik-app
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-authentik-db
+    - name: home-egress-proxy-workloads
+    - name: home-gateway
+    - name: home-reloader-release
+    - name: home-network-policies
+  timeout: 10m
+  path: ./kubernetes/components/authentik/clusters/kube-home/external/app
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-authentik
+  postBuild:
+    substitute:
+      cluster_name: kube-home
+      cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+      authentik_edge_ipv6: "fd0d:5283:9200:8901::26"

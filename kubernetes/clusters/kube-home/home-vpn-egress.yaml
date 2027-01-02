@@ -1,0 +1,50 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-vpn-egress-prereqs
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-cilium-config
+    - name: home-external-secrets-config
+    - name: home-network-policies
+  timeout: 5m
+  path: ./kubernetes/components/vpn-egress/clusters/kube-home/prereqs
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-vpn-egress
+  postBuild:
+    substitute:
+      tenant_name: homelab
+      cluster_name: kube-home
+      openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-vpn-egress-app
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-vpn-egress-prereqs
+  timeout: 5m
+  path: ./kubernetes/components/vpn-egress/clusters/kube-home/app
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-vpn-egress
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-vpn-egress-workloads
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: home-vpn-egress-app
+    - name: home-reloader-release
+  timeout: 5m
+  path: ./kubernetes/components/vpn-egress/clusters/kube-home/workloads
+  sourceRef:
+    kind: ExternalArtifact
+    name: kube-home-vpn-egress

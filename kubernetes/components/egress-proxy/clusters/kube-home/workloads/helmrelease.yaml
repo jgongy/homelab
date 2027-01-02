@@ -1,0 +1,25 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: egress-proxy
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  interval: 30m
+  releaseName: egress-proxy
+  targetNamespace: egress-proxy
+  storageNamespace: egress-proxy
+  chartRef:
+    kind: ExternalArtifact
+    name: chart-app
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: ConfigMap
+      name: egress-proxy-values

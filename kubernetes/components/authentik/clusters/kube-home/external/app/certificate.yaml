@@ -1,0 +1,20 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: authentik-edge-tls
+  namespace: authentik
+spec:
+  secretName: authentik-edge-tls
+  dnsNames:
+    - authentik-edge.${cluster_domain}
+  duration: 336h
+  renewBefore: 168h
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-internal

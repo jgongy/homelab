@@ -188,15 +188,14 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                # TODO: Remove inline rightsizing directives once rightsizing-bot v0.5.0 supports KamajiOmniCluster and kube-home.
-                memory: 32Mi # rightsizing: ignore
+                memory: 32Mi
               limits:
                 memory: 128Mi
           server:
             resources:
               requests:
                 cpu: 10m
-                memory: 32Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=konnectivity-server
+                memory: 32Mi
               limits:
                 memory: 128Mi
       serviceType: LoadBalancer
@@ -246,19 +245,19 @@ spec:
         apiServer:
           requests:
             cpu: 100m
-            memory: 1024Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=kube-apiserver
+            memory: 1024Mi
           limits:
             memory: 3072Mi
         controllerManager:
           requests:
             cpu: 25m
-            memory: 96Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=kube-controller-manager
+            memory: 96Mi
           limits:
             memory: 256Mi
         scheduler:
           requests:
             cpu: 15m
-            memory: 64Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=kube-scheduler
+            memory: 64Mi
           limits:
             memory: 192Mi
       podSecurityContext:

@@ -20,12 +20,16 @@ resources:
   - home-authentik.yaml
   - home-monitoring.yaml
   - home-unbound.yaml
+  - home-egress-proxy.yaml
+  - home-vpn-egress.yaml
   - home-seaweedfs.yaml
   - home-nfs-ganesha.yaml
   - home-argo-events.yaml
   - home-argo-workflows.yaml
   - home-argocd-agent.yaml
   - home-argocd.yaml
+  - home-media-download.yaml
+  - home-apps.yaml
   - home-external-dns.yaml
   - home-network-policies.yaml
   - home-metrics-server.yaml

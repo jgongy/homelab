@@ -1,0 +1,31 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: kube-home
+  namespace: argocd
+spec:
+  description: Applications deployed on kube-home
+  sourceRepos:
+    - https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+  destinations:
+    - namespace: media-download
+      name: kube-home
+    - namespace: media-management
+      name: kube-home
+    - namespace: agy-usage
+      name: kube-home
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: batch
+      kind: CronJob

@@ -155,7 +155,7 @@ spec:
               podAffinityTerm:
                 topologyKey: kubernetes.io/hostname
                 namespaces:
-                  - media
+                  - media-management
                 labelSelector:
                   matchLabels:
                     app.kubernetes.io/name: jellyfin
@@ -274,7 +274,7 @@ spec:
               podAffinityTerm:
                 topologyKey: kubernetes.io/hostname
                 namespaces:
-                  - media
+                  - media-management
                 labelSelector:
                   matchLabels:
                     app.kubernetes.io/name: jellyfin
