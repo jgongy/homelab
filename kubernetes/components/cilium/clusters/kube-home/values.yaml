@@ -4,6 +4,11 @@ cluster:
   name: kube-home
   id: 2
 MTU: 1422
+# Istio Ambient SNATs kubelet probes in host ip6tables to fd16:9254:7127:1337:ffff:ffff:ffff:ffff;
+# disable BPF host routing and BPF masquerading so probe replies traverse host netfilter un-SNAT.
+bpf:
+  masquerade: false
+  hostLegacyRouting: true
 k8sServiceHost: fd0d:5283:9200:ca01::10
 k8sServicePort: 6443
 clustermesh:
