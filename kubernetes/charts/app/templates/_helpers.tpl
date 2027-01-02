@@ -157,3 +157,55 @@ configmap.reloader.stakater.com/reload: {{ join "," $cms | quote }}
   value: {{ $homelabCA.mountPath | quote }}
 {{- end -}}
 {{- end -}}
+
+{{- define "app.containerFields" -}}
+{{- $c := .container -}}
+image: {{ include "app.imageRef" $c.image | quote }}
+imagePullPolicy: {{ $c.image.pullPolicy | default "IfNotPresent" }}
+{{- with $c.restartPolicy }}
+restartPolicy: {{ . }}
+{{- end }}
+{{- with $c.command }}
+command:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- with $c.args }}
+args:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- $env := include "app.renderEnv" (dict "env" ($c.env | default dict) "homelabCA" .homelabCA "skipDefaultMounts" .skipDefaultMounts) | trim }}
+{{- if ne $env "" }}
+env:
+{{ $env | indent 2 }}
+{{- end }}
+{{- with $c.envFrom }}
+envFrom:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- with $c.ports }}
+ports:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- with $c.startupProbe }}
+startupProbe:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- with $c.livenessProbe }}
+livenessProbe:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- with $c.readinessProbe }}
+readinessProbe:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- with $c.lifecycle }}
+lifecycle:
+{{ toYaml . | indent 2 }}
+{{- end }}
+securityContext:
+{{ include "app.containerSecurityContext" $c.securityContext | indent 2 }}
+{{- with $c.resources }}
+resources:
+{{ toYaml . | indent 2 }}
+{{- end }}
+{{- end -}}

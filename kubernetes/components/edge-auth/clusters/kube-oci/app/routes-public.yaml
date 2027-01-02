@@ -86,16 +86,12 @@ spec:
     - name: browser-prefix
       matches:
         - path:
-            type: PathPrefix
             value: /outpost.goauthentik.io/
         - path:
-            type: PathPrefix
             value: /.within.website/
         - path:
-            type: PathPrefix
             value: /web
         - path:
-            type: PathPrefix
             value: /sso
       timeouts:
         request: "60s"
@@ -130,7 +126,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-jellyfin-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -145,7 +140,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-jellyfin-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -164,7 +158,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-jellyfin-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -183,7 +176,6 @@ spec:
         backendRequest: "30s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-jellyfin-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -202,7 +194,6 @@ spec:
         backendRequest: "0s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-jellyfin-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -234,7 +225,6 @@ spec:
         backendRequest: "0s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-jellyfin-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -294,7 +284,6 @@ spec:
         backendRequest: "0s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-jellyfin-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -553,13 +542,10 @@ spec:
     - name: browser-outpost
       matches:
         - path:
-            type: PathPrefix
             value: /outpost.goauthentik.io/
         - path:
-            type: PathPrefix
             value: /.within.website/
         - path:
-            type: PathPrefix
             value: /api/v1/auth/oidc
         - path:
             type: Exact
@@ -613,7 +599,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-seerr-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -634,7 +619,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-seerr-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -659,7 +643,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-seerr-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -680,7 +663,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-seerr-upstream
           namespace: envoy-gateway-system
           port: 8081
@@ -703,7 +685,6 @@ spec:
               type: RegularExpression
               value: "(?:.*;\\s*)?connect\\.sid=s%3A[A-Za-z0-9._%+/\\-]+(?:;.*)?"
         - path:
-            type: PathPrefix
             value: /api/v1/
           headers:
             - name: cookie
@@ -720,14 +701,12 @@ spec:
         backendRequest: "60s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-seerr-upstream
           namespace: envoy-gateway-system
           port: 8081
     - name: api-unauth-deny
       matches:
         - path:
-            type: PathPrefix
             value: /api/v1/
       filters:
         - type: ExtensionRef
@@ -738,11 +717,9 @@ spec:
     - name: avatar
       matches:
         - path:
-            type: PathPrefix
             value: /avatarproxy/
           method: GET
         - path:
-            type: PathPrefix
             value: /avatarproxy/
           method: HEAD
       filters:
@@ -756,15 +733,10 @@ spec:
         backendRequest: "30s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-seerr-upstream
           namespace: envoy-gateway-system
           port: 8081
     - name: anubis-fallback
-      matches:
-        - path:
-            type: PathPrefix
-            value: /
       filters:
         - type: RequestHeaderModifier
           requestHeaderModifier:
@@ -909,7 +881,6 @@ spec:
         backendRequest: "15s"
       backendRefs:
         - group: ""
-          kind: Service
           name: ntfy
           namespace: ntfy
           port: 8080
@@ -931,10 +902,8 @@ spec:
             type: Exact
             value: /robots.txt
         - path:
-            type: PathPrefix
             value: /outpost.goauthentik.io/
         - path:
-            type: PathPrefix
             value: /.within.website/
       timeouts:
         request: "60s"
@@ -945,13 +914,10 @@ spec:
     - name: browser-ui
       matches:
         - path:
-            type: PathPrefix
             value: /app
         - path:
-            type: PathPrefix
             value: /static
         - path:
-            type: PathPrefix
             value: /docs
       timeouts:
         request: "60s"
@@ -962,7 +928,6 @@ spec:
     - name: api-token
       matches:
         - path:
-            type: PathPrefix
             value: /
           headers:
             - name: authorization
@@ -973,15 +938,10 @@ spec:
         backendRequest: "0s"
       backendRefs:
         - group: ""
-          kind: Service
           name: ntfy
           namespace: ntfy
           port: 8080
     - name: anubis-fallback
-      matches:
-        - path:
-            type: PathPrefix
-            value: /
       timeouts:
         request: "0s"
         backendRequest: "0s"

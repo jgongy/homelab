@@ -37,14 +37,12 @@ containers:
       TS_LOCAL_ADDR_PORT: "[::]:9002"
       HOME: "/tmp"
       TS_AUTHKEY:
-        valueFrom:
-          secretKeyRef:
-            name: prowlarr-tailscale-auth
-            key: auth_key
+        secretKeyRef:
+          name: prowlarr-tailscale-auth
+          key: auth_key
     ports:
       - name: health
         containerPort: 9002
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /livez
@@ -89,13 +87,10 @@ containers:
     ports:
       - name: arr-sync
         containerPort: 8443
-        protocol: TCP
       - name: egress-proxy
         containerPort: 3128
-        protocol: TCP
       - name: envoy-health
         containerPort: 8081
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /healthz
@@ -133,20 +128,12 @@ volumes:
     emptyDir: {}
 
 service:
-  type: ClusterIP
   clusterIP: "fd00:10:160::9696"
-  ipFamilyPolicy: SingleStack
-  ipFamilies:
-    - IPv6
   ports:
     arr-sync:
       port: 443
       targetPort: arr-sync
-      protocol: TCP
     egress-proxy:
       port: 3128
       targetPort: egress-proxy
-      protocol: TCP
 
-networkPolicy:
-  enabled: false

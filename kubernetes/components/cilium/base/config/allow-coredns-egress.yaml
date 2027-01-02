@@ -15,7 +15,6 @@ spec:
         operator: NotIn
         values:
           - kube-system
-          - flux-system
       - key: k8s:network.homelab/l7-dns
         operator: NotIn
         values:

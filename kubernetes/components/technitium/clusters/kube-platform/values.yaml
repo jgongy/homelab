@@ -1,10 +1,7 @@
 podSecurityContext:
-  runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
   fsGroup: 1000
-  seccompProfile:
-    type: RuntimeDefault
 
 containers:
   technitium:
@@ -19,13 +16,11 @@ containers:
     ports:
       - name: dns-tcp
         containerPort: 53
-        protocol: TCP
       - name: dns-udp
         containerPort: 53
         protocol: UDP
       - name: http-web
         containerPort: 5380
-        protocol: TCP
     securityContext:
       capabilities:
         drop:
@@ -91,14 +86,12 @@ extraServices:
       dns-tcp:
         port: 53
         targetPort: dns-tcp
-        protocol: TCP
       dns-udp:
         port: 53
         targetPort: dns-udp
         protocol: UDP
   api:
     name: "${cluster_name}-technitium"
-    type: ClusterIP
     ipFamilyPolicy: SingleStack
     ipFamilies:
       - IPv6
@@ -106,7 +99,6 @@ extraServices:
       dns-tcp:
         port: 53
         targetPort: dns-tcp
-        protocol: TCP
       dns-udp:
         port: 53
         targetPort: dns-udp
@@ -114,7 +106,6 @@ extraServices:
       http-web:
         port: 5380
         targetPort: http-web
-        protocol: TCP
 
 httpRoute:
   enabled: true

@@ -7,7 +7,6 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/force: enabled
 spec:
-  backoffLimit: 6
   activeDeadlineSeconds: 1800
   template:
     metadata:
@@ -27,7 +26,6 @@ spec:
       containers:
         - name: bootstrap
           image: python:3.13-alpine
-          imagePullPolicy: IfNotPresent
           command:
             - python3
             - -B
@@ -116,7 +114,6 @@ spec:
           containers:
             - name: sync
               image: python:3.13-alpine
-              imagePullPolicy: IfNotPresent
               command:
                 - python3
                 - -B

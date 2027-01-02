@@ -8,6 +8,5 @@ generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
   - name: ntfy-values
-    namespace: flux-oci
     files:
       - values.yaml

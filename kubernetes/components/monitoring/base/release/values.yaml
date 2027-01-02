@@ -16,11 +16,7 @@ vmsingle:
 prometheus-node-exporter:
   enabled: false
 
-kubeProxy:
-  enabled: false
-
 kubelet:
-  enabled: true
   vmScrape:
     spec:
       scrapeTimeout: "15s"
@@ -41,7 +37,6 @@ kubelet:
           replacement: kubelet
 
 kubeApiServer:
-  enabled: true
   vmScrape:
     spec:
       endpoints:
@@ -57,11 +52,7 @@ kubeApiServer:
               source_labels: [__name__]
               regex: (etcd_request_duration_seconds_bucket|apiserver_.*_bucket|workqueue_.*_bucket|grpc_.*_bucket)
 
-coreDns:
-  enabled: true
-
 victoria-metrics-operator:
-  enabled: true
   fullnameOverride: vm-operator
   crds:
     cleanup:
@@ -73,20 +64,6 @@ victoria-metrics-operator:
       value: "true"
     - name: VM_USEDEFAULTRESOURCES
       value: "false"
-  podSecurityContext:
-    enabled: true
-    fsGroup: 2000
-    runAsNonRoot: true
-    runAsUser: 1000
-    seccompProfile:
-      type: RuntimeDefault
-  securityContext:
-    enabled: true
-    allowPrivilegeEscalation: false
-    capabilities:
-      drop:
-        - ALL
-    readOnlyRootFilesystem: true
   resources:
     requests:
       cpu: 15m
@@ -95,13 +72,11 @@ victoria-metrics-operator:
       memory: 256Mi
 
 vmagent:
-  enabled: true
   additionalRemoteWrites:
     - url: http://vmsingle-vm-a.monitoring.svc.cluster.local:8428/api/v1/write
   spec:
     replicaCount: 1
     scrapeInterval: 60s
-    selectAllByDefault: true
     useStrictSecurity: true
     useDefaultResources: false
     statefulMode: true
@@ -128,12 +103,10 @@ vmagent:
         memory: 64Mi
 
 vmalert:
-  enabled: true
   remoteWriteVMAgent: true
   spec:
     replicaCount: 1
     evaluationInterval: 60s
-    selectAllByDefault: true
     useStrictSecurity: true
     useDefaultResources: false
     datasource:
@@ -154,10 +127,7 @@ vmalert:
         memory: 64Mi
 
 alertmanager:
-  enabled: true
   spec:
-    replicaCount: 1
-    selectAllByDefault: true
     useStrictSecurity: true
     useDefaultResources: false
     secrets:
@@ -223,27 +193,12 @@ alertmanager:
           - node
 
 kube-state-metrics:
-  enabled: true
   resources:
     requests:
       cpu: 10m
       memory: 48Mi
     limits:
       memory: 192Mi
-  securityContext:
-    enabled: true
-    runAsGroup: 65534
-    runAsUser: 65534
-    fsGroup: 65534
-    runAsNonRoot: true
-    seccompProfile:
-      type: RuntimeDefault
-  containerSecurityContext:
-    readOnlyRootFilesystem: true
-    allowPrivilegeEscalation: false
-    capabilities:
-      drop:
-        - ALL
   rbac:
     extraRules:
       - apiGroups: ["autoscaling.k8s.io"]
@@ -303,11 +258,7 @@ kube-state-metrics:
                     valueFrom: [uncappedTarget, memory]
 
 grafana:
-  enabled: true
   fullnameOverride: vm-grafana
-  replicas: 1
-  persistence:
-    enabled: false
   testFramework:
     enabled: false
   initChownData:
@@ -355,19 +306,6 @@ grafana:
         - name: tmp
           mountPath: /tmp
   securityContext:
-    runAsNonRoot: true
-    runAsUser: 472
-    runAsGroup: 472
-    fsGroup: 472
-    seccompProfile:
-      type: RuntimeDefault
-  containerSecurityContext:
-    allowPrivilegeEscalation: false
-    privileged: false
-    readOnlyRootFilesystem: true
-    capabilities:
-      drop:
-        - ALL
     seccompProfile:
       type: RuntimeDefault
   resources:
@@ -386,10 +324,7 @@ grafana:
     datasources:
       enabled: false
     dashboards:
-      enabled: true
       skipReload: true
-      label: grafana_dashboard
-      labelValue: "1"
       searchNamespace: monitoring
       provider:
         updateIntervalSeconds: 10

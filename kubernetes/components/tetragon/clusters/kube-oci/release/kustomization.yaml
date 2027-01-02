@@ -1,15 +1,18 @@
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: flux-oci
 resources:
-  - helmrelease.yaml
-generatorOptions:
-  disableNameSuffixHash: true
-configMapGenerator:
-  - name: tetragon-oci-values
-    namespace: flux-oci
-    options:
-      annotations:
-        kustomize.toolkit.fluxcd.io/substitute: disabled
-    files:
-      - values.yaml
+  - ../../../base/release
+patches:
+  - target:
+      kind: HelmRelease
+    patch: |
+      - op: add
+        path: /spec/kubeConfig
+        value:
+          secretRef:
+            name: kube-oci-kubeconfig
+      - op: replace
+        path: /spec/serviceAccountName
+        value: flux-oci-reconciler

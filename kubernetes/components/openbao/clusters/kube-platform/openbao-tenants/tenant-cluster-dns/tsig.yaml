@@ -39,13 +39,9 @@ metadata:
   name: ${tenant_name}-${cluster_name}-external-dns-tsig-source
   namespace: openbao-tenants
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-tenants-tsig-source
     kind: ClusterSecretStore
-  target:
-    name: ${tenant_name}-${cluster_name}-external-dns-tsig-source
-    creationPolicy: Owner
   data:
   - secretKey: secret
     remoteRef:
@@ -80,12 +76,9 @@ metadata:
   name: ${tenant_name}-${cluster_name}-push-external-dns-tsig
   namespace: openbao-tenants
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
   - name: ${tenant_name}-${cluster_name}-tsig-push
-    kind: SecretStore
   selector:
     secret:
       name: ${tenant_name}-${cluster_name}-external-dns-tsig-source

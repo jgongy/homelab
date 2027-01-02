@@ -1,7 +1,7 @@
 ---
+commonLabels:
+  network.homelab/l7-dns: "true"
 web:
   configSecretName: flux-web-config
   networkPolicy:
     create: false
-  rbac:
-    createRoles: true

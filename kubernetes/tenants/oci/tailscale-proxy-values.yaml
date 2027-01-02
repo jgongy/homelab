@@ -50,14 +50,12 @@ containers:
       TS_LOCAL_ADDR_PORT: "[::]:9002"
       HOME: "/tmp"
       TS_AUTHKEY:
-        valueFrom:
-          secretKeyRef:
-            name: kamaji-oci-tailscale
-            key: auth_key
+        secretKeyRef:
+          name: kamaji-oci-tailscale
+          key: auth_key
     ports:
       - name: health
         containerPort: 9002
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /livez

@@ -1,16 +1,11 @@
 platformPool: true
 
 podSecurityContext:
-  runAsNonRoot: true
   runAsUser: 700
   runAsGroup: 700
   fsGroup: 700
-  seccompProfile:
-    type: RuntimeDefault
 
 tmpDir:
-  enabled: true
-  mountPath: /tmp
   sizeLimit: 512Mi
 
 reloader:
@@ -99,7 +94,6 @@ containers:
     ports:
       - name: api
         containerPort: 24817
-        protocol: TCP
     env:
       HOME: /var/lib/pulp
       TMPDIR: /tmp
@@ -173,7 +167,6 @@ containers:
     ports:
       - name: content
         containerPort: 24816
-        protocol: TCP
     env:
       HOME: /var/lib/pulp
       TMPDIR: /tmp
@@ -294,11 +287,9 @@ service:
     api:
       port: 24817
       targetPort: api
-      protocol: TCP
     content:
       port: 24816
       targetPort: content
-      protocol: TCP
 
 httpRoute:
   enabled: true

@@ -7,21 +7,7 @@ metadata:
   labels:
 {{ include "unbound.labels" . | indent 4 }}
 spec:
-  type: ClusterIP
-  ipFamilyPolicy: {{ .Values.service.ipFamilyPolicy }}
-  ipFamilies:
-    - IPv6
-  selector:
-{{ include "unbound.selectorLabels" . | indent 4 }}
-  ports:
-    - name: dns-udp
-      port: {{ .Values.service.port }}
-      targetPort: dns-udp
-      protocol: UDP
-    - name: dns-tcp
-      port: {{ .Values.service.port }}
-      targetPort: dns-tcp
-      protocol: TCP
+{{ include "unbound.serviceSpec" . | indent 2 }}
 {{- if and .Values.dns64.enabled .Values.dns64.serviceClusterIP }}
 ---
 apiVersion: v1
@@ -32,20 +18,6 @@ metadata:
   labels:
 {{ include "unbound.labels" . | indent 4 }}
 spec:
-  type: ClusterIP
   clusterIP: {{ .Values.dns64.serviceClusterIP | quote }}
-  ipFamilyPolicy: {{ .Values.service.ipFamilyPolicy }}
-  ipFamilies:
-    - IPv6
-  selector:
-{{ include "unbound.selectorLabels" . | indent 4 }}
-  ports:
-    - name: dns-udp
-      port: {{ .Values.service.port }}
-      targetPort: dns-udp
-      protocol: UDP
-    - name: dns-tcp
-      port: {{ .Values.service.port }}
-      targetPort: dns-tcp
-      protocol: TCP
+{{ include "unbound.serviceSpec" . | indent 2 }}
 {{- end }}

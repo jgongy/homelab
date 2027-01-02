@@ -31,7 +31,6 @@ spec:
       containers:
         - name: goldilocks
           image: us-docker.pkg.dev/fairwinds-ops/oss/goldilocks:v4.16.6
-          imagePullPolicy: IfNotPresent
           command:
             - /goldilocks
             - controller

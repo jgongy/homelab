@@ -13,11 +13,7 @@ env:
     value: 160MiB
 
 extraArgs:
-  envflag.enable: true
-  envflag.prefix: VL_
-  loggerFormat: json
   enableTCP6: true
-  tmpDataPath: /var/lib/vl-collector
   memory.allowedPercent: "30"
 
 persistence:
@@ -36,12 +32,10 @@ defaultVolumeMounts:
     readOnly: true
 
 podSecurityContext:
-  enabled: true
   seccompProfile:
     type: RuntimeDefault
 
 securityContext:
-  enabled: true
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
   capabilities:

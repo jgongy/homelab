@@ -28,31 +28,13 @@ spec:
 {{- if .Values.egress.allowedDnsCidrs }}
     - toCIDR:
 {{- toYaml .Values.egress.allowedDnsCidrs | nindent 8 }}
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-{{- if .Values.egress.allowDoT }}
-            - port: "853"
-              protocol: TCP
-{{- end }}
+{{ include "unbound.egressDnsPorts" . | indent 6 }}
 {{- end }}
 {{- if .Values.egress.allowPublicInternet }}
     - toCIDRSet:
         - cidr: 2000::/3
         - cidr: 64:ff9b::/96
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-{{- if .Values.egress.allowDoT }}
-            - port: "853"
-              protocol: TCP
-{{- end }}
+{{ include "unbound.egressDnsPorts" . | indent 6 }}
 {{- end }}
 {{- else }}
     - toEntities:

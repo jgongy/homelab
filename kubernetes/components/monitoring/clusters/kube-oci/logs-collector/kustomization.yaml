@@ -1,15 +1,51 @@
 ---
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+namespace: flux-oci
 resources:
-  - helmrelease.yaml
+  - ../../../base/logs-collector/helmrelease
 generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
   - name: logs-collector-oci-values
-    namespace: flux-oci
     options:
       annotations:
         kustomize.toolkit.fluxcd.io/substitute: disabled
     files:
       - values.yaml
+patches:
+  - target:
+      kind: HelmRelease
+    patch: |
+      - op: add
+        path: /spec/kubeConfig
+        value:
+          secretRef:
+            name: kube-oci-kubeconfig
+      - op: replace
+        path: /spec/serviceAccountName
+        value: flux-oci-reconciler
+      - op: replace
+        path: /spec/valuesFrom
+        value:
+          - kind: ConfigMap
+            name: logs-collector-values
+          - kind: ConfigMap
+            name: logs-collector-oci-values
+          - kind: Secret
+            name: kube-oci-logs-values
+      - op: add
+        path: /spec/postRenderers
+        value:
+          - kustomize:
+              patches:
+                - target:
+                    kind: DaemonSet
+                    name: vlagent-collector-vl-collector
+                  patch: |
+                    apiVersion: apps/v1
+                    kind: DaemonSet
+                    metadata:
+                      name: vlagent-collector-vl-collector
+                      annotations:
+                        secret.reloader.stakater.com/reload: "oci-logs-write-token,oci-logs-ca"

@@ -43,7 +43,6 @@ spec:
       containers:
         - name: node-exporter
           image: quay.io/prometheus/node-exporter:v1.13.1
-          imagePullPolicy: IfNotPresent
           args:
             - --path.procfs=/host/proc
             - --path.sysfs=/host/sys
@@ -54,7 +53,6 @@ spec:
           ports:
             - name: metrics
               containerPort: 9100
-              protocol: TCP
           livenessProbe:
             httpGet:
               path: /
@@ -111,13 +109,11 @@ metadata:
     jobLabel: node-exporter
 spec:
   clusterIP: None
-  type: ClusterIP
   selector:
     app.kubernetes.io/name: node-exporter
   ports:
     - name: metrics
       port: 9100
-      protocol: TCP
       targetPort: metrics
 ---
 apiVersion: cilium.io/v2

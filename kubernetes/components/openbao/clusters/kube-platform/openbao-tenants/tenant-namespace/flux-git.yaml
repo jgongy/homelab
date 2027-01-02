@@ -39,13 +39,9 @@ metadata:
   name: ${tenant_name}-flux-forgejo-git-source
   namespace: openbao-tenants
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-tenants-flux-git-source
     kind: ClusterSecretStore
-  target:
-    name: ${tenant_name}-flux-forgejo-git-source
-    creationPolicy: Owner
   data:
   - secretKey: password
     remoteRef:
@@ -80,12 +76,9 @@ metadata:
   name: ${tenant_name}-push-flux-forgejo-git
   namespace: openbao-tenants
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
   - name: ${tenant_name}-flux-git-push
-    kind: SecretStore
   selector:
     secret:
       name: ${tenant_name}-flux-forgejo-git-source

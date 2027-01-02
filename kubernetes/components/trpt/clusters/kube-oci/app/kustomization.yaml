@@ -6,6 +6,5 @@ generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
   - name: anubis-policy
-    namespace: trpt
     files:
       - botPolicies.yaml

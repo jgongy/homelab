@@ -38,7 +38,9 @@ spec:
       containers:
         - name: unbound
           image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+{{- with .Values.image.pullPolicy }}
+          imagePullPolicy: {{ . }}
+{{- end }}
           args:
             - "-d"
             - "-p"
@@ -50,30 +52,13 @@ spec:
               protocol: UDP
             - name: dns-tcp
               containerPort: {{ .Values.port }}
-              protocol: TCP
           readinessProbe:
-            exec:
-              command:
-                - /usr/bin/drill-hc
-                - -Q
-                - -p
-                - {{ .Values.port | quote }}
-                - "@::1"
-                - {{ .Values.healthDomain | quote }}
-                - AAAA
+{{ include "unbound.probeExec" . | indent 12 }}
             initialDelaySeconds: 2
             periodSeconds: 20
             timeoutSeconds: 3
           livenessProbe:
-            exec:
-              command:
-                - /usr/bin/drill-hc
-                - -Q
-                - -p
-                - {{ .Values.port | quote }}
-                - "@::1"
-                - {{ .Values.healthDomain | quote }}
-                - AAAA
+{{ include "unbound.probeExec" . | indent 12 }}
             initialDelaySeconds: 5
             periodSeconds: 30
             timeoutSeconds: 3

@@ -141,52 +141,7 @@ spec:
       initContainers:
 {{- range $ic := .Values.initContainers }}
         - name: {{ $ic.name }}
-          image: {{ include "app.imageRef" $ic.image | quote }}
-          imagePullPolicy: {{ $ic.image.pullPolicy | default "IfNotPresent" }}
-{{- with $ic.restartPolicy }}
-          restartPolicy: {{ . }}
-{{- end }}
-{{- with $ic.command }}
-          command:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $ic.args }}
-          args:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- if $ic.env }}
-{{- $icEnv := include "app.renderEnv" (dict "env" $ic.env "homelabCA" $.Values.homelabCA "skipDefaultMounts" true) | trim }}
-{{- if ne $icEnv "" }}
-          env:
-{{ $icEnv | indent 12 }}
-{{- end }}
-{{- end }}
-{{- with $ic.envFrom }}
-          envFrom:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $ic.ports }}
-          ports:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $ic.startupProbe }}
-          startupProbe:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $ic.livenessProbe }}
-          livenessProbe:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $ic.readinessProbe }}
-          readinessProbe:
-{{ toYaml . | indent 12 }}
-{{- end }}
-          securityContext:
-{{ include "app.containerSecurityContext" $ic.securityContext | indent 12 }}
-{{- with $ic.resources }}
-          resources:
-{{ toYaml . | indent 12 }}
-{{- end }}
+{{ include "app.containerFields" (dict "container" $ic "homelabCA" $.Values.homelabCA "skipDefaultMounts" true) | indent 10 }}
 {{- with $ic.volumeMounts }}
           volumeMounts:
 {{ toYaml . | indent 12 }}
@@ -197,49 +152,7 @@ spec:
 {{- range $cname := keys .Values.containers | sortAlpha }}
 {{- $c := index $.Values.containers $cname }}
         - name: {{ $cname }}
-          image: {{ include "app.imageRef" $c.image | quote }}
-          imagePullPolicy: {{ $c.image.pullPolicy | default "IfNotPresent" }}
-{{- with $c.command }}
-          command:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $c.args }}
-          args:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- $cEnv := include "app.renderEnv" (dict "env" ($c.env | default dict) "homelabCA" $.Values.homelabCA "skipDefaultMounts" ($c.skipDefaultMounts | default false)) | trim }}
-{{- if ne $cEnv "" }}
-          env:
-{{ $cEnv | indent 12 }}
-{{- end }}
-{{- with $c.envFrom }}
-          envFrom:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $c.ports }}
-          ports:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $c.startupProbe }}
-          startupProbe:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $c.livenessProbe }}
-          livenessProbe:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $c.readinessProbe }}
-          readinessProbe:
-{{ toYaml . | indent 12 }}
-{{- end }}
-{{- with $c.lifecycle }}
-          lifecycle:
-{{ toYaml . | indent 12 }}
-{{- end }}
-          securityContext:
-{{ include "app.containerSecurityContext" $c.securityContext | indent 12 }}
-          resources:
-{{ toYaml $c.resources | indent 12 }}
+{{ include "app.containerFields" (dict "container" $c "homelabCA" $.Values.homelabCA "skipDefaultMounts" ($c.skipDefaultMounts | default false)) | indent 10 }}
 {{- $mounts := list }}
 {{- $mountedNames := dict }}
 {{- range ($c.volumeMounts | default list) }}

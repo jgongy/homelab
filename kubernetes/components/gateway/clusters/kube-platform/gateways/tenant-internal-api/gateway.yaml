@@ -17,10 +17,8 @@ spec:
       port: 443
       hostname: "forgejo.${cluster_domain}"
       tls:
-        mode: Terminate
         certificateRefs:
           - group: ""
-            kind: Secret
             name: ${cluster_name}-wildcard-tls
       allowedRoutes:
         namespaces:
@@ -33,10 +31,8 @@ spec:
       port: 443
       hostname: "harbor.${cluster_domain}"
       tls:
-        mode: Terminate
         certificateRefs:
           - group: ""
-            kind: Secret
             name: ${cluster_name}-wildcard-tls
       allowedRoutes:
         namespaces:
@@ -49,10 +45,8 @@ spec:
       port: 443
       hostname: "ntfy-relay.${cluster_domain}"
       tls:
-        mode: Terminate
         certificateRefs:
           - group: ""
-            kind: Secret
             name: ${cluster_name}-wildcard-tls
       allowedRoutes:
         namespaces:
@@ -65,10 +59,8 @@ spec:
       port: 443
       hostname: "pulp.${cluster_domain}"
       tls:
-        mode: Terminate
         certificateRefs:
           - group: ""
-            kind: Secret
             name: ${cluster_name}-wildcard-tls
       allowedRoutes:
         namespaces:

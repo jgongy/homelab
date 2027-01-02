@@ -27,7 +27,6 @@ spec:
       containers:
         - name: intel-gpu-plugin
           image: docker.io/intel/intel-gpu-plugin:0.37.3
-          imagePullPolicy: IfNotPresent
           args:
             - -prefix=/host
             - -shared-dev-num=2

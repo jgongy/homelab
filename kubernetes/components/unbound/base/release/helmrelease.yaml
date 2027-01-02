@@ -13,7 +13,6 @@ spec:
   chartRef:
     kind: ExternalArtifact
     name: chart-unbound
-    namespace: flux-system
   install:
     remediation:
       retries: 3

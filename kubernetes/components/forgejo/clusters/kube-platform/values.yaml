@@ -1,7 +1,3 @@
-replicaCount: 1
-
-strategy:
-  type: Recreate
 
 test:
   enabled: false
@@ -9,14 +5,10 @@ test:
 nodeSelector:
   role.homelab/pool: platform
 
-image:
-  rootless: true
-
 podSecurityContext:
   runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
-  fsGroup: 1000
   seccompProfile:
     type: RuntimeDefault
 
@@ -64,21 +56,12 @@ extraContainerVolumeMounts:
     readOnly: true
 
 persistence:
-  enabled: true
-  create: true
-  mount: true
   claimName: forgejo-data
-  size: 10Gi
   storageClass: incus-zfs
 
 service:
   http:
-    type: ClusterIP
-    port: 3000
     ipFamilyPolicy: SingleStack
-  ssh:
-    type: ClusterIP
-    port: 22
 
 initContainers:
   resources:
@@ -100,7 +83,6 @@ gitea:
     existingSecret: forgejo-admin
     username: forgejo_admin
     email: forgejo@platform.kube.internal.jackie.gg
-    passwordMode: keepUpdated
   additionalConfigSources:
     - secret:
         secretName: forgejo-db-config

@@ -18,8 +18,6 @@ spec:
     - notification-controller
     - source-watcher
   cluster:
-    type: kubernetes
-    domain: cluster.local
     multitenant: true
     networkPolicy: false
     tenantDefaultServiceAccount: default
@@ -111,12 +109,6 @@ spec:
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --concurrent=6
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --default-service-account=default
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --no-remote-bases=true
       - target:
           kind: Deployment
           name: helm-controller
@@ -127,9 +119,6 @@ spec:
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --concurrent=4
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --default-service-account=default
       - target:
           kind: Deployment
           name: source-controller

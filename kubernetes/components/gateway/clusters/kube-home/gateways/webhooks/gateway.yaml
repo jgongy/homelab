@@ -17,11 +17,6 @@ spec:
       port: 443
       hostname: webhooks.${cluster_domain}
       tls:
-        mode: Terminate
         certificateRefs:
           - group: ""
-            kind: Secret
             name: webhooks-tls
-      allowedRoutes:
-        namespaces:
-          from: Same

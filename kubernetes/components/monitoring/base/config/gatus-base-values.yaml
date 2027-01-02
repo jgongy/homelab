@@ -3,15 +3,11 @@ strategy:
 
 serviceAccount:
   create: true
-  automount: false
 
 podSecurityContext:
-  runAsNonRoot: true
   runAsUser: 65534
   runAsGroup: 65534
   fsGroup: 65534
-  seccompProfile:
-    type: RuntimeDefault
 
 reloader:
   configMaps:
@@ -35,7 +31,6 @@ containers:
     ports:
       - name: http
         containerPort: 8080
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /health
@@ -75,18 +70,15 @@ service:
     http:
       port: 8080
       targetPort: http
-      protocol: TCP
 
 httpRoute:
   enabled: true
   hostnames:
     - "gatus.${cluster_domain}"
-  servicePort: 8080
 
 serviceScrape:
   enabled: true
   port: http
-  path: /metrics
 
 networkPolicy:
   enabled: true

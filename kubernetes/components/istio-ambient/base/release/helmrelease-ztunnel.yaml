@@ -21,7 +21,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: istio
-        namespace: flux-system
       interval: 15m
   install:
     crds: CreateReplace

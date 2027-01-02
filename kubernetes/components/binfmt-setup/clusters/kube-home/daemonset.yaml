@@ -21,7 +21,6 @@ spec:
       initContainers:
         - name: register-qemu-arm64
           image: docker.io/tonistiigi/binfmt:qemu-v10.2.3-68
-          imagePullPolicy: IfNotPresent
           args:
             - --install
             - arm64
@@ -36,7 +35,6 @@ spec:
       containers:
         - name: pause
           image: registry.k8s.io/pause:3.10
-          imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

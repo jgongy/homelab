@@ -17,7 +17,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: cnpg
-        namespace: flux-system
       interval: 15m
   install:
     crds: CreateReplace

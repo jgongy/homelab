@@ -57,12 +57,9 @@ metadata:
   name: push-openbao-ca-to-harbor
   namespace: external-secrets
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: harbor-namespace-push
-      kind: SecretStore
   selector:
     secret:
       name: openbao-server-tls

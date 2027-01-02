@@ -1,10 +1,7 @@
 podSecurityContext:
-  runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
   fsGroup: 1000
-  seccompProfile:
-    type: RuntimeDefault
 
 reloader:
   secrets:
@@ -37,10 +34,8 @@ containers:
     ports:
       - name: http
         containerPort: 8080
-        protocol: TCP
       - name: metrics
         containerPort: 9090
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /healthz
@@ -80,13 +75,9 @@ service:
     http:
       port: 8080
       targetPort: http
-      protocol: TCP
     metrics:
       port: 9090
       targetPort: metrics
-      protocol: TCP
 
 serviceScrape:
   enabled: true
-  port: metrics
-  path: /metrics

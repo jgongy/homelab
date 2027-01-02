@@ -1,5 +1,4 @@
 kind: StatefulSet
-replicas: 1
 tmpDir:
   enabled: false
 
@@ -8,12 +7,9 @@ reloader:
     - valkey-acl
 
 podSecurityContext:
-  runAsNonRoot: true
   runAsUser: 999
   runAsGroup: 999
   fsGroup: 999
-  seccompProfile:
-    type: RuntimeDefault
 
 containers:
   valkey:
@@ -46,7 +42,6 @@ containers:
     ports:
       - name: valkey
         containerPort: 6379
-        protocol: TCP
     livenessProbe:
       tcpSocket:
         port: valkey
@@ -81,8 +76,6 @@ persistence:
   data:
     size: 1Gi
     storageClassName: local-path
-    accessModes:
-      - ReadWriteOnce
     mountPath: /data
 
 service:
@@ -110,4 +103,3 @@ networkPolicy:
         - ports:
             - port: "6379"
               protocol: TCP
-  egress: []

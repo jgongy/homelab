@@ -14,23 +14,19 @@ resources:
   - apps-tls-sync.yaml
   - ntfy-secrets-sync.yaml
   - homelab-mcp.yaml
+generatorOptions:
+  disableNameSuffixHash: true
 configMapGenerator:
   - name: kube-oci-control-plane-values
     namespace: flux-system
-    options:
-      disableNameSuffixHash: true
     files:
       - control-plane-values.yaml
   - name: kamaji-tailscale-proxy-config
     namespace: tenant-oci
-    options:
-      disableNameSuffixHash: true
     files:
       - serve.json=kamaji-tailscale-serve.json
       - envoy.yaml=kamaji-tailscale-envoy.yaml
   - name: kamaji-tailscale-proxy-values
     namespace: flux-system
-    options:
-      disableNameSuffixHash: true
     files:
       - tailscale-proxy-values.yaml

@@ -8,12 +8,9 @@ selectorLabels:
   app.kubernetes.io/component: worker
 
 podSecurityContext:
-  runAsNonRoot: true
   runAsUser: 1000
   runAsGroup: 1000
   fsGroup: 1000
-  seccompProfile:
-    type: RuntimeDefault
 
 reloader:
   secrets:
@@ -46,10 +43,9 @@ initContainers:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD:
-        valueFrom:
-          secretKeyRef:
-            name: authentik-db-app
-            key: password
+        secretKeyRef:
+          name: authentik-db-app
+          key: password
       AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
       AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
       AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
@@ -85,10 +81,9 @@ containers:
       AUTHENTIK_POSTGRESQL__NAME: authentik
       AUTHENTIK_POSTGRESQL__USER: authentik
       AUTHENTIK_POSTGRESQL__PASSWORD:
-        valueFrom:
-          secretKeyRef:
-            name: authentik-db-app
-            key: password
+        secretKeyRef:
+          name: authentik-db-app
+          key: password
       AUTHENTIK_WEB__BASE_URL: "https://authentik.${cluster_domain}"
       AUTHENTIK_LISTEN__METRICS: "[::]:9300"
       AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
@@ -97,7 +92,6 @@ containers:
     ports:
       - name: metrics
         containerPort: 9300
-        protocol: TCP
     startupProbe:
       exec:
         command:
@@ -162,7 +156,6 @@ service:
 
 networkPolicy:
   enabled: true
-  l7Dns: false
   ingress:
     - fromEndpoints:
         - matchLabels:

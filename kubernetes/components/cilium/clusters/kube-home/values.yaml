@@ -6,9 +6,6 @@ cluster:
 MTU: 1422
 k8sServiceHost: fd0d:5283:9200:ca01::10
 k8sServicePort: 6443
-encryption:
-  # TODO: Migrate pod-to-pod mTLS from Istio Ambient ztunnel to native Cilium encryption.type=ztunnel once Cilium supports ClusterMesh and full xDS peer authorization (cilium#50623).
-  enabled: false
 clustermesh:
   useAPIServer: true
   config:
@@ -29,7 +26,6 @@ clustermesh:
         limits:
           memory: 256Mi
     kvstoremesh:
-      enabled: true
       resources:
         requests:
           cpu: 10m

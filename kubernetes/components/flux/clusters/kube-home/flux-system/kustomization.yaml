@@ -16,19 +16,6 @@ patches:
       - op: add
         path: /spec/egress/-
         value:
-          toEndpoints:
-            - matchLabels:
-                k8s:io.kubernetes.pod.namespace: kube-system
-                k8s:k8s-app: kube-dns
-          toPorts:
-            - ports:
-                - port: "53"
-                  protocol: UDP
-                - port: "53"
-                  protocol: TCP
-      - op: add
-        path: /spec/egress/-
-        value:
           toCIDR:
             - fd0d:5283:9200:ca00::12/128
             - fd0d:5283:9200:8901::14/128
@@ -55,19 +42,6 @@ patches:
       name: source-controller
       namespace: flux-system
     patch: |
-      - op: add
-        path: /spec/egress/-
-        value:
-          toEndpoints:
-            - matchLabels:
-                k8s:io.kubernetes.pod.namespace: kube-system
-                k8s:k8s-app: kube-dns
-          toPorts:
-            - ports:
-                - port: "53"
-                  protocol: UDP
-                - port: "53"
-                  protocol: TCP
       - op: add
         path: /spec/egress/-
         value:

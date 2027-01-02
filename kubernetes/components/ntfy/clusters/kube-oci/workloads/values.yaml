@@ -43,10 +43,8 @@ containers:
     ports:
       - name: http
         containerPort: 8080
-        protocol: TCP
       - name: metrics
         containerPort: 9090
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /v1/health
@@ -103,31 +101,26 @@ service:
     http:
       port: 8080
       targetPort: http
-      protocol: TCP
     metrics:
       port: 9090
       targetPort: metrics
-      protocol: TCP
 
 serviceScrape:
   enabled: true
-  port: metrics
-  path: /metrics
 
 networkPolicy:
   enabled: true
   description: Allow edge-auth proxies, host health probes, vmagent metrics scrape, and upstream ntfy.sh wakeup push.
   l7Dns: true
   allowHostIngress: true
+  envoyGateway:
+    enabled: true
+    gatewayName: public
   ingressPorts:
     - port: "8080"
       protocol: TCP
   ingress:
     - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.envoyproxy.io/owning-gateway-namespace: gateway-system
-            gateway.envoyproxy.io/owning-gateway-name: public
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-namespace: edge-auth

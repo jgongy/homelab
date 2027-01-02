@@ -316,9 +316,6 @@ spec:
     - name: http
       protocol: HTTP
       port: 8080
-      allowedRoutes:
-        namespaces:
-          from: Same
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
@@ -491,21 +488,12 @@ spec:
     - name: browser
       protocol: HTTP
       port: 8080
-      allowedRoutes:
-        namespaces:
-          from: Same
     - name: api
       protocol: HTTP
       port: 8081
-      allowedRoutes:
-        namespaces:
-          from: Same
     - name: verify
       protocol: HTTP
       port: 8082
-      allowedRoutes:
-        namespaces:
-          from: Same
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
@@ -620,14 +608,12 @@ spec:
   rules:
     - matches:
         - path:
-            type: PathPrefix
             value: /outpost.goauthentik.io/
       timeouts:
         request: "60s"
         backendRequest: "60s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-auth-upstream
           namespace: envoy-gateway-system
           port: 8080
@@ -656,7 +642,6 @@ spec:
             type: Exact
             value: /favicon.ico
         - path:
-            type: PathPrefix
             value: /web
       timeouts:
         request: "60s"
@@ -682,7 +667,6 @@ spec:
     - name: ws
       matches:
         - path:
-            type: PathPrefix
             value: /
           headers:
             - name: upgrade
@@ -739,7 +723,6 @@ spec:
     - name: ws
       matches:
         - path:
-            type: PathPrefix
             value: /
           headers:
             - name: upgrade
@@ -906,21 +889,12 @@ spec:
     - name: browser
       protocol: HTTP
       port: 8080
-      allowedRoutes:
-        namespaces:
-          from: Same
     - name: api
       protocol: HTTP
       port: 8081
-      allowedRoutes:
-        namespaces:
-          from: Same
     - name: verify
       protocol: HTTP
       port: 8082
-      allowedRoutes:
-        namespaces:
-          from: Same
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
@@ -978,14 +952,12 @@ spec:
   rules:
     - matches:
         - path:
-            type: PathPrefix
             value: /outpost.goauthentik.io/
       timeouts:
         request: "60s"
         backendRequest: "60s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-auth-upstream
           namespace: envoy-gateway-system
           port: 8080
@@ -1146,9 +1118,6 @@ spec:
     - name: browser
       protocol: HTTP
       port: 8080
-      allowedRoutes:
-        namespaces:
-          from: Same
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
@@ -1185,14 +1154,12 @@ spec:
   rules:
     - matches:
         - path:
-            type: PathPrefix
             value: /outpost.goauthentik.io/
       timeouts:
         request: "60s"
         backendRequest: "60s"
       backendRefs:
         - group: ""
-          kind: Service
           name: envoy-auth-upstream
           namespace: envoy-gateway-system
           port: 8080
@@ -1224,7 +1191,6 @@ spec:
         backendRequest: "0s"
       backendRefs:
         - group: ""
-          kind: Service
           name: ntfy
           namespace: ntfy
           port: 8080

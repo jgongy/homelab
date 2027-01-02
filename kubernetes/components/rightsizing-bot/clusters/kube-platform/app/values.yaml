@@ -1,15 +1,10 @@
-fullnameOverride: rightsizing-bot
 
 platformPool: true
 
 strategy:
   type: Recreate
 
-selectorLabels:
-  app.kubernetes.io/name: rightsizing-bot
-
 serviceAccount:
-  create: false
   name: rightsizing-bot
   automount: true
 
@@ -17,8 +12,6 @@ imagePullSecrets:
   - name: harbor-artifacts-pull
 
 tmpDir:
-  enabled: true
-  mountPath: /tmp
   sizeLimit: 256Mi
 
 reloader:
@@ -29,19 +22,16 @@ reloader:
     - kube-internal-rightsizing-bot-tls
 
 service:
-  enabled: true
   ports:
     http:
       port: 8080
       targetPort: http
-      protocol: TCP
 
 containers:
   bot:
     image:
       repository: harbor.platform.kube.internal.jackie.gg/artifacts/rightsizing-bot
       tag: v0.4.0
-      pullPolicy: IfNotPresent
     args:
       - serve
     env:
@@ -77,7 +67,6 @@ containers:
     ports:
       - name: http
         containerPort: 8080
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /healthz

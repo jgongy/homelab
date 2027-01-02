@@ -32,23 +32,18 @@ spec:
   rules:
     - matches:
         - path:
-            type: PathPrefix
             value: /v1/
           headers:
             - type: Exact
               name: X-Vault-Namespace
               value: homelab
         - path:
-            type: PathPrefix
             value: /v1/homelab/
         - path:
-            type: PathPrefix
             value: /ui
         - path:
-            type: PathPrefix
             value: /v1/sys/health
         - path:
-            type: PathPrefix
             value: /v1/sys/seal-status
       backendRefs:
         - name: openbao

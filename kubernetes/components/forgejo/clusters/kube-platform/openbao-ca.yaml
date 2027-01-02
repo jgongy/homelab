@@ -57,12 +57,9 @@ metadata:
   name: push-openbao-ca-to-forgejo
   namespace: external-secrets
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: forgejo-namespace-push
-      kind: SecretStore
   selector:
     secret:
       name: openbao-server-tls

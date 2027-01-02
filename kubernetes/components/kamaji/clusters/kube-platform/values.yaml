@@ -17,9 +17,6 @@ nodeSelector:
   role.homelab/pool: platform
 
 kamaji-etcd:
-  deploy: true
-  replicas: 3
-  autoCompactionMode: periodic
   autoCompactionRetention: 30m
   # TODO: Tighten Raft heartbeat/election back to 100ms/1000ms once ProDesk CPU saturation
   # and kamaji-etcd WAL fsync p99 drop below 10ms.
@@ -43,9 +40,6 @@ kamaji-etcd:
           topologyKey: topology.kubernetes.io/zone
   persistentVolumeClaim:
     storageClassName: incus-zfs
-    size: 8Gi
   jobs:
     nodeSelector:
       role.homelab/pool: platform
-  certManager:
-    enabled: true

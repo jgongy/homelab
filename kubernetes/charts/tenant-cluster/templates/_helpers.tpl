@@ -25,7 +25,6 @@ securityContext:
 containers:
   - name: sync
     image: {{ .Values.talos.syncImage }}
-    imagePullPolicy: IfNotPresent
     command:
       - python3
       - /opt/scripts/talos-bootstrap-sync.py
@@ -90,11 +89,9 @@ volumes:
 {{- define "tenant-cluster.talosCsrSignerContainer" -}}
 - name: talos-csr-signer
   image: {{ .Values.talos.csrSignerImage }}
-  imagePullPolicy: IfNotPresent
   ports:
     - name: grpc
       containerPort: 50001
-      protocol: TCP
   env:
     - name: TALOS_TOKEN
       valueFrom:

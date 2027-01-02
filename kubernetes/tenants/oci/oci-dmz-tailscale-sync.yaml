@@ -121,13 +121,9 @@ metadata:
   name: oci-metrics-tailscale
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-metrics-tailscale
-    creationPolicy: Owner
   data:
     - secretKey: auth_key
       remoteRef:
@@ -144,9 +140,6 @@ spec:
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-metrics-tailnet
-    creationPolicy: Owner
   data:
     - secretKey: tailscale_ipv6
       remoteRef:
@@ -160,7 +153,6 @@ metadata:
   namespace: tenant-oci
 spec:
   refreshInterval: 5m
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-oci-kubeconfig-push
@@ -181,13 +173,9 @@ metadata:
   name: oci-zot-tailscale
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-zot-tailscale
-    creationPolicy: Owner
   data:
     - secretKey: auth_key
       remoteRef:
@@ -200,8 +188,6 @@ metadata:
   name: push-dmz-oci-metrics-auth-key
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-dmz-oci-dmz-push
@@ -222,8 +208,6 @@ metadata:
   name: push-dmz-oci-zot-auth-key
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-dmz-oci-dmz-push
@@ -244,13 +228,9 @@ metadata:
   name: oci-vpn-egress-tailscale
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-vpn-egress-tailscale
-    creationPolicy: Owner
   data:
     - secretKey: auth_key
       remoteRef:
@@ -267,9 +247,6 @@ spec:
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-vpn-egress-tailnet
-    creationPolicy: Owner
   data:
     - secretKey: tailscale_ipv6
       remoteRef:
@@ -282,8 +259,6 @@ metadata:
   name: push-dmz-oci-vpn-egress-auth-key
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-dmz-oci-dmz-push
@@ -305,7 +280,6 @@ metadata:
   namespace: tenant-oci
 spec:
   refreshInterval: 5m
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-oci-kubeconfig-push
@@ -337,7 +311,6 @@ spec:
   dnsNames:
     - prowlarr.oci.tenants.platform.kube.internal.jackie.gg
   issuerRef:
-    group: cert-manager.io
     kind: ClusterIssuer
     name: openbao-internal
 ---
@@ -347,8 +320,6 @@ metadata:
   name: push-dmz-oci-prowlarr-tls
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-dmz-oci-dmz-push
@@ -374,13 +345,9 @@ metadata:
   name: oci-prowlarr-proxy-tailscale
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-prowlarr-proxy-tailscale
-    creationPolicy: Owner
   data:
     - secretKey: auth_key
       remoteRef:
@@ -397,9 +364,6 @@ spec:
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-prowlarr-proxy-tailnet
-    creationPolicy: Owner
   data:
     - secretKey: tailscale_ipv6
       remoteRef:
@@ -412,8 +376,6 @@ metadata:
   name: push-dmz-oci-prowlarr-proxy-auth-key
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-dmz-oci-dmz-push
@@ -435,7 +397,6 @@ metadata:
   namespace: tenant-oci
 spec:
   refreshInterval: 5m
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-oci-kubeconfig-push
@@ -456,13 +417,9 @@ metadata:
   name: oci-prowlarr-tailscale
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-prowlarr-tailscale
-    creationPolicy: Owner
   data:
     - secretKey: auth_key
       remoteRef:
@@ -479,9 +436,6 @@ spec:
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: oci-prowlarr-tailnet
-    creationPolicy: Owner
   data:
     - secretKey: tailscale_ipv6
       remoteRef:
@@ -494,8 +448,6 @@ metadata:
   name: push-kube-oci-prowlarr-auth-key
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-oci-kubeconfig-push
@@ -517,7 +469,6 @@ metadata:
   namespace: tenant-oci
 spec:
   refreshInterval: 5m
-  updatePolicy: Replace
   deletionPolicy: Delete
   secretStoreRefs:
     - name: openbao-tenants-kube-oci-kubeconfig-push

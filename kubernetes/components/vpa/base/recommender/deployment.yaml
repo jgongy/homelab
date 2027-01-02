@@ -31,7 +31,6 @@ spec:
       containers:
         - name: recommender
           image: registry.k8s.io/autoscaling/vpa-recommender:1.7.1
-          imagePullPolicy: IfNotPresent
           args:
             # TODO: Evaluate switching to --storage=prometheus once kube-dmz and kube-oci have an authenticated query path to VictoriaMetrics.
             - --storage=checkpoint
@@ -44,7 +43,6 @@ spec:
           ports:
             - name: metrics
               containerPort: 8080
-              protocol: TCP
           livenessProbe:
             httpGet:
               path: /health-check

@@ -1,12 +1,9 @@
 ---
 # Controller runs on kube-platform in cluster-kube-home with direct Incus API mTLS access;
 # kube-home runs only the privileged node DaemonSet and CSIDriver object.
-csidriver:
-  create: true
 controller:
   enabled: false
 node:
-  enabled: true
   tolerations:
     - effect: NoSchedule
       key: node.kubernetes.io/unschedulable
@@ -18,4 +15,3 @@ node:
       operator: Equal
       value: egress
       effect: NoSchedule
-storageClasses: []

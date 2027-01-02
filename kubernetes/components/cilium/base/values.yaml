@@ -1,7 +1,6 @@
 ipam:
   mode: kubernetes
 k8s:
-  requireIPv4PodCIDR: false
   requireIPv6PodCIDR: true
 ipv4:
   enabled: false
@@ -27,11 +26,6 @@ k8sServicePort: 7445
 bpf:
   masquerade: true
 enableIPv4Masquerade: false
-enableIPv6Masquerade: true
-bgpControlPlane:
-  enabled: false
-gatewayAPI:
-  enabled: false
 resources:
   requests:
     cpu: 50m
@@ -40,14 +34,8 @@ resources:
     memory: 1Gi
 prometheus:
   enabled: true
-  serviceMonitor:
-    enabled: false
 hubble:
-  enabled: true
   metrics:
-    enableOpenMetrics: false
-    serviceMonitor:
-      enabled: false
     enabled:
       - "drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace,traffic_direction"
   ui:
@@ -84,7 +72,6 @@ hubble:
         effect: NoSchedule
 rollOutCiliumPods: true
 operator:
-  replicas: 2
   rollOutPods: true
   podDisruptionBudget:
     enabled: true

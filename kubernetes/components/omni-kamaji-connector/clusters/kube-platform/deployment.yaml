@@ -33,7 +33,6 @@ spec:
       containers:
         - name: manager
           image: ghcr.io/jgongy/omni-kamaji-connector:v0.2.2
-          imagePullPolicy: IfNotPresent
           args:
             - manager
             - --omni-endpoint=https://omni.talos.internal.jackie.gg:443

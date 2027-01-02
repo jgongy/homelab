@@ -4,10 +4,6 @@ controller:
     existingSecret: incus-csi-plugin
   nodeSelector:
     role.homelab/pool: platform
-  sidecars:
-    snapshotter:
-      enabled: false
 node:
   nodeSelector:
     role.homelab/pool: platform
-storageClasses: []

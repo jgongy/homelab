@@ -11,8 +11,6 @@ resources:
     memory: 512Mi
   limits:
     memory: 1Gi
-bgpControlPlane:
-  enabled: false
 loadBalancer:
   # Use SNAT instead of DSR on OCI so cross-node NodePort replies are not dropped
   # by OCI VCN source/dest checks; externalTrafficPolicy: Local remains zero-hop.

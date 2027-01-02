@@ -1,16 +1,11 @@
-replicas: 2
-leaderElection: true
 bypassDnsResolution: true
-allowedDnsNames: 1
 ignoreNonSystemNode: true
-bypassHostnameCheck: false
 resources:
   requests:
     cpu: 5m
     memory: 16Mi
   limits:
     cpu: null
-    memory: 128Mi
 tolerations:
   - key: node.cloudprovider.kubernetes.io/uninitialized
     operator: Exists

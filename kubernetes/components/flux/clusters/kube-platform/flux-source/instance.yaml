@@ -18,8 +18,6 @@ spec:
     - notification-controller
     - source-watcher
   cluster:
-    type: kubernetes
-    domain: cluster.local
     multitenant: true
     networkPolicy: false
     tenantDefaultServiceAccount: default
@@ -120,6 +118,19 @@ spec:
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --concurrent=8
+      - target:
+          kind: Deployment
+          name: source-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: source-controller
+          spec:
+            template:
+              metadata:
+                labels:
+                  network.homelab/l7-dns: "true"
       - target:
           kind: Deployment
           name: source-controller

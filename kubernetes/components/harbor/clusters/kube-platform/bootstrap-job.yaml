@@ -23,7 +23,6 @@ spec:
       containers:
         - name: bootstrap
           image: python:3.13-alpine
-          imagePullPolicy: IfNotPresent
           command:
             - python3
             - -B

@@ -14,4 +14,3 @@ httpRoute:
       sectionName: https-authentik
   hostnames:
     - authentik.auth.jackie.gg
-  servicePort: 8080

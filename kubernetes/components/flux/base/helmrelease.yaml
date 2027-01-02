@@ -7,9 +7,6 @@ metadata:
 spec:
   serviceAccountName: flux-reconciler
   interval: 5m
-  releaseName: flux-operator
-  targetNamespace: flux-system
-  storageNamespace: flux-system
   chart:
     spec:
       chart: flux-operator
@@ -17,7 +14,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: flux-operator
-        namespace: flux-system
       interval: 15m
   install:
     crds: CreateReplace

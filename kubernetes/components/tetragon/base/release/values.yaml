@@ -1,13 +1,7 @@
-hostNetwork: true
-tolerations:
-  - operator: Exists
 extraHostPathMounts:
   - name: sys-kernel-tracing
     mountPath: /sys/kernel/tracing
     readOnly: false
-
-crds:
-  installMethod: operator
 
 tetragon:
   btf: /sys/kernel/btf/vmlinux
@@ -26,9 +20,6 @@ tetragon:
     {"binary_regex":["(?:^|/)(?:curl|wget)$"],"redact":["(?:-u|--user)(?:\\s+|=)['\"]?[^\\s:'\"]+:([^\\s'\"]+)"]}
     {"binary_regex":["(?:^|/)(?:redis-cli|valkey-cli)$"],"redact":["(?:-a|--pass)(?:\\s+|=)['\"]?([^\\s'\"]+)"]}
     {"binary_regex":["(?:^|/)sshpass$"],"redact":["-p(?:\\s*|=)['\"]?([^\\s'\"]+)"]}
-  prometheus:
-    enabled: true
-    port: 2112
   resources:
     requests:
       cpu: 20m
@@ -37,7 +28,6 @@ tetragon:
       memory: 512Mi
 
 export:
-  mode: stdout
   securityContext:
     runAsNonRoot: true
     runAsUser: 65532
@@ -55,15 +45,8 @@ export:
       memory: 64Mi
 
 tetragonOperator:
-  enabled: true
-  replicas: 1
-  prometheus:
-    enabled: true
-    port: 2113
   resources:
     requests:
-      cpu: 10m
       memory: 32Mi
     limits:
       cpu: null
-      memory: 128Mi

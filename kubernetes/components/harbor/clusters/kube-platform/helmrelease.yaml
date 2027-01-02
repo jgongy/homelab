@@ -17,7 +17,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: harbor
-        namespace: flux-system
       interval: 15m
   install:
     remediation:

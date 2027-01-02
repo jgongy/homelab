@@ -8,37 +8,26 @@ externalURL: https://harbor.platform.kube.internal.jackie.gg
 ipFamily:
   ipv4:
     enabled: false
-  ipv6:
-    enabled: true
 
 updateStrategy:
   type: Recreate
 
 existingSecretAdminPassword: harbor-admin-password
-existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
 existingSecretSecretKey: harbor-secret-key
 caBundleSecretName: harbor-db-ca
 
 persistence:
-  enabled: true
   persistentVolumeClaim:
     registry:
       storageClass: incus-zfs
-      accessMode: ReadWriteOnce
       size: 20Gi
     jobservice:
       jobLog:
         storageClass: incus-zfs
-        accessMode: ReadWriteOnce
-        size: 1Gi
     redis:
       storageClass: incus-zfs
-      accessMode: ReadWriteOnce
-      size: 1Gi
     trivy:
       storageClass: incus-zfs
-      accessMode: ReadWriteOnce
-      size: 5Gi
 
 nginx:
   resources:
@@ -67,7 +56,6 @@ core:
 
 jobservice:
   existingSecret: harbor-jobservice-secret
-  existingSecretKey: JOBSERVICE_SECRET
   resources:
     requests:
       cpu: 25m
@@ -91,34 +79,26 @@ registry:
       limits:
         memory: 128Mi
   existingSecret: harbor-registry-secret
-  existingSecretKey: REGISTRY_HTTP_SECRET
 
 trivy:
-  enabled: true
   podLabels:
     policy.homelab/allow-cpu-limit: "true"
   resources:
     requests:
       cpu: 25m
       memory: 128Mi
-    limits:
-      cpu: 1
-      memory: 1Gi
 
 database:
   type: external
   external:
     host: harbor-db-rw.harbor.svc.cluster.local
-    port: "5432"
     username: harbor
-    coreDatabase: registry
     existingSecret: harbor-db-app
     sslmode: verify-full
   maxIdleConns: 25
   maxOpenConns: 80
 
 redis:
-  type: internal
   internal:
     resources:
       requests:

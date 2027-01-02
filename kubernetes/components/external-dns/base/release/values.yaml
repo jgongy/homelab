@@ -5,7 +5,6 @@ sources:
 provider:
   name: rfc2136
 policy: sync
-registry: txt
 txtPrefix: _externaldns.
 triggerLoopOnEvent: true
 env:

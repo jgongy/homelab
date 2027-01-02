@@ -13,7 +13,6 @@ metadata:
   namespace: tenant-oci
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
-type: Opaque
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -46,13 +45,9 @@ metadata:
   name: kamaji-oci-tailscale
   namespace: tenant-oci
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-kamaji-oci-tailscale
     kind: ClusterSecretStore
-  target:
-    name: kamaji-oci-tailscale
-    creationPolicy: Owner
   data:
     - secretKey: auth_key
       remoteRef:

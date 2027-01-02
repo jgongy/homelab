@@ -34,13 +34,8 @@ metadata:
   name: cacerts
   namespace: istio-system
 spec:
-  refreshInterval: 1h
   secretStoreRef:
     name: openbao-istio-cacerts
-    kind: SecretStore
-  target:
-    name: cacerts
-    creationPolicy: Owner
   data:
     - secretKey: ca-cert.pem
       remoteRef:

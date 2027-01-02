@@ -13,6 +13,47 @@ app.kubernetes.io/name: {{ include "unbound.fullname" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
+{{- define "unbound.probeExec" -}}
+exec:
+  command:
+    - /usr/bin/drill-hc
+    - -Q
+    - -p
+    - {{ .Values.port | quote }}
+    - "@::1"
+    - {{ .Values.healthDomain | quote }}
+    - AAAA
+{{- end -}}
+
+{{- define "unbound.serviceSpec" -}}
+ipFamilyPolicy: {{ .Values.service.ipFamilyPolicy }}
+ipFamilies:
+  - IPv6
+selector:
+{{ include "unbound.selectorLabels" . | indent 2 }}
+ports:
+  - name: dns-udp
+    port: {{ .Values.service.port }}
+    targetPort: dns-udp
+    protocol: UDP
+  - name: dns-tcp
+    port: {{ .Values.service.port }}
+    targetPort: dns-tcp
+{{- end -}}
+
+{{- define "unbound.egressDnsPorts" -}}
+toPorts:
+  - ports:
+      - port: "53"
+        protocol: UDP
+      - port: "53"
+        protocol: TCP
+{{- if .Values.egress.allowDoT }}
+      - port: "853"
+        protocol: TCP
+{{- end }}
+{{- end -}}
+
 {{- define "unbound.conf" -}}
 server:
     interface: ::0

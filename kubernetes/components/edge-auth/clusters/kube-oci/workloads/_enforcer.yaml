@@ -1,4 +1,3 @@
-replicas: 1
 strategy:
   type: RollingUpdate
   rollingUpdate:
@@ -21,10 +20,8 @@ containers:
     ports:
       - name: grpc
         containerPort: 9002
-        protocol: TCP
       - name: metrics
         containerPort: 9090
-        protocol: TCP
     livenessProbe:
       httpGet:
         path: /healthz
@@ -66,5 +63,3 @@ service:
 
 serviceScrape:
   enabled: true
-  port: metrics
-  path: /metrics

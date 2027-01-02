@@ -83,7 +83,6 @@ spec:
       containers:
         - name: descheduler
           image: registry.k8s.io/descheduler/descheduler:v0.37.0
-          imagePullPolicy: IfNotPresent
           command:
             - /bin/descheduler
           args:
@@ -94,7 +93,6 @@ spec:
           ports:
             - name: https
               containerPort: 10258
-              protocol: TCP
           livenessProbe:
             httpGet:
               path: /healthz

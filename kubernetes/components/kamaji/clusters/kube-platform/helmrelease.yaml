@@ -17,7 +17,6 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: clastix
-        namespace: flux-system
       interval: 15m
   install:
     createNamespace: true

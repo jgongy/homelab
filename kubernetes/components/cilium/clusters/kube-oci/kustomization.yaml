@@ -8,7 +8,6 @@ generatorOptions:
   disableNameSuffixHash: true
 configMapGenerator:
   - name: cilium-cluster-values
-    namespace: flux-oci
     files:
       - values.yaml
       # TODO: Remove values-ipv4.yaml once all kube-oci workloads support IPv6-only.

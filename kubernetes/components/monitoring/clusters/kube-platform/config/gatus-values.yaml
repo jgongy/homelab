@@ -20,7 +20,6 @@ containers:
           key: client_secret
 
 networkPolicy:
-  enabled: true
   egress:
     - toEndpoints:
         - matchLabels:
