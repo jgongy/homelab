@@ -62,10 +62,10 @@ spec:
       name: httproute/gateway-system/operations-center/rule/0
       operation:
         op: add
-        path: /transport_socket/typed_config/common_tls_context/validation_context
+        path: /transport_socket_matches/0/transport_socket/typed_config/common_tls_context/validation_context
         value:
           verify_certificate_hash:
-            - "${operations_center_cert_sha256:-0000000000000000000000000000000000000000000000000000000000000000}"
+            - "${operations_center_cert_sha256:-deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef}"
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: HTTPRouteFilter
