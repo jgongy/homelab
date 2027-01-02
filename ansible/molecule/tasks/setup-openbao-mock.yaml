@@ -1,0 +1,201 @@
+---
+- name: Ensure mock configuration directory exists
+  become: true
+  ansible.builtin.file:
+    path: /etc/molecule-mocks
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Trust Molecule test Root CA inside mocks container
+  ansible.builtin.import_tasks: trust-test-ca.yaml
+  vars:
+    molecule_test_ca_src: "{{ molecule_test_root }}/pki/root/ca.crt"
+
+- name: Copy OpenBao mTLS PKI material into mocks container
+  become: true
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop: >-
+    {{
+      [
+        {'src': molecule_test_root ~ '/pki/mtls-ca/ca.crt', 'dest': '/etc/molecule-mocks/pki-mtls-ca.crt', 'mode': '0644'},
+        {'src': molecule_test_root ~ '/pki/servers/mtls-server.fullchain.pem', 'dest': '/etc/molecule-mocks/mtls-server.fullchain.pem', 'mode': '0644'},
+        {'src': molecule_test_root ~ '/pki/servers/mtls-server.privkey.pem', 'dest': '/etc/molecule-mocks/mtls-server.privkey.pem', 'mode': '0600'},
+      ] + (molecule_mock_extra_pki | default([]))
+    }}
+  no_log: true
+
+- name: Write ephemeral OpenBao mock server configuration
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/molecule-mocks/openbao.hcl
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      ui            = false
+      disable_mlock = true
+
+      storage "inmem" {}
+
+      listener "tcp" {
+        address     = "0.0.0.0:8200"
+        tls_disable = true
+      }
+
+      listener "tcp" {
+        address                            = "0.0.0.0:8202"
+        tls_cert_file                      = "/etc/molecule-mocks/mtls-server.fullchain.pem"
+        tls_key_file                       = "/etc/molecule-mocks/mtls-server.privkey.pem"
+        tls_client_ca_file                 = "/etc/molecule-mocks/pki-mtls-ca.crt"
+        tls_require_and_verify_client_cert = true
+      }
+
+      api_addr = "https://mtls.openbao.test:8202"
+
+- name: Install systemd unit for ephemeral OpenBao server
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/molecule-openbao.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Ephemeral OpenBao server for Molecule tests
+      After=network-online.target
+
+      [Service]
+      ExecStart=/usr/local/bin/bao server -config=/etc/molecule-mocks/openbao.hcl
+      Restart=always
+      RestartSec=2
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Reload systemd and start ephemeral OpenBao service
+  become: true
+  ansible.builtin.systemd_service:
+    name: molecule-openbao.service
+    daemon_reload: true
+    enabled: true
+    state: started
+
+- name: Wait for OpenBao ports inside mocks container
+  ansible.builtin.wait_for:
+    host: "127.0.0.1"
+    port: "{{ item }}"
+    timeout: 30
+  loop:
+    - 8200
+    - 8202
+
+- name: Wait for OpenBao HTTP listener from localhost
+  delegate_to: localhost
+  ansible.builtin.uri:
+    url: "{{ openbao_local_url }}/v1/sys/health"
+    status_code: [200, 429, 472, 473, 501, 503]
+  register: bao_health_wait
+  until: bao_health_wait.status in [200, 429, 472, 473, 501, 503]
+  retries: 20
+  delay: 1
+
+- name: Initialize ephemeral OpenBao instance
+  delegate_to: localhost
+  ansible.builtin.uri:
+    url: "{{ openbao_local_url }}/v1/sys/init"
+    method: PUT
+    body_format: json
+    body:
+      secret_shares: 1
+      secret_threshold: 1
+  register: bao_init_resp
+  no_log: true
+
+- name: Save ephemeral OpenBao root token locally for verify stage
+  delegate_to: localhost
+  ansible.builtin.copy:
+    dest: "{{ molecule_test_root }}/root_token"
+    content: "{{ bao_init_resp.json.root_token }}\n"
+    mode: "0600"
+  no_log: true
+
+- name: Unseal ephemeral OpenBao instance
+  delegate_to: localhost
+  ansible.builtin.uri:
+    url: "{{ openbao_local_url }}/v1/sys/unseal"
+    method: PUT
+    body_format: json
+    body:
+      key: "{{ bao_init_resp.json['keys'][0] }}"
+  no_log: true
+
+- name: Bootstrap base OpenBao PKI, KV v2, and auth engines
+  delegate_to: localhost
+  vars:
+    bao_headers:
+      X-Vault-Token: "{{ bao_init_resp.json.root_token }}"
+    mtls_ca_cert_pem: "{{ lookup('ansible.builtin.file', molecule_test_root ~ '/pki/mtls-ca/ca.crt') }}"
+    mtls_ca_key_pem: "{{ lookup('ansible.builtin.file', molecule_test_root ~ '/pki/mtls-ca/ca.key') }}"
+  no_log: true
+  block:
+    - name: Enable pki-mtls secrets engine
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/mounts/pki-mtls"
+        method: POST
+        headers: "{{ bao_headers }}"
+        body_format: json
+        body:
+          type: pki
+          config:
+            max_lease_ttl: "94608000s"
+        status_code: [200, 204]
+
+    - name: Upload test mTLS CA bundle to pki-mtls mount
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/pki-mtls/config/ca"
+        method: POST
+        headers: "{{ bao_headers }}"
+        body_format: json
+        body:
+          pem_bundle: "{{ (mtls_ca_cert_pem | trim) ~ '\n' ~ (mtls_ca_key_pem | trim) }}"
+        status_code: [200, 204]
+
+    - name: Mount KV v2 secrets engines at certmate and infra
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/mounts/{{ item }}"
+        method: POST
+        headers: "{{ bao_headers }}"
+        body_format: json
+        body:
+          type: kv
+          options:
+            version: "2"
+        status_code: [200, 204]
+      loop:
+        - certmate
+        - infra
+
+    - name: Enable cert and approle auth backends
+      ansible.builtin.uri:
+        url: "{{ openbao_local_url }}/v1/sys/auth/{{ item.path }}"
+        method: POST
+        headers: "{{ bao_headers }}"
+        body_format: json
+        body: "{{ item.payload }}"
+        status_code: [200, 204]
+      loop:
+        - path: cert
+          payload:
+            type: cert
+            config:
+              max_lease_ttl: "4h"
+        - path: approle
+          payload:
+            type: approle

@@ -1,7 +1,6 @@
 ---
 - name: "Set up operator configuration"
   hosts: operators
-  gather_facts: true
 
   vars_files:
     - vars.yaml

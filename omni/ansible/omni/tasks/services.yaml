@@ -81,9 +81,6 @@
 - name: Wait for Omni HTTPS API readiness
   ansible.builtin.uri:
     url: "https://{{ omni_node_domain }}/"
-    method: GET
-    status_code: [200]
-    validate_certs: true
   register: omni_health
   until: omni_health.status == 200
   retries: 30
@@ -108,7 +105,6 @@
   no_log: true
 
 - name: Check whether temporary Omni bootstrap service account still exists
-  become: false
   ansible.builtin.command:
     argv:
       - /usr/local/bin/omnictl
@@ -126,7 +122,6 @@
   no_log: true
 
 - name: Destroy temporary Omni bootstrap service account
-  become: false
   ansible.builtin.command:
     argv:
       - /usr/local/bin/omnictl

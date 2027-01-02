@@ -1,0 +1,22 @@
+---
+- name: Install Molecule test Root CA into container trust store
+  become: true
+  ansible.builtin.copy:
+    src: "{{ molecule_test_ca_src }}"
+    dest: /usr/local/share/ca-certificates/molecule-test-root.crt
+    owner: root
+    group: root
+    mode: "0644"
+  register: molecule_test_ca_copy
+
+- name: Record whether Molecule test Root CA changed
+  ansible.builtin.set_fact:
+    molecule_test_ca_changed: "{{ molecule_test_ca_copy.changed | default(false) | bool }}"
+
+- name: Update container CA trust bundle
+  become: true
+  ansible.builtin.command:
+    argv:
+      - update-ca-certificates
+  when: molecule_test_ca_changed | bool
+  changed_when: true

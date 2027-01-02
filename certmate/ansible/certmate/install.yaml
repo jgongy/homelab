@@ -1,7 +1,6 @@
 ---
 - name: Deploy CertMate and Caddy as a rootless Podman Quadlet pod
   hosts: certmate
-  gather_facts: true
 
   vars_files:
     - vars.yaml
@@ -26,7 +25,6 @@
           - ca-certificates
           - curl
           - openssl
-        state: present
         update_cache: true
 
     - name: Create CertMate configuration, deploy hook, and storage directories
@@ -324,8 +322,6 @@
     - name: Wait for CertMate health endpoint to respond
       ansible.builtin.uri:
         url: "http://{{ certmate_local_bind_host }}:8000/health"
-        method: GET
-        status_code: 200
       register: certmate_health
       until: certmate_health.status == 200
       retries: 30

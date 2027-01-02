@@ -1,7 +1,6 @@
 ---
 - name: Install host packages and rootless Podman environment for Technitium
   hosts: technitium
-  gather_facts: true
 
   vars_files:
     - vars.yaml
@@ -12,7 +11,6 @@
       ansible.builtin.apt:
         name:
           - dnsutils
-        state: present
         update_cache: true
 
     - name: Set up rootless Podman host environment for Technitium

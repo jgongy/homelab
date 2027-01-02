@@ -1,0 +1,38 @@
+---
+- name: Reset Molecule temporary fixture directory
+  ansible.builtin.file:
+    path: "{{ molecule_test_root }}"
+    state: absent
+
+- name: Create Molecule fixture subdirectories
+  ansible.builtin.file:
+    path: "{{ molecule_test_root }}/{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop: "{{ [{'path': 'age', 'mode': '0700'}] + (molecule_extra_dirs | default([])) }}"
+
+- name: Generate throwaway PQ age key for Molecule tests
+  ansible.builtin.command:
+    argv:
+      - age-keygen
+      - -pq
+      - -o
+      - "{{ molecule_test_root }}/age/keys.txt"
+  changed_when: true
+
+- name: Extract throwaway PQ age public recipient for Molecule tests
+  ansible.builtin.command:
+    argv:
+      - age-keygen
+      - -y
+      - "{{ molecule_test_root }}/age/keys.txt"
+  register: molecule_age_pubkey
+  changed_when: false
+
+- name: Write isolated .sops.yaml for Molecule tests
+  ansible.builtin.copy:
+    dest: "{{ molecule_test_root }}/.sops.yaml"
+    content: |
+      creation_rules:
+        - age: "{{ molecule_age_pubkey.stdout | trim }}"
+    mode: "0644"

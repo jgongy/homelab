@@ -5,7 +5,6 @@
     name:
       - acl
       - podman
-    state: present
     update_cache: true
 
 - name: Allow unprivileged users to bind configured low ports
@@ -14,8 +13,6 @@
     name: net.ipv4.ip_unprivileged_port_start
     value: "{{ podman_unprivileged_port_start | string }}"
     sysctl_file: /etc/sysctl.d/99-podman-unprivileged-ports.conf
-    state: present
-    reload: true
   when:
     - podman_unprivileged_port_start is defined
     - (podman_unprivileged_port_start | string | length) > 0
@@ -25,19 +22,11 @@
   ansible.builtin.user:
     name: "{{ podman_user }}"
     group: "{{ podman_user_group | default(omit, true) }}"
-    system: false
-    create_home: true
     shell: /bin/bash
     password_lock: true
   register: podman_user_info
   tags:
     - podman_dns
-
-- name: Check systemd linger status for rootless Podman user
-  become: true
-  ansible.builtin.stat:
-    path: "/var/lib/systemd/linger/{{ podman_user }}"
-  register: podman_user_linger
 
 - name: Enable systemd lingering for rootless Podman user
   become: true
@@ -46,8 +35,7 @@
       - loginctl
       - enable-linger
       - "{{ podman_user }}"
-  when: not podman_user_linger.stat.exists
-  changed_when: true
+    creates: "/var/lib/systemd/linger/{{ podman_user }}"
 
 - name: Ensure rootless Podman user systemd instance is started
   become: true

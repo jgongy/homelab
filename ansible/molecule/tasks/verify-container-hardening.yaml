@@ -1,0 +1,40 @@
+---
+- name: Inspect rootless containers for security hardening
+  become: true
+  become_user: "{{ hardening_user }}"
+  environment: "{{ hardening_user_env }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - inspect
+      - "{{ item }}"
+  loop: "{{ hardening_containers }}"
+  register: molecule_hardening_inspect
+  changed_when: false
+
+- name: Assert containers run read-only with dropped capabilities and no-new-privileges
+  vars:
+    container_inspect: "{{ (item.stdout | from_json)[0] }}"
+  ansible.builtin.assert:
+    that:
+      - container_inspect.HostConfig.ReadonlyRootfs | bool
+      - not (container_inspect.HostConfig.Privileged | bool)
+      - (container_inspect.HostConfig.CapAdd | default([]) | length) == 0
+      - >-
+        ('ALL' in (container_inspect.HostConfig.CapDrop | default([])))
+        or ('CAP_ALL' in (container_inspect.HostConfig.CapDrop | default([])))
+        or ('CAP_NET_BIND_SERVICE' in (container_inspect.HostConfig.CapDrop | default([])))
+      - >-
+        'no-new-privileges' in (
+          (container_inspect.HostConfig.SecurityOpt | default([])) | join(' ')
+        )
+      - >-
+        (hardening_standalone_containers is not defined)
+        or (
+          (container_inspect.Pod | default('')) == ''
+          if item.item in hardening_standalone_containers
+          else (container_inspect.Pod | default('')) != ''
+        )
+  loop: "{{ molecule_hardening_inspect.results }}"
+  loop_control:
+    label: "{{ item.item }}"

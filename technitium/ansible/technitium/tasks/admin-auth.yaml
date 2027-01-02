@@ -13,7 +13,6 @@
     body:
       user: "admin"
       pass: "{{ technitium_secrets.technitium_admin_password }}"
-    status_code: 200
   register: login_resp
   retries: 10
   delay: 3
@@ -30,7 +29,6 @@
     body:
       user: "admin"
       pass: "admin"
-    status_code: 200
   register: default_login_resp
   when: (login_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -44,7 +42,6 @@
       token: "{{ default_login_resp.json.token | default(default_login_resp.json.response.token | default('')) }}"
       pass: "admin"
       newPass: "{{ technitium_secrets.technitium_admin_password }}"
-    status_code: 200
   register: change_pass_resp
   changed_when: true
   failed_when: (change_pass_resp.json.status | default('')) != 'ok'
@@ -61,7 +58,6 @@
     body:
       user: "admin"
       pass: "{{ technitium_secrets.technitium_admin_password }}"
-    status_code: 200
   register: relogin_resp
   when: not (change_pass_resp is skipped | default(true))
   no_log: true

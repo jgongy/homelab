@@ -15,9 +15,7 @@
 - name: Read configured CertMate DNS accounts
   ansible.builtin.uri:
     url: "{{ api_base }}/api/dns/accounts"
-    method: GET
     headers: "{{ auth_headers }}"
-    status_code: 200
   register: dns_accounts_resp
   no_log: true
 
@@ -53,9 +51,7 @@
 - name: Read current CertMate settings
   ansible.builtin.uri:
     url: "{{ api_base }}/api/settings"
-    method: GET
     headers: "{{ auth_headers }}"
-    status_code: 200
   register: settings_resp
   no_log: true
 
@@ -74,7 +70,6 @@
       api_key_file: "{{ certmate_porkbun_container_api_key_file }}"
       secret_key_file: "{{ certmate_porkbun_container_secret_key_file }}"
       set_as_default: true
-    status_code: 200
   when: >-
     porkbun_ref_state.api_key_file != certmate_porkbun_container_api_key_file
     or porkbun_ref_state.secret_key_file != certmate_porkbun_container_secret_key_file
@@ -92,7 +87,6 @@
     body:
       dns_provider: "porkbun"
       email: "{{ certmate_acme_email }}"
-    status_code: 200
   when: >-
     (settings_resp.json.dns_provider | default('')) != 'porkbun'
     or (settings_resp.json.email | default('')) != certmate_acme_email
@@ -102,9 +96,7 @@
 - name: Read currently managed CertMate certificates
   ansible.builtin.uri:
     url: "{{ api_base }}/api/certificates"
-    method: GET
     headers: "{{ auth_headers }}"
-    status_code: 200
   register: existing_certs_resp
   no_log: true
 
@@ -177,9 +169,7 @@
 - name: Poll async certificate issuance and reissue jobs until completed
   ansible.builtin.uri:
     url: "{{ api_base }}{{ item.json.status_url }}"
-    method: GET
     headers: "{{ auth_headers }}"
-    status_code: 200
   loop: "{{ (queued_cert_jobs.results | default([])) + (queued_reissue_jobs.results | default([])) }}"
   when:
     - item.status | default(0) == 202
@@ -200,7 +190,6 @@
     headers: "{{ auth_headers | combine({'Content-Type': 'application/json'}) }}"
     body_format: raw
     body: "{{ {'deployment_port': (item.deployment_port | int)} | to_json }}"
-    status_code: 200
   loop: "{{ certmate_managed_certs | selectattr('deployment_port', 'defined') | list }}"
   loop_control:
     label: "{{ item.domain }}:{{ item.deployment_port }}"

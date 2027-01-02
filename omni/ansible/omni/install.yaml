@@ -1,7 +1,6 @@
 ---
 - name: Install and configure Sidero Omni and Incus provider
   hosts: omni
-  gather_facts: true
 
   vars_files:
     - vars.yaml

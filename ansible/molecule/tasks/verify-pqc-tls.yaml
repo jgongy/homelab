@@ -1,0 +1,39 @@
+---
+- name: Probe TLS endpoint for hybrid PQC X25519MLKEM768 key exchange
+  ansible.builtin.command:
+    argv: >-
+      {{
+        [
+          'openssl', 's_client',
+          '-connect', pqc_connect,
+          '-servername', pqc_servername,
+        ]
+        + (['-CAfile', pqc_ca_file, '-verify_return_error'] if (pqc_ca_file | default('') | length > 0) else [])
+      }}
+    stdin: ""
+  register: molecule_pqc_probe
+  changed_when: false
+
+- name: Probe TLS endpoint with classical X25519 only
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - s_client
+      - -connect
+      - "{{ pqc_connect }}"
+      - -servername
+      - "{{ pqc_servername }}"
+      - -groups
+      - X25519
+    stdin: ""
+  register: molecule_classical_probe
+  changed_when: false
+  failed_when: false
+
+- name: Assert endpoint enforces TLSv1.3 with X25519MLKEM768 and rejects classical X25519
+  ansible.builtin.assert:
+    that:
+      - "'TLSv1.3' in molecule_pqc_probe.stdout"
+      - "'Negotiated TLS1.3 group: X25519MLKEM768' in molecule_pqc_probe.stdout"
+      - molecule_classical_probe.rc != 0
+      - "(not (pqc_ca_file | default('') | length > 0)) or ('Verify return code: 0 (ok)' in molecule_pqc_probe.stdout)"

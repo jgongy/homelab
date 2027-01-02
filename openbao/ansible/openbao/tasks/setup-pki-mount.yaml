@@ -133,7 +133,6 @@
           - "cRLSign"
         key_usage_critical: true
         extended_key_usage: "{{ pki_mount.extended_key_usage }}"
-        extended_key_usage_critical: false
         name_constraints_permitted: "{{ pki_mount.name_constraints_permitted | default(omit) }}"
         name_constraints_critical: "{{ true if (pki_mount.name_constraints_permitted | default([]) | length > 0) else omit }}"
       register: openbao_intermediate_csr
@@ -157,7 +156,6 @@
         ownca_digest: sha512
         ownca_not_after: "+{{ pki_mount.validity_days | default(1095) }}d"
         ownca_create_subject_key_identifier: always_create
-        ownca_create_authority_key_identifier: true
       vars:
         parent_ca: "{{ pki_mount.parent_ca | default('intermediate') }}"
         ca_key_sops_path: "{{ ca_cert_dir }}/{{ parent_ca }}/ca.sops.key"

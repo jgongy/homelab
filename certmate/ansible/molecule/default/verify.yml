@@ -73,46 +73,19 @@
       delay: 2
       changed_when: false
 
-    - name: Inspect all CertMate pod containers for security hardening
-      become: true
-      become_user: "{{ certmate_user }}"
-      environment: "{{ podman_user_env }}"
-      ansible.builtin.command:
-        argv:
-          - podman
-          - inspect
-          - "{{ item }}"
-      loop:
-        - certmate-bao-proxy
-        - certmate-bao-agent
-        - certmate
-        - certmate-caddy
-      register: verify_inspect_cmds
-      changed_when: false
-
-    - name: Assert all CertMate pod containers run read-only with dropped capabilities
+    - name: Verify CertMate pod container security hardening
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/molecule/tasks/verify-container-hardening.yaml
       vars:
-        container_inspect: "{{ (item.stdout | from_json)[0] }}"
-      ansible.builtin.assert:
-        that:
-          - container_inspect.HostConfig.ReadonlyRootfs | bool
-          - not (container_inspect.HostConfig.Privileged | bool)
-          - (container_inspect.HostConfig.CapAdd | default([]) | length) == 0
-          - >-
-            ('ALL' in (container_inspect.HostConfig.CapDrop | default([])))
-            or ('CAP_ALL' in (container_inspect.HostConfig.CapDrop | default([])))
-            or ('CAP_NET_BIND_SERVICE' in (container_inspect.HostConfig.CapDrop | default([])))
-          - >-
-            'no-new-privileges' in (
-              (container_inspect.HostConfig.SecurityOpt | default([])) | join(' ')
-            )
-          - >-
-            (container_inspect.Pod | default('')) == ''
-            if item.item == 'certmate-bao-agent'
-            else (container_inspect.Pod | default('')) != ''
-      loop: "{{ verify_inspect_cmds.results }}"
-      loop_control:
-        label: "{{ item.item }}"
+        hardening_user: "{{ certmate_user }}"
+        hardening_user_env: "{{ podman_user_env }}"
+        hardening_containers:
+          - certmate-bao-proxy
+          - certmate-bao-agent
+          - certmate
+          - certmate-caddy
+        hardening_standalone_containers:
+          - certmate-bao-agent
 
     - name: Assert Caddy TCP admin port 2019 is unreachable from inside CertMate container
       become: true
@@ -213,55 +186,41 @@
         - name: Check CertMate HTTP health endpoint
           ansible.builtin.uri:
             url: "{{ api_base }}/health"
-            method: GET
-            status_code: 200
 
         - name: Read CertMate auth configuration via API
           ansible.builtin.uri:
             url: "{{ api_base }}/api/auth/config"
-            method: GET
             headers: "{{ auth_headers }}"
-            status_code: 200
           register: verify_auth_cfg
 
         - name: Read CertMate storage backend status via API
           ansible.builtin.uri:
             url: "{{ api_base }}/api/storage/info"
-            method: GET
             headers: "{{ auth_headers }}"
-            status_code: 200
           register: verify_storage_info
 
         - name: Read CertMate deploy hook configuration via API
           ansible.builtin.uri:
             url: "{{ api_base }}/api/deploy/config"
-            method: GET
             headers: "{{ auth_headers }}"
-            status_code: 200
           register: verify_deploy_cfg
 
         - name: Read CertMate managed certificates from OpenBao KV v2 via API
           ansible.builtin.uri:
             url: "{{ api_base }}/api/certificates"
-            method: GET
             headers: "{{ auth_headers }}"
-            status_code: 200
           register: verify_certs_resp
 
         - name: Read CertMate OIDC admin settings via API
           ansible.builtin.uri:
             url: "{{ api_base }}/api/auth/oidc/settings"
-            method: GET
             headers: "{{ auth_headers }}"
-            status_code: 200
           register: verify_oidc_settings
 
         - name: Read CertMate DNS accounts via API
           ansible.builtin.uri:
             url: "{{ api_base }}/api/dns/accounts"
-            method: GET
             headers: "{{ auth_headers }}"
-            status_code: 200
           register: verify_dns_accounts
 
         - name: Inspect Porkbun credential file reference state
@@ -270,7 +229,6 @@
         - name: Check unauthenticated CertMate /api/certificates is denied
           ansible.builtin.uri:
             url: "{{ api_base }}/api/certificates"
-            method: GET
             status_code: 401
 
         - name: Check local password login fails closed with 403
@@ -286,8 +244,6 @@
         - name: Read public CertMate OIDC config endpoint
           ansible.builtin.uri:
             url: "{{ api_base }}/api/auth/oidc/config"
-            method: GET
-            status_code: 200
           register: verify_oidc_public
 
         - name: Assert CertMate enforces OIDC-only auth, secret refs, OpenBao storage, and Caddy hook
@@ -328,47 +284,16 @@
     - name: Verify Caddy serves CertMate /health over HTTPS on port 443
       ansible.builtin.uri:
         url: "https://127.0.0.1:443/health"
-        method: GET
         headers:
           Host: "{{ certmate_domain }}"
         validate_certs: false
-        status_code: 200
 
-    - name: Probe CertMate Caddy HTTPS endpoint for X25519MLKEM768 key exchange
-      ansible.builtin.command:
-        argv:
-          - openssl
-          - s_client
-          - -connect
-          - 127.0.0.1:443
-          - -servername
-          - "{{ certmate_domain }}"
-        stdin: ""
-      register: caddy_pqc_probe
-      changed_when: false
-
-    - name: Probe CertMate Caddy HTTPS endpoint with classical X25519 only
-      ansible.builtin.command:
-        argv:
-          - openssl
-          - s_client
-          - -connect
-          - 127.0.0.1:443
-          - -servername
-          - "{{ certmate_domain }}"
-          - -groups
-          - X25519
-        stdin: ""
-      register: caddy_classical_probe
-      changed_when: false
-      failed_when: false
-
-    - name: Assert CertMate Caddy enforces TLSv1.3 with X25519MLKEM768
-      ansible.builtin.assert:
-        that:
-          - "'TLSv1.3' in caddy_pqc_probe.stdout"
-          - "'Negotiated TLS1.3 group: X25519MLKEM768' in caddy_pqc_probe.stdout"
-          - caddy_classical_probe.rc != 0
+    - name: Verify CertMate Caddy enforces TLSv1.3 with X25519MLKEM768
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/molecule/tasks/verify-pqc-tls.yaml
+      vars:
+        pqc_connect: "127.0.0.1:443"
+        pqc_servername: "{{ certmate_domain }}"
 
     - name: Verify Caddy HTTPS certificate on port 443 is signed by Molecule Test Root CA
       ansible.builtin.shell: |
@@ -395,10 +320,8 @@
         root_token: "{{ lookup('ansible.builtin.file', '/tmp/molecule-certmate/root_token') | trim }}"
       ansible.builtin.uri:
         url: "{{ certmate_openbao_url }}/v1/certmate/data/certmate/certificates/{{ certmate_domain }}"
-        method: GET
         headers:
           X-Vault-Token: "{{ root_token }}"
-        status_code: 200
       register: verify_openbao_migrated
       no_log: true
 

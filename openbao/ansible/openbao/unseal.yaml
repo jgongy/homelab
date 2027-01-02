@@ -46,9 +46,6 @@
     - name: Query OpenBao operator seal status
       ansible.builtin.uri:
         url: "{{ operator_url }}/v1/sys/seal-status"
-        method: GET
-        return_content: true
-        status_code: 200
       register: operator_seal_status
 
     - name: Ensure OpenBao operator is initialized
@@ -58,48 +55,44 @@
         fail_msg: >-
           OpenBao operator is not initialized; run 'task openbao:bootstrap' instead.
 
-    - name: Decrypt operator unseal key via SOPS
-      ansible.builtin.set_fact:
-        decrypted_unseal_key: >-
-          {{
-            lookup(
-              'community.sops.sops',
-              secrets_dir ~ '/' ~ inventory_hostname ~ '_unseal.sops.yaml',
-              extract='["unseal_key"]',
-            ) | trim
-          }}
+    - name: Unseal OpenBao operator when sealed
       when: operator_seal_status.json.sealed | bool
-      no_log: true
+      block:
+        - name: Decrypt operator unseal key via SOPS
+          ansible.builtin.set_fact:
+            decrypted_unseal_key: >-
+              {{
+                lookup(
+                  'community.sops.sops',
+                  secrets_dir ~ '/' ~ inventory_hostname ~ '_unseal.sops.yaml',
+                  extract='["unseal_key"]',
+                ) | trim
+              }}
+          no_log: true
 
-    - name: Unseal OpenBao operator via HTTPS API
-      ansible.builtin.uri:
-        url: "{{ operator_url }}/v1/sys/unseal"
-        method: POST
-        body_format: json
-        body:
-          key: "{{ decrypted_unseal_key }}"
-        return_content: true
-        status_code: 200
-      register: operator_unseal_result
-      when: operator_seal_status.json.sealed | bool
-      changed_when: true
-      no_log: true
+        - name: Unseal OpenBao operator via HTTPS API
+          ansible.builtin.uri:
+            url: "{{ operator_url }}/v1/sys/unseal"
+            method: POST
+            body_format: json
+            body:
+              key: "{{ decrypted_unseal_key }}"
+          register: operator_unseal_result
+          changed_when: true
+          no_log: true
 
-    - name: Verify OpenBao operator is unsealed
-      ansible.builtin.assert:
-        that:
-          - not (operator_unseal_result.json.sealed | bool)
-        fail_msg: >-
-          OpenBao operator remains sealed after submitting unseal key
-          (progress={{ operator_unseal_result.json.progress | default('unknown') }}/{{ operator_unseal_result.json.t | default('unknown') }}).
-      when: operator_seal_status.json.sealed | bool
+        - name: Verify OpenBao operator is unsealed
+          ansible.builtin.assert:
+            that:
+              - not (operator_unseal_result.json.sealed | bool)
+            fail_msg: >-
+              OpenBao operator remains sealed after submitting unseal key
+              (progress={{ operator_unseal_result.json.progress | default('unknown') }}/{{ operator_unseal_result.json.t | default('unknown') }}).
 
     - name: Wait for OpenBao operator endpoint to become healthy via OVN load balancer
       delegate_to: "{{ cluster_health_delegate }}"
       ansible.builtin.uri:
         url: "https://{{ operator_fqdn }}/v1/sys/health?standbyok=true"
-        method: GET
-        status_code: 200
       register: operator_health
       until: operator_health.status == 200
       retries: 20
@@ -148,9 +141,6 @@
         - name: Poll cluster node seal status until unsealed
           ansible.builtin.uri:
             url: "https://{{ node_fqdn }}:8200/v1/sys/seal-status"
-            method: GET
-            return_content: true
-            status_code: 200
           register: cluster_seal_status
           until:
             - cluster_seal_status.status == 200
@@ -169,8 +159,6 @@
       delegate_to: "{{ cluster_health_delegate }}"
       ansible.builtin.uri:
         url: "{{ cluster_url }}/v1/sys/health?standbyok=true"
-        method: GET
-        status_code: 200
       register: cluster_health
       until: cluster_health.status == 200
       retries: 20

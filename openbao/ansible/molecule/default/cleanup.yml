@@ -5,7 +5,7 @@
   gather_facts: false
 
   tasks:
-    - name: Remove temporary Molecule GPG, SOPS, CA, and TLS fixtures
+    - name: Remove temporary Molecule PQ age, SOPS, CA, and TLS fixtures
       ansible.builtin.file:
         path: "/tmp/molecule-openbao"
         state: absent

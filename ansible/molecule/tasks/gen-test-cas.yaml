@@ -1,0 +1,41 @@
+---
+- name: Generate Molecule test CA private keys
+  community.crypto.openssl_privatekey:
+    path: "{{ item.dir }}/ca.key"
+    type: ECC
+    curve: secp256r1
+    mode: "0600"
+  loop: "{{ molecule_test_cas }}"
+  loop_control:
+    label: "{{ item.cn }}"
+  no_log: true
+
+- name: Generate Molecule test CA CSRs
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ item.dir }}/ca.key"
+    common_name: "{{ item.cn }}"
+    use_common_name_for_san: false
+    basic_constraints:
+      - "CA:TRUE"
+    basic_constraints_critical: true
+    key_usage:
+      - "digitalSignature"
+      - "keyCertSign"
+      - "cRLSign"
+    key_usage_critical: true
+  loop: "{{ molecule_test_cas }}"
+  loop_control:
+    label: "{{ item.cn }}"
+  register: molecule_test_ca_csrs
+
+- name: Self-sign Molecule test CA certificates
+  community.crypto.x509_certificate:
+    path: "{{ item.item.dir }}/ca.crt"
+    provider: selfsigned
+    csr_content: "{{ item.csr }}"
+    privatekey_path: "{{ item.item.dir }}/ca.key"
+    selfsigned_not_after: "+90d"
+    mode: "0644"
+  loop: "{{ molecule_test_ca_csrs.results }}"
+  loop_control:
+    label: "{{ item.item.cn }}"

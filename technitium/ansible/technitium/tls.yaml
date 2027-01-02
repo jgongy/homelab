@@ -1,7 +1,6 @@
 ---
 - name: Configure OpenBao TLS sync and Caddy reload units for Technitium DNS
   hosts: technitium
-  gather_facts: true
 
   vars_files:
     - vars.yaml
@@ -126,7 +125,6 @@
             body:
               user: "admin"
               pass: "{{ technitium_secrets.technitium_admin_password }}"
-            return_content: true
           register: technitium_login
           no_log: true
           failed_when: >-
@@ -141,7 +139,6 @@
             body_format: form-urlencoded
             body:
               token: "{{ technitium_login.json.token }}"
-            return_content: true
           register: technitium_settings_get
           no_log: true
           failed_when: >-
@@ -157,7 +154,6 @@
               token: "{{ technitium_login.json.token }}"
               webServiceEnableTls: "false"
               webServiceHttpToTlsRedirect: "false"
-            return_content: true
           register: technitium_settings_set
           when: >-
             (technitium_settings_get.json.response.webServiceEnableTls | default(false) | bool)
@@ -175,7 +171,6 @@
             body_format: form-urlencoded
             body:
               token: "{{ technitium_login.json.token }}"
-            return_content: true
           register: technitium_logout
           when:
             - technitium_login is defined

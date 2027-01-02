@@ -1,7 +1,6 @@
 ---
 - name: Configure and run containerized OpenBao Agent for TLS certificate sync
   hosts: openbao
-  gather_facts: true
 
   vars_files:
     - vars.yaml

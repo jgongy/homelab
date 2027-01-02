@@ -1,147 +1,140 @@
 ---
-- name: List systemd-networkd links for primary VM network unit lookup
-  become: true
-  ansible.builtin.command:
-    argv:
-      - networkctl
-      - --json=short
-      - list
-  register: vm_dns_networkctl_list
-  changed_when: false
+- name: Configure systemd-networkd DNS and RA MTU drop-in
   when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
+  block:
+    - name: List systemd-networkd links for primary VM network unit lookup
+      become: true
+      ansible.builtin.command:
+        argv:
+          - networkctl
+          - --json=short
+          - list
+      register: vm_dns_networkctl_list
+      changed_when: false
 
-- name: Determine active systemd-networkd link and unit for VM drop-in
-  vars:
-    routed_ether_links: >-
-      {{
-        (vm_dns_networkctl_list.stdout | from_json).Interfaces
-        | selectattr('NetworkFile', 'defined')
-        | selectattr('NetworkFile', 'string')
-        | selectattr('Type', 'equalto', 'ether')
-        | selectattr('OperationalState', 'equalto', 'routable')
-        | list
-      }}
-  ansible.builtin.set_fact:
-    vm_dns_primary_link: >-
-      {{
-        (
-          (
+    - name: Determine active systemd-networkd link and unit for VM drop-in
+      vars:
+        routed_ether_links: >-
+          {{
             (vm_dns_networkctl_list.stdout | from_json).Interfaces
             | selectattr('NetworkFile', 'defined')
             | selectattr('NetworkFile', 'string')
-            | selectattr('Name', 'equalto', vm_dns_interface)
-          )
-          if (vm_dns_interface | default('') | length > 0)
-          else (
-            (routed_ether_links | rejectattr('Kind', 'defined') | list)
-            + (
-              routed_ether_links
-              | selectattr('Kind', 'defined')
-              | selectattr('Kind', 'equalto', 'veth')
-              | list
+            | selectattr('Type', 'equalto', 'ether')
+            | selectattr('OperationalState', 'equalto', 'routable')
+            | list
+          }}
+      ansible.builtin.set_fact:
+        vm_dns_primary_link: >-
+          {{
+            (
+              (
+                (vm_dns_networkctl_list.stdout | from_json).Interfaces
+                | selectattr('NetworkFile', 'defined')
+                | selectattr('NetworkFile', 'string')
+                | selectattr('Name', 'equalto', vm_dns_interface)
+              )
+              if (vm_dns_interface | default('') | length > 0)
+              else (
+                (routed_ether_links | rejectattr('Kind', 'defined') | list)
+                + (
+                  routed_ether_links
+                  | selectattr('Kind', 'defined')
+                  | selectattr('Kind', 'equalto', 'veth')
+                  | list
+                )
+              )
             )
-          )
-        )
-        | list
-        | first
-        | default({})
-      }}
-  when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
+            | list
+            | first
+            | default({})
+          }}
 
-- name: Extract active systemd-networkd unit basename and link name
-  ansible.builtin.set_fact:
-    vm_dns_network_unit: "{{ vm_dns_primary_link.NetworkFile | default('') | basename }}"
-    vm_dns_link_name: "{{ vm_dns_primary_link.Name | default('') }}"
-  when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
+    - name: Extract active systemd-networkd unit basename and link name
+      ansible.builtin.set_fact:
+        vm_dns_network_unit: "{{ vm_dns_primary_link.NetworkFile | default('') | basename }}"
+        vm_dns_link_name: "{{ vm_dns_primary_link.Name | default('') }}"
 
-- name: Assert active systemd-networkd unit was resolved for VM drop-in
-  ansible.builtin.assert:
-    that:
-      - vm_dns_network_unit | length > 0
-      - vm_dns_link_name | length > 0
-    fail_msg: "Unable to resolve active systemd-networkd NetworkFile from networkctl output."
-  when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
+    - name: Assert active systemd-networkd unit was resolved for VM drop-in
+      ansible.builtin.assert:
+        that:
+          - vm_dns_network_unit | length > 0
+          - vm_dns_link_name | length > 0
+        fail_msg: "Unable to resolve active systemd-networkd NetworkFile from networkctl output."
 
-- name: Create systemd-networkd drop-in directory for VM network configuration
-  become: true
-  ansible.builtin.file:
-    path: "/etc/systemd/network/{{ vm_dns_network_unit }}.d"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-  when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
+    - name: Create systemd-networkd drop-in directory for VM network configuration
+      become: true
+      ansible.builtin.file:
+        path: "/etc/systemd/network/{{ vm_dns_network_unit }}.d"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
-- name: Remove legacy split systemd-networkd DNS drop-in
-  become: true
-  ansible.builtin.file:
-    path: "/etc/systemd/network/{{ vm_dns_network_unit }}.d/10-dns.conf"
-    state: absent
-  when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
+    - name: Remove legacy split systemd-networkd DNS drop-in
+      become: true
+      ansible.builtin.file:
+        path: "/etc/systemd/network/{{ vm_dns_network_unit }}.d/10-dns.conf"
+        state: absent
 
-- name: Configure declarative DNS and RA MTU-only learning via systemd-networkd drop-in
-  become: true
-  ansible.builtin.copy:
-    dest: "/etc/systemd/network/{{ vm_dns_network_unit }}.d/10-homelab.conf"
-    owner: root
-    group: root
-    mode: "0644"
-    content: |
-      [Network]
-      {% if (vm_dns_servers | default([])) | length > 0 %}
-      DNS=
-      {% for server in vm_dns_servers %}
-      DNS={{ server }}
-      {% endfor %}
-      Domains=
-      Domains={{ vm_dns_domain | default('internal') }}
-      {% endif %}
-      {% if vm_ra_mtu_enabled | default(true) | bool %}
-      IPv6AcceptRA=yes
+    - name: Configure declarative DNS and RA MTU-only learning via systemd-networkd drop-in
+      become: true
+      ansible.builtin.copy:
+        dest: "/etc/systemd/network/{{ vm_dns_network_unit }}.d/10-homelab.conf"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Network]
+          {% if (vm_dns_servers | default([])) | length > 0 %}
+          DNS=
+          {% for server in vm_dns_servers %}
+          DNS={{ server }}
+          {% endfor %}
+          Domains=
+          Domains={{ vm_dns_domain | default('internal') }}
+          {% endif %}
+          {% if vm_ra_mtu_enabled | default(true) | bool %}
+          IPv6AcceptRA=yes
 
-      [IPv6AcceptRA]
-      UseMTU=yes
-      UseAutonomousPrefix=no
-      UseOnLinkPrefix=no
-      UseGateway=no
-      UseRoutePrefix=no
-      UseDNS=no
-      UseDomains=no
-      {% endif %}
-  register: vm_homelab_network_dropin
-  when: (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
+          [IPv6AcceptRA]
+          UseMTU=yes
+          UseAutonomousPrefix=no
+          UseOnLinkPrefix=no
+          UseGateway=no
+          UseRoutePrefix=no
+          UseDNS=no
+          UseDomains=no
+          {% endif %}
+      register: vm_homelab_network_dropin
 
-- name: Reload systemd-networkd when network drop-in changed
-  become: true
-  ansible.builtin.command:
-    argv:
-      - networkctl
-      - reload
-  when:
-    - (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
-    - vm_homelab_network_dropin is changed
-  changed_when: true
+    - name: Record whether systemd-networkd drop-in changed
+      ansible.builtin.set_fact:
+        vm_homelab_network_dropin_changed: "{{ vm_homelab_network_dropin.changed | default(false) | bool }}"
 
-- name: Reconfigure primary link so systemd-networkd applies updated RA and DNS drop-in
-  become: true
-  ansible.builtin.command:
-    argv:
-      - networkctl
-      - reconfigure
-      - "{{ vm_dns_link_name }}"
-  when:
-    - (vm_dns_servers | default([])) | length > 0 or (vm_ra_mtu_enabled | default(true) | bool)
-    - vm_homelab_network_dropin is changed
-  changed_when: true
+    - name: Reload and apply updated systemd-networkd drop-in
+      become: true
+      when: vm_homelab_network_dropin_changed | bool
+      block:
+        - name: Reload systemd-networkd when network drop-in changed
+          ansible.builtin.command:
+            argv:
+              - networkctl
+              - reload
+          changed_when: true
 
-- name: Restart systemd-resolved when DNS drop-in changed
-  become: true
-  ansible.builtin.systemd_service:
-    name: systemd-resolved
-    state: restarted
-  when:
-    - (vm_dns_servers | default([])) | length > 0
-    - vm_homelab_network_dropin is changed
+        - name: Reconfigure primary link so systemd-networkd applies updated RA and DNS drop-in
+          ansible.builtin.command:
+            argv:
+              - networkctl
+              - reconfigure
+              - "{{ vm_dns_link_name }}"
+          changed_when: true
+
+        - name: Restart systemd-resolved when DNS drop-in changed
+          ansible.builtin.systemd_service:
+            name: systemd-resolved
+            state: restarted
+          when: (vm_dns_servers | default([])) | length > 0
 
 - name: Keep /etc/hosts 127.0.1.1 bound only to short hostname on IPv6-only VMs
   become: true
@@ -149,7 +142,6 @@
     path: /etc/hosts
     regexp: '^127\.0\.1\.1\s+.*$'
     line: "127.0.1.1 {{ ansible_facts.hostname }}"
-    state: present
   when:
     - (ansible_facts.all_ipv4_addresses | default([])) | length == 0
     - (ansible_facts.hostname | default('') | length) > 0

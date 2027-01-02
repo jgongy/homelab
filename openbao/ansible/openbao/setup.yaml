@@ -1,7 +1,6 @@
 ---
 - name: "Set up the OpenBao cluster"
   hosts: nodes[0]
-  gather_facts: true
 
   vars_files:
     - vars.yaml
@@ -48,10 +47,7 @@
     - name: Query active Raft leader address from cluster node
       ansible.builtin.uri:
         url: "https://{{ node_fqdn }}:8200/v1/sys/leader"
-        method: GET
-        status_code: 200
       register: leader_status
-      changed_when: false
 
     - name: Point cluster CLI operations at the active Raft leader
       ansible.builtin.set_fact:

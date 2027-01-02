@@ -2,8 +2,6 @@
 - name: Read current Technitium DNS server settings
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/settings/get?token={{ technitium_session_token | urlencode }}"
-    method: GET
-    status_code: 200
   register: settings_resp
   failed_when: (settings_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -26,7 +24,6 @@
     body:
       token: "{{ technitium_session_token }}"
       preferIPv6: "{{ 'true' if (technitium_prefer_ipv6 | default(false) | bool) else 'false' }}"
-    status_code: 200
   register: set_prefer_ipv6_resp
   changed_when: true
   failed_when: (set_prefer_ipv6_resp.json.status | default('')) != 'ok'
@@ -42,7 +39,6 @@
       token: "{{ technitium_session_token }}"
       forwarders: "{{ technitium_forwarders | join(',') }}"
       forwarderProtocol: "{{ technitium_forwarder_protocol }}"
-    status_code: 200
   register: set_forwarders_resp
   changed_when: true
   failed_when: (set_forwarders_resp.json.status | default('')) != 'ok'
@@ -66,7 +62,6 @@
           if (technitium_notify_allowed_networks | default([]) | length > 0)
           else 'false'
         }}
-    status_code: 200
   register: set_notify_allowed_networks_resp
   changed_when: true
   failed_when: (set_notify_allowed_networks_resp.json.status | default('')) != 'ok'
@@ -94,7 +89,6 @@
       token: "{{ technitium_session_token }}"
       enableBlocking: "true"
       blockListUrls: "{{ desired_blocklist_urls | join(',') }}"
-    status_code: 200
   register: set_settings_resp
   changed_when: true
   failed_when: (set_settings_resp.json.status | default('')) != 'ok'

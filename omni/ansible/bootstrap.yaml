@@ -1,7 +1,6 @@
 ---
 - name: Bootstrap Debian VM prerequisites and internal Root CA
   hosts: omni
-  gather_facts: true
   tags:
     - debian_bootstrap
 

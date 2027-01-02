@@ -1,7 +1,6 @@
 ---
 - name: "Create the OpenBao cluster"
   hosts: nodes
-  gather_facts: true
 
   vars_files:
     - vars.yaml
@@ -86,8 +85,6 @@
       delegate_to: "{{ cluster_health_delegate }}"
       ansible.builtin.uri:
         url: "{{ cluster_url }}/v1/sys/health?standbyok=true"
-        method: GET
-        status_code: 200
       register: cluster_health
       until: cluster_health.status == 200
       retries: 25

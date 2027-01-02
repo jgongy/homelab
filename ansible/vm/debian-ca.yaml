@@ -1,5 +1,5 @@
 ---
-# Band-aid fix for systemd-networkd-wait-online hanging.
+# Bound systemd-networkd-wait-online so VMs do not hang waiting for secondary links.
 - name: Create the directory for systemd-networkd-wait-online.service override
   become: true
   ansible.builtin.file:

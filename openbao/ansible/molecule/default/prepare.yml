@@ -10,50 +10,18 @@
     int_passphrase: "molecule-test-passphrase"
 
   tasks:
-    - name: Reset Molecule temporary fixture directory
-      ansible.builtin.file:
-        path: "{{ test_root }}"
-        state: absent
-
-    - name: Create Molecule fixture subdirectories
-      ansible.builtin.file:
-        path: "{{ test_root }}/{{ item.path }}"
-        state: directory
-        mode: "{{ item.mode }}"
-      loop:
-        - { path: "age", mode: "0700" }
-        - { path: "secrets", mode: "0755" }
-        - { path: "ephemeral-secrets", mode: "0700" }
-        - { path: "ca-cert/root", mode: "0755" }
-        - { path: "ca-cert/intermediate", mode: "0755" }
-        - { path: "tls/operator", mode: "0755" }
-        - { path: "tls/cluster", mode: "0755" }
-
-    - name: Generate passphraseless throwaway PQ age key for Molecule tests
-      ansible.builtin.command:
-        argv:
-          - "age-keygen"
-          - "-pq"
-          - "-o"
-          - "{{ test_root }}/age/keys.txt"
-      changed_when: true
-
-    - name: Extract throwaway PQ age public recipient for Molecule tests
-      ansible.builtin.command:
-        argv:
-          - "age-keygen"
-          - "-y"
-          - "{{ test_root }}/age/keys.txt"
-      register: test_age_pubkey
-      changed_when: false
-
-    - name: Write isolated .sops.yaml for Molecule tests
-      ansible.builtin.copy:
-        dest: "{{ test_root }}/.sops.yaml"
-        content: |
-          creation_rules:
-            - age: "{{ test_age_pubkey.stdout | trim }}"
-        mode: "0644"
+    - name: Initialize isolated PQ age key and .sops.yaml
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/molecule/tasks/init-sops-age.yaml
+      vars:
+        molecule_test_root: "{{ test_root }}"
+        molecule_extra_dirs:
+          - { path: "secrets", mode: "0755" }
+          - { path: "ephemeral-secrets", mode: "0700" }
+          - { path: "ca-cert/root", mode: "0755" }
+          - { path: "ca-cert/intermediate", mode: "0755" }
+          - { path: "tls/operator", mode: "0755" }
+          - { path: "tls/cluster", mode: "0755" }
 
     - name: Generate passphrase-protected test Root CA P-384 key in memory
       community.crypto.openssl_privatekey_pipe:
@@ -93,7 +61,6 @@
         privatekey_content: "{{ test_root_key.privatekey }}"
         privatekey_passphrase: "{{ root_passphrase }}"
         selfsigned_not_after: "+30d"
-        selfsigned_create_subject_key_identifier: create_if_not_provided
       register: test_root_cert
       no_log: true
 
@@ -153,7 +120,6 @@
         ownca_privatekey_passphrase: "{{ root_passphrase }}"
         ownca_not_after: "+30d"
         ownca_create_subject_key_identifier: always_create
-        ownca_create_authority_key_identifier: true
       register: test_int_cert
       no_log: true
 
@@ -244,7 +210,7 @@
 
 - name: Configure container DNS, trusted Root CA, and mock TLS certs
   hosts: openbao
-  gather_facts: true
+  become: true
 
   vars:
     test_root: "/tmp/molecule-openbao"
@@ -253,7 +219,6 @@
 
   tasks:
     - name: Populate /etc/hosts across all OpenBao containers
-      become: true
       ansible.builtin.blockinfile:
         path: /etc/hosts
         # Write in place because /etc/hosts is a bind mount inside containers.
@@ -265,21 +230,13 @@
           {{ hostvars['node-01']['ansible_facts']['default_ipv4']['address'] }} node-01.openbao.test node-01
           {{ hostvars['node-02']['ansible_facts']['default_ipv4']['address'] }} node-02.openbao.test node-02
 
-    - name: Install Molecule test Root CA into container trust store
-      become: true
-      ansible.builtin.copy:
-        src: "{{ test_root }}/ca-cert/root/ca.crt"
-        dest: "/usr/local/share/ca-certificates/molecule-test-root.crt"
-        owner: root
-        group: root
-        mode: "0644"
-      notify: Update container CA trust bundle
-
-    - name: Flush CA trust handler
-      ansible.builtin.meta: flush_handlers
+    - name: Trust Molecule test Root CA inside OpenBao containers
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/molecule/tasks/trust-test-ca.yaml
+      vars:
+        molecule_test_ca_src: "{{ test_root }}/ca-cert/root/ca.crt"
 
     - name: Ensure mock TLS certificate directory exists
-      become: true
       ansible.builtin.file:
         path: "/homelab/openbao/tls/{{ tls_subdir }}"
         state: directory
@@ -288,7 +245,6 @@
         mode: "0755"
 
     - name: Copy mock TLS certificate and key into container
-      become: true
       ansible.builtin.copy:
         src: "{{ test_root }}/tls/{{ tls_type }}/{{ item }}"
         dest: "/homelab/openbao/tls/{{ tls_subdir }}/{{ item }}"
@@ -298,11 +254,3 @@
       loop:
         - fullchain.pem
         - key.pem
-
-  handlers:
-    - name: Update container CA trust bundle
-      become: true
-      ansible.builtin.command:
-        argv:
-          - "update-ca-certificates"
-      changed_when: true

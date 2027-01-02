@@ -2,8 +2,6 @@
 - name: List existing Technitium zones before managing conditional forwarder zones
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/zones/list?token={{ technitium_session_token | urlencode }}"
-    method: GET
-    status_code: 200
   register: forwarder_zones_list_resp
   failed_when: (forwarder_zones_list_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -26,7 +24,6 @@
     body:
       token: "{{ technitium_session_token }}"
       zone: "{{ item.name }}"
-    status_code: 200
   loop: "{{ technitium_forwarder_zones }}"
   loop_control:
     label: "{{ item.name }}"
@@ -57,7 +54,6 @@
       zone: "{{ item.name }}"
       type: "Forwarder"
       initializeForwarder: "false"
-    status_code: 200
   loop: "{{ technitium_forwarder_zones }}"
   loop_control:
     label: "{{ item.name }}"
@@ -73,8 +69,6 @@
       {{ technitium_api_base }}/api/zones/records/get?token={{
         technitium_session_token | urlencode
       }}&zone={{ item.name | urlencode }}&domain={{ item.name | urlencode }}
-    method: GET
-    status_code: 200
   loop: "{{ technitium_forwarder_zones }}"
   loop_control:
     label: "{{ item.name }}"
@@ -155,7 +149,6 @@
       type: "FWD"
       protocol: "{{ item.protocol }}"
       forwarder: "{{ item.forwarder }}"
-    status_code: 200
   loop: "{{ forwarder_stale_records }}"
   loop_control:
     label: "{{ item.zone }} -> {{ item.forwarder }}"
@@ -180,7 +173,6 @@
       forwarder: "{{ item.forwarder }}"
       forwarderPriority: "{{ item.priority }}"
       dnssecValidation: "{{ item.dnssec_validation }}"
-    status_code: 200
   loop: "{{ forwarder_missing_records }}"
   loop_control:
     label: "{{ item.zone }} -> {{ item.forwarder }} (prio {{ item.priority }})"

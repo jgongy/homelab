@@ -13,4 +13,4 @@
         file: ../../ansible/vm/debian-bootstrap.yaml
 
 - name: Install OpenBao
-  import_playbook: openbao/bootstrap.yaml
+  ansible.builtin.import_playbook: openbao/bootstrap.yaml

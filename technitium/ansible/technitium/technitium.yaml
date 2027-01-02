@@ -1,7 +1,6 @@
 ---
 - name: Deploy Technitium DNS and MariaDB as a rootless Podman Quadlet pod
   hosts: technitium
-  gather_facts: true
 
   vars_files:
     - vars.yaml

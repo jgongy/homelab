@@ -2,8 +2,6 @@
 - name: List Technitium users
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/admin/users/list?token={{ technitium_session_token | urlencode }}"
-    method: GET
-    status_code: 200
   register: users_list_resp
   failed_when: (users_list_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -18,7 +16,6 @@
       displayName: "{{ technitium_octodns_display_name }}"
       user: "{{ technitium_octodns_user }}"
       pass: "{{ lookup('ansible.builtin.password', '/dev/null length=32 chars=ascii_letters,digits') }}"
-    status_code: 200
   register: create_user_resp
   changed_when: true
   failed_when: (create_user_resp.json.status | default('')) != 'ok'
@@ -37,8 +34,6 @@
       {{ technitium_api_base }}/api/admin/permissions/get?token={{
         technitium_session_token | urlencode
       }}&section=Zones&includeUsersAndGroups=true
-    method: GET
-    status_code: 200
   register: zones_perms_resp
   failed_when: (zones_perms_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -105,7 +100,6 @@
       section: "Zones"
       userPermissions: "{{ serialized_user_perms }}"
       groupPermissions: "{{ serialized_group_perms }}"
-    status_code: 200
   register: set_perms_resp
   changed_when: true
   failed_when: (set_perms_resp.json.status | default('')) != 'ok'
@@ -119,8 +113,6 @@
 - name: List existing Technitium zones as admin
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/zones/list?token={{ technitium_session_token | urlencode }}"
-    method: GET
-    status_code: 200
   register: admin_zones_list_resp
   failed_when: (admin_zones_list_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -143,8 +135,6 @@
       {{ technitium_api_base }}/api/zones/permissions/get?token={{
         technitium_session_token | urlencode
       }}&zone={{ item | urlencode }}&includeUsersAndGroups=true
-    method: GET
-    status_code: 200
   loop: "{{ managed_existing_zones }}"
   register: per_zone_perms_resp
   failed_when: (per_zone_perms_resp.json.status | default('')) != 'ok'
@@ -208,7 +198,6 @@
       zone: "{{ item.item }}"
       userPermissions: "{{ serialized_zone_user_perms }}"
       groupPermissions: "{{ serialized_zone_group_perms }}"
-    status_code: 200
   loop: "{{ per_zone_perms_resp.results | default([]) }}"
   register: set_zone_perms_resp
   changed_when: true
@@ -224,8 +213,6 @@
 - name: List Technitium active sessions and API tokens
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/admin/sessions/list?token={{ technitium_session_token | urlencode }}"
-    method: GET
-    status_code: 200
   register: sessions_resp
   failed_when: (sessions_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -260,7 +247,6 @@
     body:
       token: "{{ technitium_session_token }}"
       partialToken: "{{ item.partialToken }}"
-    status_code: 200
   loop: "{{ existing_octodns_sessions }}"
   register: delete_sessions_resp
   changed_when: true
@@ -279,7 +265,6 @@
       token: "{{ technitium_session_token }}"
       user: "{{ technitium_octodns_user }}"
       tokenName: "{{ technitium_octodns_token_name }}"
-    status_code: 200
   register: create_token_resp
   changed_when: true
   failed_when: (create_token_resp.json.status | default('')) != 'ok'

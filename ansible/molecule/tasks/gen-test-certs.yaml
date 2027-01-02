@@ -1,0 +1,39 @@
+---
+- name: Generate TLS private keys for Molecule certificates
+  community.crypto.openssl_privatekey:
+    path: "{{ item.key_path }}"
+    type: ECC
+    curve: secp256r1
+    mode: "0600"
+  loop: "{{ molecule_test_certs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Generate TLS CSRs for Molecule certificates
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ item.key_path }}"
+    common_name: "{{ item.cn }}"
+    subject_alt_name: "{{ item.sans | default(['DNS:' ~ item.cn]) }}"
+    key_usage:
+      - "digitalSignature"
+      - "keyEncipherment"
+    extended_key_usage:
+      - "serverAuth"
+  loop: "{{ molecule_test_certs }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: molecule_test_cert_csrs
+
+- name: Sign Molecule TLS certificates with test Root CA
+  community.crypto.x509_certificate:
+    path: "{{ item.item.cert_path }}"
+    provider: ownca
+    csr_content: "{{ item.csr }}"
+    ownca_path: "{{ molecule_ca_cert_path }}"
+    ownca_privatekey_path: "{{ molecule_ca_key_path }}"
+    ownca_not_after: "+30d"
+    mode: "0644"
+  loop: "{{ molecule_test_cert_csrs.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"

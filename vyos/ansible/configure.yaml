@@ -13,7 +13,6 @@
       vyos.vyos.vyos_command:
         commands:
           - show configuration commands | no-more
-      changed_when: false
       check_mode: false
       register: vyos_running_commands
       no_log: true

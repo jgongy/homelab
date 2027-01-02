@@ -3,12 +3,10 @@
   become: true
   ansible.builtin.uri:
     url: "{{ certmate_openbao_mtls_url }}/v1/{{ certmate_oidc_openbao_secret_path }}"
-    method: GET
     client_cert: "{{ certmate_bao_state_dir }}/client.pem"
     client_key: "{{ certmate_bao_state_dir }}/client.pem"
     headers:
       X-Vault-Token: "{{ certmate_bao_proxy_token }}"
-    status_code: 200
   register: certmate_oidc_openbao_resp
   no_log: true
 
@@ -54,9 +52,7 @@
 - name: Read current CertMate OIDC configuration
   ansible.builtin.uri:
     url: "{{ api_base }}/api/auth/oidc/settings"
-    method: GET
     headers: "{{ auth_headers }}"
-    status_code: 200
   register: certmate_oidc_settings_resp
   no_log: true
 
@@ -67,7 +63,6 @@
     headers: "{{ auth_headers }}"
     body_format: json
     body: "{{ certmate_desired_oidc_config }}"
-    status_code: 200
   when: >-
     (certmate_oidc_settings_resp.json | default({}) | combine(certmate_desired_oidc_config))
     != (certmate_oidc_settings_resp.json | default({}))
@@ -77,9 +72,7 @@
 - name: Read CertMate local authentication configuration
   ansible.builtin.uri:
     url: "{{ api_base }}/api/auth/config"
-    method: GET
     headers: "{{ auth_headers }}"
-    status_code: 200
   register: certmate_auth_config_resp
   no_log: true
 
@@ -91,7 +84,6 @@
     body_format: json
     body:
       local_auth_enabled: false
-    status_code: 200
   when: certmate_auth_config_resp.json.local_auth_enabled | default(false) | bool
   changed_when: true
   no_log: true
@@ -99,9 +91,7 @@
 - name: Read configured CertMate users
   ansible.builtin.uri:
     url: "{{ api_base }}/api/users"
-    method: GET
     headers: "{{ auth_headers }}"
-    status_code: 200
   register: certmate_users_resp
   no_log: true
 
@@ -163,8 +153,6 @@
     - name: Wait for CertMate health endpoint after purging legacy local users
       ansible.builtin.uri:
         url: "{{ api_base }}/health"
-        method: GET
-        status_code: 200
       register: certmate_post_purge_health
       until: certmate_post_purge_health.status == 200
       retries: 30

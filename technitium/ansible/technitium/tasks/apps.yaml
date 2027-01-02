@@ -2,8 +2,6 @@
 - name: List installed Technitium DNS apps
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/apps/list?token={{ technitium_session_token | urlencode }}"
-    method: GET
-    status_code: 200
   register: apps_list_resp
   failed_when: (apps_list_resp.json.status | default('')) != 'ok'
   no_log: true
@@ -25,9 +23,7 @@
 - name: List Technitium DNS App Store catalog when any configured app is missing
   ansible.builtin.uri:
     url: "{{ technitium_api_base }}/api/apps/listStoreApps?token={{ technitium_session_token | urlencode }}"
-    method: GET
     timeout: 60
-    status_code: 200
   register: store_apps_resp
   when: missing_technitium_apps | length > 0
   no_log: true
@@ -55,9 +51,7 @@
       }}&name={{ item.name | urlencode }}&url={{
         (matching_store_apps[0].url | default('')) | urlencode
       }}
-    method: GET
     timeout: 60
-    status_code: 200
   loop: "{{ missing_technitium_apps }}"
   loop_control:
     label: "{{ item.name }}"
@@ -88,8 +82,6 @@
       {{ technitium_api_base }}/api/apps/config/get?token={{
         technitium_session_token | urlencode
       }}&name={{ item.name | urlencode }}
-    method: GET
-    status_code: 200
   loop: "{{ technitium_apps }}"
   loop_control:
     label: "{{ item.name }}"
@@ -114,7 +106,6 @@
     body_format: form-urlencoded
     body:
       config: "{{ item.item.config | to_nice_json }}"
-    status_code: 200
   loop: "{{ app_cfgs_resp.results | default([]) }}"
   loop_control:
     label: "{{ item.item.name }}"

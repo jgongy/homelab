@@ -10,19 +10,11 @@
     node_url: "https://{{ node_fqdn }}:8200"
 
   tasks:
-    - name: Look up dedicated rootless OpenBao user account
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ openbao_user }}"
-
-    - name: Derive rootless Podman environment facts
+    - name: Derive rootless Podman environment for OpenBao
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/vm/podman-user-env.yaml
       vars:
-        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
-      ansible.builtin.set_fact:
-        podman_user_home: "{{ passwd_entry[4] }}"
-        podman_user_env:
-          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
-          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+        podman_user: "{{ openbao_user }}"
 
     - name: Check user systemd service and timer status for OpenBao
       become: true
@@ -63,10 +55,10 @@
       register: bao_version_out
       changed_when: false
 
-    - name: Assert OpenBao v2.7.3 is running
+    - name: Assert configured OpenBao version is running
       ansible.builtin.assert:
         that:
-          - "'v2.7.3' in bao_version_out.stdout"
+          - "('v' ~ openbao_version) in bao_version_out.stdout"
 
     - name: Check OpenBao seal status
       become: true
@@ -214,49 +206,13 @@
       failed_when: mtls_no_cert_resp.rc == 0
       changed_when: false
 
-    - name: Probe OpenBao :8200 TLS handshake for hybrid PQC key exchange
-      ansible.builtin.command:
-        argv:
-          - openssl
-          - s_client
-          - -connect
-          - "{{ node_fqdn }}:8200"
-          - -servername
-          - "{{ node_fqdn }}"
-          - -CAfile
-          - /etc/ssl/certs/ca-certificates.crt
-          - -verify_return_error
-        stdin: ""
-      register: openbao_pqc_probe
-      changed_when: false
-
-    - name: Assert OpenBao :8200 negotiates X25519MLKEM768 with verified certificate
-      ansible.builtin.assert:
-        that:
-          - "'Negotiated TLS1.3 group: X25519MLKEM768' in openbao_pqc_probe.stdout"
-          - "'Verify return code: 0 (ok)' in openbao_pqc_probe.stdout"
-
-    - name: Probe OpenBao :8200 with classical X25519 key exchange only
-      ansible.builtin.command:
-        argv:
-          - openssl
-          - s_client
-          - -connect
-          - "{{ node_fqdn }}:8200"
-          - -servername
-          - "{{ node_fqdn }}"
-          - -groups
-          - X25519
-        stdin: ""
-      register: openbao_classical_probe
-      failed_when: false
-      changed_when: false
-
-    - name: Assert OpenBao :8200 rejects classical X25519-only handshake
-      ansible.builtin.assert:
-        that:
-          - "openbao_classical_probe.rc != 0"
-          - "'Cipher is (NONE)' in openbao_classical_probe.stdout"
+    - name: Verify OpenBao :8200 enforces TLSv1.3 with X25519MLKEM768 and verified certificate
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/molecule/tasks/verify-pqc-tls.yaml
+      vars:
+        pqc_connect: "{{ node_fqdn }}:8200"
+        pqc_servername: "{{ node_fqdn }}"
+        pqc_ca_file: /etc/ssl/certs/ca-certificates.crt
 
 - name: Verify Raft quorum, PKI CA, CRL rotation, audit logs, and secret hygiene
   hosts: node-00
@@ -270,26 +226,17 @@
     cluster_approle: "{{ lookup('community.sops.sops', secrets_dir ~ '/cluster_approle.sops.yaml') | from_yaml }}"
 
   tasks:
-    - name: Look up dedicated rootless OpenBao user account
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ openbao_user }}"
-
-    - name: Derive rootless Podman environment facts
+    - name: Derive rootless Podman environment for OpenBao
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/vm/podman-user-env.yaml
       vars:
-        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
-      ansible.builtin.set_fact:
-        podman_user_env:
-          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
-          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+        podman_user: "{{ openbao_user }}"
 
     - name: Verify Raft, PKI, and audit logs using temporary AppRole token
       block:
         - name: Discover active Raft leader URL
           ansible.builtin.uri:
             url: "https://{{ node_fqdn }}:8200/v1/sys/leader"
-            method: GET
-            status_code: 200
           register: leader_resp
 
         - name: Set active leader URL
@@ -458,14 +405,12 @@
       delegate_to: localhost
       ansible.builtin.find:
         paths: "{{ secrets_dir }}"
-        file_type: file
       register: durable_secret_files
 
     - name: List ephemeral secret artifacts on localhost
       delegate_to: localhost
       ansible.builtin.find:
         paths: "{{ ephemeral_secrets_dir }}"
-        file_type: file
       register: ephemeral_secret_files
 
     - name: Assert exact expected secret filenames and zero plaintext files
@@ -507,18 +452,11 @@
     op_url: "{{ operator_url }}"
 
   tasks:
-    - name: Look up dedicated rootless OpenBao user account
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ openbao_user }}"
-
-    - name: Derive rootless Podman environment facts
+    - name: Derive rootless Podman environment for OpenBao
+      ansible.builtin.import_tasks:
+        file: ../../../../ansible/vm/podman-user-env.yaml
       vars:
-        passwd_entry: "{{ ansible_facts.getent_passwd[openbao_user] }}"
-      ansible.builtin.set_fact:
-        podman_user_env:
-          XDG_RUNTIME_DIR: "/run/user/{{ passwd_entry[1] }}"
-          DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ passwd_entry[1] }}/bus"
+        podman_user: "{{ openbao_user }}"
 
     - name: Restart OpenBao operator user service so it boots sealed
       become: true

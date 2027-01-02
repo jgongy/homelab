@@ -37,21 +37,18 @@
         state: "{{ 'restarted' if (caddy_pqc_proxy_reload_units_changed | default(false) | bool) else 'started' }}"
       when: caddy_pqc_proxy_reload_watch | bool
 
-- name: Wait for Caddy container healthcheck to pass
-  become: true
-  become_user: "{{ caddy_pqc_proxy_user }}"
-  ansible.builtin.command:
-    argv:
-      - podman
-      - healthcheck
-      - run
-      - "{{ caddy_pqc_proxy_name }}"
-  environment: "{{ caddy_pqc_proxy_user_env }}"
-  register: caddy_pqc_proxy_healthcheck
-  until: caddy_pqc_proxy_healthcheck.rc == 0
-  retries: 20
-  delay: 3
-  changed_when: false
+    - name: Wait for Caddy container healthcheck to pass
+      ansible.builtin.command:
+        argv:
+          - podman
+          - healthcheck
+          - run
+          - "{{ caddy_pqc_proxy_name }}"
+      register: caddy_pqc_proxy_healthcheck
+      until: caddy_pqc_proxy_healthcheck.rc == 0
+      retries: 20
+      delay: 3
+      changed_when: false
 
 - name: Wait for Caddy HTTPS port to listen
   ansible.builtin.wait_for:

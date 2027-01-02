@@ -43,13 +43,10 @@
         - name: Log out temporary Technitium admin session
           ansible.builtin.uri:
             url: "{{ technitium_api_base }}/api/user/logout?token={{ technitium_session_token | urlencode }}"
-            method: GET
-            status_code: 200
           when:
             - technitium_session_token is defined
             - technitium_session_token | trim | length > 0
           failed_when: false
-          changed_when: false
           no_log: true
 
 - name: Persist newly minted octoDNS API tokens to SOPS
@@ -90,25 +87,11 @@
           loop: "{{ minted_token_hosts }}"
           no_log: true
 
-        - name: Encrypt merged octoDNS secrets via SOPS in memory
-          ansible.builtin.command:
-            argv:
-              - "sops"
-              - "--config"
-              - "{{ technitium_sops_config }}"
-              - "--filename-override"
-              - "{{ technitium_octodns_secrets_file }}"
-              - "-e"
-              - "/dev/stdin"
-            stdin: "{{ merged_octodns_secrets | to_nice_yaml }}"
-          register: encrypted_octodns_secrets
-          changed_when: false
-          no_log: true
-
-        - name: Write SOPS-encrypted octoDNS secrets file
-          ansible.builtin.copy:
-            content: "{{ encrypted_octodns_secrets.stdout ~ '\n' }}"
-            dest: "{{ technitium_octodns_secrets_file }}"
+        - name: Encrypt merged octoDNS secrets via SOPS
+          community.sops.sops_encrypt:
+            path: "{{ technitium_octodns_secrets_file }}"
+            config_path: "{{ technitium_sops_config }}"
+            content_yaml: "{{ merged_octodns_secrets }}"
             mode: "0644"
           no_log: true
 
