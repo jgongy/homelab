@@ -39,11 +39,6 @@ provider "incus" {
   }
 
   remote {
-    name    = "compute"
-    address = "https://compute.cluster.incus.internal.jackie.gg:8443"
-  }
-
-  remote {
     name     = "images"
     address  = "https://images.linuxcontainers.org"
     protocol = "simplestreams"

@@ -294,7 +294,7 @@ class LintScriptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo_root = Path(tmpdir)
             k8s_root = repo_root / "kubernetes"
-            app_kust_dir = k8s_root / "components" / "apps" / "clusters" / "kube-internal" / "demo"
+            app_kust_dir = k8s_root / "components" / "apps" / "clusters" / "kube-home" / "demo"
             chart_dir = k8s_root / "charts" / "demo"
             vals_dir = k8s_root / "components" / "demo" / "clusters" / "kube-oci" / "app" / "values"
             for p in (app_kust_dir, chart_dir / "templates", vals_dir):

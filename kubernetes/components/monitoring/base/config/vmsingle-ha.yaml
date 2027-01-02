@@ -16,7 +16,7 @@ spec:
     labels:
       app.kubernetes.io/part-of: vmsingle-ha
   storage:
-    storageClassName: proxmox-zfs
+    storageClassName: incus-zfs
     accessModes:
       - ReadWriteOnce
     resources:

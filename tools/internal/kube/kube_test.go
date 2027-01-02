@@ -152,7 +152,7 @@ printf '{"data":{"admin.conf":"` + encoded + `"}}'
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	got, err := ReadSecretKey(t.Context(), "/tmp/kc", "tenant-internal", "kube-internal-admin-kubeconfig", "admin.conf")
+	got, err := ReadSecretKey(t.Context(), "/tmp/kc", "cluster-kube-home", "kube-home-admin-kubeconfig", "admin.conf")
 	if err != nil {
 		t.Fatalf("ReadSecretKey: %v", err)
 	}
@@ -160,7 +160,7 @@ printf '{"data":{"admin.conf":"` + encoded + `"}}'
 		t.Errorf("got %q, want secret-value\\n", got)
 	}
 
-	if _, err := ReadSecretKey(t.Context(), "/tmp/kc", "ns", "kube-internal-admin-kubeconfig", "missing-key"); err == nil {
+	if _, err := ReadSecretKey(t.Context(), "/tmp/kc", "ns", "kube-home-admin-kubeconfig", "missing-key"); err == nil {
 		t.Errorf("expected error for missing key")
 	}
 	if _, err := ReadSecretKey(t.Context(), "/tmp/kc", "ns", "missing-secret", "admin.conf"); err == nil {

@@ -109,14 +109,11 @@ class Config:
     def from_file(cls, path: str) -> Config:
         with open(path, encoding="utf-8") as handle:
             raw = json.load(handle)
-        raw_providers = raw.get("infra_providers")
-        if raw_providers is None and "infra_provider" in raw:
-            raw_providers = [raw["infra_provider"]]
         return cls(
             omni=OmniConfig(**raw["omni"]),
             openbao=OpenBaoConfig(**raw["openbao"]),
             key_rotator=LocalAccount(**raw["key_rotator"]),
-            infra_providers=tuple(LocalAccount(**entry) for entry in (raw_providers or ())),
+            infra_providers=tuple(LocalAccount(**entry) for entry in raw.get("infra_providers", ())),
             managed_service_accounts=tuple(
                 ManagedAccount(**entry) for entry in raw.get("managed_service_accounts", [])
             ),

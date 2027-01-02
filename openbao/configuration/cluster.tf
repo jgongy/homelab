@@ -315,8 +315,7 @@ resource "vault_auth_backend" "cert" {
 }
 
 data "vault_generic_secret" "pki_mtls_ca" {
-  depends_on = [vault_mount.pki_mtls]
-  path       = "${vault_mount.pki_mtls.path}/cert/ca"
+  path = "${vault_mount.pki_mtls.path}/cert/ca"
 }
 
 resource "vault_policy" "certmate_storage" {

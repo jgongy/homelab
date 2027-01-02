@@ -103,7 +103,7 @@ class AppChartTests(unittest.TestCase):
                 "persistence": {
                     "data": {
                         "size": "5Gi",
-                        "storageClassName": "proxmox-zfs",
+                        "storageClassName": "incus-zfs",
                         "mountPath": "/var/lib/app",
                     }
                 },
@@ -164,7 +164,7 @@ class AppChartTests(unittest.TestCase):
                 "persistence": {
                     "data": {
                         "size": "10Gi",
-                        "storageClassName": "proxmox-zfs",
+                        "storageClassName": "incus-zfs",
                         "mountPath": "/data",
                     }
                 },

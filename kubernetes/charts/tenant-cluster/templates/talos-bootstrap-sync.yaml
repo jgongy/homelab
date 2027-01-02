@@ -1,4 +1,3 @@
-{{- if eq .Values.stage "controlPlane" -}}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -103,4 +102,3 @@ spec:
             app.kubernetes.io/name: talos-bootstrap-sync
         spec:
 {{ include "tenant-cluster.syncPodSpec" . | indent 10 }}
-{{- end -}}

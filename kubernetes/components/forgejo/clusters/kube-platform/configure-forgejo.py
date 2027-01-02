@@ -205,7 +205,6 @@ def ensure_primary_repo(
     auth_username: str,
     auth_password: str,
     *,
-    convert_pull_mirror: bool = False,
     private: bool = False,
 ) -> None:
     """Ensure a primary writable repository exists, seeding from upstream when absent."""
@@ -214,13 +213,6 @@ def ensure_primary_repo(
     if isinstance(existing, dict) and existing.get("empty") is True:
         client.request("DELETE", repo_path)
         print(f"Deleted empty orphaned repository {org_name}/{repo_name}", flush=True)
-        existing = None
-    elif isinstance(existing, dict) and existing.get("mirror") is True:
-        if not convert_pull_mirror:
-            raise RuntimeError(f"Repository {org_name}/{repo_name} must be a non-mirror primary repo")
-        # Forgejo REST API cannot unset mirror on an existing repo, so replace the read-only pull mirror cleanly.
-        client.request("DELETE", repo_path)
-        print(f"Deleted read-only pull mirror {org_name}/{repo_name} for primary conversion", flush=True)
         existing = None
 
     if existing is None:
@@ -483,27 +475,6 @@ def ensure_push_webhook(
     print(f"Reconciled Forgejo push webhook id={hook_id} on {org_name}/{repo_name} -> {safe_label}", flush=True)
 
 
-def delete_push_webhook(
-    client: ForgejoClient,
-    org_name: str,
-    repo_name: str,
-    webhook_url: str,
-) -> None:
-    """Delete any Forgejo push webhooks matching an exact URL."""
-    repo_path = f"/api/v1/repos/{org_name}/{repo_name}"
-    hooks = client.request("GET", f"{repo_path}/hooks") or []
-    for hook in hooks:
-        if not isinstance(hook, dict):
-            continue
-        url = str((hook.get("config") or {}).get("url") or "")
-        if url == webhook_url and hook.get("id") is not None:
-            client.request("DELETE", f"{repo_path}/hooks/{hook['id']}")
-            print(
-                f"Deleted unused Forgejo push webhook id={hook['id']} on {org_name}/{repo_name} -> {webhook_url}",
-                flush=True,
-            )
-
-
 def main() -> int:
     """Run Forgejo bootstrap reconciliation."""
     cfg = load_config()
@@ -517,7 +488,6 @@ def main() -> int:
         cfg.homelab_seed_clone_addr,
         cfg.homelab_push_mirror_username,
         cfg.homelab_push_mirror_token,
-        convert_pull_mirror=True,
         private=True,
     )
     ensure_primary_repo(
@@ -631,12 +601,6 @@ def main() -> int:
         cfg.homelab_repo_name,
         cfg.rightsizing_webhook_url,
         cfg.rightsizing_webhook_secret,
-    )
-    delete_push_webhook(
-        client,
-        cfg.org_name,
-        cfg.artifacts_repo_name,
-        cfg.argocd_webhook_url,
     )
     return 0
 

@@ -37,7 +37,7 @@ terraform {
 provider "sops" {}
 
 provider "incus" {
-  default_remote = var.incus_default_remote
+  default_remote = "control"
 
   remote {
     name    = "control"

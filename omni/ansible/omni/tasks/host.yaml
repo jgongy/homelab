@@ -13,7 +13,6 @@
       - ca-certificates
       - gnupg
       - openssl
-      - podman
     state: present
 
 - name: Install pinned omnictl binary on Omni host

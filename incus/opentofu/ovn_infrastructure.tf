@@ -148,14 +148,6 @@ resource "incus_network_acl" "infrastructure" {
       protocol    = "icmp6"
     },
     {
-      action           = "allow"
-      state            = "enabled"
-      description      = "Allow NTP over NAT64 and global IPv6."
-      destination      = "64:ff9b::/96,2000::/3"
-      protocol         = "udp"
-      destination_port = "123"
-    },
-    {
       action      = "allow"
       state       = "enabled"
       description = "Allow global IPv6 and NAT64 outbound TCP internet access."

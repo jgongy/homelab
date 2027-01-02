@@ -1,11 +1,7 @@
-stage: controlPlane
 clusterName: kube-oci
 kubernetesVersion: v1.37.3
 
-capi:
-  enabled: false
-
-# TODO(ipv4-dual-stack): Required only while IPv4-only workloads (e.g. Palworld/SteamCMD)
+# TODO: Required only while IPv4-only workloads (e.g. Palworld/SteamCMD)
 # run on kube-oci; remove this block once all kube-oci workloads support IPv6-only.
 network:
   podCidrs:
@@ -14,9 +10,6 @@ network:
   serviceCidrs:
     - "fd00:10:160::/112"
     - "10.96.0.0/16"
-
-openbaoAuthSync:
-  enabled: false
 
 controlPlane:
   replicas: 1

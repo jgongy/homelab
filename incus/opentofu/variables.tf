@@ -1,9 +1,3 @@
-variable "incus_default_remote" {
-  description = "Default Incus remote used when creating instances and volumes."
-  type        = string
-  default     = "control"
-}
-
 variable "incus_control_address" {
   description = "HTTPS API endpoint URL for the Operations Center-managed control Incus cluster."
   type        = string
@@ -50,12 +44,6 @@ variable "vyos_nodes" {
       node_offset = "3"
     }
   }
-}
-
-variable "debian_cloud_image" {
-  description = "Incus VM image reference for Debian 13 cloud instances."
-  type        = string
-  default     = "images:debian/13/cloud"
 }
 
 variable "technitium_nodes" {

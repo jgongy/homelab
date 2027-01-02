@@ -9,10 +9,6 @@ vmagent:
       role.homelab/pool: platform
     externalLabels:
       cluster: kube-platform
-    statefulStorage:
-      volumeClaimTemplate:
-        spec:
-          storageClassName: incus-zfs
 
 vmalert:
   spec:

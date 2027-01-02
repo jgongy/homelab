@@ -12,56 +12,6 @@ spec:
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
-  name: flux-operator
-  namespace: flux-system
-spec:
-  type: oci
-  interval: 1h
-  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/controlplaneio-fluxcd/charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: jetstack
-  namespace: flux-system
-spec:
-  type: oci
-  interval: 1h
-  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-quay/jetstack/charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: external-secrets
-  namespace: flux-system
-spec:
-  type: oci
-  interval: 1h
-  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/external-secrets/charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: external-dns
-  namespace: flux-system
-spec:
-  type: oci
-  interval: 1h
-  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-registry-k8s/external-dns/charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: cnpg
-  namespace: flux-system
-spec:
-  type: oci
-  interval: 1h
-  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/cloudnative-pg/charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
   name: postfinance
   namespace: flux-system
 spec:
@@ -78,16 +28,6 @@ spec:
   type: oci
   interval: 1h
   url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/victoriametrics/helm-charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: argo
-  namespace: flux-system
-spec:
-  type: oci
-  interval: 1h
-  url: oci://harbor.platform.kube.internal.jackie.gg/proxy-ghcr/argoproj/argo-helm
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository

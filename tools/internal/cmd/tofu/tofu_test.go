@@ -92,18 +92,13 @@ func TestInjectInitBackendConfig(t *testing.T) {
 }
 
 func TestBuildTFEncryptionEscapesHCLTemplates(t *testing.T) {
-	strict := buildTFEncryption(`p@ss"word\${var.x}%{if true}`, false)
+	strict := buildTFEncryption(`p@ss"word\${var.x}%{if true}`)
 	wantLine := `passphrase    = "p@ss\"word\\$${var.x}%%{if true}"`
 	if !strings.Contains(strict, wantLine) {
 		t.Errorf("expected %s in:\n%s", wantLine, strict)
 	}
 	if !strings.Contains(strict, "enforced = true") {
 		t.Errorf("expected enforced = true in strict mode")
-	}
-
-	migrate := buildTFEncryption("pw", true)
-	if !strings.Contains(migrate, `method "unencrypted" "migrate" {}`) || strings.Contains(migrate, "enforced = true") {
-		t.Errorf("unexpected migrate HCL:\n%s", migrate)
 	}
 }
 

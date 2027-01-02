@@ -1,79 +1,21 @@
-# Stage controls whether control-plane resources ("controlPlane") or
-# worker/CCM/CSI resources ("workers") are rendered for a tenant release.
-stage: controlPlane
-
-capi:
-  enabled: true
-
-openbaoAuthSync:
-  enabled: true
-
-clusterName: kube-internal
+clusterName: kube-oci
 kubernetesVersion: v1.37.3
-proxmoxPool: kube-internal
-storage: zfs-kube-internal
-templateTagsBase:
-  - talos
-  - nocloud
-  - v1.14.8
 
 network:
-  serviceDomain: cluster.local
   podCidrs:
     - "fd00:10:128::/48"
-  # TODO(ipv4-dual-stack): Required only while IPv4-only workloads run on a dual-stack tenant; remove once all workloads support IPv6-only.
+  # TODO: Required only while IPv4-only workloads run on a dual-stack tenant; remove once all workloads support IPv6-only.
   podNodeV4Mask: 24
   podNodeV6Mask: 64
   serviceCidrs:
     - "fd00:10:160::/112"
-  nodeV6Prefix: 64
-  gatewayV6: "fd0d:5283:9200:4101::1"
-  ipamV6Pool:
-    - "fd0d:5283:9200:4101:1::1-fd0d:5283:9200:4101:1::1fff"
-  # Exclude the ephemeral CAPMOX NoCloud IPAM range (1::/80) so Talos/kubelet/Cilium
-  # select the persistent MAC-based SLAAC IP from boot #1 instead of switching IPs
-  # after a reboot (while keeping 1::x on eth0 for CAPMOX initial readiness checks).
-  nodeValidSubnets:
-    - "fd0d:5283:9200:4101::/64"
-    - "!fd0d:5283:9200:4101:1::/80"
-  dnsServers:
-    - "fd0d:5283:9200:ca00::53"
-  ntpServers:
-    - "fd0d:5283:9200:4000::1"
-  vlan: 10
-  bridge: vpctrunk
-  mtu: 1420
-
-harbor:
-  baseUrl: https://harbor.platform.kube.internal.jackie.gg
-  staticHostIpv6: ""
-  auth:
-    username: ""
-    password: ""
-  mirrors:
-    - host: docker.io
-      proxyProject: proxy-dockerhub
-    - host: ghcr.io
-      proxyProject: proxy-ghcr
-    - host: quay.io
-      proxyProject: proxy-quay
-    - host: registry.k8s.io
-      proxyProject: proxy-registry-k8s
-    - host: gcr.io
-      proxyProject: proxy-gcr
-    - host: mcr.microsoft.com
-      proxyProject: proxy-mcr
-    - host: factory.talos.dev
-      proxyProject: proxy-factory-talos
 
 controlPlane:
-  # Temporarily run single-replica native runc control planes to keep 4-core Prodesk hosts
-  # below saturation; gvisor RuntimeClass and Talos extensions remain installed for easy re-enable.
   replicas: 1
   runtimeClassName: ""
   dataStoreName: default
-  apiHostname: api.internal.tenants.platform.kube.internal.jackie.gg
-  apiIPv6: "fd0d:5283:9200:ca01::10"
+  apiHostname: api.oci.tenants.platform.kube.internal.jackie.gg
+  apiIPv6: "fd0d:5283:9200:ca01::12"
   tailscaleFqdn: ""
   advertiseAddress: ""
   konnectivityAgentHostNetwork: false
@@ -111,41 +53,5 @@ controlPlane:
       effect: NoSchedule
 
 talos:
-  version: v1.14
-  kubeletImage: ghcr.io/siderolabs/kubelet:v1.37.3
   csrSignerImage: ghcr.io/clastix/talos-csr-signer@sha256:827b62b5fc2859d66f06f5c1f8d2473ab7109d0600d551269d8ddb98e4a39a18
   syncImage: python:3.13-alpine
-
-workers:
-  numSockets: 1
-  numCores: 2
-  memoryMiB: 4096
-  bootDiskSizeGb: 32
-  extraTemplateTags: []
-  extraSysctls: {}
-  extraKernelModules: []
-  extraUdevRules: []
-  zones:
-    - hp-prodesk-600-1
-    - hp-prodesk-600-2
-    - hp-prodesk-600-3
-
-proxmox:
-  apiUrl: https://proxmox.internal.jackie.gg/api2/json
-  haproxyV6: fd0d:5283:9200:80::80/128
-  region: homelab
-  ccm:
-    secretStore: openbao-tenant-internal-proxmox
-    secretKey: kubernetes/kube-internal/proxmox-ccm
-    image: ghcr.io/sergelogvinov/proxmox-cloud-controller-manager:v0.16.1
-  csi:
-    secretStore: openbao-tenant-internal-proxmox
-    secretKey: kubernetes/kube-internal/proxmox-csi
-    image: ghcr.io/sergelogvinov/proxmox-csi-controller:v0.23.0
-    attacherImage: registry.k8s.io/sig-storage/csi-attacher:v4.13.0
-    provisionerImage: registry.k8s.io/sig-storage/csi-provisioner:v6.4.0
-    resizerImage: registry.k8s.io/sig-storage/csi-resizer:v2.3.0
-    livenessProbeImage: registry.k8s.io/sig-storage/livenessprobe:v2.19.0
-
-hcpPool:
-  ipv6Cidr: fd0d:5283:9200:ca01::/112

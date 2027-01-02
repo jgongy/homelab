@@ -80,9 +80,6 @@ zones:
   0.8.0.0.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
     sources: [config]
     targets: [technitium-00, technitium-01]
-  0.0.8.8.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
-    sources: [config]
-    targets: [technitium-00, technitium-01]
   0.0.9.8.0.0.2.9.3.8.2.5.d.0.d.f.ip6.arpa.:
     sources: [config]
     targets: [technitium-00, technitium-01]

@@ -19,6 +19,3 @@ patches:
         path: /spec/affinity/nodeSelector
         value:
           role.homelab/pool: platform
-      - op: replace
-        path: /spec/storage/storageClass
-        value: incus-zfs

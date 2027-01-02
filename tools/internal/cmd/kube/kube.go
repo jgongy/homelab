@@ -33,7 +33,7 @@ func parseArgs(env cli.Env, args []string) (kubecfg.Options, []string, error) {
 		User:     kubecfg.DefaultUser,
 		RepoRoot: env.RepoRoot,
 	}
-	fs.StringVar(&opts.Cluster, "cluster", opts.Cluster, "Target cluster (kube-platform, kube-internal, kube-dmz, kube-oci)")
+	fs.StringVar(&opts.Cluster, "cluster", opts.Cluster, "Target cluster (kube-platform, kube-home, kube-oci)")
 	fs.StringVar(&opts.Cluster, "c", opts.Cluster, "Shorthand for --cluster")
 	fs.StringVar(&opts.TTL, "ttl", opts.TTL, "Omni service-account kubeconfig TTL")
 	fs.StringVar(&opts.User, "user", opts.User, "Omni service-account subject name")

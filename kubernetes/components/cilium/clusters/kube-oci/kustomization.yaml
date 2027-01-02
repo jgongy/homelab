@@ -11,7 +11,7 @@ configMapGenerator:
     namespace: flux-oci
     files:
       - values.yaml
-      # TODO(ipv4-dual-stack): Remove values-ipv4.yaml once all kube-oci workloads support IPv6-only.
+      # TODO: Remove values-ipv4.yaml once all kube-oci workloads support IPv6-only.
       - values-ipv4.yaml
 patches:
   - target:
@@ -25,7 +25,7 @@ patches:
       - op: replace
         path: /spec/serviceAccountName
         value: flux-oci-reconciler
-      # TODO(ipv4-dual-stack): Remove this valuesFrom entry once values-ipv4.yaml is deleted.
+      # TODO: Remove this valuesFrom entry once values-ipv4.yaml is deleted.
       - op: add
         path: /spec/valuesFrom/-
         value:

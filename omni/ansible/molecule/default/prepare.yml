@@ -203,7 +203,7 @@
       loop_control:
         label: "{{ item.item.name }}"
 
-- name: Configure ephemeral OpenBao, OIDC, and Incus HTTPS mocks container
+- name: Configure ephemeral OpenBao and OIDC HTTPS mocks container
   hosts: omni_mocks
   gather_facts: true
 
@@ -220,17 +220,14 @@
       changed_when: true
 
   tasks:
-    - name: Ensure mock configuration and state directories exist
+    - name: Ensure mock configuration directory exists
       become: true
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: /etc/molecule-mocks
         state: directory
         owner: root
         group: root
         mode: "0755"
-      loop:
-        - /etc/molecule-mocks
-        - /var/lib/molecule-mocks
 
     - name: Install Molecule test Root CA into mocks container trust store
       become: true
@@ -264,13 +261,11 @@
     - name: Install mock OIDC HTTPS server script
       become: true
       ansible.builtin.copy:
-        src: "{{ item }}"
-        dest: "/usr/local/bin/{{ item }}"
+        src: mock_oidc.py
+        dest: /usr/local/bin/mock_oidc.py
         owner: root
         group: root
         mode: "0755"
-      loop:
-        - mock_oidc.py
 
     - name: Write ephemeral OpenBao mock server configuration
       become: true
@@ -358,7 +353,6 @@
         - 8200
         - 8202
         - 8443
-        - 8006
 
     - name: Wait for OpenBao HTTP listener from localhost
       delegate_to: localhost

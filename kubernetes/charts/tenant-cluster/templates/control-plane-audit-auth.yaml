@@ -1,4 +1,3 @@
-{{- if eq .Values.stage "controlPlane" -}}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -144,4 +143,3 @@ data:
         - path: /livez
         - path: /readyz
         - path: /healthz
-{{- end -}}

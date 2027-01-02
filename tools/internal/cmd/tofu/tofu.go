@@ -76,10 +76,9 @@ func Command() cli.Command {
 }
 
 type parsedArgs struct {
-	migrateUnencrypted bool
-	verifyKey          string
-	hasVerifyKey       bool
-	tofuArgs           []string
+	verifyKey    string
+	hasVerifyKey bool
+	tofuArgs     []string
 }
 
 func parseWrapperArgs(args []string) (parsedArgs, error) {
@@ -87,8 +86,6 @@ func parseWrapperArgs(args []string) (parsedArgs, error) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
-		case arg == "--migrate-unencrypted":
-			parsed.migrateUnencrypted = true
 		case arg == "--verify-remote-encrypted":
 			if i+1 >= len(args) {
 				return parsedArgs{}, &cli.ExitError{
@@ -189,32 +186,7 @@ func hclQuote(s string) string {
 	return b.String()
 }
 
-const tfEncryptionStrictTail = `state {
-  method   = method.aes_gcm.oci_state
-  enforced = true
-}
-plan {
-  method   = method.aes_gcm.oci_state
-  enforced = true
-}
-`
-
-const tfEncryptionMigrateTail = `method "unencrypted" "migrate" {}
-state {
-  method = method.aes_gcm.oci_state
-  fallback {
-    method = method.unencrypted.migrate
-  }
-}
-plan {
-  method = method.aes_gcm.oci_state
-  fallback {
-    method = method.unencrypted.migrate
-  }
-}
-`
-
-func buildTFEncryption(passphrase string, migrateUnencrypted bool) string {
+func buildTFEncryption(passphrase string) string {
 	var b strings.Builder
 	b.WriteString("key_provider \"pbkdf2\" \"oci_passphrase\" {\n")
 	b.WriteString("  passphrase    = ")
@@ -227,12 +199,15 @@ func buildTFEncryption(passphrase string, migrateUnencrypted bool) string {
 method "aes_gcm" "oci_state" {
   keys = key_provider.pbkdf2.oci_passphrase
 }
+state {
+  method   = method.aes_gcm.oci_state
+  enforced = true
+}
+plan {
+  method   = method.aes_gcm.oci_state
+  enforced = true
+}
 `)
-	if migrateUnencrypted {
-		b.WriteString(tfEncryptionMigrateTail)
-	} else {
-		b.WriteString(tfEncryptionStrictTail)
-	}
 	return b.String()
 }
 
@@ -280,7 +255,7 @@ func injectInitBackendConfig(args []string, subcmdIdx int, cfg backendConfig) []
 	return out
 }
 
-func buildTofuEnv(baseEnv []string, cfg backendConfig, migrateUnencrypted bool) []string {
+func buildTofuEnv(baseEnv []string, cfg backendConfig) []string {
 	updates := map[string]string{
 		"AWS_ACCESS_KEY_ID":                cfg.AccessKeyID,
 		"AWS_SECRET_ACCESS_KEY":            cfg.SecretAccessKey,
@@ -288,7 +263,7 @@ func buildTofuEnv(baseEnv []string, cfg backendConfig, migrateUnencrypted bool) 
 		"AWS_ENDPOINT_URL_S3":              cfg.s3Endpoint(),
 		"AWS_REQUEST_CHECKSUM_CALCULATION": "when_required",
 		"AWS_RESPONSE_CHECKSUM_VALIDATION": "when_required",
-		"TF_ENCRYPTION":                    buildTFEncryption(cfg.EncryptionPassphrase, migrateUnencrypted),
+		"TF_ENCRYPTION":                    buildTFEncryption(cfg.EncryptionPassphrase),
 	}
 
 	if !hasNonEmptyEnv(baseEnv, "INCUS_CONF") {
@@ -365,7 +340,7 @@ func run(ctx context.Context, env cli.Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	childEnv := buildTofuEnv(os.Environ(), cfg, parsed.migrateUnencrypted)
+	childEnv := buildTofuEnv(os.Environ(), cfg)
 	finalArgs := parsed.tofuArgs
 	if subcmd == "init" && subcmdIdx >= 0 {
 		finalArgs = injectInitBackendConfig(parsed.tofuArgs, subcmdIdx, cfg)

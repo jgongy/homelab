@@ -1,38 +1,24 @@
-ui            = true
-
-# The address for this node to receive intra-cluster traffic from other nodes.
-# The TLS certificate is managed internally.
-cluster_addr  = "https://127.0.0.1:8201"
-
-# The address for this node to receive external traffic should other nodes
-# be unable to internally forward requests.
-api_addr      = "https://{{ operator_node_fqdn }}:8200"
+ui           = true
+cluster_addr = "https://127.0.0.1:8201"
+api_addr     = "https://{{ operator_node_fqdn }}:8200"
 
 listener "tcp" {
-  address                  = "[::]:8200"
-  cluster_address          = "127.0.0.1:8201"
-  tls_disable_client_certs = true
-
-  tls_cert_file            = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/fullchain.pem"
-  tls_key_file             = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/key.pem"
-  tls_auto_reload          = true
-  tls_auto_reload_interval = "30s"
+  address                      = "[::]:8200"
+  cluster_address              = "127.0.0.1:8201"
+  tls_disable_client_certs     = true
+  tls_cert_file                = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/fullchain.pem"
+  tls_key_file                 = "{{ openbao_tls_directory }}/{{ operator_fqdn }}/key.pem"
+  tls_auto_reload              = true
+  tls_auto_reload_interval     = "30s"
   tls_min_version              = "tls13"
   tls_key_exchange_preferences = ["X25519MLKEM768", "SecP384r1MLKEM1024"]
 }
 
 storage "raft" {
-  path    = "/homelab/storage/openbao/data"
-
-  # Note: If the operator ever becomes an HA cluster, need to make this unique
-  # per node.
+  path = "/homelab/storage/openbao/data"
+  # Must be unique per node if the operator ever becomes an HA cluster.
   node_id = "openbao_operator"
 }
-
-# telemetry {
-#   statsite_address = "127.0.0.1:8125"
-#   disable_hostname = true
-# }
 
 # Declarative file audit backend (reopened via SIGHUP on logrotate).
 audit "file" "file" {

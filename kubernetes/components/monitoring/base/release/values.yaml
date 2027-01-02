@@ -108,7 +108,7 @@ vmagent:
     statefulStorage:
       volumeClaimTemplate:
         spec:
-          storageClassName: proxmox-zfs
+          storageClassName: incus-zfs
           accessModes:
             - ReadWriteOnce
           resources:

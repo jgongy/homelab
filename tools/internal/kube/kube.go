@@ -1,6 +1,6 @@
 // Package kube manages short-lived ephemeral kubeconfigs across kube-platform
-// and Kamaji tenant clusters (kube-internal, kube-dmz, kube-oci) and reads
-// Kubernetes Secret values without logging secret material.
+// and Kamaji tenant clusters (kube-home, kube-oci) and reads Kubernetes Secret
+// values without logging secret material.
 package kube
 
 import (
@@ -37,14 +37,9 @@ type tenantSecret struct {
 }
 
 var kamajiTenants = map[string]tenantSecret{
-	"kube-internal": {
-		Namespace:  "tenant-internal",
-		SecretName: "kube-internal-admin-kubeconfig",
-		Key:        "admin.conf",
-	},
-	"kube-dmz": {
-		Namespace:  "tenant-dmz",
-		SecretName: "kube-dmz-admin-kubeconfig",
+	"kube-home": {
+		Namespace:  "cluster-kube-home",
+		SecretName: "kube-home-admin-kubeconfig",
 		Key:        "admin.conf",
 	},
 	"kube-oci": {

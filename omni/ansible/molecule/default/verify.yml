@@ -1,5 +1,5 @@
 ---
-- name: Verify Omni systemd units, least-privilege secrets, filtering proxy, and key/TLS rotation
+- name: Verify Omni systemd units, least-privilege secrets, and key/TLS rotation
   hosts: omni
   gather_facts: false
 

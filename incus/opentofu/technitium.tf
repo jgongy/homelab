@@ -2,7 +2,6 @@ module "technitium" {
   source = "../../opentofu/vm/incus"
 
   project                   = incus_project.underlay.name
-  image                     = var.debian_cloud_image
   admin_ssh_public_key_file = var.admin_ssh_public_key_file
 
   nodes = {

@@ -856,18 +856,9 @@ def lint_static(
                 raise FileNotFoundError(f"Local chart not found: {chart_path}")
             rendered = render_helm_release(hr, chart_path)
             check_helm_secret_budget(hr, chart_path, rendered)
-            for doc in yaml.safe_load_all(rendered):
-                if not isinstance(doc, dict):
-                    continue
-                if doc.get("kind") == "NetworkAttachmentDefinition":
-                    json.loads((doc.get("spec") or {}).get("config", ""))
-                elif doc.get("kind") in WORKLOAD_KINDS:
-                    nets = ((((doc.get("spec") or {}).get("template") or {}).get("metadata") or {}).get("annotations") or {}).get("k8s.v1.cni.cncf.io/networks")
-                    if nets is not None:
-                        json.loads(nets)
 
         errors.extend(run_parallel(local_hrs, _check_local, lambda hr: f"local HelmRelease {hr.label}", jobs))
-        print(f"Templated local HelmReleases + Multus JSON + Secret budget ({len(local_hrs)} releases)")
+        print(f"Templated local HelmReleases + Secret budget ({len(local_hrs)} releases)")
         errors.extend(validate_argocd_apps(root, cache, jobs))
 
     if not errors and run_rightsizing:
