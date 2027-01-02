@@ -19,16 +19,6 @@ locals {
   }
 }
 
-moved {
-  from = incus_network_lb.openbao_tls
-  to   = incus_network_lb.openbao["tls"]
-}
-
-moved {
-  from = incus_network_lb.openbao_mtls
-  to   = incus_network_lb.openbao["mtls"]
-}
-
 resource "incus_network_lb" "openbao" {
   for_each = local.openbao_lbs
 

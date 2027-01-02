@@ -80,46 +80,6 @@ locals {
   }
 }
 
-moved {
-  from = vault_policy.kube_platform_incus_ccm
-  to   = vault_policy.kube_platform_read["incus_ccm"]
-}
-
-moved {
-  from = vault_policy.kube_platform_incus_csi
-  to   = vault_policy.kube_platform_read["incus_csi"]
-}
-
-moved {
-  from = vault_policy.kube_platform_gateway_tls
-  to   = vault_policy.kube_platform_read["gateway_tls"]
-}
-
-moved {
-  from = vault_policy.kube_platform_oci_apps_tls
-  to   = vault_policy.kube_platform_read["oci_apps_tls"]
-}
-
-moved {
-  from = vault_policy.kube_platform_kv_approles["kamaji_oci_tailscale"]
-  to   = vault_policy.kube_platform_read["kamaji_oci_tailscale"]
-}
-
-moved {
-  from = vault_policy.kube_platform_cluster_kube_home_incus
-  to   = vault_policy.kube_platform_read["cluster_kube_home_incus"]
-}
-
-moved {
-  from = vault_policy.kube_platform_omni_kamaji_connector
-  to   = vault_policy.kube_platform_read["omni_kamaji_connector"]
-}
-
-moved {
-  from = vault_policy.kube_platform_authentik_infra_oidc
-  to   = vault_policy.kube_platform_read["authentik_infra_oidc"]
-}
-
 resource "vault_policy" "kube_platform_read" {
   for_each = local.kube_platform_read_policies
 
@@ -253,76 +213,6 @@ resource "vault_policy" "kube_platform_kube_oci_bootstrap" {
       capabilities = ["create", "read", "update", "delete"]
     }
   EOT
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_openbao_tls
-  to   = vault_approle_auth_backend_role.kube_platform["openbao_tls"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_openbao_autounseal
-  to   = vault_approle_auth_backend_role.kube_platform["openbao_autounseal"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_openbao_ca_signer
-  to   = vault_approle_auth_backend_role.kube_platform["openbao_ca_signer"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_incus_ccm
-  to   = vault_approle_auth_backend_role.kube_platform["incus_ccm"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_incus_csi
-  to   = vault_approle_auth_backend_role.kube_platform["incus_csi"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_eso_rotator
-  to   = vault_approle_auth_backend_role.kube_platform["eso_rotator"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_gateway_tls
-  to   = vault_approle_auth_backend_role.kube_platform["gateway_tls"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_oci_apps_tls
-  to   = vault_approle_auth_backend_role.kube_platform["oci_apps_tls"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_kv_approles["kamaji_oci_tailscale"]
-  to   = vault_approle_auth_backend_role.kube_platform["kamaji_oci_tailscale"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_cluster_kube_home_incus
-  to   = vault_approle_auth_backend_role.kube_platform["cluster_kube_home_incus"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_omni_kamaji_connector
-  to   = vault_approle_auth_backend_role.kube_platform["omni_kamaji_connector"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_openbao_tenants_ca_signer
-  to   = vault_approle_auth_backend_role.kube_platform["openbao_tenants_ca_signer"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_kube_oci_bootstrap
-  to   = vault_approle_auth_backend_role.kube_platform["kube_oci_bootstrap"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.kube_platform_authentik_infra_oidc
-  to   = vault_approle_auth_backend_role.kube_platform["authentik_infra_oidc"]
 }
 
 resource "vault_approle_auth_backend_role" "kube_platform" {

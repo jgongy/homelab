@@ -1,8 +1,3 @@
-moved {
-  from = module.vm.incus_instance.vm
-  to   = module.vm.incus_instance.this
-}
-
 module "vm" {
   source = "../../opentofu/instance/incus"
 

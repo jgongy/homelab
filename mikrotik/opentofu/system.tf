@@ -22,46 +22,6 @@ resource "routeros_system_clock" "clock" {
   time_zone_autodetect = true
 }
 
-moved {
-  from = routeros_ip_service.www_ssl
-  to   = routeros_ip_service.this["www-ssl"]
-}
-
-moved {
-  from = routeros_ip_service.www
-  to   = routeros_ip_service.this["www"]
-}
-
-moved {
-  from = routeros_ip_service.ssh
-  to   = routeros_ip_service.this["ssh"]
-}
-
-moved {
-  from = routeros_ip_service.winbox
-  to   = routeros_ip_service.this["winbox"]
-}
-
-moved {
-  from = routeros_ip_service.telnet
-  to   = routeros_ip_service.this["telnet"]
-}
-
-moved {
-  from = routeros_ip_service.ftp
-  to   = routeros_ip_service.this["ftp"]
-}
-
-moved {
-  from = routeros_ip_service.api
-  to   = routeros_ip_service.this["api"]
-}
-
-moved {
-  from = routeros_ip_service.api_ssl
-  to   = routeros_ip_service.this["api-ssl"]
-}
-
 resource "routeros_ip_service" "this" {
   for_each = local.ip_services
 

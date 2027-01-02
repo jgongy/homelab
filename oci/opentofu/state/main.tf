@@ -164,16 +164,6 @@ locals {
   }
 }
 
-moved {
-  from = oci_budget_alert_rule.actual_nonzero
-  to   = oci_budget_alert_rule.this["actual_nonzero"]
-}
-
-moved {
-  from = oci_budget_alert_rule.forecast_nonzero
-  to   = oci_budget_alert_rule.this["forecast_nonzero"]
-}
-
 resource "oci_budget_alert_rule" "this" {
   for_each = local.budget_alert_rules
 

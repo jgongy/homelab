@@ -43,16 +43,6 @@ locals {
   games_nlb_public_ipv6 = [for ip in oci_network_load_balancer_network_load_balancer.games.ip_addresses : ip.ip_address if ip.ip_version == "IPV6"][0]
 }
 
-moved {
-  from = oci_core_public_ip.apps_nlb
-  to   = oci_core_public_ip.nlb["apps"]
-}
-
-moved {
-  from = oci_core_public_ip.games_nlb
-  to   = oci_core_public_ip.nlb["games"]
-}
-
 resource "oci_core_public_ip" "nlb" {
   for_each = local.nlb_public_ips
 

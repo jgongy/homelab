@@ -46,41 +46,6 @@ locals {
   }
 }
 
-moved {
-  from = tailscale_tailnet_key.kamaji_oci_proxy
-  to   = tailscale_tailnet_key.proxies["kamaji_oci"]
-}
-
-moved {
-  from = tailscale_tailnet_key.oci_metrics_proxy
-  to   = tailscale_tailnet_key.proxies["oci_metrics"]
-}
-
-moved {
-  from = tailscale_tailnet_key.oci_zot_proxy
-  to   = tailscale_tailnet_key.proxies["oci_zot"]
-}
-
-moved {
-  from = tailscale_tailnet_key.oci_edge_proxy
-  to   = tailscale_tailnet_key.proxies["oci_edge"]
-}
-
-moved {
-  from = tailscale_tailnet_key.oci_vpn_egress_proxy
-  to   = tailscale_tailnet_key.proxies["oci_vpn_egress"]
-}
-
-moved {
-  from = tailscale_tailnet_key.oci_prowlarr_proxy
-  to   = tailscale_tailnet_key.proxies["oci_prowlarr_proxy"]
-}
-
-moved {
-  from = tailscale_tailnet_key.oci_prowlarr
-  to   = tailscale_tailnet_key.proxies["oci_prowlarr"]
-}
-
 resource "tailscale_tailnet_key" "proxies" {
   for_each = local.tailscale_proxies
 

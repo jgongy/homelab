@@ -27,26 +27,6 @@ locals {
   }
 }
 
-moved {
-  from = porkbun_dns_record.mail_auth_smtp2go_return
-  to   = porkbun_dns_record.mail_auth["smtp2go_return"]
-}
-
-moved {
-  from = porkbun_dns_record.mail_auth_smtp2go_dkim
-  to   = porkbun_dns_record.mail_auth["smtp2go_dkim"]
-}
-
-moved {
-  from = porkbun_dns_record.mail_auth_smtp2go_link
-  to   = porkbun_dns_record.mail_auth["smtp2go_link"]
-}
-
-moved {
-  from = porkbun_dns_record.mail_auth_dmarc
-  to   = porkbun_dns_record.mail_auth["dmarc"]
-}
-
 resource "porkbun_dns_record" "mail_auth" {
   for_each = local.mail_auth_records
 

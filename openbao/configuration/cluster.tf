@@ -158,26 +158,6 @@ resource "vault_policy" "cluster_admin" {
 }
 
 # KV v2 secrets engines separated by trust zone.
-moved {
-  from = vault_mount.kube_home
-  to   = vault_mount.kv["kube_home"]
-}
-
-moved {
-  from = vault_mount.kube_platform
-  to   = vault_mount.kv["kube_platform"]
-}
-
-moved {
-  from = vault_mount.infra
-  to   = vault_mount.kv["infra"]
-}
-
-moved {
-  from = vault_mount.certmate
-  to   = vault_mount.kv["certmate"]
-}
-
 resource "vault_mount" "kv" {
   for_each = local.kv_mounts
 
@@ -300,36 +280,6 @@ resource "vault_pki_secret_backend_crl_config" "pki_mtls" {
   ocsp_disable = false # Keep OCSP active for fail-closed mTLS revocation checks.
 }
 
-moved {
-  from = vault_pki_secret_backend_role.bao_client_certmate
-  to   = vault_pki_secret_backend_role.mtls_client["certmate"]
-}
-
-moved {
-  from = vault_pki_secret_backend_role.bao_client_openbao_cluster
-  to   = vault_pki_secret_backend_role.mtls_client["openbao_cluster"]
-}
-
-moved {
-  from = vault_pki_secret_backend_role.bao_client_openbao_operator
-  to   = vault_pki_secret_backend_role.mtls_client["openbao_operator"]
-}
-
-moved {
-  from = vault_pki_secret_backend_role.bao_client_technitium
-  to   = vault_pki_secret_backend_role.mtls_client["technitium"]
-}
-
-moved {
-  from = vault_pki_secret_backend_role.bao_client_omni
-  to   = vault_pki_secret_backend_role.mtls_client["omni"]
-}
-
-moved {
-  from = vault_pki_secret_backend_role.bao_client_omni_key_rotator
-  to   = vault_pki_secret_backend_role.mtls_client["omni_key_rotator"]
-}
-
 resource "vault_pki_secret_backend_role" "mtls_client" {
   for_each = local.mtls_client_roles
 
@@ -412,26 +362,6 @@ resource "vault_policy" "certmate_storage" {
   EOT
 }
 
-moved {
-  from = vault_policy.cert_reader_openbao_cluster
-  to   = vault_policy.cert_reader["openbao_cluster"]
-}
-
-moved {
-  from = vault_policy.cert_reader_openbao_operator
-  to   = vault_policy.cert_reader["openbao_operator"]
-}
-
-moved {
-  from = vault_policy.cert_reader_technitium
-  to   = vault_policy.cert_reader["technitium"]
-}
-
-moved {
-  from = vault_policy.cert_reader_omni
-  to   = vault_policy.cert_reader["omni"]
-}
-
 resource "vault_policy" "cert_reader" {
   for_each = local.cert_reader_domains
 
@@ -442,36 +372,6 @@ resource "vault_policy" "cert_reader" {
       capabilities = ["read"]
     }
   EOT
-}
-
-moved {
-  from = vault_policy.pki_mtls_renew_certmate
-  to   = vault_policy.pki_mtls_renew["certmate"]
-}
-
-moved {
-  from = vault_policy.pki_mtls_renew_openbao_cluster
-  to   = vault_policy.pki_mtls_renew["openbao_cluster"]
-}
-
-moved {
-  from = vault_policy.pki_mtls_renew_openbao_operator
-  to   = vault_policy.pki_mtls_renew["openbao_operator"]
-}
-
-moved {
-  from = vault_policy.pki_mtls_renew_technitium
-  to   = vault_policy.pki_mtls_renew["technitium"]
-}
-
-moved {
-  from = vault_policy.pki_mtls_renew_omni
-  to   = vault_policy.pki_mtls_renew["omni"]
-}
-
-moved {
-  from = vault_policy.pki_mtls_renew_omni_key_rotator
-  to   = vault_policy.pki_mtls_renew["omni_key_rotator"]
 }
 
 resource "vault_policy" "pki_mtls_renew" {
@@ -509,41 +409,6 @@ resource "vault_policy" "omni_sa_reader" {
       capabilities = ["read"]
     }
   EOT
-}
-
-moved {
-  from = vault_cert_auth_backend_role.certmate_cert_writer
-  to   = vault_cert_auth_backend_role.this["certmate_cert_writer"]
-}
-
-moved {
-  from = vault_cert_auth_backend_role.certmate_mtls_renewer
-  to   = vault_cert_auth_backend_role.this["certmate_mtls_renewer"]
-}
-
-moved {
-  from = vault_cert_auth_backend_role.openbao_cluster_cert_reader
-  to   = vault_cert_auth_backend_role.this["openbao_cluster_cert_reader"]
-}
-
-moved {
-  from = vault_cert_auth_backend_role.openbao_operator_cert_reader
-  to   = vault_cert_auth_backend_role.this["openbao_operator_cert_reader"]
-}
-
-moved {
-  from = vault_cert_auth_backend_role.technitium_cert_reader
-  to   = vault_cert_auth_backend_role.this["technitium_cert_reader"]
-}
-
-moved {
-  from = vault_cert_auth_backend_role.omni_cert_reader
-  to   = vault_cert_auth_backend_role.this["omni_cert_reader"]
-}
-
-moved {
-  from = vault_cert_auth_backend_role.omni_key_rotator
-  to   = vault_cert_auth_backend_role.this["omni_key_rotator"]
 }
 
 resource "vault_cert_auth_backend_role" "this" {
@@ -647,26 +512,6 @@ resource "vault_policy" "oci_kube_oci_reader" {
       capabilities = ["read"]
     }
   EOT
-}
-
-moved {
-  from = vault_approle_auth_backend_role.pki_mtls_enroll
-  to   = vault_approle_auth_backend_role.admin_scoped["pki_mtls_enroll"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.tailscale_config_writer
-  to   = vault_approle_auth_backend_role.admin_scoped["tailscale_config_writer"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.mikrotik_iac_reader
-  to   = vault_approle_auth_backend_role.admin_scoped["mikrotik_iac_reader"]
-}
-
-moved {
-  from = vault_approle_auth_backend_role.oci_kube_oci_reader
-  to   = vault_approle_auth_backend_role.admin_scoped["oci_kube_oci_reader"]
 }
 
 resource "vault_approle_auth_backend_role" "admin_scoped" {

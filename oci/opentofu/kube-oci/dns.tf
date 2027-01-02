@@ -34,31 +34,6 @@ locals {
   }
 }
 
-moved {
-  from = porkbun_dns_record.apps_wildcard_a
-  to   = porkbun_dns_record.this["apps_wildcard_a"]
-}
-
-moved {
-  from = porkbun_dns_record.apps_wildcard_aaaa
-  to   = porkbun_dns_record.this["apps_wildcard_aaaa"]
-}
-
-moved {
-  from = porkbun_dns_record.authentik_auth_a
-  to   = porkbun_dns_record.this["authentik_auth_a"]
-}
-
-moved {
-  from = porkbun_dns_record.authentik_auth_aaaa
-  to   = porkbun_dns_record.this["authentik_auth_aaaa"]
-}
-
-moved {
-  from = porkbun_dns_record.games_wildcard_a
-  to   = porkbun_dns_record.this["games_wildcard_a"]
-}
-
 resource "porkbun_dns_record" "this" {
   for_each = local.public_dns_records
 

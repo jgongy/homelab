@@ -115,36 +115,6 @@ locals {
   }
 }
 
-moved {
-  from = incus_profile.underlay_default
-  to   = incus_profile.default["underlay"]
-}
-
-moved {
-  from = incus_profile.infrastructure_default["control"]
-  to   = incus_profile.default["infrastructure_control"]
-}
-
-moved {
-  from = incus_profile.infrastructure_default["compute"]
-  to   = incus_profile.default["infrastructure_compute"]
-}
-
-moved {
-  from = incus_profile.kube_platform_control_default
-  to   = incus_profile.default["kube_platform_control"]
-}
-
-moved {
-  from = incus_profile.kube_platform_default
-  to   = incus_profile.default["kube_platform"]
-}
-
-moved {
-  from = incus_profile.kube_home_default
-  to   = incus_profile.default["kube_home"]
-}
-
 resource "incus_profile" "default" {
   for_each = local.default_profiles
 
