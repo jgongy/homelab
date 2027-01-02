@@ -21,7 +21,7 @@ ssh:
     public_key_name: "drift-ro"
     public_key_type: "ssh-ed25519"
     public_key_data: "AAAAC3NzaC1lZDI1NTE5AAAAIK3A2nd0tyEK3rsnlnRNO8ssb2SW0wmvkuRwjQ5JwcI3"
-    public_key_options: 'restrict,command="/config/scripts/vyos-drift-snapshot.sh dump"'
+    public_key_options: "restrict,command=&quot;/config/scripts/vyos-drift-snapshot.sh dump&quot;"
 
 ntp:
   servers:
