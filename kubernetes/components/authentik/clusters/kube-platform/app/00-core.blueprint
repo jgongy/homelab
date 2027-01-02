@@ -55,6 +55,19 @@ entries:
       expression: |
         return {"groups": [group.name for group in request.user.groups.all()]}
 
+  - model: authentik_providers_oauth2.scopemapping
+    id: oidc_verified_email_scope
+    identifiers:
+      name: "OIDC Verified Email Scope"
+    attrs:
+      scope_name: email
+      expression: |
+        email = (request.user.email or "").strip()
+        return {
+            "email": email,
+            "email_verified": bool(email),
+        }
+
   - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
     identifiers:
       name: default-authenticator-webauthn-setup

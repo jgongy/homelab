@@ -77,6 +77,19 @@ entries:
         return {"groups": [group.name for group in request.user.groups.all()]}
 
   - model: authentik_providers_oauth2.scopemapping
+    id: oidc_verified_email_scope
+    identifiers:
+      name: "OIDC Verified Email Scope"
+    attrs:
+      scope_name: email
+      expression: |
+        email = (request.user.email or "").strip()
+        return {
+            "email": email,
+            "email_verified": bool(email),
+        }
+
+  - model: authentik_providers_oauth2.scopemapping
     id: oidc_radarr_email_scope
     identifiers:
       name: "OIDC Radarr Email Scope"

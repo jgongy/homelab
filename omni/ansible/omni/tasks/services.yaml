@@ -135,6 +135,70 @@
   changed_when: true
   no_log: true
 
+- name: List existing Omni human users
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/omnictl
+      - user
+      - list
+  environment:
+    OMNI_ENDPOINT: "https://{{ omni_node_domain }}"
+    OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_key_rotator_cleanup_key }}"
+  register: omni_user_list
+  changed_when: false
+  no_log: true
+
+- name: Initialize existing Omni user role map
+  ansible.builtin.set_fact:
+    omni_existing_user_roles: {}
+
+- name: Populate existing Omni user role map
+  ansible.builtin.set_fact:
+    omni_existing_user_roles: >-
+      {{
+        omni_existing_user_roles | combine({
+          (item.split()[1]): (item.split()[2])
+        })
+      }}
+  loop: "{{ omni_user_list.stdout_lines[1:] | default([]) }}"
+  when: (item.split() | length) >= 3
+
+- name: Ensure initial Omni Admin users exist
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/omnictl
+      - user
+      - create
+      - "{{ item }}"
+      - --role
+      - Admin
+  environment:
+    OMNI_ENDPOINT: "https://{{ omni_node_domain }}"
+    OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_key_rotator_cleanup_key }}"
+  loop: "{{ omni_initial_users }}"
+  when: item not in omni_existing_user_roles
+  changed_when: true
+  no_log: true
+
+- name: Ensure initial Omni users have Admin role
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/omnictl
+      - user
+      - set-role
+      - "{{ item }}"
+      - --role
+      - Admin
+  environment:
+    OMNI_ENDPOINT: "https://{{ omni_node_domain }}"
+    OMNI_SERVICE_ACCOUNT_KEY: "{{ omni_key_rotator_cleanup_key }}"
+  loop: "{{ omni_initial_users }}"
+  when:
+    - item in omni_existing_user_roles
+    - omni_existing_user_roles[item] != 'Admin'
+  changed_when: true
+  no_log: true
+
 - name: Enable and start Omni key-rotator timer
   become: true
   ansible.builtin.systemd_service:

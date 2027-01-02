@@ -29,7 +29,7 @@ entries:
       username: jackie
     attrs:
       name: "Jackie Gong"
-      email: "gongjackiegong@gmail.com"
+      email: "jackie@platform.kube.internal.jackie.gg"
       is_active: true
       groups:
         - !Find [authentik_core.group, [name, developer]]

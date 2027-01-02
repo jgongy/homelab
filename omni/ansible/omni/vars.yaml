@@ -10,7 +10,7 @@ omni_account_name: "homelab"
 omni_eula_name: "Homelab Admin"
 omni_eula_email: "admin@internal.jackie.gg"
 omni_initial_users:
-  - "gongjackiegong@gmail.com"
+  - "jackie@platform.kube.internal.jackie.gg"
 
 omni_domain: "omni.talos.internal.jackie.gg"
 omni_node_domain: "node-00.omni.talos.internal.jackie.gg"

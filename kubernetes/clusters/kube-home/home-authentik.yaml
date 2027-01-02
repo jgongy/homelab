@@ -41,4 +41,5 @@ spec:
     substitute:
       cluster_name: kube-home
       cluster_domain: home.homelab.tenants.platform.kube.internal.jackie.gg
+      tenant_domain: homelab.tenants.platform.kube.internal.jackie.gg
       openbao_tenants_domain: openbao.tenants.platform.kube.internal.jackie.gg
