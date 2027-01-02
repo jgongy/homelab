@@ -152,7 +152,7 @@ spec:
     providerdata: |
       cluster: compute
       project: kube-home
-      node: hp-prodesk-600-02
+      node: hp-prodesk-600-00
       set_hostname_patch: true
       cores: 2
       memory: 3072
