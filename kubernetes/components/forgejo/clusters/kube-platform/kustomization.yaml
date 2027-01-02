@@ -51,6 +51,9 @@ configMapGenerator:
       - FLUX_READER_USERNAME_PATH=/run/secrets/forgejo-flux-reader/username
       - FLUX_READER_PASSWORD_PATH=/run/secrets/forgejo-flux-reader/password
       - FLUX_READER_EMAIL=flux-reader@platform.kube.internal.jackie.gg
+      - ARGOCD_READER_USERNAME_PATH=/run/secrets/forgejo-argocd-reader/username
+      - ARGOCD_READER_PASSWORD_PATH=/run/secrets/forgejo-argocd-reader/password
+      - ARGOCD_READER_EMAIL=argocd-reader@platform.kube.internal.jackie.gg
       - HOMELAB_PROTECTED_BRANCH=main
       - HOMELAB_PUSH_WHITELIST_TEAMS=Owners
       - ARTIFACTS_WEBHOOK_URL=https://webhooks.home.homelab.tenants.platform.kube.internal.jackie.gg/forgejo/artifacts

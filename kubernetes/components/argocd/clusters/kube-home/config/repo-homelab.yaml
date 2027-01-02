@@ -1,0 +1,33 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: repo-homelab
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao-argocd-webhook
+  target:
+    name: repo-homelab
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: repository
+      engineVersion: v2
+      data:
+        type: git
+        url: https://forgejo.platform.kube.internal.jackie.gg/homelab/homelab.git
+        username: "{{ .username }}"
+        password: "{{ .password }}"
+  data:
+    - secretKey: username
+      remoteRef:
+        key: ci/forgejo-argocd-reader
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: ci/forgejo-argocd-reader
+        property: password

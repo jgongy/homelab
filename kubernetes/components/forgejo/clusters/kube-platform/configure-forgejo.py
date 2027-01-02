@@ -44,6 +44,9 @@ class Config:
     flux_reader_username: str
     flux_reader_password: str
     flux_reader_email: str
+    argocd_reader_username: str
+    argocd_reader_password: str
+    argocd_reader_email: str
     homelab_protected_branch: str
     homelab_push_whitelist_teams: tuple[str, ...]
     artifacts_webhook_url: str
@@ -106,6 +109,9 @@ def load_config() -> Config:
         flux_reader_username=read_secret(require_env("FLUX_READER_USERNAME_PATH")),
         flux_reader_password=read_secret(require_env("FLUX_READER_PASSWORD_PATH")),
         flux_reader_email=require_env("FLUX_READER_EMAIL"),
+        argocd_reader_username=read_secret(require_env("ARGOCD_READER_USERNAME_PATH")),
+        argocd_reader_password=read_secret(require_env("ARGOCD_READER_PASSWORD_PATH")),
+        argocd_reader_email=require_env("ARGOCD_READER_EMAIL"),
         homelab_protected_branch=require_env("HOMELAB_PROTECTED_BRANCH"),
         homelab_push_whitelist_teams=tuple(
             part.strip() for part in require_env("HOMELAB_PUSH_WHITELIST_TEAMS").split(",") if part.strip()
@@ -540,6 +546,16 @@ def main() -> int:
         cfg.flux_reader_password,
         cfg.flux_reader_email,
         "Flux GitOps Reader",
+        permission="read",
+    )
+    ensure_scoped_bot_user(
+        client,
+        cfg.org_name,
+        cfg.homelab_repo_name,
+        cfg.argocd_reader_username,
+        cfg.argocd_reader_password,
+        cfg.argocd_reader_email,
+        "Argo CD GitOps Reader",
         permission="read",
     )
     ensure_branch_protection(

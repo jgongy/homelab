@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - httproute.yaml
   - clusters
+  - repo-homelab.yaml
   - webhook-secret.yaml

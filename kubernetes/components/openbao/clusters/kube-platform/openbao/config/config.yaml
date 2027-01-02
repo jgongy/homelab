@@ -538,6 +538,14 @@ spec:
       capabilities = ["read", "list"]
     }
 
+    path "apps/data/forgejo/argocd-reader" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/forgejo/argocd-reader" {
+      capabilities = ["read", "list"]
+    }
+
     path "apps/data/pulp/artifacts-reader" {
       capabilities = ["read"]
     }

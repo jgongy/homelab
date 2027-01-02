@@ -60,6 +60,9 @@ spec:
             - name: flux-reader
               mountPath: /run/secrets/forgejo-flux-reader
               readOnly: true
+            - name: argocd-reader
+              mountPath: /run/secrets/forgejo-argocd-reader
+              readOnly: true
             - name: github-artifacts-push
               mountPath: /run/secrets/forgejo-github-artifacts-push
               readOnly: true
@@ -98,6 +101,9 @@ spec:
         - name: flux-reader
           secret:
             secretName: forgejo-flux-reader
+        - name: argocd-reader
+          secret:
+            secretName: forgejo-argocd-reader
         - name: github-artifacts-push
           secret:
             secretName: forgejo-github-artifacts-push
