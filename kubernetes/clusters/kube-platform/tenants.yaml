@@ -72,15 +72,12 @@ spec:
     kind: ExternalArtifact
     name: tenant-homelab-secrets
 ---
-# Unsuspend once kube-home's authentik-internal is live on Gateway/auth (8901::14)
-# with an `openbao` OIDC provider.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: tenant-homelab-openbao-oidc
   namespace: flux-system
 spec:
-  suspend: true
   dependsOn:
     - name: tenant-homelab-openbao
     - name: tenant-homelab-secrets
