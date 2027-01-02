@@ -119,7 +119,7 @@ containers:
     resources:
       requests:
         cpu: 25m
-        memory: 128Mi
+        memory: 80Mi
       limits:
         memory: 384Mi
 

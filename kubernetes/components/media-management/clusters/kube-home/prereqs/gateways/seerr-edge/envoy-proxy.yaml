@@ -81,7 +81,7 @@ spec:
           resources:
             requests:
               cpu: 10m
-              memory: 48Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-edge c=envoy match_prefix=true
+              memory: 24Mi # rightsizing: ns=envoy-gateway-system deploy=envoy-seerr-edge c=envoy match_prefix=true
             limits:
               memory: 192Mi
         patch:
