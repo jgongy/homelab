@@ -308,6 +308,7 @@ def main() -> int:
     data = load_settings(SETTINGS_PATH)
 
     main_cfg = ensure_dict(data, "main")
+    main_cfg.setdefault("mediaServerType", 4)
     main_cfg["oidcLogin"] = True
     main_cfg["applicationUrl"] = app_url
 
