@@ -57,6 +57,7 @@ spec:
   - svc
   allowSubdomains: true
   allowBareDomains: true
+  requireCn: false
   serverFlag: true
   clientFlag: false
   keyType: ec

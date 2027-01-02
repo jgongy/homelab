@@ -6,7 +6,6 @@ metadata:
   namespace: gateway-system
 spec:
   secretName: webhooks-tls
-  commonName: webhooks.${cluster_domain}
   dnsNames:
     - webhooks.${cluster_domain}
   duration: 336h

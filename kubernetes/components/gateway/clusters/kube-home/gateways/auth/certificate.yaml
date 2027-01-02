@@ -6,7 +6,6 @@ metadata:
   namespace: gateway-system
 spec:
   secretName: auth-tls
-  commonName: internal.authentik.${cluster_domain}
   dnsNames:
     - internal.authentik.${cluster_domain}
   duration: 336h
