@@ -177,6 +177,7 @@ type NAT44SourceRule struct {
 	OutboundInterface  string `yaml:"outbound_interface"`
 	Protocol           string `yaml:"protocol"`
 	SourceAddress      string `yaml:"source_address"`
+	DestinationAddress string `yaml:"destination_address"`
 	TranslationAddress string `yaml:"translation_address"`
 	TranslationPort    string `yaml:"translation_port"`
 }

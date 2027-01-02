@@ -238,4 +238,18 @@ func checkSSHAccess(cfg *config.VyosConfig, host config.HostContext, sim *firewa
 			}
 		}
 	}
+	for _, peerCheck := range []struct{ fam, ip string }{{"ipv4", host.HAPeerV4}, {"ipv6", host.HAPeerV6}} {
+		dec, err := sim.Evaluate(firewall.Packet{
+			Family:            peerCheck.fam,
+			Chain:             "forward",
+			InboundInterface:  "eth0.2",
+			OutboundInterface: "eth0.99",
+			Protocol:          "tcp",
+			DestinationIP:     peerCheck.ip,
+			DestinationPort:   sshPort,
+		})
+		if err != nil || dec.Action != "accept" {
+			*errs = append(*errs, fmt.Sprintf("[%s] Primary LAN SSH to standby HA peer %s (%s) not accepted on port %d", host.HostName, peerCheck.ip, peerCheck.fam, sshPort))
+		}
+	}
 }

@@ -145,3 +145,14 @@ rules:
     inbound_interface: "eth0.2"
     protocol: "icmp"
     destination_group: "primary-icmp"
+
+  - action: "accept"
+    families: ["ipv4", "ipv6"]
+    description: "Allow Primary LAN SSH to standby HA router management IP."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.99"
+    protocol: "tcp"
+    destination:
+      ipv4: "@node.ha_peer_v4"
+      ipv6: "@node.ha_peer_v6"
+    destination_port: 22

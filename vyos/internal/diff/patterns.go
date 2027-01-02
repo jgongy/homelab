@@ -99,6 +99,7 @@ var collapsibleObjectPatterns = [][]string{
 	{"nat", "source", "rule", ""},
 	{"nat", "source", "rule", "", "outbound-interface"},
 	{"nat", "source", "rule", "", "source"},
+	{"nat", "source", "rule", "", "destination"},
 	{"nat", "source", "rule", "", "translation"},
 	{"nat", "destination", "rule", ""},
 	{"nat", "destination", "rule", "", "inbound-interface"},

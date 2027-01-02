@@ -136,6 +136,7 @@ address_groups:
         - "technitium"
       members:
         - "@hosts.operations_center_v4"
+        - "@node.ha_peer_v4"
     ipv6:
       description: "Internal IPv6 targets reachable via ICMPv6 from Primary LAN."
       include_groups:
@@ -150,6 +151,7 @@ address_groups:
         - "@hosts.omni_v6"
         - "@hosts.kube_platform_api_vip_v6"
         - "@hosts.kube_platform_dns_v6"
+        - "@node.ha_peer_v6"
 
 # internal-if and dhcp-if are derived automatically so they stay in sync with interfaces and DHCP.
 derived_interface_group_descriptions:

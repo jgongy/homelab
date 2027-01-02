@@ -167,11 +167,19 @@ func renderNAT(b *builder, cfg *config.VyosConfig, host config.HostContext) erro
 		if err != nil {
 			return err
 		}
+		var dstAddr string
+		if rule.DestinationAddress != "" {
+			dstAddr, err = config.ResolveReference(rule.DestinationAddress, cfg, host)
+			if err != nil {
+				return err
+			}
+		}
 		r := b.at(fmt.Sprintf("nat source rule %d", rule.Rule))
 		r.set("description", rule.Description)
 		r.set("outbound-interface name", rule.OutboundInterface)
 		r.ifSet("protocol", rule.Protocol)
 		r.set("source address", srcAddr)
+		r.ifSet("destination address", dstAddr)
 		r.set("translation address", rule.TranslationAddress)
 		r.ifSet("translation port", rule.TranslationPort)
 	}

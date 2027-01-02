@@ -366,7 +366,7 @@ func TestOutputPolicy(t *testing.T) {
 }
 
 func TestForwardPolicy(t *testing.T) {
-	runPolicyCases(t, func(config.HostContext) []policyCase {
+	runPolicyCases(t, func(host config.HostContext) []policyCase {
 		return []policyCase{
 			{
 				label: "untranslated NAT64 prefix blocked from WAN via ipv6-non-global",
@@ -783,6 +783,102 @@ func TestForwardPolicy(t *testing.T) {
 					DestinationPort:   443,
 				},
 				expected: "accept",
+			},
+			{
+				label: "Primary LAN allowed SSH to standby HA router IPv4 management IP",
+				packet: firewall.Packet{
+					Family:            "ipv4",
+					Chain:             "forward",
+					InboundInterface:  "eth0.2",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "10.0.2.13",
+					DestinationIP:     host.HAPeerV4,
+					DestinationPort:   22,
+				},
+				expected: "accept",
+			},
+			{
+				label: "Primary LAN allowed SSH to standby HA router IPv6 management IP",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.2",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "fd0d:5283:9200:2000::13",
+					DestinationIP:     host.HAPeerV6,
+					DestinationPort:   22,
+				},
+				expected: "accept",
+			},
+			{
+				label: "Primary LAN allowed ICMPv4 to standby HA router management IP",
+				packet: firewall.Packet{
+					Family:            "ipv4",
+					Chain:             "forward",
+					InboundInterface:  "eth0.2",
+					OutboundInterface: "eth0.99",
+					Protocol:          "icmp",
+					SourceIP:          "10.0.2.13",
+					DestinationIP:     host.HAPeerV4,
+				},
+				expected: "accept",
+			},
+			{
+				label: "Primary LAN allowed ICMPv6 to standby HA router management IP",
+				packet: firewall.Packet{
+					Family:            "ipv6",
+					Chain:             "forward",
+					InboundInterface:  "eth0.2",
+					OutboundInterface: "eth0.99",
+					Protocol:          "ipv6-icmp",
+					SourceIP:          "fd0d:5283:9200:2000::13",
+					DestinationIP:     host.HAPeerV6,
+				},
+				expected: "accept",
+			},
+			{
+				label: "Primary LAN blocked from Kea HA port on standby HA router",
+				packet: firewall.Packet{
+					Family:            "ipv4",
+					Chain:             "forward",
+					InboundInterface:  "eth0.2",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "10.0.2.13",
+					DestinationIP:     host.HAPeerV4,
+					DestinationPort:   647,
+				},
+				expected: "drop",
+			},
+			{
+				label: "Primary LAN blocked from conntrack-sync port on standby HA router",
+				packet: firewall.Packet{
+					Family:            "ipv4",
+					Chain:             "forward",
+					InboundInterface:  "eth0.2",
+					OutboundInterface: "eth0.99",
+					Protocol:          "udp",
+					SourceIP:          "10.0.2.13",
+					DestinationIP:     host.HAPeerV4,
+					DestinationPort:   3780,
+				},
+				expected: "drop",
+			},
+			{
+				label: "Guest VLAN blocked from SSH to standby HA router",
+				packet: firewall.Packet{
+					Family:            "ipv4",
+					Chain:             "forward",
+					InboundInterface:  "eth0.8",
+					OutboundInterface: "eth0.99",
+					Protocol:          "tcp",
+					SourceIP:          "10.0.8.50",
+					DestinationIP:     host.HAPeerV4,
+					DestinationPort:   22,
+				},
+				expected: "drop",
 			},
 		}
 	})
