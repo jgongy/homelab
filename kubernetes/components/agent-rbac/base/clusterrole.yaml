@@ -37,12 +37,18 @@ rules:
       - apiextensions.k8s.io
       - coordination.k8s.io
       - scheduling.k8s.io
+      - node.k8s.io
+      - events.k8s.io
       - metrics.k8s.io
+      - autoscaling.k8s.io
       - cilium.io
       - gateway.networking.k8s.io
       - cert-manager.io
+      - acme.cert-manager.io
       - trust.cert-manager.io
       - external-secrets.io
+      - externaldns.k8s.io
+      - notification.toolkit.fluxcd.io
       - operator.victoriametrics.com
       - k8s.cni.cncf.io
     resources: ["*"]

@@ -19,6 +19,8 @@ rules:
       - infrastructure.cluster.x-k8s.io
       - bootstrap.cluster.x-k8s.io
       - controlplane.cluster.x-k8s.io
+      - operator.cluster.x-k8s.io
+      - gateway.envoyproxy.io
       - redhatcop.redhat.io
     resources: ["*"]
     verbs: ["get", "list", "watch"]

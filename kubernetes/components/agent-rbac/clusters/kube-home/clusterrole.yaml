@@ -17,6 +17,8 @@ rules:
       - gateway.envoyproxy.io
       - security.istio.io
       - networking.istio.io
+      - extensions.istio.io
+      - telemetry.istio.io
     resources: ["*"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]

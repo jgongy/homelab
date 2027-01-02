@@ -1,8 +1,9 @@
 # Homelab Repository Guidelines
 
 ## Read-Only Inspection First
-- Prefer `homelab-ro` MCP tools (`k8s_get`, `k8s_logs`, `k8s_events`, `k8s_pod_diagnose`, `k8s_top`, `k8s_wait`, `argo_build_wait`, `flux_status`, `vm_query`, `vlogs_query`, `alertmanager_alerts`) across `platform`, `home`, and `oci` over shelling out to `kubectl` or polling loops. Keep outputs compact (`only_unhealthy=True`, `collapse_dependencies=True`, `vlogs_query` `fields`/`mode="stats"`).
-- `homelab-ro` enforces `agent-readonly-*` RBAC (denies `secrets`, `pods/{exec,attach,portforward}`, and mutations); inspect or revoke Authentik OAuth sessions via `task kube:mcp:sessions` / `task kube:mcp:revoke`.
+- Prefer `homelab-ro` MCP tools (`k8s_get`, `k8s_crd_schema`, `k8s_logs`, `k8s_events`, `k8s_pod_diagnose`, `k8s_top`, `k8s_wait`, `argo_build_wait`, `flux_status`, `vm_query`, `vlogs_query`, `alertmanager_alerts`) across `platform`, `home`, and `oci` over shelling out to `kubectl` or polling loops. Keep outputs compact (`only_unhealthy=True`, `collapse_dependencies=True`, `k8s_get` `fields`, `vlogs_query` `fields`/`mode="stats"`).
+- `k8s_logs` supports workload prefixes (`deploy/`, `sts/`, `ds/`, `job/`), `label_selector`, `all_containers`, multi-container auto-selection, and `grep_regex`/`ignore_case`. `k8s_wait` and `argo_build_wait` use Kubernetes Watch with a `165s` checkpoint ceiling and pre-expiry token checkpointing (`reason="access_token_expiring"`).
+- `homelab-ro` enforces `agent-readonly-*` RBAC (denies `secrets`, `pods/{exec,attach,portforward}`, `generators.external-secrets.io`, and mutations) with `60m` Authentik access tokens re-validated live against `/userinfo` every `10s`; inspect or revoke sessions within <=10s via `task kube:mcp:sessions` / `task kube:mcp:revoke`.
 - When `homelab-ro` is unavailable or host/hypervisor inspection is needed, use non-interactive CLIs (`incus`, `operations-center`, `homelabctl omnictl`, `homelabctl kube`) rather than browser auth.
 
 ## Version Control (`jj`) & Multi-Agent Isolation
