@@ -1,0 +1,80 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omni-kamaji-connector
+  namespace: kamaji-system
+  labels:
+    app.kubernetes.io/name: omni-kamaji-connector
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: omni-kamaji-connector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: omni-kamaji-connector
+    spec:
+      serviceAccountName: omni-kamaji-connector
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: ghcr.io/jgongy/omni-kamaji-connector:v0.2.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - manager
+            - --omni-endpoint=https://omni.talos.internal.jackie.gg:443
+            - --leader-elect=true
+          env:
+            - name: OMNI_SERVICE_ACCOUNT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: omni-kamaji-connector-credentials
+                  key: service-account-key
+            - name: SIDEROLINK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: omni-kamaji-connector-credentials
+                  key: siderolink-url
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          ports:
+            - name: metrics
+              containerPort: 8080
+            - name: healthz
+              containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: healthz
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: healthz
+            initialDelaySeconds: 5
+            periodSeconds: 10

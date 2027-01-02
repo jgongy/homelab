@@ -236,3 +236,83 @@ spec:
         - talos
         - worker
         - iap
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-platform-hcp-00
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-platform
+      node: hp-prodesk-600-01
+      set_hostname_patch: true
+      cores: 2
+      memory: 3072
+      disk_size: 24
+      storage_pool: local
+      network: kube-platform
+      secure_boot: true
+      tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca10::21/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca10::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-platform
+        - talos
+        - worker
+        - hcp-controller
+---
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: kube-platform-hcp-01
+spec:
+  autoprovision:
+    providerid: incus
+    providerdata: |
+      cluster: compute
+      project: kube-platform
+      node: hp-prodesk-600-02
+      set_hostname_patch: true
+      cores: 2
+      memory: 3072
+      disk_size: 24
+      storage_pool: local
+      network: kube-platform
+      secure_boot: true
+      tpm: true
+      cloud_init_network_config: |
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            dhcp6: false
+            mtu: 1422
+            addresses:
+              - fd0d:5283:9200:ca10::22/64
+            routes:
+              - to: "::/0"
+                via: fd0d:5283:9200:ca10::1
+            nameservers:
+              addresses:
+                - fd0d:5283:9200:53::53
+      tags:
+        - kube-platform
+        - talos
+        - worker
+        - hcp-controller

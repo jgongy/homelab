@@ -29,6 +29,7 @@ resources:
   - platform-monitoring.yaml
   - platform-reloader.yaml
   - platform-kamaji.yaml
+  - platform-omni-kamaji-connector.yaml
   - platform-network-policies.yaml
   - platform-metrics-server.yaml
   - platform-descheduler.yaml
@@ -36,6 +37,4 @@ resources:
   - platform-admission-policies.yaml
   - platform-agent-rbac.yaml
   - platform-tetragon.yaml
-  - platform-cluster-api-operator.yaml
-  - platform-cluster-api-providers.yaml
   - tenants.yaml

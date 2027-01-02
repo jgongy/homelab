@@ -142,22 +142,27 @@ resource "incus_profile" "kube_platform_default" {
 }
 
 resource "incus_project" "kube_home" {
+  depends_on = [incus_network.uplink_vlan88]
+
   remote      = "compute"
   name        = "kube-home"
   description = "Restricted Talos/Kubernetes home cluster project with iGPU passthrough."
 
   config = {
-    "features.images"           = "true"
-    "features.networks"         = "false"
-    "features.networks.zones"   = "false"
-    "features.profiles"         = "true"
-    "features.storage.buckets"  = "false"
-    "features.storage.volumes"  = "true"
-    "restricted"                = "true"
-    "restricted.cluster.target" = "allow"
-    "restricted.devices.disk"   = "managed"
-    "restricted.devices.nic"    = "allow"
-    "restricted.devices.gpu"    = "allow"
+    "features.images"             = "true"
+    "features.networks"           = "true"
+    "features.networks.zones"     = "false"
+    "features.profiles"           = "true"
+    "features.storage.buckets"    = "false"
+    "features.storage.volumes"    = "true"
+    "restricted"                  = "true"
+    "restricted.cluster.target"   = "allow"
+    "restricted.devices.disk"     = "managed"
+    "restricted.devices.nic"      = "allow"
+    "restricted.devices.gpu"      = "allow"
+    "restricted.networks.subnets" = "uplink-vlan88:fd0d:5283:9200:8900::/56"
+    "restricted.networks.uplinks" = "uplink-vlan88"
+    "restricted.snapshots"        = "allow"
   }
 }
 

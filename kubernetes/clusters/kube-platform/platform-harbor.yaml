@@ -38,8 +38,7 @@ spec:
   serviceAccountName: flux-reconciler
   dependsOn:
     - name: platform-harbor
-    - name: tenant-dmz
-    - name: tenant-dmz-workers
+    - name: cluster-kube-home-controllers
   interval: 30m
   retryInterval: 1m
   timeout: 5m

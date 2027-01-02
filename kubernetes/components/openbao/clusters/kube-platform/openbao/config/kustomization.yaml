@@ -7,6 +7,7 @@ resources:
   - gateway.yaml
   - ca-signer.yaml
   - tenants.yaml
+  - clusters.yaml
   - networkpolicy.yaml
   - ../ca-signer-script
 patches:

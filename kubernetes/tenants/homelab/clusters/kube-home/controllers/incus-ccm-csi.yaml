@@ -1,0 +1,289 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kube-home-incus-ccm
+  namespace: cluster-kube-home
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-cluster-kube-home-incus
+  target:
+    name: kube-home-incus-ccm
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        config.yaml: |
+          clusterName: kube-home
+          region: homelab
+          vpcCIDRs:
+            - fd0d:5283:9200:8900::/56
+          loadBalancer:
+            enabled: true
+            cluster: compute
+            defaultClass: true
+            ipPools:
+              - fd0d:5283:9200:8901::100/120
+            excludeControlPlane: true
+          clusters:
+            - name: compute
+              project: kube-home
+              network: kube-home
+              urls:
+                - https://hp-prodesk-600-00.incus.internal.jackie.gg:8443
+                - https://hp-prodesk-600-01.incus.internal.jackie.gg:8443
+                - https://hp-prodesk-600-02.incus.internal.jackie.gg:8443
+              clientCertFile: /etc/incus-ccm/compute-client.crt
+              clientKeyFile: /etc/incus-ccm/compute-client.key
+              serverCertFile: /etc/incus-ccm/compute-server.crt
+        compute-client.crt: "{{ .compute_client_cert }}"
+        compute-client.key: "{{ .compute_client_key }}"
+        compute-server.crt: "{{ .compute_server_cert }}"
+  data:
+    - secretKey: compute_client_cert
+      remoteRef:
+        key: kubernetes/kube-home/incus-ccm
+        property: compute_client_cert
+    - secretKey: compute_client_key
+      remoteRef:
+        key: kubernetes/kube-home/incus-ccm
+        property: compute_client_key
+    - secretKey: compute_server_cert
+      remoteRef:
+        key: kubernetes/kube-home/incus-ccm
+        property: compute_server_cert
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kube-home-incus-csi
+  namespace: cluster-kube-home
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-cluster-kube-home-incus
+  target:
+    name: kube-home-incus-csi
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        config.yaml: |
+          clusterName: kube-home
+          region: homelab
+          incus:
+            urls:
+              - https://hp-prodesk-600-00.incus.internal.jackie.gg:8443
+              - https://hp-prodesk-600-01.incus.internal.jackie.gg:8443
+              - https://hp-prodesk-600-02.incus.internal.jackie.gg:8443
+            project: kube-home
+            clientCertFile: /etc/incus-csi/client.crt
+            clientKeyFile: /etc/incus-csi/client.key
+            serverCertFile: /etc/incus-csi/server.crt
+          storage:
+            defaultPool: local
+            defaultFSType: ext4
+            defaultIOBus: virtio-scsi
+            defaultStorageScope: local
+        client.crt: "{{ .client_cert }}"
+        client.key: "{{ .client_key }}"
+        server.crt: "{{ .server_cert }}"
+  data:
+    - secretKey: client_cert
+      remoteRef:
+        key: kubernetes/kube-home/incus-csi
+        property: client_cert
+    - secretKey: client_key
+      remoteRef:
+        key: kubernetes/kube-home/incus-csi
+        property: client_key
+    - secretKey: server_cert
+      remoteRef:
+        key: kubernetes/kube-home/incus-csi
+        property: server_cert
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incus-ccm
+  namespace: cluster-kube-home
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: incus-ccm
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: incus-ccm
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: incus-cloud-controller-manager
+          image: ghcr.io/jgongy/incus-cloud-controller-manager:v0.2.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - --cloud-provider=incus
+            - --cloud-config=/etc/incus-ccm/config.yaml
+            - --cluster-name=kube-home
+            - --controllers=cloud-node,cloud-node-lifecycle,service
+            - --leader-elect=true
+            - --leader-elect-lease-duration=60s
+            - --leader-elect-renew-deadline=45s
+            - --leader-elect-retry-period=10s
+            - --leader-elect-resource-namespace=kube-system
+            - --use-service-account-credentials=false
+            - --kubeconfig=/etc/kubernetes/kubeconfig
+            - --authentication-kubeconfig=/etc/kubernetes/kubeconfig
+            - --authorization-kubeconfig=/etc/kubernetes/kubeconfig
+            - --secure-port=10258
+            - --authorization-always-allow-paths=/healthz,/livez,/readyz,/metrics
+          ports:
+            - name: https
+              containerPort: 10258
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: kubeconfig
+              mountPath: /etc/kubernetes/kubeconfig
+              subPath: admin.svc
+              readOnly: true
+            - name: cloud-config
+              mountPath: /etc/incus-ccm
+              readOnly: true
+      volumes:
+        - name: kubeconfig
+          secret:
+            secretName: kube-home-admin-kubeconfig
+        - name: cloud-config
+          secret:
+            secretName: kube-home-incus-ccm
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-home-incus-csi-controller
+  namespace: flux-system
+spec:
+  serviceAccountName: flux-reconciler
+  interval: 5m
+  releaseName: kube-home-incus-csi
+  targetNamespace: cluster-kube-home
+  storageNamespace: cluster-kube-home
+  chart:
+    spec:
+      chart: incus-csi-plugin
+      version: 0.1.0
+      sourceRef:
+        kind: HelmRepository
+        name: jgongy
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    csidriver:
+      create: false
+    node:
+      enabled: false
+    storageClasses: []
+    controller:
+      enabled: true
+      clusterName: kube-home
+      nodeSelector:
+        role.homelab/pool: platform
+      config:
+        existingSecret: kube-home-incus-csi
+      kubeconfig:
+        existingSecret: kube-home-admin-kubeconfig
+        secretKey: admin.svc
+        targetNamespace: kube-system
+      sidecars:
+        snapshotter:
+          enabled: false
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: incus-controllers
+  namespace: cluster-kube-home
+spec:
+  description: Allow management-hosted incus-ccm and incus-csi-controller access to kube-home Kamaji API, CoreDNS, and compute Incus APIs.
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - incus-ccm
+          - incus-csi-plugin
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            kamaji.clastix.io/component: deployment
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:1000::203/128
+        - fd0d:5283:9200:1000::204/128
+        - fd0d:5283:9200:1000::205/128
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP

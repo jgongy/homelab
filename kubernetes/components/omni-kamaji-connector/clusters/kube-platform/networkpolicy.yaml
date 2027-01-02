@@ -1,0 +1,75 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: omni-kamaji-connector
+  namespace: kamaji-system
+spec:
+  description: Allow omni-kamaji-connector access to kube-apiserver, Sidero Omni, CoreDNS, and hosted Kamaji API servers.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: omni-kamaji-connector
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:a000::80/128
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "8090"
+              protocol: TCP
+            - port: "8091"
+              protocol: TCP
+            - port: "8092"
+              protocol: TCP
+            - port: "8093"
+              protocol: TCP
+            - port: "8100"
+              protocol: TCP
+            - port: "50180"
+              protocol: UDP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.cilium.k8s.namespace.labels.cluster.homelab/control-plane: "true"
+            kamaji.clastix.io/component: deployment
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:ca01::/112
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

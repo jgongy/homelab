@@ -54,6 +54,8 @@ hosts:
   kube_platform_api_vip_v6: "fd0d:5283:9200:ca21::10"
   kube_platform_gateway_v6: "fd0d:5283:9200:ca00::10"
   kube_platform_dns_v6: "fd0d:5283:9200:ca00::53"
+  kube_home_api_vip_v6: "fd0d:5283:9200:ca01::10"
+  kube_home_egress_worker_v6: "fd0d:5283:9200:8900::21"
 
 prefixes:
   ula_v6: "fd0d:5283:9200::/48"
@@ -64,3 +66,6 @@ prefixes:
   kube_platform_lb_v6: "fd0d:5283:9200:ca00::/60"
   kube_platform_workers_v6: "fd0d:5283:9200:ca10::/64"
   kube_platform_controllers_v6: "fd0d:5283:9200:ca20::/63"
+  kube_home_v6: "fd0d:5283:9200:8900::/56"
+  kube_home_workers_v6: "fd0d:5283:9200:8900::/64"
+  kube_home_lb_v6: "fd0d:5283:9200:8901::/64"

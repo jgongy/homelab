@@ -1,0 +1,221 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-istio-ca-${tenant_name}-${cluster_name}
+  namespace: openbao-tenants
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: ${tenant_name}-${cluster_name}-istio-ca-signer
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: openbao-istio-ca-${tenant_name}-${cluster_name}
+  type: acl
+  policy: |
+    path "${tenant_name}/pki-mesh/ca/pem" {
+      capabilities = ["read"]
+    }
+
+    path "${tenant_name}/pki-mesh/intermediate/generate/exported" {
+      capabilities = ["update"]
+    }
+
+    path "${tenant_name}/pki-mesh/root/sign-intermediate" {
+      capabilities        = ["update"]
+      required_parameters = ["csr", "max_path_length"]
+      allowed_parameters = {
+        "csr"             = []
+        "common_name"     = ["${cluster_name} Istio Intermediate CA"]
+        "ttl"             = ["8760h"]
+        "max_path_length" = [0, "0"]
+        "use_csr_values"  = [false, "false"]
+        "format"          = ["pem"]
+        "organization"    = ["Homelab"]
+        "ou"              = ["Homelab Mesh"]
+      }
+    }
+
+    path "${tenant_name}/apps/data/${cluster_name}/istio-cacerts" {
+      capabilities = ["create", "read", "update"]
+    }
+
+    path "${tenant_name}/apps/metadata/${cluster_name}/istio-cacerts" {
+      capabilities = ["read"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: ${tenant_name}-${cluster_name}-istio-ca-signer
+  namespace: openbao-tenants
+spec:
+  connection:
+    address: https://openbao.openbao-tenants.svc.cluster.local:8200
+    tLSConfig:
+      cacert: /openbao/tls/ca.crt
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator
+  name: openbao-istio-ca-${tenant_name}-${cluster_name}
+  path: kubernetes
+  targetServiceAccounts:
+    - openbao-istio-ca-${tenant_name}-${cluster_name}
+  targetNamespaces:
+    targetNamespaces:
+      - openbao-tenants
+  policies:
+    - openbao-istio-ca-${tenant_name}-${cluster_name}
+  tokenTTL: 300
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: openbao-istio-ca-${tenant_name}-${cluster_name}-bootstrap
+  namespace: openbao-tenants
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openbao-ca-signer
+    spec:
+      serviceAccountName: openbao-istio-ca-${tenant_name}-${cluster_name}
+      restartPolicy: OnFailure
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: istio-ca-signer
+          image: python:3.13-alpine
+          command:
+            - python3
+            - -B
+            - /scripts/manage-mesh-ca.py
+          env:
+            - name: MODE
+              value: issue-cluster-ca
+            - name: TENANT_NAME
+              value: ${tenant_name}
+            - name: CLUSTER_NAME
+              value: ${cluster_name}
+            - name: INTERNAL_OPENBAO_ADDR
+              value: https://openbao.openbao-tenants.svc.cluster.local:8200
+            - name: KUBERNETES_AUTH_ROLE
+              value: openbao-istio-ca-${tenant_name}-${cluster_name}
+            - name: SA_TOKEN_PATH
+              value: /var/run/secrets/kubernetes.io/serviceaccount/token
+            - name: INTERNAL_CACERT_PATH
+              value: /openbao/ca/ca.crt
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: openbao-ca
+              mountPath: /openbao/ca
+              readOnly: true
+            - name: mesh-ca-script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: openbao-ca
+          configMap:
+            name: openbao-tls-ca
+        - name: mesh-ca-script
+          configMap:
+            name: openbao-mesh-ca-script
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: openbao-istio-ca-${tenant_name}-${cluster_name}
+  namespace: openbao-tenants
+spec:
+  schedule: "0 5 1 * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: openbao-ca-signer
+        spec:
+          serviceAccountName: openbao-istio-ca-${tenant_name}-${cluster_name}
+          restartPolicy: OnFailure
+          nodeSelector:
+            role.homelab/pool: platform
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: istio-ca-signer
+              image: python:3.13-alpine
+              command:
+                - python3
+                - -B
+                - /scripts/manage-mesh-ca.py
+              env:
+                - name: MODE
+                  value: issue-cluster-ca
+                - name: TENANT_NAME
+                  value: ${tenant_name}
+                - name: CLUSTER_NAME
+                  value: ${cluster_name}
+                - name: INTERNAL_OPENBAO_ADDR
+                  value: https://openbao.openbao-tenants.svc.cluster.local:8200
+                - name: KUBERNETES_AUTH_ROLE
+                  value: openbao-istio-ca-${tenant_name}-${cluster_name}
+                - name: SA_TOKEN_PATH
+                  value: /var/run/secrets/kubernetes.io/serviceaccount/token
+                - name: INTERNAL_CACERT_PATH
+                  value: /openbao/ca/ca.crt
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: openbao-ca
+                  mountPath: /openbao/ca
+                  readOnly: true
+                - name: mesh-ca-script
+                  mountPath: /scripts
+                  readOnly: true
+          volumes:
+            - name: openbao-ca
+              configMap:
+                name: openbao-tls-ca
+            - name: mesh-ca-script
+              configMap:
+                name: openbao-mesh-ca-script

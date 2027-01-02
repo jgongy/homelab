@@ -14,3 +14,13 @@ patches:
       - op: replace
         path: /metadata/namespace
         value: openbao-tenants
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: openbao-mesh-ca-script
+    namespace: openbao-tenants
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - manage-mesh-ca.py

@@ -1,0 +1,38 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kube-home-control-plane
+  namespace: cluster-kube-home
+spec:
+  description: Allow kube-home workers, management-hosted CCM/CSI controllers, and kamaji-etcd access for kube-home control plane pods.
+  endpointSelector:
+    matchLabels:
+      kamaji.clastix.io/component: deployment
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: incus-ccm
+        - matchLabels:
+            app.kubernetes.io/name: incus-csi-plugin
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - fromCIDR:
+        - fd0d:5283:9200:8900::/64
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "8132"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kamaji-system
+            app.kubernetes.io/name: kamaji-etcd
+      toPorts:
+        - ports:
+            - port: "2379"
+              protocol: TCP

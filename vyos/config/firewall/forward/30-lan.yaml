@@ -112,6 +112,24 @@ rules:
 
   - action: "accept"
     families: ["ipv6"]
+    description: "Allow Primary LAN to reach kube-home Envoy Gateways (L7 authz enforced by Envoy/Authentik)."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "@prefixes.kube_home_lb_v6"
+    destination_port: "80,443"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow Primary LAN to reach kube-home Kamaji Kubernetes API VIP."
+    inbound_interface: "eth0.2"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "@hosts.kube_home_api_vip_v6"
+    destination_port: 6443
+
+  - action: "accept"
+    families: ["ipv6"]
     description: "Allow Primary LAN to query kube-platform Technitium DNS VIP."
     inbound_interface: "eth0.2"
     outbound_interface: "eth0.88"

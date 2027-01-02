@@ -69,7 +69,9 @@ omni_incus_providers:
           - "kube-platform"
           - "kube-home"
         default_storage_pool: "local"
-        member_memory_reserve_mib: 2048
+        # Incus /1.0/resources counts reclaimable ZFS ARC in memory.used on compute nodes,
+        # and worker MachineClasses explicitly pin their target member.
+        member_memory_reserve_mib: 0
         image_cleanup_min_age: "24h"
       - name: "control"
         openbao_secret_path: "{{ omni_openbao_kv_mount }}/data/omni/incus-control"
@@ -90,6 +92,10 @@ omni_managed_service_accounts:
     role: "Operator"
     ttl_hours: 24
     renew_before_hours: 12
+  - name: "omni-kamaji-connector"
+    role: "Operator"
+    ttl_hours: 720
+    renew_before_hours: 360
 
 omni_configs_dir: "{{ (inventory_dir ~ '/../configs') | realpath }}"
 omni_openbao_approle_secrets_file: "{{ (inventory_dir ~ '/../../openbao/secrets/cluster_approle.sops.yaml') | realpath }}"

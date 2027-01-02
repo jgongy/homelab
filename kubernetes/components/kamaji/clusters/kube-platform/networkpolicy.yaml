@@ -43,7 +43,7 @@ spec:
               protocol: TCP
     - toEndpoints:
         - matchLabels:
-            k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
+            k8s:io.cilium.k8s.namespace.labels.cluster.homelab/control-plane: "true"
             kamaji.clastix.io/component: deployment
       toPorts:
         - ports:
@@ -84,7 +84,7 @@ spec:
             - key: batch.kubernetes.io/job-name
               operator: Exists
         - matchLabels:
-            k8s:io.cilium.k8s.namespace.labels.tenant.homelab/etcd-datastore: "true"
+            k8s:io.cilium.k8s.namespace.labels.cluster.homelab/etcd-datastore: "true"
             kamaji.clastix.io/component: deployment
       toPorts:
         - ports:
@@ -138,12 +138,12 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: tenant-control-plane
+  name: hosted-cluster-control-plane
 spec:
-  description: Restrict hosted tenant control plane pods to management-plane and same-cluster API ingress only.
+  description: Restrict hosted cluster control plane pods to management-plane and same-cluster API ingress only.
   endpointSelector:
     matchLabels:
-      k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
+      k8s:io.cilium.k8s.namespace.labels.cluster.homelab/control-plane: "true"
       kamaji.clastix.io/component: deployment
   ingress:
     - fromEntities:
@@ -158,17 +158,8 @@ spec:
             app.kubernetes.io/name: kamaji
             app.kubernetes.io/component: controller-manager
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: capi-system
-            cluster.x-k8s.io/provider: cluster-api
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kamaji-capi-system
-            cluster.x-k8s.io/provider: kamaji
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: cabpt-system
-            cluster.x-k8s.io/provider: bootstrap-talos
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: capmox-system
-            cluster.x-k8s.io/provider: infrastructure-proxmox
+            k8s:io.kubernetes.pod.namespace: kamaji-system
+            app.kubernetes.io/name: omni-kamaji-connector
       toPorts:
         - ports:
             - port: "6443"

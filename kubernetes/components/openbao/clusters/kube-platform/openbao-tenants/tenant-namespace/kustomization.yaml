@@ -5,4 +5,4 @@ resources:
   - namespace.yaml
   - config.yaml
   - ca-signer.yaml
-  - tsig-sync.yaml
+  - mesh-ca.yaml

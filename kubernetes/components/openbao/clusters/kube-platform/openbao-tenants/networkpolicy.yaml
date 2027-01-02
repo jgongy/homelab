@@ -39,7 +39,7 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: openbao-ca-signer
         - matchLabels:
-            k8s:io.cilium.k8s.namespace.labels.tenant.homelab/control-plane: "true"
+            k8s:io.cilium.k8s.namespace.labels.cluster.homelab/control-plane: "true"
             app.kubernetes.io/name: openbao-tenant-auth-sync
       toPorts:
         - ports:
@@ -70,6 +70,22 @@ spec:
       toPorts:
         - ports:
             - port: "8200"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toCIDR:
+        - fd0d:5283:9200:8901::14/128
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
 ---
 apiVersion: cilium.io/v2

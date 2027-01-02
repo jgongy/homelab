@@ -1,0 +1,23 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - openbao-auth-sync.yaml
+  - incus-ccm-csi.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: kube-home-openbao-auth-sync
+    namespace: cluster-kube-home
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - openbao-auth-sync.py
+  - name: openbao-tls-ca
+    namespace: cluster-kube-home
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+    files:
+      - ca.crt=homelab-root-ca.crt

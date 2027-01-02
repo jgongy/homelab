@@ -56,6 +56,10 @@ prefix_lists6:
         action: "permit"
         prefix: "@prefixes.kube_platform_workers_v6"
         le: 128
+      - rule: 50
+        action: "permit"
+        prefix: "@prefixes.kube_home_v6"
+        le: 128
   deny-all-v6-out:
     description: "Deny all outbound IPv6 routes to BGP peers."
     rules:

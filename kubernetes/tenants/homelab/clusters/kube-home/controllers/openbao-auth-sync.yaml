@@ -1,0 +1,221 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-tenant-auth-sync
+  namespace: cluster-kube-home
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: openbao-tenant-auth-sync
+  namespace: cluster-kube-home
+spec:
+  description: Allow openbao-tenant-auth-sync to update kube-home JWT auth config on openbao-tenants.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao-tenant-auth-sync
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: openbao-tenants
+            app.kubernetes.io/name: openbao
+            component: server
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-home-openbao-auth-sync
+  namespace: cluster-kube-home
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  activeDeadlineSeconds: 600
+  backoffLimit: 6
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: openbao-tenant-auth-sync
+    spec:
+      serviceAccountName: openbao-tenant-auth-sync
+      restartPolicy: OnFailure
+      nodeSelector:
+        role.homelab/pool: platform
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sync
+          image: python:3.13-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -B
+            - /opt/scripts/openbao-auth-sync.py
+          env:
+            - name: OPENBAO_ADDR
+              value: https://openbao.openbao-tenants.svc.cluster.local:8200
+            - name: OPENBAO_NAMESPACE
+              value: homelab
+            - name: OPENBAO_ROLE
+              value: openbao-tenant-auth-sync-kube-home
+            - name: AUTH_MOUNT
+              value: clusters/kube-home
+            - name: BOUND_ISSUER
+              value: https://kubernetes.default.svc.cluster.local
+            - name: SA_PUB_PATH
+              value: /tenant-sa/sa.pub
+            - name: OPENBAO_CA_PATH
+              value: /openbao/tls/ca.crt
+            - name: KUBE_SA_TOKEN_PATH
+              value: /var/run/secrets/kubernetes.io/serviceaccount/token
+            - name: READY_ATTEMPTS
+              value: "60"
+            - name: READY_INTERVAL_SECONDS
+              value: "5"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: script
+              mountPath: /opt/scripts
+              readOnly: true
+            - name: tenant-sa-pub
+              mountPath: /tenant-sa
+              readOnly: true
+            - name: openbao-ca
+              mountPath: /openbao/tls
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: kube-home-openbao-auth-sync
+            defaultMode: 0555
+        - name: tenant-sa-pub
+          secret:
+            secretName: kube-home-sa-certificate
+            items:
+              - key: sa.pub
+                path: sa.pub
+        - name: openbao-ca
+          configMap:
+            name: openbao-tls-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kube-home-openbao-auth-sync
+  namespace: cluster-kube-home
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 300
+      backoffLimit: 3
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: openbao-tenant-auth-sync
+        spec:
+          serviceAccountName: openbao-tenant-auth-sync
+          restartPolicy: OnFailure
+          nodeSelector:
+            role.homelab/pool: platform
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              image: python:3.13-alpine
+              imagePullPolicy: IfNotPresent
+              command:
+                - python3
+                - -B
+                - /opt/scripts/openbao-auth-sync.py
+              env:
+                - name: OPENBAO_ADDR
+                  value: https://openbao.openbao-tenants.svc.cluster.local:8200
+                - name: OPENBAO_NAMESPACE
+                  value: homelab
+                - name: OPENBAO_ROLE
+                  value: openbao-tenant-auth-sync-kube-home
+                - name: AUTH_MOUNT
+                  value: clusters/kube-home
+                - name: BOUND_ISSUER
+                  value: https://kubernetes.default.svc.cluster.local
+                - name: SA_PUB_PATH
+                  value: /tenant-sa/sa.pub
+                - name: OPENBAO_CA_PATH
+                  value: /openbao/tls/ca.crt
+                - name: KUBE_SA_TOKEN_PATH
+                  value: /var/run/secrets/kubernetes.io/serviceaccount/token
+                - name: READY_ATTEMPTS
+                  value: "60"
+                - name: READY_INTERVAL_SECONDS
+                  value: "5"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /opt/scripts
+                  readOnly: true
+                - name: tenant-sa-pub
+                  mountPath: /tenant-sa
+                  readOnly: true
+                - name: openbao-ca
+                  mountPath: /openbao/tls
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: kube-home-openbao-auth-sync
+                defaultMode: 0555
+            - name: tenant-sa-pub
+              secret:
+                secretName: kube-home-sa-certificate
+                items:
+                  - key: sa.pub
+                    path: sa.pub
+            - name: openbao-ca
+              configMap:
+                name: openbao-tls-ca
+                items:
+                  - key: ca.crt
+                    path: ca.crt

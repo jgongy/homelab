@@ -49,12 +49,13 @@ spec:
     path "+/sys/tools/random/*" { capabilities = ["update"] }
     path "+/sys/auth" { capabilities = ["read"] }
     path "+/sys/auth/*" { capabilities = ["create", "read", "update", "delete", "list", "sudo"] }
-    path "+/auth/kube-home/*" { capabilities = ["create", "read", "update", "delete", "list"] }
-    path "+/auth/kube-oci/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/auth/clusters/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "+/auth/oidc/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "+/identity/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "+/pki/roles/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "+/pki/config/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/pki-mesh/roles/*" { capabilities = ["create", "read", "update", "delete", "list"] }
+    path "+/pki-mesh/config/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "+/apps/*" { capabilities = ["create", "read", "update", "delete", "list"] }
     path "sys/raw/*" { capabilities = ["deny"] }
     path "sys/generate-root/*" { capabilities = ["deny"] }
@@ -63,6 +64,7 @@ spec:
     path "+/sys/generate-root/*" { capabilities = ["deny"] }
     path "+/sys/rekey*" { capabilities = ["deny"] }
     path "+/pki/issuers/import/*" { capabilities = ["deny"] }
+    path "+/pki-mesh/issuers/import/*" { capabilities = ["deny"] }
 ---
 apiVersion: redhatcop.redhat.io/v1alpha1
 kind: Policy

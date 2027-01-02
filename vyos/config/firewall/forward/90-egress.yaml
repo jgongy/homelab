@@ -11,6 +11,42 @@ rules:
     destination_port: 53
 
   - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home egress worker HTTPS and SMTPS to global IPv6 internet."
+    inbound_interface: "eth0.88"
+    outbound_interface: "eth1"
+    source: "@hosts.kube_home_egress_worker_v6"
+    protocol: "tcp"
+    destination_group: "!ipv6-non-global"
+    destination_port: "443,465"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home egress worker AirVPN WireGuard and NTP to global IPv6 internet."
+    inbound_interface: "eth0.88"
+    outbound_interface: "eth1"
+    source: "@hosts.kube_home_egress_worker_v6"
+    protocol: "udp"
+    destination_group: "!ipv6-non-global"
+    destination_port: "123,1637"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home egress worker ICMPv6 to global IPv6 internet for PMTUD."
+    inbound_interface: "eth0.88"
+    outbound_interface: "eth1"
+    source: "@hosts.kube_home_egress_worker_v6"
+    protocol: "ipv6-icmp"
+    destination_group: "!ipv6-non-global"
+
+  - action: "drop"
+    families: ["ipv6"]
+    description: "Enforce kube-home air-gap and egress port restriction on global IPv6 internet egress."
+    inbound_interface: "eth0.88"
+    outbound_interface: "eth1"
+    source: "@prefixes.kube_home_v6"
+
+  - action: "accept"
     families: ["ipv4", "ipv6"]
     description:
       ipv4: "Allow internal networks outbound global IPv4 internet access."

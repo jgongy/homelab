@@ -1,11 +1,12 @@
 locals {
   # Admin and Kubernetes/Talos networks allowed to reach infrastructure services.
-  infra_admin_cidrs = "fd0d:5283:9200:2000::/64,fd0d:5283:9200:3000::/64,fd0d:5283:9200:1000::250/128,fd0d:5283:9200:1000::251/128"
-  infra_k8s_cidrs   = "fd0d:5283:9200:ca00::/56,fd0d:5283:9200:3001::/64"
-  infra_ovn_cidrs   = "fd0d:5283:9200:a000::/64,fd0d:5283:9200:a100::/64,fd0d:5283:9200:80::10/128,fd0d:5283:9200:80::11/128"
-  infra_hypervisors = "fd0d:5283:9200:1000::201/128,fd0d:5283:9200:1000::202/128,fd0d:5283:9200:1000::203/128,fd0d:5283:9200:1000::204/128,fd0d:5283:9200:1000::205/128,fd0d:5283:9200:1000::254/128"
-  infra_dns_peers   = "fd0d:5283:9200:5300::5/128,fd0d:5283:9200:5300::6/128"
-  nat64_non_global  = "64:ff9b::/104,64:ff9b::a00:0/104,64:ff9b::6440:0/106,64:ff9b::7f00:0/104,64:ff9b::a9fe:0/112,64:ff9b::ac10:0/108,64:ff9b::c0a8:0/112,64:ff9b::e000:0/100,64:ff9b::f000:0/100"
+  infra_admin_cidrs       = "fd0d:5283:9200:2000::/64,fd0d:5283:9200:3000::/64,fd0d:5283:9200:1000::250/128,fd0d:5283:9200:1000::251/128"
+  infra_k8s_cidrs         = "fd0d:5283:9200:ca00::/56,fd0d:5283:9200:3001::/64"
+  infra_omni_client_cidrs = "fd0d:5283:9200:8900::/56"
+  infra_ovn_cidrs         = "fd0d:5283:9200:a000::/64,fd0d:5283:9200:a100::/64,fd0d:5283:9200:80::10/128,fd0d:5283:9200:80::11/128"
+  infra_hypervisors       = "fd0d:5283:9200:1000::201/128,fd0d:5283:9200:1000::202/128,fd0d:5283:9200:1000::203/128,fd0d:5283:9200:1000::204/128,fd0d:5283:9200:1000::205/128,fd0d:5283:9200:1000::254/128"
+  infra_dns_peers         = "fd0d:5283:9200:5300::5/128,fd0d:5283:9200:5300::6/128"
+  nat64_non_global        = "64:ff9b::/104,64:ff9b::a00:0/104,64:ff9b::6440:0/106,64:ff9b::7f00:0/104,64:ff9b::a9fe:0/112,64:ff9b::ac10:0/108,64:ff9b::c0a8:0/112,64:ff9b::e000:0/100,64:ff9b::f000:0/100"
 }
 
 resource "incus_network_acl" "infrastructure" {
@@ -49,8 +50,17 @@ resource "incus_network_acl" "infrastructure" {
     {
       action           = "allow"
       state            = "enabled"
+      description      = "Allow workload clusters to reach Omni HTTPS endpoint without exposing OpenBao or CertMate."
+      source           = local.infra_omni_client_cidrs
+      destination      = "fd0d:5283:9200:a000::80/128"
+      protocol         = "tcp"
+      destination_port = "443"
+    },
+    {
+      action           = "allow"
+      state            = "enabled"
       description      = "Allow Primary LAN and Kubernetes/Talos nodes to reach Omni API, Machine API, discovery, and Kubernetes proxy ports."
-      source           = "${local.infra_admin_cidrs},${local.infra_k8s_cidrs}"
+      source           = "${local.infra_admin_cidrs},${local.infra_k8s_cidrs},${local.infra_omni_client_cidrs}"
       protocol         = "tcp"
       destination_port = "8090,8091,8092,8093,8100"
     },
@@ -58,7 +68,7 @@ resource "incus_network_acl" "infrastructure" {
       action           = "allow"
       state            = "enabled"
       description      = "Allow Primary LAN and Kubernetes/Talos nodes to reach Omni SideroLink WireGuard."
-      source           = "${local.infra_admin_cidrs},${local.infra_k8s_cidrs}"
+      source           = "${local.infra_admin_cidrs},${local.infra_k8s_cidrs},${local.infra_omni_client_cidrs}"
       protocol         = "udp"
       destination_port = "50180"
     },
@@ -128,7 +138,7 @@ resource "incus_network_acl" "infrastructure" {
       action      = "allow"
       state       = "enabled"
       description = "Allow egress to Talos and Kubernetes subnets."
-      destination = local.infra_k8s_cidrs
+      destination = "${local.infra_k8s_cidrs},${local.infra_omni_client_cidrs}"
     },
     {
       action      = "allow"

@@ -60,19 +60,11 @@ resource "vault_policy" "kube_platform_eso_rotator" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-platform-capi-proxmox/secret-id" {
+    path "auth/approle/role/kube-platform-cluster-kube-home-incus/secret-id" {
       capabilities = ["create", "update"]
     }
 
-    path "auth/approle/role/kube-platform-tenant-internal-proxmox/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-tenant-dmz-proxmox/secret-id" {
-      capabilities = ["create", "update"]
-    }
-
-    path "auth/approle/role/kube-platform-tenant-home-proxmox/secret-id" {
+    path "auth/approle/role/kube-platform-omni-kamaji-connector/secret-id" {
       capabilities = ["create", "update"]
     }
 
@@ -270,10 +262,6 @@ resource "vault_approle_auth_backend_role" "kube_platform_oci_apps_tls" {
 
 locals {
   kube_platform_kv_approles = {
-    capi_proxmox = {
-      name        = "kube-platform-capi-proxmox"
-      secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-platform/capi-proxmox"
-    }
     kamaji_oci_tailscale = {
       name        = "kube-platform-kamaji-oci-tailscale"
       secret_path = "${vault_mount.infra.path}/data/kubernetes/kube-platform/kamaji-oci-tailscale"
@@ -306,24 +294,24 @@ resource "vault_approle_auth_backend_role" "kube_platform_kv_approles" {
   secret_id_ttl         = 172800
 }
 
-resource "vault_policy" "kube_platform_tenant_internal_proxmox" {
-  name = "kube-platform-tenant-internal-proxmox"
+resource "vault_policy" "kube_platform_cluster_kube_home_incus" {
+  name = "kube-platform-cluster-kube-home-incus"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-ccm" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-home/incus-ccm" {
       capabilities = ["read"]
     }
 
-    path "${vault_mount.infra.path}/data/kubernetes/kube-internal/proxmox-csi" {
+    path "${vault_mount.infra.path}/data/kubernetes/kube-home/incus-csi" {
       capabilities = ["read"]
     }
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_tenant_internal_proxmox" {
+resource "vault_approle_auth_backend_role" "kube_platform_cluster_kube_home_incus" {
   backend               = "approle"
-  role_name             = "kube-platform-tenant-internal-proxmox"
-  token_policies        = [vault_policy.kube_platform_tenant_internal_proxmox.name]
+  role_name             = "kube-platform-cluster-kube-home-incus"
+  token_policies        = [vault_policy.kube_platform_cluster_kube_home_incus.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
@@ -331,49 +319,24 @@ resource "vault_approle_auth_backend_role" "kube_platform_tenant_internal_proxmo
   secret_id_ttl         = 172800
 }
 
-resource "vault_policy" "kube_platform_tenant_dmz_proxmox" {
-  name = "kube-platform-tenant-dmz-proxmox"
+resource "vault_policy" "kube_platform_omni_kamaji_connector" {
+  name = "kube-platform-omni-kamaji-connector"
 
   policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-ccm" {
+    path "${vault_mount.infra.path}/data/omni/sa/omni-kamaji-connector" {
       capabilities = ["read"]
     }
 
-    path "${vault_mount.infra.path}/data/kubernetes/kube-dmz/proxmox-csi" {
+    path "${vault_mount.infra.path}/data/omni/siderolink" {
       capabilities = ["read"]
     }
   EOT
 }
 
-resource "vault_approle_auth_backend_role" "kube_platform_tenant_dmz_proxmox" {
+resource "vault_approle_auth_backend_role" "kube_platform_omni_kamaji_connector" {
   backend               = "approle"
-  role_name             = "kube-platform-tenant-dmz-proxmox"
-  token_policies        = [vault_policy.kube_platform_tenant_dmz_proxmox.name]
-  token_ttl             = 30
-  token_max_ttl         = 60
-  token_bound_cidrs     = local.kube_platform_worker_bound_cidrs
-  secret_id_bound_cidrs = local.kube_platform_worker_bound_cidrs
-  secret_id_ttl         = 172800
-}
-
-resource "vault_policy" "kube_platform_tenant_home_proxmox" {
-  name = "kube-platform-tenant-home-proxmox"
-
-  policy = <<-EOT
-    path "${vault_mount.infra.path}/data/kubernetes/kube-home/proxmox-ccm" {
-      capabilities = ["read"]
-    }
-
-    path "${vault_mount.infra.path}/data/kubernetes/kube-home/proxmox-csi" {
-      capabilities = ["read"]
-    }
-  EOT
-}
-
-resource "vault_approle_auth_backend_role" "kube_platform_tenant_home_proxmox" {
-  backend               = "approle"
-  role_name             = "kube-platform-tenant-home-proxmox"
-  token_policies        = [vault_policy.kube_platform_tenant_home_proxmox.name]
+  role_name             = "kube-platform-omni-kamaji-connector"
+  token_policies        = [vault_policy.kube_platform_omni_kamaji_connector.name]
   token_ttl             = 30
   token_max_ttl         = 60
   token_bound_cidrs     = local.kube_platform_worker_bound_cidrs

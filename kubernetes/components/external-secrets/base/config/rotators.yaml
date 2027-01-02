@@ -377,11 +377,11 @@ spec:
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: VaultDynamicSecret
 metadata:
-  name: openbao-mint-capi-proxmox
+  name: openbao-mint-cluster-kube-home-incus
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/${cluster_name}-capi-proxmox/secret-id
+  path: auth/approle/role/${cluster_name}-cluster-kube-home-incus/secret-id
   parameters: {}
   resultType: Data
   provider:
@@ -399,12 +399,12 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: rotate-openbao-approle-capi-proxmox
+  name: rotate-openbao-approle-cluster-kube-home-incus
   namespace: external-secrets
 spec:
   refreshInterval: 12h
   target:
-    name: openbao-approle-capi-proxmox
+    name: openbao-approle-cluster-kube-home-incus
     creationPolicy: Merge
     template:
       engineVersion: v2
@@ -415,16 +415,16 @@ spec:
         generatorRef:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: VaultDynamicSecret
-          name: openbao-mint-capi-proxmox
+          name: openbao-mint-cluster-kube-home-incus
 ---
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
-  name: openbao-capi-proxmox
+  name: openbao-cluster-kube-home-incus
 spec:
   conditions:
     - namespaces:
-        - capmox-system
+        - cluster-kube-home
   provider:
     vault:
       server: https://openbao.internal.jackie.gg
@@ -434,22 +434,22 @@ spec:
         appRole:
           path: approle
           roleRef:
-            name: openbao-approle-capi-proxmox
+            name: openbao-approle-cluster-kube-home-incus
             namespace: external-secrets
             key: role_id
           secretRef:
-            name: openbao-approle-capi-proxmox
+            name: openbao-approle-cluster-kube-home-incus
             namespace: external-secrets
             key: secret_id
 ---
 apiVersion: generators.external-secrets.io/v1alpha1
 kind: VaultDynamicSecret
 metadata:
-  name: openbao-mint-tenant-internal-proxmox
+  name: openbao-mint-omni-kamaji-connector
   namespace: external-secrets
 spec:
   method: POST
-  path: auth/approle/role/${cluster_name}-tenant-internal-proxmox/secret-id
+  path: auth/approle/role/${cluster_name}-omni-kamaji-connector/secret-id
   parameters: {}
   resultType: Data
   provider:
@@ -467,12 +467,12 @@ spec:
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
-  name: rotate-openbao-approle-tenant-internal-proxmox
+  name: rotate-openbao-approle-omni-kamaji-connector
   namespace: external-secrets
 spec:
   refreshInterval: 12h
   target:
-    name: openbao-approle-tenant-internal-proxmox
+    name: openbao-approle-omni-kamaji-connector
     creationPolicy: Merge
     template:
       engineVersion: v2
@@ -483,16 +483,16 @@ spec:
         generatorRef:
           apiVersion: generators.external-secrets.io/v1alpha1
           kind: VaultDynamicSecret
-          name: openbao-mint-tenant-internal-proxmox
+          name: openbao-mint-omni-kamaji-connector
 ---
 apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
-  name: openbao-tenant-internal-proxmox
+  name: openbao-omni-kamaji-connector
 spec:
   conditions:
     - namespaces:
-        - tenant-internal
+        - kamaji-system
   provider:
     vault:
       server: https://openbao.internal.jackie.gg
@@ -502,79 +502,11 @@ spec:
         appRole:
           path: approle
           roleRef:
-            name: openbao-approle-tenant-internal-proxmox
+            name: openbao-approle-omni-kamaji-connector
             namespace: external-secrets
             key: role_id
           secretRef:
-            name: openbao-approle-tenant-internal-proxmox
-            namespace: external-secrets
-            key: secret_id
----
-apiVersion: generators.external-secrets.io/v1alpha1
-kind: VaultDynamicSecret
-metadata:
-  name: openbao-mint-tenant-dmz-proxmox
-  namespace: external-secrets
-spec:
-  method: POST
-  path: auth/approle/role/${cluster_name}-tenant-dmz-proxmox/secret-id
-  parameters: {}
-  resultType: Data
-  provider:
-    server: https://openbao.internal.jackie.gg
-    auth:
-      appRole:
-        path: approle
-        roleRef:
-          name: openbao-approle-rotator
-          key: role_id
-        secretRef:
-          name: openbao-approle-rotator
-          key: secret_id
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: rotate-openbao-approle-tenant-dmz-proxmox
-  namespace: external-secrets
-spec:
-  refreshInterval: 12h
-  target:
-    name: openbao-approle-tenant-dmz-proxmox
-    creationPolicy: Merge
-    template:
-      engineVersion: v2
-      data:
-        secret_id: "{{ .secret_id }}"
-  dataFrom:
-    - sourceRef:
-        generatorRef:
-          apiVersion: generators.external-secrets.io/v1alpha1
-          kind: VaultDynamicSecret
-          name: openbao-mint-tenant-dmz-proxmox
----
-apiVersion: external-secrets.io/v1
-kind: ClusterSecretStore
-metadata:
-  name: openbao-tenant-dmz-proxmox
-spec:
-  conditions:
-    - namespaces:
-        - tenant-dmz
-  provider:
-    vault:
-      server: https://openbao.internal.jackie.gg
-      path: infra
-      version: v2
-      auth:
-        appRole:
-          path: approle
-          roleRef:
-            name: openbao-approle-tenant-dmz-proxmox
-            namespace: external-secrets
-            key: role_id
-          secretRef:
-            name: openbao-approle-tenant-dmz-proxmox
+            name: openbao-approle-omni-kamaji-connector
             namespace: external-secrets
             key: secret_id
 ---

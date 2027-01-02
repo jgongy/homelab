@@ -1,0 +1,211 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-secrets-kube-home
+  namespace: cluster-kube-home
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: openbao-cluster-kube-home
+spec:
+  conditions:
+    - namespaces:
+        - cluster-kube-home
+  provider:
+    vault:
+      server: https://openbao.openbao.svc.cluster.local:8200
+      path: apps
+      version: v2
+      caProvider:
+        type: Secret
+        name: openbao-server-tls
+        namespace: external-secrets
+        key: ca.crt
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: external-secrets-cluster-kube-home
+          serviceAccountRef:
+            name: external-secrets-kube-home
+            namespace: cluster-kube-home
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kube-home-encryption-config
+  namespace: cluster-kube-home
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: openbao-cluster-kube-home
+  target:
+    name: kube-home-encryption-config
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      data:
+        encryption-config.yaml: |
+          apiVersion: apiserver.config.k8s.io/v1
+          kind: EncryptionConfiguration
+          resources:
+            - resources:
+                - secrets
+              providers:
+                - secretbox:
+                    keys:
+                      - name: key1
+                        secret: "{{ .key | b64enc }}"
+                - identity: {}
+  data:
+    - secretKey: key
+      remoteRef:
+        key: clusters/kube-home/encryption-key
+        property: value
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kube-home-audit-policy
+  namespace: cluster-kube-home
+data:
+  audit-policy.yaml: |
+    apiVersion: audit.k8s.io/v1
+    kind: Policy
+    omitStages:
+      - RequestReceived
+    omitManagedFields: true
+    rules:
+      - level: None
+        nonResourceURLs:
+          - /healthz*
+          - /livez*
+          - /readyz*
+          - /version
+          - /metrics
+          - /openapi*
+          - /swagger*
+      - level: None
+        resources:
+          - group: coordination.k8s.io
+            resources:
+              - leases
+          - group: ""
+            resources:
+              - endpoints
+              - events
+              - pods/status
+              - nodes/status
+              - persistentvolumes/status
+              - persistentvolumeclaims/status
+          - group: apps
+            resources:
+              - deployments/status
+              - replicasets/status
+              - statefulsets/status
+              - daemonsets/status
+          - group: batch
+            resources:
+              - jobs/status
+          - group: discovery.k8s.io
+            resources:
+              - endpointslices
+          - group: cilium.io
+            resources:
+              - ciliumendpoints
+              - ciliumidentities
+              - ciliumnodes
+      - level: Metadata
+        resources:
+          - group: ""
+            resources:
+              - pods/exec
+              - pods/attach
+              - pods/portforward
+              - pods/proxy
+              - services/proxy
+              - nodes/proxy
+      - level: RequestResponse
+        verbs:
+          - create
+          - update
+          - patch
+          - delete
+          - deletecollection
+        resources:
+          - group: rbac.authorization.k8s.io
+          - group: certificates.k8s.io
+          - group: admissionregistration.k8s.io
+      - level: Metadata
+        verbs:
+          - create
+          - update
+          - patch
+          - delete
+          - deletecollection
+        resources:
+          - group: ""
+            resources:
+              - secrets
+              - configmaps
+              - serviceaccounts
+              - serviceaccounts/token
+          - group: authentication.k8s.io
+          - group: authorization.k8s.io
+      - level: None
+        verbs:
+          - get
+          - list
+          - watch
+        users:
+          - system:kube-controller-manager
+          - system:kube-scheduler
+          - system:kube-proxy
+          - system:apiserver
+          - kubernetes-super-admin
+      - level: None
+        verbs:
+          - get
+          - list
+          - watch
+        userGroups:
+          - system:nodes
+          - system:serviceaccounts
+      - level: Metadata
+        verbs:
+          - get
+          - list
+          - watch
+        resources:
+          - group: ""
+            resources:
+              - secrets
+      - level: Metadata
+        verbs:
+          - create
+          - update
+          - patch
+          - delete
+          - deletecollection
+          - impersonate
+          - bind
+          - escalate
+      - level: None
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kube-home-auth-config
+  namespace: cluster-kube-home
+data:
+  auth-config.yaml: |
+    apiVersion: apiserver.config.k8s.io/v1
+    kind: AuthenticationConfiguration
+    anonymous:
+      enabled: true
+      conditions:
+        - path: /livez
+        - path: /readyz
+        - path: /healthz

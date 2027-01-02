@@ -1,0 +1,464 @@
+---
+apiVersion: omni.kamaji.jackie.gg/v1alpha1
+kind: KamajiOmniCluster
+metadata:
+  name: kube-home
+  namespace: cluster-kube-home
+spec:
+  cluster:
+    kubernetesVersion: v1.37.3
+    talosVersion: v1.14.9
+    features:
+      useEmbeddedDiscoveryService: true
+      disablePublicDiscoveryService: true
+    patches:
+      - name: cluster-external-cloud-provider
+        inline: |
+          cluster:
+            externalCloudProvider:
+              enabled: true
+      - name: cluster-kube-network
+        inline: |
+          apiVersion: v1alpha1
+          kind: KubeNetworkConfig
+          podSubnets:
+            - fd00:10:128::/48
+          serviceSubnets:
+            - fd00:10:160::/112
+      - name: cluster-kube-prism
+        inline: |
+          apiVersion: v1alpha1
+          kind: KubePrismConfig
+          port: 7445
+      - name: cluster-resolver
+        inline: |
+          apiVersion: v1alpha1
+          kind: ResolverConfig
+          nameservers:
+            - address: fd0d:5283:9200:53::53
+          hostDNS:
+            enabled: true
+            forwardKubeDNSToHost: true
+      - name: cluster-kubelet
+        inline: |
+          apiVersion: v1alpha1
+          kind: KubeletConfig
+          extraArgs:
+            cloud-provider: external
+            rotate-server-certificates: "true"
+      - name: disable-flannel
+        inline: |
+          apiVersion: v1alpha1
+          kind: KubeFlannelCNIConfig
+          $patch: delete
+      - name: disable-kube-proxy
+        inline: |
+          apiVersion: v1alpha1
+          kind: KubeProxyConfig
+          enabled: false
+      - name: disable-workload-isolation
+        inline: |
+          # TODO: Re-enable workloadIsolation once upstream Tetragon supports nested PID namespaces.
+          apiVersion: v1alpha1
+          kind: SecurityProfileConfig
+          workloadIsolation: false
+      - name: machine-sysctls
+        inline: |
+          machine:
+            sysctls:
+              net.ipv6.conf.all.accept_ra: "0"
+              net.ipv6.conf.default.accept_ra: "0"
+              net.ipv6.conf.eth0.accept_ra: "0"
+              net.ipv6.conf.all.autoconf: "0"
+              net.ipv6.conf.default.autoconf: "0"
+              net.ipv6.conf.eth0.autoconf: "0"
+              net.ipv6.conf.all.ndisc_notify: "1"
+              net.ipv6.conf.default.ndisc_notify: "1"
+              net.ipv6.conf.eth0.ndisc_notify: "1"
+              net.ipv6.conf.all.forwarding: "1"
+              net.ipv6.conf.default.forwarding: "1"
+      - name: trusted-homelab-root-ca
+        inline: |
+          apiVersion: v1alpha1
+          kind: TrustedRootsConfig
+          name: homelab-root-ca
+          certificates: |
+            -----BEGIN CERTIFICATE-----
+            MIIDPTCCAsKgAwIBAgIUQfZ7Ethown89KKDEp0RGT3sef9YwCgYIKoZIzj0EAwQw
+            fTELMAkGA1UEBhMCVVMxETAPBgNVBAgMCE5ldyBZb3JrMREwDwYDVQQHDAhOZXcg
+            WW9yazEQMA4GA1UECgwHSG9tZWxhYjETMBEGA1UECwwKSG9tZWxhYiBDQTEhMB8G
+            A1UEAwwYSG9tZWxhYiBSb290IENlcnRpZmljYXRlMB4XDTI2MTIwNjE5NTQzOVoX
+            DTM2MTIwMzE5NTQzOVowfTELMAkGA1UEBhMCVVMxETAPBgNVBAgMCE5ldyBZb3Jr
+            MREwDwYDVQQHDAhOZXcgWW9yazEQMA4GA1UECgwHSG9tZWxhYjETMBEGA1UECwwK
+            SG9tZWxhYiBDQTEhMB8GA1UEAwwYSG9tZWxhYiBSb290IENlcnRpZmljYXRlMHYw
+            EAYHKoZIzj0CAQYFK4EEACIDYgAEFDiKp+OeKtXSIqqzzEK1gu5Gb/xfdcaXOcz0
+            PIUYSjNhCpPuGdS6L0PAJbTq8LvWrOSw7NF4/9tQFiIZ0JoDJFkDQQ4wwMg5Ogur
+            DjB77Ee/WI2fN7QjqRBv+2aMcsNEo4IBATCB/jAdBgNVHQ4EFgQU3tzJF0WvTKj7
+            hAk8mYAsNcvKnncwgbsGA1UdIwSBszCBsIAU3tzJF0WvTKj7hAk8mYAsNcvKnneh
+            gYGkfzB9MQswCQYDVQQGEwJVUzERMA8GA1UECAwITmV3IFlvcmsxETAPBgNVBAcM
+            CE5ldyBZb3JrMRAwDgYDVQQKDAdIb21lbGFiMRMwEQYDVQQLDApIb21lbGFiIENB
+            MSEwHwYDVQQDDBhIb21lbGFiIFJvb3QgQ2VydGlmaWNhdGWCFEH2exLYaMJ/PSig
+            xKdERk97Hn/WMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgGGMAoGCCqG
+            SM49BAMEA2kAMGYCMQC58Tx2G8qEv5b9VhmBm7aKV9a71BhwwKIRt6nZ7HVDnlyW
+            7ZanNSm5zeXw8jMxGPMCMQDDcL3zYTrsI1VTKys2rZWj6cr6vk3UEEiX5WJV8sLp
+            7PZGTL/6QHkQQjM4lpQ6RQc=
+            -----END CERTIFICATE-----
+      - name: harbor-static-host
+        inline: |
+          apiVersion: v1alpha1
+          kind: StaticHostConfig
+          name: "fd0d:5283:9200:ca00::12"
+          hostnames:
+            - harbor.platform.kube.internal.jackie.gg
+      - name: mirror-dockerhub
+        inline: |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: docker.io
+          endpoints:
+            - url: https://harbor.platform.kube.internal.jackie.gg/v2/proxy-dockerhub
+              overridePath: true
+      - name: mirror-ghcr
+        inline: |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: ghcr.io
+          endpoints:
+            - url: https://harbor.platform.kube.internal.jackie.gg/v2/proxy-ghcr
+              overridePath: true
+      - name: mirror-quay
+        inline: |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: quay.io
+          endpoints:
+            - url: https://harbor.platform.kube.internal.jackie.gg/v2/proxy-quay
+              overridePath: true
+      - name: mirror-registry-k8s
+        inline: |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: registry.k8s.io
+          endpoints:
+            - url: https://harbor.platform.kube.internal.jackie.gg/v2/proxy-registry-k8s
+              overridePath: true
+      - name: mirror-gcr
+        inline: |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: gcr.io
+          endpoints:
+            - url: https://harbor.platform.kube.internal.jackie.gg/v2/proxy-gcr
+              overridePath: true
+      - name: mirror-us-docker-pkg-dev
+        inline: |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: us-docker.pkg.dev
+          endpoints:
+            - url: https://harbor.platform.kube.internal.jackie.gg/v2/proxy-us-docker-pkg-dev
+              overridePath: true
+      - name: mirror-factory-talos
+        inline: |
+          apiVersion: v1alpha1
+          kind: RegistryMirrorConfig
+          name: factory.talos.dev
+          endpoints:
+            - url: https://harbor.platform.kube.internal.jackie.gg/v2/proxy-factory-talos
+              overridePath: true
+  controlPlane:
+    apiVIP: fd0d:5283:9200:ca01::10
+    apiHostname: api.home.homelab.tenants.platform.kube.internal.jackie.gg
+    kamaji:
+      dataStore: default
+      replicas: 2
+      podCIDRs:
+        - fd00:10:128::/48
+      serviceCIDRs:
+        - fd00:10:160::/112
+      addons:
+        coreDNS: {}
+        konnectivity:
+          enabled: true
+          agent:
+            hostNetwork: false
+            resources:
+              requests:
+                cpu: 10m
+                # TODO: Remove inline rightsizing directives once rightsizing-bot v0.5.0 supports KamajiOmniCluster and kube-home.
+                memory: 32Mi # rightsizing: ignore
+              limits:
+                memory: 128Mi
+          server:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=konnectivity-server
+              limits:
+                memory: 128Mi
+      serviceType: LoadBalancer
+      serviceLabels:
+        network.homelab/pool: hcp-controller
+      serviceAnnotations:
+        loadbalancer.incus.cloud/ips: fd0d:5283:9200:ca01::10
+      runtimeClassName: gvisor
+      nodeSelector:
+        role.homelab/pool: hcp-controller
+      tolerations:
+        - key: role.homelab/pool
+          operator: Equal
+          value: hcp-controller
+          effect: NoSchedule
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              kamaji.clastix.io/name: kube-home
+      podAnnotations:
+        dev.gvisor.spec.mount.konnectivity-uds.share: "pod"
+        dev.gvisor.spec.mount.konnectivity-uds.type: "tmpfs"
+        dev.gvisor.spec.mount.konnectivity-uds.options: "rw,rprivate"
+      strategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+      probes:
+        startup:
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 48
+        liveness:
+          periodSeconds: 20
+          timeoutSeconds: 10
+          failureThreshold: 5
+        readiness:
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 6
+      resources:
+        apiServer:
+          requests:
+            cpu: 100m
+            memory: 256Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=kube-apiserver
+          limits:
+            memory: 768Mi
+        controllerManager:
+          requests:
+            cpu: 25m
+            memory: 96Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=kube-controller-manager
+          limits:
+            memory: 256Mi
+        scheduler:
+          requests:
+            cpu: 15m
+            memory: 64Mi # rightsizing: ns=cluster-kube-home deploy=kube-home c=kube-scheduler
+          limits:
+            memory: 192Mi
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContexts:
+        apiServer:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        controllerManager:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        scheduler:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+      extraAPIServerArgs:
+        - --encryption-provider-config=/etc/kubernetes/encryption/encryption-config.yaml
+        - --encryption-provider-config-automatic-reload=true
+        - --audit-policy-file=/etc/kubernetes/audit/audit-policy.yaml
+        - --audit-log-path=-
+        - --audit-log-format=json
+        - --audit-log-mode=batch
+        - --audit-log-batch-buffer-size=1024
+        - --audit-log-batch-max-size=100
+        - --audit-log-batch-max-wait=2s
+        - --audit-log-truncate-enabled=true
+        - --authentication-config=/etc/kubernetes/auth/auth-config.yaml
+      extraControllerManagerArgs:
+        - --node-cidr-mask-size=64
+        - --leader-elect-lease-duration=60s
+        - --leader-elect-renew-deadline=40s
+        - --leader-elect-retry-period=10s
+      extraSchedulerArgs:
+        - --leader-elect-lease-duration=60s
+        - --leader-elect-renew-deadline=40s
+        - --leader-elect-retry-period=10s
+      additionalVolumes:
+        - name: encryption-config
+          secret:
+            secretName: kube-home-encryption-config
+            defaultMode: 0440
+        - name: audit-policy
+          configMap:
+            name: kube-home-audit-policy
+            defaultMode: 0440
+        - name: auth-config
+          configMap:
+            name: kube-home-auth-config
+            defaultMode: 0440
+      apiServerVolumeMounts:
+        - name: encryption-config
+          mountPath: /etc/kubernetes/encryption
+          readOnly: true
+        - name: audit-policy
+          mountPath: /etc/kubernetes/audit
+          readOnly: true
+        - name: auth-config
+          mountPath: /etc/kubernetes/auth
+          readOnly: true
+  workers:
+    - name: worker-00
+      machineClass:
+        name: kube-home-worker-00
+        size: 1
+      systemExtensions:
+        - siderolabs/i915
+      updateStrategy: Rolling
+      patches:
+        - name: worker-00-kube-node
+          inline: |
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            nodeIP:
+              validSubnets:
+                - fd0d:5283:9200:8900::/64
+            labels:
+              role.homelab/pool: "internal"
+        - name: worker-00-network
+          inline: |
+            machine:
+              network:
+                interfaces:
+                  - deviceSelector:
+                      driver: virtio_net
+                    dhcp: false
+                    mtu: 1422
+                    addresses:
+                      - fd0d:5283:9200:8900::11/64
+                    routes:
+                      - network: "::/0"
+                        gateway: "fd0d:5283:9200:8900::1"
+                        metric: 2048
+                      - network: "fd0d:5283:9200:8900::1/128"
+                        source: "fd0d:5283:9200:8900::11"
+    - name: worker-01
+      machineClass:
+        name: kube-home-worker-01
+        size: 1
+      systemExtensions:
+        - siderolabs/i915
+      updateStrategy: Rolling
+      patches:
+        - name: worker-01-kube-node
+          inline: |
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            nodeIP:
+              validSubnets:
+                - fd0d:5283:9200:8900::/64
+            labels:
+              role.homelab/pool: "internal"
+        - name: worker-01-network
+          inline: |
+            machine:
+              network:
+                interfaces:
+                  - deviceSelector:
+                      driver: virtio_net
+                    dhcp: false
+                    mtu: 1422
+                    addresses:
+                      - fd0d:5283:9200:8900::12/64
+                    routes:
+                      - network: "::/0"
+                        gateway: "fd0d:5283:9200:8900::1"
+                        metric: 2048
+                      - network: "fd0d:5283:9200:8900::1/128"
+                        source: "fd0d:5283:9200:8900::12"
+    - name: worker-02
+      machineClass:
+        name: kube-home-worker-02
+        size: 1
+      systemExtensions:
+        - siderolabs/i915
+      updateStrategy: Rolling
+      patches:
+        - name: worker-02-kube-node
+          inline: |
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            nodeIP:
+              validSubnets:
+                - fd0d:5283:9200:8900::/64
+            labels:
+              role.homelab/pool: "internal"
+        - name: worker-02-network
+          inline: |
+            machine:
+              network:
+                interfaces:
+                  - deviceSelector:
+                      driver: virtio_net
+                    dhcp: false
+                    mtu: 1422
+                    addresses:
+                      - fd0d:5283:9200:8900::13/64
+                    routes:
+                      - network: "::/0"
+                        gateway: "fd0d:5283:9200:8900::1"
+                        metric: 2048
+                      - network: "fd0d:5283:9200:8900::1/128"
+                        source: "fd0d:5283:9200:8900::13"
+    - name: egress-00
+      machineClass:
+        name: kube-home-egress-00
+        size: 1
+      updateStrategy: Rolling
+      patches:
+        - name: egress-00-kube-node
+          inline: |
+            apiVersion: v1alpha1
+            kind: KubeNodeConfig
+            nodeIP:
+              validSubnets:
+                - fd0d:5283:9200:8900::/64
+            labels:
+              role.homelab/pool: "egress"
+            taints:
+              role.homelab/pool: "egress:NoSchedule"
+        - name: egress-00-network
+          inline: |
+            machine:
+              network:
+                interfaces:
+                  - deviceSelector:
+                      driver: virtio_net
+                    dhcp: false
+                    mtu: 1422
+                    addresses:
+                      - fd0d:5283:9200:8900::21/64
+                    routes:
+                      - network: "::/0"
+                        gateway: "fd0d:5283:9200:8900::1"
+                        metric: 2048
+                      - network: "fd0d:5283:9200:8900::1/128"
+                        source: "fd0d:5283:9200:8900::21"

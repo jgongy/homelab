@@ -2,6 +2,41 @@
 apiVersion: source.extensions.fluxcd.io/v1beta1
 kind: ArtifactGenerator
 metadata:
+  name: platform-tenant-secrets
+  namespace: flux-system
+spec:
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+  pathPattern: "@repo/kubernetes/tenants/{tenant}/secrets"
+  artifacts:
+    - name: "tenant-{tenant}-secrets"
+      copy:
+        - from: "@repo/kubernetes/tenants/{tenant}/secrets/**"
+          to: "@artifact/kubernetes/tenants/{tenant}/secrets/"
+---
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: platform-hosted-clusters
+  namespace: flux-system
+spec:
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+  pathPattern: "@repo/kubernetes/tenants/{tenant}/clusters/{cluster}"
+  artifacts:
+    - name: "cluster-{cluster}"
+      copy:
+        - from: "@repo/kubernetes/tenants/{tenant}/clusters/{cluster}/**"
+          to: "@artifact/kubernetes/tenants/{tenant}/clusters/{cluster}/"
+---
+# TODO: Remove legacy platform-tenants ArtifactGenerator once kube-oci is migrated to kubernetes/tenants/homelab/clusters/kube-oci.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
   name: platform-tenants
   namespace: flux-system
 spec:

@@ -15,3 +15,36 @@ rules:
     destination: "@nat64.ipv6_prefix"
     protocol: "tcp_udp"
     destination_port: 53
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home egress worker HTTPS and SMTPS over Jool NAT64."
+    inbound_interface: "eth0.88"
+    source: "@hosts.kube_home_egress_worker_v6"
+    destination: "@nat64.ipv6_prefix"
+    protocol: "tcp"
+    destination_port: "443,465"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home egress worker AirVPN WireGuard and NTP over Jool NAT64."
+    inbound_interface: "eth0.88"
+    source: "@hosts.kube_home_egress_worker_v6"
+    destination: "@nat64.ipv6_prefix"
+    protocol: "udp"
+    destination_port: "123,1637"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home egress worker ICMPv6 over Jool NAT64 for PMTUD."
+    inbound_interface: "eth0.88"
+    source: "@hosts.kube_home_egress_worker_v6"
+    destination: "@nat64.ipv6_prefix"
+    protocol: "ipv6-icmp"
+
+  - action: "drop"
+    families: ["ipv6"]
+    description: "Enforce kube-home air-gap and egress port restriction before Jool NAT64 PREROUTING."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.kube_home_v6"
+    destination: "@nat64.ipv6_prefix"

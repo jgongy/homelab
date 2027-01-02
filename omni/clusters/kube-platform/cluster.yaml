@@ -279,3 +279,77 @@ patches:
                   metric: 2048
                 - network: "fd0d:5283:9200:ca10::1/128"
                   source: "fd0d:5283:9200:ca10::42"
+---
+kind: Workers
+name: hcp-00
+machineClass:
+  name: kube-platform-hcp-00
+  size: 1
+systemExtensions:
+  - siderolabs/gvisor
+patches:
+  - name: hcp-00-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - fd0d:5283:9200:ca10::/64
+      labels:
+        role.homelab/pool: "hcp-controller"
+      taints:
+        role.homelab/pool: "hcp-controller:NoSchedule"
+  - name: hcp-00-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              mtu: 1422
+              addresses:
+                - fd0d:5283:9200:ca10::21/64
+              routes:
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:ca10::1"
+                  metric: 2048
+                - network: "fd0d:5283:9200:ca10::1/128"
+                  source: "fd0d:5283:9200:ca10::21"
+---
+kind: Workers
+name: hcp-01
+machineClass:
+  name: kube-platform-hcp-01
+  size: 1
+systemExtensions:
+  - siderolabs/gvisor
+patches:
+  - name: hcp-01-kube-node
+    inline:
+      apiVersion: v1alpha1
+      kind: KubeNodeConfig
+      nodeIP:
+        validSubnets:
+          - fd0d:5283:9200:ca10::/64
+      labels:
+        role.homelab/pool: "hcp-controller"
+      taints:
+        role.homelab/pool: "hcp-controller:NoSchedule"
+  - name: hcp-01-network
+    inline:
+      machine:
+        network:
+          interfaces:
+            - deviceSelector:
+                driver: virtio_net
+              dhcp: false
+              mtu: 1422
+              addresses:
+                - fd0d:5283:9200:ca10::22/64
+              routes:
+                - network: "::/0"
+                  gateway: "fd0d:5283:9200:ca10::1"
+                  metric: 2048
+                - network: "fd0d:5283:9200:ca10::1/128"
+                  source: "fd0d:5283:9200:ca10::22"

@@ -1,0 +1,122 @@
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: kube-home-encryption-key
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/clusters/kube-home
+  name: encryption-key
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: value
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-cluster-kube-home
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/clusters/kube-home/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/clusters/kube-home/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-cluster-kube-home
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-kube-home
+  targetNamespaces:
+    targetNamespaces:
+      - cluster-kube-home
+  policies:
+    - external-secrets-cluster-kube-home
+  tokenTTL: 300
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: RandomSecret
+metadata:
+  name: kube-oci-encryption-key
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: apps/data/clusters/kube-oci
+  name: encryption-key
+  isKVSecretsEngineV2: true
+  kvSecretRetainPolicy: Retain
+  secretKey: value
+  secretFormat:
+    passwordPolicyName: alphanumeric-32
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: Policy
+metadata:
+  name: external-secrets-cluster-kube-oci
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  type: acl
+  policy: |
+    path "apps/data/clusters/kube-oci/*" {
+      capabilities = ["read"]
+    }
+
+    path "apps/metadata/clusters/kube-oci/*" {
+      capabilities = ["read", "list"]
+    }
+---
+apiVersion: redhatcop.redhat.io/v1alpha1
+kind: KubernetesAuthEngineRole
+metadata:
+  name: external-secrets-cluster-kube-oci
+  namespace: openbao
+spec:
+  authentication:
+    path: kubernetes
+    role: vault-config-operator
+    serviceAccount:
+      name: vault-config-operator-controller-manager
+  path: kubernetes
+  targetServiceAccounts:
+    - external-secrets-kube-oci
+  targetNamespaces:
+    targetNamespaces:
+      - cluster-kube-oci
+  policies:
+    - external-secrets-cluster-kube-oci
+  tokenTTL: 300

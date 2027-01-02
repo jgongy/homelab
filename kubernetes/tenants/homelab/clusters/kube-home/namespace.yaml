@@ -1,0 +1,11 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cluster-kube-home
+  labels:
+    tenant.homelab/name: homelab
+    cluster.homelab/control-plane: "true"
+    cluster.homelab/etcd-datastore: "true"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted

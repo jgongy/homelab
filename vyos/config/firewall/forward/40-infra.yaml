@@ -168,8 +168,60 @@ rules:
 
   - action: "accept"
     families: ["ipv6"]
+    description: "Allow Omni to reach kube-home workers on SDN transit."
+    inbound_interface: "eth0.88"
+    source: "@hosts.omni_v6"
+    outbound_interface: "eth0.88"
+    destination: "@prefixes.kube_home_workers_v6"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home workers to reach Omni API, Machine API, and Kubernetes Proxy."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.kube_home_workers_v6"
+    outbound_interface: "eth0.88"
+    protocol: "tcp"
+    destination: "@hosts.omni_v6"
+    destination_port: "443,8090,8091,8092,8093,8100"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home workers SideroLink WireGuard traffic to Omni."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.kube_home_workers_v6"
+    outbound_interface: "eth0.88"
+    protocol: "udp"
+    destination: "@hosts.omni_v6"
+    destination_port: 50180
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow coarse SDN transit from kube-home to kube-platform service VIPs (L7/SPIFFE/JWT enforces service authz)."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.kube_home_v6"
+    outbound_interface: "eth0.88"
+    destination: "@prefixes.kube_platform_lb_v6"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow coarse SDN transit from kube-platform workers to kube-home service VIPs (L7 enforces service authz)."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.kube_platform_workers_v6"
+    outbound_interface: "eth0.88"
+    destination: "@prefixes.kube_home_lb_v6"
+
+  - action: "accept"
+    families: ["ipv6"]
     description: "Allow Talos and Kubernetes OVN VMs ICMPv6 within internal ULA prefix."
     inbound_interface: "eth0.88"
     source: "@prefixes.talos_v6"
+    protocol: "ipv6-icmp"
+    destination: "@prefixes.ula_v6"
+
+  - action: "accept"
+    families: ["ipv6"]
+    description: "Allow kube-home OVN VMs ICMPv6 within internal ULA prefix."
+    inbound_interface: "eth0.88"
+    source: "@prefixes.kube_home_v6"
     protocol: "ipv6-icmp"
     destination: "@prefixes.ula_v6"
