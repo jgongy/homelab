@@ -1,0 +1,41 @@
+---
+# TODO: Delete this MutatingAdmissionPolicy once upstream Kamaji exposes
+# spec.controlPlane.service.externalTrafficPolicy so hosted LoadBalancer Services
+# can set Local natively (preserving client source IPs under Cilium SNAT and
+# scoping Incus OVN LoadBalancer backends strictly to Ready control-plane nodes).
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: kamaji-loadbalancer-local-traffic-policy
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  matchConstraints:
+    objectSelector:
+      matchLabels:
+        kamaji.clastix.io/component: service
+        kamaji.clastix.io/project: kamaji
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["services"]
+  matchConditions:
+    - name: is-loadbalancer
+      expression: "has(object.spec.type) && object.spec.type == 'LoadBalancer'"
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: |
+          Object{
+            spec: Object.spec{
+              externalTrafficPolicy: "Local"
+            }
+          }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: kamaji-loadbalancer-local-traffic-policy
+spec:
+  policyName: kamaji-loadbalancer-local-traffic-policy
