@@ -217,13 +217,13 @@ spec:
           expr: |
             (
               sum by (source_namespace, source, destination_namespace, destination, traffic_direction, reason) (
-                increase(hubble_drop_total{reason=~"Policy denied.*", protocol!="ICMPv6"}[5m])
+                increase(hubble_drop_total{reason=~"POLICY_DENIED.*", protocol!="ICMPv6"}[5m])
               ) > 50
             )
             unless
             (
               sum by (source_namespace, source, destination_namespace, destination, traffic_direction, reason) (
-                hubble_drop_total{destination=~"reserved:host|host", traffic_direction=~"EGRESS|egress"}
+                hubble_drop_total{destination="reserved:host", traffic_direction="egress"}
               )
             )
           for: 5m
@@ -234,12 +234,12 @@ spec:
             description: "{{ printf \"%.0f\" $value }} {{ $labels.traffic_direction }} packets dropped ({{ $labels.reason }}) from {{ $labels.source_namespace }}/{{ $labels.source }} to {{ $labels.destination_namespace }}/{{ $labels.destination }} over 5m."
         - alert: CiliumDatapathDropsHigh
           expr: |
-            sum by (node, reason, direction) (
+            sum by (pod, instance, reason, direction) (
               rate(cilium_drop_count_total{reason!~"Policy denied.*|Stale or unroutable IP|Invalid source ip|Unsupported L3 protocol|Unsupported L2 protocol"}[5m])
             ) > 1
           for: 5m
           labels:
             severity: warning
           annotations:
-            summary: "Cilium datapath drops on {{ $labels.node }} ({{ $labels.reason }})"
-            description: "Cilium is dropping {{ printf \"%.2f\" $value }} {{ $labels.direction }} packets/s on {{ $labels.node }} due to {{ $labels.reason }}."
+            summary: "Cilium datapath drops on {{ $labels.pod }} ({{ $labels.reason }})"
+            description: "Cilium is dropping {{ printf \"%.2f\" $value }} {{ $labels.direction }} packets/s on {{ $labels.pod }} ({{ $labels.instance }}) due to {{ $labels.reason }}."
